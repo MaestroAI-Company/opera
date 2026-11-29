@@ -771,6 +771,33 @@ export default function SamplerScreen({
     }
   };
 
+  //local side of an unpairing
+  const resetAfterUnpair = async (hub: PairedHub) => {
+    await HubSync.forgetHub();
+    await forgetHubOnboarding(hub.id);
+    //stale revoked would unpair again
+    setHubState("checking");
+    setPage("home");
+    setDetail(null);
+    setSelectedMcpServerId(null);
+    setMyMcpDetail(null);
+    setProfile(null);
+    setStatus(null);
+    setLastSeen(null);
+    setDevices(null);
+    setProfiles(null);
+    refresh();
+  };
+
+  //hub already forgot this device
+  useEffect(() => {
+    if (hubState !== "revoked" || !pairedHub) return;
+    SamplerHub.forget()
+      .then(() => resetAfterUnpair(pairedHub))
+      .catch((e) => console.warn("[Sampler] revoked pairing not cleared:", e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per revocation
+  }, [hubState, pairedHub]);
+
   const unpair = () => {
     //revoked device is cut already
     if (!pairedHub || (hostedHere && hubState !== "revoked")) return;
@@ -786,19 +813,8 @@ export default function SamplerScreen({
             //an unreachable hub takes a few seconds
             setModal((shown) => shown && { ...shown, loading: true });
             await SamplerHub.unpair(pairedHub);
-            await HubSync.forgetHub();
-            await forgetHubOnboarding(pairedHub.id);
             closeModal();
-            setPage("home");
-            setDetail(null);
-            setSelectedMcpServerId(null);
-            setMyMcpDetail(null);
-            setProfile(null);
-            setStatus(null);
-            setLastSeen(null);
-            setDevices(null);
-            setProfiles(null);
-            refresh();
+            await resetAfterUnpair(pairedHub);
           },
         },
       ],

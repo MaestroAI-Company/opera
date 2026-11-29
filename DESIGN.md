@@ -579,11 +579,30 @@ A pattern, not a component. Rows that open a subpage go in a page-level `<Group 
 - Only exception: the trailing element of a navigation row.
 - For a setting that applies at once. To pick items in a list or in a form sent afterwards, use Checkbox.
 
+### Toggle card
+
+A section made of one toggle row that turns a feature, a provider or a model on or off. It is the only section that lights up: while the toggle is on, the whole card is filled red.
+
+- A page uses `contentCard`, a sheet uses `sheetCard`, plus `contentCardLit` while on (`Colors.primary` fill). Never a hand-made red.
+- One toggle row inside (`toggleGroupRow`, see Toggle): `settingLabel` and optional `helpText` in `toggleGroupContent`, the Toggle on the right. No Group, no other control in the card.
+- Every text of the card takes `litText` (`textOnPrimary`) while on, and an icon is tinted with `Colors.textOnPrimary`. Off, the card is a plain white section.
+- The checked Toggle keeps its own red track and `borderOnPrimary` outline, so it stays readable on the lit card.
+- Contrast: red-surface text stays large or bold chrome (see Do's and Don'ts). Keep the help short, one line when possible.
+- The card sits first on its page or sheet. What the toggle controls goes in the sections below it. On a feature page the content shows only while the toggle is on (Sampler pages).
+- Used by `renderProviderToggle` (service providers), `renderFeatureToggle` (Sampler models and MCP) and `ProviderModelDetail`.
+
+Model detail sheet (`ProviderModelDetail`, a DrawerSheet opened from a provider's model list): three `sheetCard` sections, spaced by the sheet content.
+
+1. Toggle card: the model name as the `settingLabel` title, the server line under it (`litertDetailMeta`, inset like the label, with the provider icon when there is one), the Toggle on the right.
+2. Capabilities: a `settingLabel` title, then one row per capability, its icon and label on the left and a Checkbox on the right. It appears once the capabilities are loaded.
+3. System prompt size: a `settingLabel` title with `marginBottom: Spacing.md`, then a Selector in a Group (`fullWidth`).
+
 ### Checkbox
 
 - Never in a Group.
 - With `label` and `labelFirst`, in a `toggleRow` with the `checkboxRow` style: label on the left, box on the right.
 - Without `label`, at the end of a list row that renders its own text (model lists).
+- List rows look like the capability rows of the model detail sheet: an optional 14×14 icon tinted `textSecondary`, the name in Figtree `FontSizes.caption` `textSecondary` (line height 20), `Spacing.xs` of vertical padding. A model row also opens the model's sheet on press, and its `:tag` suffix stays `textMuted`.
 - In a NotificationModal, pass `options` instead of placing Checkboxes.
 
 ```tsx
@@ -709,7 +728,7 @@ To add a settings subpage:
 - The bottom band belongs to `DrawerSheet`. It adds the safe area to a base band (20 on iOS, 10 elsewhere) and drops the safe area while the keyboard is open. A sheet never passes a `paddingBottom` or a bottom inset in `sheetStyle`, only `maxHeight` or `height`. Its scroll content never has a `paddingBottom` either (no `paddingBottom` in `content`): the scroll adds the band and the fade itself on mobile, and the desktop card pads its own bottom (`Spacing.lg`), so an extra one only widens the gap under the last card.
 - Pull down: a drag down on a `SheetScrollView` (or `SheetKeyboardAwareScrollView`) that is already at the top hands the gesture to the sheet, which follows the finger and closes on release like a pull on the handle. Scrolled content scrolls first. Never a plain `ScrollView` in a sheet, it would swallow the pull.
 - Edge scroll: on mobile the scroll runs to the bottom edge of the sheet under a `LinearGradient` fade (grouped background to clear, eased stops), same as the drawers. The top edge sits in a 20px band (`paddingTop: Spacing.xxl`) with the handle floating in it (`sheetHandleContainer` is absolute) and the scroll sits in a wrapping view clipped by a rounded top (and bottom on large screen and desktop, `Radius.xxl + Spacing.md`, like the cards; android scrolls ignore the radius themselves), so `SheetScrollView` (or `SheetKeyboardAwareScrollView`) turns its content's side padding into margin. It reads the bottom band of the sheet plus `FADE_EXTRA` and moves them into its content padding, so rows sit clear of the fade at rest. Never a plain `ScrollView` as a sheet body. On desktop cards the band and the fade are 0 and the card carries the bottom padding; `lift` mode keeps its own padding.
-- A sheet with several pages puts a `PageStack` in a `SheetBody` (the block bleeds into the bottom band and owns the fade, each page's `SheetScrollView` then only pads and rounds its content), a floating `DrawerBackButton kind="back"` on non-root pages, and pops pages in `onBackPress` (add model sheet). A `SheetBody` also wraps a `SheetScrollView` that sits inside another view, so the scroll never reaches outside its parent's bounds.
+- A sheet with several pages puts a `PageStack` in a `SheetBody` (the block bleeds into the bottom band and owns the fade, each page's `SheetScrollView` then only pads and rounds its content), a floating `DrawerBackButton kind="back"` on non-root pages (`litertBackWrapper`, 40×40: beside the page's first card when it is a search card with `litertSearchWithBack`, otherwise above all the cards in a 40px band, so a toggle card stays full width with the others), and pops pages in `onBackPress` (add model sheet). A provider server sheet (cloud, hub) is one of them: its models are pages of it (server, then model), never a second sheet on top. A `SheetBody` also wraps a `SheetScrollView` that sits inside another view, so the scroll never reaches outside its parent's bounds.
 
 ```tsx
 <DrawerSheet

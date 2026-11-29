@@ -1410,13 +1410,13 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.primary,
     },
     addProviderMobile: {
-      backgroundColor: Colors.surfaceSubtle,
+      backgroundColor: Colors.surface,
     },
     addProviderDesktop: {
       flexDirection: "row",
       alignItems: "center",
       gap: Spacing.md,
-      backgroundColor: Colors.surfaceSubtle,
+      backgroundColor: Colors.surface,
     },
     contentCard: {
       backgroundColor: Colors.surface,

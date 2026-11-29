@@ -25,6 +25,7 @@ import { isReplyThinking } from '../ui/MarkdownText';
 import { pressStyle } from '../ui/pressStyle';
 import AppIconComponent from '../ui/AppIcon';
 import nextIcon from '../../../assets/icons/arrow2.svg';
+import closeIcon from '../../../assets/icons/cancel.svg';
 import chatIcon from '../../../assets/icons/message.svg';
 import { AIModule } from '../../services/ai/AIModule';
 import { getOllamaTuning, migrateModelSources } from '../../services/ai/providers/sources';
@@ -898,10 +899,19 @@ function AssistantOverlay() {
                   onSuggestionPress={handleSend}
                 />
               </LinearGradient>
+              <Pressable
+                onPress={buzzPress(closeOverlay)}
+                style={pressStyle([styles.floatingButton, styles.floatingButtonLeft, {
+                  top: insets.top + 16,
+                  backgroundColor: themeColors.surface,
+                  boxShadow: `-4px 4px 0px ${themeColors.shadowInk}, 0px 8px 20px rgba(0,0,0,0.35)`,
+                }], 'surface')}>
+                <AppIconComponent source={closeIcon} style={styles.floatingIcon} tintColor={themeColors.textPrimary} />
+              </Pressable>
               {lastMsg && (
                 <Pressable
                   onPress={buzzPress(() => openConversationInApp(lastMsg.conversationId))}
-                  style={pressStyle([styles.floatingButton, {
+                  style={pressStyle([styles.floatingButton, styles.floatingButtonRight, {
                     top: insets.top + 16,
                     backgroundColor: themeColors.surface,
                     boxShadow: `-4px 4px 0px ${themeColors.shadowInk}, 0px 8px 20px rgba(0,0,0,0.35)`,
@@ -1108,7 +1118,6 @@ const styles = StyleSheet.create({
   },
   floatingButton: {
     position: 'absolute',
-    right: Spacing.lg2,
     zIndex: 10,
     width: 44,
     height: 44,
@@ -1116,6 +1125,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   } as any,
+  floatingButtonLeft: {
+    left: Spacing.lg2,
+  },
+  floatingButtonRight: {
+    right: Spacing.lg2,
+  },
   floatingIcon: {
     width: 18,
     height: 18,

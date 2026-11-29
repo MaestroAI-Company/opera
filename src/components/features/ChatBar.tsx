@@ -1,12 +1,20 @@
-
-import { File } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { useAudioPlayer } from "expo-audio";
+import { File } from "expo-file-system";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { TextInputWrapper } from "expo-paste-input";
-import { Fragment, forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
+  forwardRef,
+  Fragment,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
   BackHandler,
-  Easing,
   Image,
   Keyboard,
   LayoutChangeEvent,
@@ -22,49 +30,89 @@ import {
   Vibration,
   View,
 } from "react-native";
+import Reanimated, {
+  cancelAnimation,
+  Easing,
+  interpolate,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
+import addIcon from "../../../assets/icons/add.svg";
+import nextWhiteIcon from "../../../assets/icons/arrow.svg";
+import cancelIcon from "../../../assets/icons/cancel2.svg";
+import widgetIcon from "../../../assets/icons/code2.svg";
+import pencilIcon from "../../../assets/icons/edit2.svg";
+import fileIcon from "../../../assets/icons/file.svg";
+import liveIcon from "../../../assets/icons/live.svg";
+import micIcon from "../../../assets/icons/microphone.svg";
+import stopIcon from "../../../assets/icons/stop.svg";
+import toolIcon from "../../../assets/icons/tool2.svg";
+import {
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
+} from "../../../constants/theme";
 import { useResponsive } from "../../hooks/useResponsive";
-import { isOverlayWindow } from "../../services/overlay/desktopOverlay";
-import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
-import { useAnimatedValue } from "../../hooks/useAnimatedValue";
+import {
+  findMentionSpans,
+  listMentionables,
+  MentionSpan,
+} from "../../services/ai/mentions";
 import {
   extractDocument,
   formatDocumentsForPrompt,
   type ExtractedDocument,
 } from "../../services/documents/DocumentService";
-import { findMentionSpans, listMentionables, MentionSpan } from "../../services/ai/mentions";
+import { isOverlayWindow } from "../../services/overlay/desktopOverlay";
+import { hasPlatformFeature } from "../../services/platform";
 import { Settings } from "../../services/settings/SettingsService";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { buildWavBuffer } from "../../services/speech/wav";
 import AppIcon from "../ui/AppIcon";
-import { hasPlatformFeature } from "../../services/platform";
+import { buzzPress } from "../ui/buzzPress";
 import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
-import { classifyAttachment, type AttachmentKind, type Attachments, type SelectedFile } from "./AttachmentSheet";
 import { pressStyle } from "../ui/pressStyle";
+import {
+  classifyAttachment,
+  type AttachmentKind,
+  type Attachments,
+  type SelectedFile,
+} from "./AttachmentSheet";
 import ChatBarGlow from "./ChatBarGlow";
+import {
+  LiveControls,
+  LiveExtras,
+  playCue,
+  useLiveMode,
+  type LiveModeConfig,
+} from "./LiveScreen";
 import VoiceGrid from "./VoiceGrid";
-import nextWhiteIcon from "../../../assets/icons/arrow.svg";
-import micIcon from "../../../assets/icons/microphone.svg";
-import addIcon from "../../../assets/icons/add.svg";
-import stopIcon from "../../../assets/icons/stop.svg";
-import fileIcon from "../../../assets/icons/file.svg";
-import pencilIcon from "../../../assets/icons/edit2.svg";
-import cancelIcon from "../../../assets/icons/cancel2.svg";
-import liveIcon from "../../../assets/icons/live.svg";
-import toolIcon from "../../../assets/icons/tool2.svg";
-import widgetIcon from "../../../assets/icons/code2.svg";
-import { buzzPress } from "../ui/buzzPress";
 
 //buttons are 28px in a 56px bar, slop fills its height
 const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
+const PRESS_IN_SPRING = { damping: 24, stiffness: 420, mass: 0.7 };
+const PRESS_OUT_SPRING = { damping: 22, stiffness: 320, mass: 0.7 };
+const LIVE_LAYOUT_SPRING = { damping: 28, stiffness: 300, mass: 0.9 };
 
 const IMAGE_MAX_WIDTH = 1280;
 const IMAGE_COMPRESS_QUALITY = 0.7;
+
+const micOnSound = require("../../../assets/sounds/mic_on.m4a");
+const micOffSound = require("../../../assets/sounds/mic_off.m4a");
 
 //@query typed at the text end
 const MENTION_QUERY_RE = /(^|\s)@([\w-]*)$/;
@@ -78,7 +126,8 @@ const compressImageToDataUri = async (uri: string): Promise<string> => {
       context.reset();
       context.resize({ width: IMAGE_MAX_WIDTH });
     }
-    const ref = preview.width > IMAGE_MAX_WIDTH ? await context.renderAsync() : preview;
+    const ref =
+      preview.width > IMAGE_MAX_WIDTH ? await context.renderAsync() : preview;
     const result = await ref.saveAsync({
       compress: IMAGE_COMPRESS_QUALITY,
       format: SaveFormat.JPEG,
@@ -86,7 +135,7 @@ const compressImageToDataUri = async (uri: string): Promise<string> => {
     });
     if (result.base64) return `data:image/jpeg;base64,${result.base64}`;
   } catch (e) {
-    console.error('Failed to compress image:', e);
+    console.error("Failed to compress image:", e);
   }
   return uri;
 };
@@ -94,7 +143,10 @@ const compressImageToDataUri = async (uri: string): Promise<string> => {
 type ChatInputBarProps = {
   onSend?: (message: string, images?: string[], viaVoice?: boolean) => void;
   onStop?: () => void;
-  onTranscribe?: (wavBuffer: ArrayBuffer, localFallback?: string | null) => Promise<string | null>;
+  onTranscribe?: (
+    wavBuffer: ArrayBuffer,
+    localFallback?: string | null,
+  ) => Promise<string | null>;
   onTranscribeError?: () => void;
   placeholder?: string;
   incognito?: boolean;
@@ -122,6 +174,8 @@ type ChatInputBarProps = {
   flush?: boolean;
   //set only for models that speak live
   onOpenLive?: () => void;
+  //live call mode rendered inside the same pill
+  live?: LiveModeConfig | null;
 };
 
 export type ChatBarHandle = {
@@ -149,10 +203,16 @@ function collapseMention(base: string, next: string): string | null {
   let start = 0;
   while (start < next.length && next[start] === base[start]) start++;
   let tail = 0;
-  while (tail < next.length - start && next[next.length - 1 - tail] === base[base.length - 1 - tail]) tail++;
+  while (
+    tail < next.length - start &&
+    next[next.length - 1 - tail] === base[base.length - 1 - tail]
+  )
+    tail++;
   if (start + tail !== next.length) return null;
   const end = base.length - tail;
-  const span = findMentionSpans(base).find(m => start > m.start && end <= m.end);
+  const span = findMentionSpans(base).find(
+    (m) => start > m.start && end <= m.end,
+  );
   return span ? base.slice(0, span.start + 1) + base.slice(span.end) : null;
 }
 
@@ -163,15 +223,27 @@ const WEB_INPUT_LINE_HEIGHT = 22;
 const INPUT_MAX_HEIGHT = 132;
 
 //mention boxes drawn behind the input
-function MentionBoxes({ text, spans, scrollY }: { text: string; spans: MentionSpan[]; scrollY: number }) {
+function MentionBoxes({
+  text,
+  spans,
+  scrollY,
+}: {
+  text: string;
+  spans: MentionSpan[];
+  scrollY: number;
+}) {
   const styles = useThemedStyles(makeStyles);
-  const [lastLines, setLastLines] = useState<Record<string, TextLayoutLine>>({});
+  const [lastLines, setLastLines] = useState<Record<string, TextLayoutLine>>(
+    {},
+  );
   const [widths, setWidths] = useState<Record<string, number>>({});
-  const keys = spans.map(span => `${span.start}:${text.slice(0, span.end)}`);
+  const keys = spans.map((span) => `${span.start}:${text.slice(0, span.end)}`);
   //keep only measures of current mentions
   const withMeasure = <T,>(prev: Record<string, T>, key: string, value: T) => {
     const next: Record<string, T> = { [key]: value };
-    keys.forEach(k => { if (k !== key && k in prev) next[k] = prev[k]; });
+    keys.forEach((k) => {
+      if (k !== key && k in prev) next[k] = prev[k];
+    });
     return next;
   };
 
@@ -190,7 +262,10 @@ function MentionBoxes({ text, spans, scrollY }: { text: string; spans: MentionSp
               textBreakStrategy="simple"
               onTextLayout={(e: NativeSyntheticEvent<TextLayoutEventData>) => {
                 const lines = e.nativeEvent.lines;
-                if (lines.length > 0) setLastLines(prev => withMeasure(prev, key, lines[lines.length - 1]));
+                if (lines.length > 0)
+                  setLastLines((prev) =>
+                    withMeasure(prev, key, lines[lines.length - 1]),
+                  );
               }}
             >
               {text.slice(0, span.end)}
@@ -200,19 +275,23 @@ function MentionBoxes({ text, spans, scrollY }: { text: string; spans: MentionSp
               numberOfLines={1}
               onTextLayout={(e: NativeSyntheticEvent<TextLayoutEventData>) => {
                 const lines = e.nativeEvent.lines;
-                if (lines.length > 0) setWidths(prev => withMeasure(prev, key, lines[0].width));
+                if (lines.length > 0)
+                  setWidths((prev) => withMeasure(prev, key, lines[0].width));
               }}
             >
               {text.slice(span.start, span.end)}
             </Text>
             {line && width != null && (
               <View
-                style={[styles.mentionBox, {
-                  left: line.x + line.width - width,
-                  top: INPUT_PADDING_VERTICAL + line.y - scrollY,
-                  width,
-                  height: line.height,
-                }]}
+                style={[
+                  styles.mentionBox,
+                  {
+                    left: line.x + line.width - width,
+                    top: INPUT_PADDING_VERTICAL + line.y - scrollY,
+                    width,
+                    height: line.height,
+                  },
+                ]}
               />
             )}
           </Fragment>
@@ -222,32 +301,36 @@ function MentionBoxes({ text, spans, scrollY }: { text: string; spans: MentionSp
   );
 }
 
-const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
-  onSend,
-  onStop,
-  onTranscribe,
-  onTranscribeError,
-  placeholder,
-  incognito = false,
-  isGenerating = false,
-  isThinking = false,
-  modelCapabilities = [],
-  leadingElement,
-  canTranscribeRemotely = false,
-  onOpenSettings,
-  picker,
-  autoStartMic = false,
-  selection = null,
-  onSelectionRemove,
-  appContextChip = null,
-  onAppContextRemove,
-  editing = false,
-  onEditCancel,
-  editDraft = null,
-  editFiles = null,
-  flush = false,
-  onOpenLive,
-}, ref) {
+const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
+  {
+    onSend,
+    onStop,
+    onTranscribe,
+    onTranscribeError,
+    placeholder,
+    incognito = false,
+    isGenerating = false,
+    isThinking = false,
+    modelCapabilities = [],
+    leadingElement,
+    canTranscribeRemotely = false,
+    onOpenSettings,
+    picker,
+    autoStartMic = false,
+    selection = null,
+    onSelectionRemove,
+    appContextChip = null,
+    onAppContextRemove,
+    editing = false,
+    onEditCancel,
+    editDraft = null,
+    editFiles = null,
+    flush = false,
+    onOpenLive,
+    live = null,
+  },
+  ref,
+) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
@@ -255,9 +338,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   const { isDesktop: wideScreen } = useResponsive();
   //overlay window is narrow but wears the desktop bar
   const isDesktop = wideScreen || isOverlayWindow;
-  const supportsImages = modelCapabilities.includes('vision');
-  const supportsAudio = modelCapabilities.includes('audio');
-  const supportsVideo = modelCapabilities.includes('video');
+  const supportsImages = modelCapabilities.includes("vision");
+  const supportsAudio = modelCapabilities.includes("audio");
+  const supportsVideo = modelCapabilities.includes("video");
   const supportsFiles = supportsImages || supportsAudio || supportsVideo;
   const [text, setText] = useState("");
   //latest text before react rerenders
@@ -274,8 +357,12 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     wasEditingRef.current = editing;
   }, [editing]);
   const lastCollapseRef = useRef<{ from: string; to: string } | null>(null);
-  useEffect(() => { textRef.current = text; }, [text]);
-  const [webInputHeight, setWebInputHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+  const [webInputHeight, setWebInputHeight] = useState<number | undefined>(
+    undefined,
+  );
   const [, setWhisperAvailable] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -295,7 +382,15 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     setSelectedFiles(editFiles ?? []);
   }, [editFiles, setSelectedFiles]);
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalConfig, setModalConfig] = useState<{ title: string, message: string, buttons?: { text: string, onPress: () => void, style?: "primary" | "secondary" | "danger" }[] }>({ title: "", message: "" });
+  const [modalConfig, setModalConfig] = useState<{
+    title: string;
+    message: string;
+    buttons?: {
+      text: string;
+      onPress: () => void;
+      style?: "primary" | "secondary" | "danger";
+    }[];
+  }>({ title: "", message: "" });
   const autoStartedRef = useRef(false);
   const inputRef = useRef<TextInput>(null);
   //web mirror follows the textarea scroll
@@ -307,7 +402,11 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   const readDocument = (file: SelectedFile): Promise<ExtractedDocument> => {
     let pending = documentsRef.current.get(file.uri);
     if (!pending) {
-      pending = extractDocument({ uri: file.uri, name: file.name, mimeType: file.mimeType });
+      pending = extractDocument({
+        uri: file.uri,
+        name: file.name,
+        mimeType: file.mimeType,
+      });
       documentsRef.current.set(file.uri, pending);
     }
     return pending;
@@ -317,21 +416,26 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   useEffect(() => {
     let cancelled = false;
     selectedFiles
-      .filter(f => f.type === 'document' && !documentsRef.current.has(f.uri))
-      .forEach(file => {
+      .filter((f) => f.type === "document" && !documentsRef.current.has(f.uri))
+      .forEach((file) => {
         readDocument(file).catch((e: any) => {
           documentsRef.current.delete(file.uri);
           if (cancelled) return;
-          setSelectedFiles(prev => prev.filter(f => f.uri !== file.uri));
-          setModalConfig({ title: t("chatbar.unreadableDocument"), message: `${file.name}: ${e.message}` });
+          setSelectedFiles((prev) => prev.filter((f) => f.uri !== file.uri));
+          setModalConfig({
+            title: t("chatbar.unreadableDocument"),
+            message: `${file.name}: ${e.message}`,
+          });
           setModalVisible(true);
         });
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [selectedFiles, setSelectedFiles, t]);
 
   //voice handlers are declared below
-  const voiceRef = useRef({ start: () => { }, send: () => { } });
+  const voiceRef = useRef({ start: () => {}, send: () => {} });
   useImperativeHandle(ref, () => ({
     stopRecording: () => {
       setIsRecording(false);
@@ -348,7 +452,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       setText(newText);
     },
     appendText: (extra: string) => {
-      setText(prev => {
+      setText((prev) => {
         const next = prev ? `${prev} ${extra}` : extra;
         textRef.current = next;
         return next;
@@ -358,16 +462,11 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
 
   const pcmChunksRef = useRef<ArrayBuffer[]>([]);
   const sampleRateRef = useRef<number>(16000);
-  const pulseAnim = useAnimatedValue(1);
-  const pressAnim = useAnimatedValue(0);
+  const pulseOpacity = useSharedValue(1);
+  const pressProgress = useSharedValue(0);
   //input slot height follows the text lines
-  const inputHeightAnim = useAnimatedValue(Platform.OS === 'web' ? 22 : 32);
+  const inputHeight = useSharedValue(Platform.OS === "web" ? 22 : 32);
   const inputMeasuredRef = useRef(false);
-  const incognitoAnim = useAnimatedValue(incognito ? 1 : 0);
-
-  useEffect(() => {
-    incognitoAnim.setValue(incognito ? 1 : 0);
-  }, [incognito, incognitoAnim]);
 
   const liveTextRef = useRef<string>("");
   const nativeAudioUriRef = useRef<string | null>(null);
@@ -387,7 +486,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   const vadStartAtRef = useRef(0);
   const vadTriggeredRef = useRef(false);
   //native vad state (os speechstart/speechend events)
-  const vadSpeechEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const vadSpeechEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const stopSTTVolume = () => {
     currentAudioVolume = 0;
@@ -414,7 +515,10 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       vadLastSpeechAtRef.current = now;
       return;
     }
-    if (vadHasSpeechRef.current && now - vadLastSpeechAtRef.current > VAD_SILENCE_MS) {
+    if (
+      vadHasSpeechRef.current &&
+      now - vadLastSpeechAtRef.current > VAD_SILENCE_MS
+    ) {
       vadTriggeredRef.current = true;
       finishRecording();
     }
@@ -439,7 +543,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
 
   //generic entry points per platform, implementations are declared further down
   const startSTT = async () => {
-    if (Platform.OS === 'web') {
+    if (Platform.OS === "web") {
       // eslint-disable-next-line react-hooks/immutability
       await startBatchSTT();
     } else {
@@ -448,7 +552,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   };
 
   const stopSTT = async (): Promise<string | null> => {
-    if (Platform.OS === 'web') {
+    if (Platform.OS === "web") {
       return stopBatchSTT();
     }
     return stopContinuousSTT();
@@ -461,7 +565,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   };
 
   //try remote model on persisted audio
-  const resolveNativeTranscript = async (localText: string | null): Promise<string | null> => {
+  const resolveNativeTranscript = async (
+    localText: string | null,
+  ): Promise<string | null> => {
     const uri = nativeAudioUriRef.current;
     nativeAudioUriRef.current = null;
     if (!uri || !onTranscribe) return localText;
@@ -469,7 +575,10 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       const wavBuffer = await new File(uri).arrayBuffer();
       return await onTranscribe(wavBuffer, localText);
     } catch (e) {
-      console.error("failed to read native recording for remote transcription:", e);
+      console.error(
+        "failed to read native recording for remote transcription:",
+        e,
+      );
       return localText;
     }
   };
@@ -490,7 +599,13 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
         setModalConfig({
           title: t("chatbar.micPermission.title"),
           message: t("chatbar.micPermission.message"),
-          buttons: [{ text: "OK", onPress: () => setModalVisible(false), style: "primary" }]
+          buttons: [
+            {
+              text: "OK",
+              onPress: () => setModalVisible(false),
+              style: "primary",
+            },
+          ],
         });
         setModalVisible(true);
         onTranscribeError?.();
@@ -500,32 +615,47 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       if (locale === "auto" || locale.length > 5) locale = "en-US";
       const recordAudio = canTranscribeRemotely && STT.supportsRecording();
       TTS.stop();
-      STT.start(locale, {
-        onPartial: (t) => { if (t) { liveTextRef.current = t; setText(t); } },
-        onFinal: (t) => { if (t) liveTextRef.current = t; },
-        onVolume: (v) => { currentAudioVolume = v > 0 ? v / 10 : 0; },
-        onSpeechStart: cancelNativeVadStop,
-        onSpeechEnd: scheduleNativeVadStop,
-        onAudioFile: (uri) => { nativeAudioUriRef.current = uri; },
-        onError: (msg) => {
-          console.error("STT error:", msg);
-          stopSTTVolume();
-          setIsRecording(false);
-          setIsTranscribing(false);
-          stopResolverRef.current?.(null);
-          stopResolverRef.current = null;
-          onTranscribeError?.();
+      STT.start(
+        locale,
+        {
+          onPartial: (t) => {
+            if (t) {
+              liveTextRef.current = t;
+              setText(t);
+            }
+          },
+          onFinal: (t) => {
+            if (t) liveTextRef.current = t;
+          },
+          onVolume: (v) => {
+            currentAudioVolume = v > 0 ? v / 10 : 0;
+          },
+          onSpeechStart: cancelNativeVadStop,
+          onSpeechEnd: scheduleNativeVadStop,
+          onAudioFile: (uri) => {
+            nativeAudioUriRef.current = uri;
+          },
+          onError: (msg) => {
+            console.error("STT error:", msg);
+            stopSTTVolume();
+            setIsRecording(false);
+            setIsTranscribing(false);
+            stopResolverRef.current?.(null);
+            stopResolverRef.current = null;
+            onTranscribeError?.();
+          },
+          onDone: async () => {
+            const text = liveTextRef.current.trim() || null;
+            liveTextRef.current = "";
+            const resolver = stopResolverRef.current;
+            stopResolverRef.current = null;
+            const finalText = await resolveNativeTranscript(text);
+            setIsTranscribing(false);
+            resolver?.(finalText);
+          },
         },
-        onDone: async () => {
-          const text = liveTextRef.current.trim() || null;
-          liveTextRef.current = "";
-          const resolver = stopResolverRef.current;
-          stopResolverRef.current = null;
-          const finalText = await resolveNativeTranscript(text);
-          setIsTranscribing(false);
-          resolver?.(finalText);
-        },
-      }, recordAudio);
+        recordAudio,
+      );
     } catch (e) {
       console.error("failed to start continuous STT:", e);
       stopSTTVolume();
@@ -548,7 +678,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       transcribeTimerRef.current = setTimeout(async () => {
         const resolver = stopResolverRef.current;
         stopResolverRef.current = null;
-        const finalText = await resolveNativeTranscript(liveTextRef.current.trim() || null);
+        const finalText = await resolveNativeTranscript(
+          liveTextRef.current.trim() || null,
+        );
         setIsTranscribing(false);
         resolver?.(finalText);
         liveTextRef.current = "";
@@ -577,11 +709,13 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
         return true;
       }
       if (isRecording) {
-        if (Platform.OS === 'web') {
+        if (Platform.OS === "web") {
           stopSTTVolume();
-          if (webAudioProcessorRef.current) webAudioProcessorRef.current.disconnect();
+          if (webAudioProcessorRef.current)
+            webAudioProcessorRef.current.disconnect();
           if (webAudioContextRef.current) webAudioContextRef.current.close();
-          if (webAudioStreamRef.current) webAudioStreamRef.current.getTracks().forEach(t => t.stop());
+          if (webAudioStreamRef.current)
+            webAudioStreamRef.current.getTracks().forEach((t) => t.stop());
         } else {
           stopSTTVolume();
           cancelNativeVadStop();
@@ -595,8 +729,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     };
 
     const backHandler = BackHandler.addEventListener(
-      'hardwareBackPress',
-      handleBackButton
+      "hardwareBackPress",
+      handleBackButton,
     );
 
     return () => backHandler.remove();
@@ -607,7 +741,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     return () => {
       clearTimeout(transcribeTimerRef.current);
       clearTimeout(vadSpeechEndTimerRef.current);
-      if (Platform.OS !== 'web') STT.abort();
+      if (Platform.OS !== "web") STT.abort();
     };
   }, []);
 
@@ -621,7 +755,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   }, [autoStartMic]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== "web") return;
     const checkWhisper = async () => {
       const modelName = Settings.getCached().whisperModel || "base";
       const isInstalled = await WhisperSTT.isModelInstalled(modelName);
@@ -632,38 +766,49 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     checkWhisper();
   }, []);
 
+  //cue on dictation toggle, not mount
+  const micOnPlayer = useAudioPlayer(micOnSound);
+  const micOffPlayer = useAudioPlayer(micOffSound);
+  const wasRecordingRef = useRef(isRecording);
+  useEffect(() => {
+    if (wasRecordingRef.current === isRecording) return;
+    wasRecordingRef.current = isRecording;
+    playCue(isRecording ? micOnPlayer : micOffPlayer);
+  }, [isRecording, micOnPlayer, micOffPlayer]);
+
   useEffect(() => {
     isRecordingRef.current = isRecording;
     if (isRecording) {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 0.4,
-            duration: 600,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: Platform.OS !== "web",
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 600,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: Platform.OS !== "web",
-          }),
-        ])
+      pulseOpacity.set(
+        withRepeat(
+          withSequence(
+            withTiming(0.4, {
+              duration: 600,
+              easing: Easing.inOut(Easing.ease),
+            }),
+            withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }),
+          ),
+          -1,
+          false,
+        ),
       );
-      loop.start();
-      return () => loop.stop();
+      return () => cancelAnimation(pulseOpacity);
     } else {
-      pulseAnim.setValue(1);
+      cancelAnimation(pulseOpacity);
+      pulseOpacity.set(1);
     }
-  }, [isRecording, pulseAnim]);
+  }, [isRecording, pulseOpacity]);
+
+  const micPulseStyle = useAnimatedStyle(() => ({
+    opacity: pulseOpacity.value,
+  }));
 
   //pinned textarea never reports a smaller content height
   const fitWebInput = () => {
     const node = inputRef.current as any;
-    if (Platform.OS !== 'web' || !node?.style) return;
+    if (Platform.OS !== "web" || !node?.style) return;
     const pinned = node.style.height;
-    node.style.height = '0px';
+    node.style.height = "0px";
     const natural = node.scrollHeight;
     node.style.height = pinned;
     if (natural > 0) setWebInputHeight(Math.min(132, Math.max(22, natural)));
@@ -688,35 +833,47 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     }
     if (!inputMeasuredRef.current) {
       inputMeasuredRef.current = true;
-      inputHeightAnim.setValue(height);
+      inputHeight.set(height);
       return;
     }
-    Animated.timing(inputHeightAnim, {
-      toValue: height,
-      duration: 160,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
+    inputHeight.set(
+      withTiming(height, {
+        duration: 160,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
   };
+
+  const inputHeightStyle = useAnimatedStyle(() => ({
+    height: inputHeight.value,
+  }));
 
   const handlePressIn = () => {
     Vibration.vibrate(10);
-    Animated.timing(pressAnim, { toValue: 1, duration: 150, useNativeDriver: false }).start();
+    pressProgress.set(withSpring(1, PRESS_IN_SPRING));
   };
 
   const handlePressOut = () => {
-    Animated.timing(pressAnim, { toValue: 0, duration: 150, useNativeDriver: false }).start();
+    pressProgress.set(withSpring(0, PRESS_OUT_SPRING));
   };
 
-  const scale = pressAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
-  //one color line, press walks outward from either mode
-  const backgroundColor = Animated.add(
-    incognitoAnim,
-    Animated.multiply(pressAnim, incognitoAnim.interpolate({ inputRange: [0, 1], outputRange: [-1, 1] }))
-  ).interpolate({
-    inputRange: [-1, 0, 1, 2],
-    outputRange: [Colors.primaryBright, Colors.primary, Colors.incognito, Colors.incognitoBright],
-  });
+  const baseColor = incognito ? Colors.incognito : Colors.primary;
+  const brightColor = incognito ? Colors.incognitoBright : Colors.primaryBright;
+
+  const pressScaleStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(pressProgress.value, [0, 1], [1, 1.05]) }],
+  }));
+
+  const barColorStyle = useAnimatedStyle(
+    () => ({
+      backgroundColor: interpolateColor(
+        pressProgress.value,
+        [0, 1],
+        [baseColor, brightColor],
+      ),
+    }),
+    [baseColor, brightColor],
+  );
 
   const startRecording = async () => {
     try {
@@ -725,7 +882,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       resetVad();
       const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
       webAudioStreamRef.current = ms;
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext || (window as any).webkitAudioContext;
       const context = new AudioCtx({ sampleRate: 16000 });
       webAudioContextRef.current = context;
       const source = context.createMediaStreamSource(ms);
@@ -766,7 +924,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
         webAudioContextRef.current = null;
       }
       if (webAudioStreamRef.current) {
-        webAudioStreamRef.current.getTracks().forEach(track => track.stop());
+        webAudioStreamRef.current.getTracks().forEach((track) => track.stop());
         webAudioStreamRef.current = null;
       }
       setIsRecording(false);
@@ -796,14 +954,20 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
           title: t("whisper.notConfigured.title"),
           message: t("whisper.notConfigured.message"),
           buttons: [
-            { text: t("common.cancel"), onPress: () => setModalVisible(false), style: "secondary" },
             {
-              text: t("chatbar.settings"), onPress: () => {
+              text: t("common.cancel"),
+              onPress: () => setModalVisible(false),
+              style: "secondary",
+            },
+            {
+              text: t("chatbar.settings"),
+              onPress: () => {
                 setModalVisible(false);
                 if (onOpenSettings) onOpenSettings();
-              }, style: "primary"
-            }
-          ]
+              },
+              style: "primary",
+            },
+          ],
         });
         setModalVisible(true);
         setIsRecording(false);
@@ -814,16 +978,24 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       if (!isInstalled) {
         setModalConfig({
           title: t("whisper.notInstalled.title"),
-          message: t("whisper.notInstalled.messageInstall", { model: modelName }),
+          message: t("whisper.notInstalled.messageInstall", {
+            model: modelName,
+          }),
           buttons: [
-            { text: t("common.cancel"), onPress: () => setModalVisible(false), style: "secondary" },
             {
-              text: t("chatbar.install"), onPress: () => {
+              text: t("common.cancel"),
+              onPress: () => setModalVisible(false),
+              style: "secondary",
+            },
+            {
+              text: t("chatbar.install"),
+              onPress: () => {
                 setModalVisible(false);
                 if (onOpenSettings) onOpenSettings();
-              }, style: "primary"
-            }
-          ]
+              },
+              style: "primary",
+            },
+          ],
         });
         setModalVisible(true);
         setIsRecording(false);
@@ -834,16 +1006,24 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       if (!initialized) {
         setModalConfig({
           title: t("whisper.initError.title"),
-          message: t("whisper.initError.messageReinstall", { model: modelName }),
+          message: t("whisper.initError.messageReinstall", {
+            model: modelName,
+          }),
           buttons: [
-            { text: t("common.cancel"), onPress: () => setModalVisible(false), style: "secondary" },
             {
-              text: t("chatbar.settings"), onPress: () => {
+              text: t("common.cancel"),
+              onPress: () => setModalVisible(false),
+              style: "secondary",
+            },
+            {
+              text: t("chatbar.settings"),
+              onPress: () => {
                 setModalVisible(false);
                 if (onOpenSettings) onOpenSettings();
-              }, style: "primary"
-            }
-          ]
+              },
+              style: "primary",
+            },
+          ],
         });
         setModalVisible(true);
         setIsRecording(false);
@@ -862,9 +1042,21 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   };
 
   //one chip row for both
-  const attachments: { key: string; kind: string; uri: string; name: string; onRemove: () => void }[] = [];
+  const attachments: {
+    key: string;
+    kind: string;
+    uri: string;
+    name: string;
+    onRemove: () => void;
+  }[] = [];
   if (selection) {
-    attachments.push({ key: 'selection', kind: 'image', uri: selection.uri, name: selection.label, onRemove: () => onSelectionRemove?.() });
+    attachments.push({
+      key: "selection",
+      kind: "image",
+      uri: selection.uri,
+      name: selection.label,
+      onRemove: () => onSelectionRemove?.(),
+    });
   }
   selectedFiles.forEach((file, index) => {
     attachments.push({
@@ -872,7 +1064,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       kind: file.type,
       uri: file.uri,
       name: file.name,
-      onRemove: () => setSelectedFiles(prev => prev.filter((_, i) => i !== index)),
+      onRemove: () =>
+        setSelectedFiles((prev) => prev.filter((_, i) => i !== index)),
     });
   });
 
@@ -880,42 +1073,60 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   //attachment drawer doubles as banner
   const trayVisible = hasAttachments || !!editing;
   const [renderFiles, setRenderFiles] = useState(trayVisible);
-  const filesAnim = useAnimatedValue(trayVisible ? 1 : 0);
-  const [drawerHeight, setDrawerHeight] = useState(36);
+  if (trayVisible && !renderFiles) setRenderFiles(true);
+  const filesProgress = useSharedValue(trayVisible ? 1 : 0);
+  const drawerHeight = useSharedValue(36);
+
+  const filesDrawerStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY: interpolate(
+          filesProgress.value,
+          [0, 1],
+          [drawerHeight.value, 0],
+        ),
+      },
+    ],
+  }));
 
   //keep the drawer mounted through the close slide, unmount when it finishes
   useEffect(() => {
     if (trayVisible) {
-      setRenderFiles(true);
       const raf = requestAnimationFrame(() => {
-        Animated.timing(filesAnim, {
-          toValue: 1,
-          duration: 150,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: Platform.OS !== "web",
-        }).start();
+        filesProgress.set(
+          withTiming(1, {
+            duration: 160,
+            easing: Easing.out(Easing.cubic),
+          }),
+        );
       });
       return () => cancelAnimationFrame(raf);
     } else {
-      Animated.timing(filesAnim, {
-        toValue: 0,
-        duration: 130,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: Platform.OS !== "web",
-      }).start(({ finished }) => {
-        if (finished) setRenderFiles(false);
-      });
+      filesProgress.set(
+        withTiming(
+          0,
+          {
+            duration: 130,
+            easing: Easing.in(Easing.quad),
+          },
+          (finished) => {
+            if (finished) scheduleOnRN(setRenderFiles, false);
+          },
+        ),
+      );
     }
-  }, [trayVisible, filesAnim]);
+  }, [trayVisible, filesProgress]);
 
   //compress only picked images
   const buildImages = async (): Promise<string[]> => {
     const picked = await Promise.all(
       selectedFiles
-        .filter(f => f.type !== 'document')
-        .map(f => f.type === 'image'
-          ? compressImageToDataUri(f.uri)
-          : Promise.resolve(`${f.uri}?name=${encodeURIComponent(f.name)}`))
+        .filter((f) => f.type !== "document")
+        .map((f) =>
+          f.type === "image"
+            ? compressImageToDataUri(f.uri)
+            : Promise.resolve(`${f.uri}?name=${encodeURIComponent(f.name)}`),
+        ),
     );
     return selection?.uri ? [...picked, selection.uri] : picked;
   };
@@ -933,8 +1144,12 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
 
   useEffect(() => {
     voiceRef.current = {
-      start: () => { if (!isRecording) startSTT(); },
-      send: () => { if (isRecording) handleSend(); },
+      start: () => {
+        if (!isRecording) startSTT();
+      },
+      send: () => {
+        if (isRecording) handleSend();
+      },
     };
   });
 
@@ -951,8 +1166,13 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     if ((finalText || attachments.length > 0) && onSend) {
       //camera and gallery never pass through the picker checks
       const blocked = selectedFiles
-        .map(f => attachmentError(f.type as AttachmentKind, t("chatbar.unsupportedFile")))
-        .find(e => e !== null);
+        .map((f) =>
+          attachmentError(
+            f.type as AttachmentKind,
+            t("chatbar.unsupportedFile"),
+          ),
+        )
+        .find((e) => e !== null);
       if (blocked) {
         setModalConfig(blocked);
         setModalVisible(true);
@@ -961,23 +1181,28 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
 
       let documents: ExtractedDocument[];
       try {
-        documents = await Promise.all(selectedFiles.filter(f => f.type === 'document').map(readDocument));
+        documents = await Promise.all(
+          selectedFiles.filter((f) => f.type === "document").map(readDocument),
+        );
       } catch (e: any) {
-        setModalConfig({ title: t("chatbar.unreadableDocument"), message: e.message });
+        setModalConfig({
+          title: t("chatbar.unreadableDocument"),
+          message: e.message,
+        });
         setModalVisible(true);
         return false;
       }
       const images = await buildImages();
       onSend(
         formatDocumentsForPrompt(documents) + finalText,
-        [...images, ...documents.flatMap(d => d.images)],
-        voiceText != null
+        [...images, ...documents.flatMap((d) => d.images)],
+        voiceText != null,
       );
       setText("");
-      if (Platform.OS === 'web') setWebInputHeight(undefined);
+      if (Platform.OS === "web") setWebInputHeight(undefined);
       setSelectedFiles([]);
       documentsRef.current.clear();
-      setSentCount(n => n + 1);
+      setSentCount((n) => n + 1);
       Keyboard.dismiss();
       return true;
     } else if (voiceText === null && wasRecording && autoStartMic) {
@@ -987,32 +1212,49 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   };
 
   //live list shows new items instantly
-  const mentionQuery = isRecording || isTranscribing ? null : text.match(MENTION_QUERY_RE)?.[2]?.toLowerCase() ?? null;
+  const mentionQuery =
+    isRecording || isTranscribing
+      ? null
+      : (text.match(MENTION_QUERY_RE)?.[2]?.toLowerCase() ?? null);
   const mentionOptions = useMemo(() => {
     if (mentionQuery === null) return [];
     return listMentionables()
-      .filter(m => m.id.toLowerCase().includes(mentionQuery))
-      .sort((a, b) => Number(b.id.toLowerCase().startsWith(mentionQuery)) - Number(a.id.toLowerCase().startsWith(mentionQuery)));
+      .filter((m) => m.id.toLowerCase().includes(mentionQuery))
+      .sort(
+        (a, b) =>
+          Number(b.id.toLowerCase().startsWith(mentionQuery)) -
+          Number(a.id.toLowerCase().startsWith(mentionQuery)),
+      );
   }, [mentionQuery]);
 
   //tab cursor resets with the query
-  const [mentionCursor, setMentionCursor] = useState({ query: '', index: 0 });
-  const activeMention = mentionCursor.query === mentionQuery && mentionOptions.length > 0
-    ? mentionCursor.index % mentionOptions.length
-    : 0;
+  const [mentionCursor, setMentionCursor] = useState({ query: "", index: 0 });
+  const activeMention =
+    mentionCursor.query === mentionQuery && mentionOptions.length > 0
+      ? mentionCursor.index % mentionOptions.length
+      : 0;
   const mentionListRef = useRef<ScrollView>(null);
-  const mentionRowsRef = useRef<Record<number, { y: number; height: number }>>({});
+  const mentionRowsRef = useRef<Record<number, { y: number; height: number }>>(
+    {},
+  );
 
   const moveMention = (step: number) => {
     const count = mentionOptions.length;
     const index = (activeMention + step + count) % count;
-    setMentionCursor({ query: mentionQuery ?? '', index });
+    setMentionCursor({ query: mentionQuery ?? "", index });
     const row = mentionRowsRef.current[index];
-    if (row) mentionListRef.current?.scrollTo({ y: Math.max(0, row.y + row.height + Spacing.md * 2 - MENTION_LIST_MAX_HEIGHT), animated: false });
+    if (row)
+      mentionListRef.current?.scrollTo({
+        y: Math.max(
+          0,
+          row.y + row.height + Spacing.md * 2 - MENTION_LIST_MAX_HEIGHT,
+        ),
+        animated: false,
+      });
   };
 
   const pickMention = (id: string) => {
-    setText(prev => prev.replace(MENTION_QUERY_RE, `$1@${id} `));
+    setText((prev) => prev.replace(MENTION_QUERY_RE, `$1@${id} `));
     //web click blurs the input
     inputRef.current?.focus();
   };
@@ -1029,7 +1271,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
       return;
     }
     const collapsed = collapseMention(textRef.current, next);
-    lastCollapseRef.current = collapsed ? { from: textRef.current, to: collapsed } : null;
+    lastCollapseRef.current = collapsed
+      ? { from: textRef.current, to: collapsed }
+      : null;
     textRef.current = collapsed ?? next;
     setText(textRef.current);
   };
@@ -1039,12 +1283,19 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     if (isTranscribing) return t("chatbar.transcribing");
     const parts: React.ReactNode[] = [];
     let cursor = 0;
-    mentionSpans.forEach(span => {
+    mentionSpans.forEach((span) => {
       if (span.start > cursor) parts.push(text.slice(cursor, span.start));
       parts.push(
-        <Text key={span.start} style={[styles.inputMention, incognito && styles.inputMentionIncognito, Platform.OS === 'web' && styles.inputMentionWeb]}>
+        <Text
+          key={span.start}
+          style={[
+            styles.inputMention,
+            incognito && styles.inputMentionIncognito,
+            Platform.OS === "web" && styles.inputMentionWeb,
+          ]}
+        >
           {text.slice(span.start, span.end)}
-        </Text>
+        </Text>,
       );
       cursor = span.end;
     });
@@ -1061,7 +1312,13 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
     const start = Math.max(0, id.toLowerCase().indexOf(query));
     const end = start + query.length;
     return (
-      <Text style={[styles.mentionName, incognito && styles.mentionNameIncognito, active && styles.mentionTextOnPrimary]}>
+      <Text
+        style={[
+          styles.mentionName,
+          incognito && styles.mentionNameIncognito,
+          active && styles.mentionTextOnPrimary,
+        ]}
+      >
         <Text style={highlight}>@</Text>
         {id.slice(0, start)}
         <Text style={highlight}>{id.slice(start, end)}</Text>
@@ -1071,13 +1328,13 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   };
 
   const handleKeyPress = (e: any) => {
-    if (Platform.OS === 'web') {
-      if (e.nativeEvent.key === 'Tab' && mentionOptions.length > 0) {
+    if (Platform.OS === "web") {
+      if (e.nativeEvent.key === "Tab" && mentionOptions.length > 0) {
         e.preventDefault();
         moveMention(e.nativeEvent.shiftKey ? -1 : 1);
         return;
       }
-      if (e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) {
+      if (e.nativeEvent.key === "Enter" && !e.nativeEvent.shiftKey) {
         e.preventDefault();
         if (mentionOptions.length > 0) {
           pickMention(mentionOptions[activeMention].id);
@@ -1091,7 +1348,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
   };
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || !supportsFiles) return;
+    if (Platform.OS !== "web" || !supportsFiles) return;
 
     const handleGlobalPaste = (e: ClipboardEvent) => {
       const clipboardData = e.clipboardData || (window as any).clipboardData;
@@ -1102,28 +1359,38 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
         e.preventDefault();
 
         let rejection: { title: string; message: string } | null = null;
-        const readable = pastedFiles.filter(file => {
-          const kind = classifyAttachment(file.name || "pasted_file", file.type);
+        const readable = pastedFiles.filter((file) => {
+          const kind = classifyAttachment(
+            file.name || "pasted_file",
+            file.type,
+          );
           const error = attachmentError(kind, t("chatbar.unsupportedFile"));
           if (error) rejection = error;
           return !error;
         });
 
-        const promises = readable.map(file => {
+        const promises = readable.map((file) => {
           return new Promise<SelectedFile | null>((resolve) => {
             const name = file.name || "pasted_file";
             const kind = classifyAttachment(name, file.type);
             const reader = new FileReader();
             reader.onload = (ev) => {
-              resolve({ uri: ev.target?.result as string, type: kind, name, mimeType: file.type });
+              resolve({
+                uri: ev.target?.result as string,
+                type: kind,
+                name,
+                mimeType: file.type,
+              });
             };
             reader.onerror = () => resolve(null);
             reader.readAsDataURL(file);
           });
         });
 
-        Promise.all(promises).then(results => {
-          const validFiles = results.filter(r => r !== null) as SelectedFile[];
+        Promise.all(promises).then((results) => {
+          const validFiles = results.filter(
+            (r) => r !== null,
+          ) as SelectedFile[];
 
           if (rejection) {
             setModalConfig(rejection);
@@ -1131,32 +1398,129 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
           }
 
           if (validFiles.length > 0) {
-            setSelectedFiles(prev => [...prev, ...validFiles]);
+            setSelectedFiles((prev) => [...prev, ...validFiles]);
           }
         });
       }
     };
 
-    window.addEventListener('paste', handleGlobalPaste);
-    return () => window.removeEventListener('paste', handleGlobalPaste);
+    window.addEventListener("paste", handleGlobalPaste);
+    return () => window.removeEventListener("paste", handleGlobalPaste);
   }, [supportsImages, supportsAudio, supportsVideo, t]);
 
   //camera, gallery and a model switch can leave an unreadable file attached
   useEffect(() => {
     const blocked = selectedFiles
-      .map(f => attachmentError(f.type as AttachmentKind, t("chatbar.unsupportedFile")))
-      .find(e => e !== null);
+      .map((f) =>
+        attachmentError(f.type as AttachmentKind, t("chatbar.unsupportedFile")),
+      )
+      .find((e) => e !== null);
     if (!blocked) return;
     setModalConfig(blocked);
     setModalVisible(true);
   }, [selectedFiles, supportsImages, supportsAudio, supportsVideo, t]);
 
+  const liveOpen = !!live?.open;
+  const [liveMounted, setLiveMounted] = useState(liveOpen);
+  if (liveOpen && !liveMounted) setLiveMounted(true);
+  const barFullWidth = useSharedValue(0);
+  const liveProgress = useSharedValue(liveOpen ? 1 : 0);
+  //separate value for layout width animation
+  const liveLayoutProgress = useSharedValue(liveOpen ? 1 : 0);
+  const liveCtrl = useLiveMode(live, incognito);
+  //live states reuse chat glow layers
+  const liveThinking = liveCtrl.state === "connecting" || liveCtrl.waiting;
+  const liveSpeaking = liveCtrl.state === "speaking";
+  const liveListening = liveCtrl.state === "listening" && !liveCtrl.muted;
+  //normalize raw mic level for glow
+  const getLiveGlowVolume = useCallback(
+    () => liveCtrl.getVoice() * (Platform.OS === "web" ? 1 : 10),
+    [liveCtrl.getVoice],
+  );
+
+  useEffect(() => {
+    if (liveOpen) {
+      Keyboard.dismiss();
+      liveProgress.set(
+        withTiming(1, {
+          duration: 260,
+          easing: Easing.out(Easing.cubic),
+        }),
+      );
+      liveLayoutProgress.set(withSpring(1, LIVE_LAYOUT_SPRING));
+    } else {
+      liveProgress.set(
+        withTiming(0, {
+          duration: 220,
+          easing: Easing.inOut(Easing.cubic),
+        }),
+      );
+      liveLayoutProgress.set(
+        withSpring(0, LIVE_LAYOUT_SPRING, (finished) => {
+          if (finished) scheduleOnRN(setLiveMounted, false);
+        }),
+      );
+    }
+  }, [liveOpen, liveProgress, liveLayoutProgress]);
+
+  const barRowStyle = useAnimatedStyle(() => {
+    const full = barFullWidth.value;
+    if (full <= 0) return {};
+    const target = Math.min(
+      full,
+      isDesktop ? 360 : Math.max(240, Math.round(full * 0.72)),
+    );
+    return {
+      width: interpolate(liveLayoutProgress.value, [0, 1], [full, target]),
+      alignSelf: "center",
+    };
+  }, [isDesktop]);
+
+  const chatContentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(liveProgress.value, [0, 0.35, 1], [1, 0, 0]),
+  }));
+  const liveContentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(liveProgress.value, [0, 0.3, 0.85, 1], [0, 0, 1, 1]),
+  }));
+
+  const liveCameraActive = liveMounted && !!live && liveCtrl.cameraOn;
+  const tauriTop =
+    typeof window !== "undefined" && "__TAURI_INTERNALS__" in window ? 32 : 0;
+  //below selector row or top bar
+  const liveTopInset = isDesktop
+    ? insets.top + tauriTop + 44 + Spacing.md * 3
+    : insets.top + tauriTop + 44 + Spacing.md * 3 + Spacing.lg2 + 20;
+
   return (
-    <View style={{ width: '100%', maxWidth: 840, alignSelf: 'center' }}>
-      <View style={{ width: '100%', alignItems: 'center', zIndex: 2, elevation: 9 }}>
-        <Animated.View style={{ width: '100%', maxWidth: 800, zIndex: 2, elevation: 9 }}>
+    <View
+      style={[
+        { width: "100%", maxWidth: 840, alignSelf: "center" },
+        liveCameraActive && { flex: 1, justifyContent: "flex-end" },
+      ]}
+      pointerEvents="box-none"
+    >
+      <View
+        style={[
+          { width: "100%", alignItems: "center", zIndex: 2, elevation: 9 },
+          liveCameraActive && { flex: 1, justifyContent: "flex-end" },
+        ]}
+        pointerEvents="box-none"
+      >
+        <View
+          style={[
+            { width: "100%", maxWidth: 800, zIndex: 2, elevation: 9 },
+            liveCameraActive && { flex: 1, justifyContent: "flex-end" },
+          ]}
+          pointerEvents="box-none"
+        >
           {mentionOptions.length > 0 && mentionQuery !== null && (
-            <View style={[styles.mentionPopup, flush && styles.mentionPopupFlush, incognito && styles.mentionPopupIncognito]}>
+            <View
+              style={[
+                styles.mentionPopup,
+                flush && styles.mentionPopupFlush,
+                incognito && styles.mentionPopupIncognito,
+              ]}
+            >
               <ScrollView
                 ref={mentionListRef}
                 style={styles.mentionList}
@@ -1166,30 +1530,50 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
               >
                 <View style={styles.mentionOptionsList}>
                   {mentionOptions.map((option, index) => {
-                    const isActive = Platform.OS === 'web' && index === activeMention;
+                    const isActive =
+                      Platform.OS === "web" && index === activeMention;
                     return (
                       <Pressable
                         key={`${option.kind}-${option.id}`}
                         onPress={buzzPress(() => pickMention(option.id))}
-                        onLayout={e => { mentionRowsRef.current[index] = e.nativeEvent.layout; }}
+                        onLayout={(e) => {
+                          mentionRowsRef.current[index] = e.nativeEvent.layout;
+                        }}
                         style={pressStyle(
                           [
                             styles.mentionRow,
-                            isActive && (incognito ? styles.mentionRowActiveIncognito : styles.mentionRowActive),
+                            isActive &&
+                              (incognito
+                                ? styles.mentionRowActiveIncognito
+                                : styles.mentionRowActive),
                           ],
                           isActive
-                            ? (incognito ? styles.mentionRowActivePressedIncognito : "primary")
-                            : (incognito ? styles.mentionRowPressedIncognito : "surface"),
+                            ? incognito
+                              ? styles.mentionRowActivePressedIncognito
+                              : "primary"
+                            : incognito
+                              ? styles.mentionRowPressedIncognito
+                              : "surface",
                         )}
                       >
                         <AppIcon
-                          source={option.kind === 'widget' ? widgetIcon : toolIcon}
+                          source={
+                            option.kind === "widget" ? widgetIcon : toolIcon
+                          }
                           style={styles.mentionIcon}
-                          tintColor={isActive || incognito ? Colors.textOnPrimary : Colors.textSecondary}
+                          tintColor={
+                            isActive || incognito
+                              ? Colors.textOnPrimary
+                              : Colors.textSecondary
+                          }
                         />
                         <View style={styles.mentionBody}>
                           <View style={styles.mentionHeader}>
-                            {renderMentionName(option.id, mentionQuery, isActive)}
+                            {renderMentionName(
+                              option.id,
+                              mentionQuery,
+                              isActive,
+                            )}
                             {option.requires.length > 0 && (
                               <Text
                                 style={[
@@ -1199,7 +1583,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
                                 ]}
                                 numberOfLines={1}
                               >
-                                {option.requires.map(r => `+@${r}`).join(' ')}
+                                {option.requires.map((r) => `+@${r}`).join(" ")}
                               </Text>
                             )}
                           </View>
@@ -1223,21 +1607,53 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
               </ScrollView>
             </View>
           )}
-          <Pressable onPressIn={handlePressIn} onPressOut={handlePressOut} style={[styles.pressableWrapper, flush && styles.pressableWrapperFlush]}>
-            <Animated.View style={{ transform: [{ scale }] }}>
+          {liveMounted && live && (
+            <LiveExtras
+              ctrl={liveCtrl}
+              progress={liveProgress}
+              topInset={liveTopInset}
+            />
+          )}
+          <Pressable
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              if (w > 0 && w !== barFullWidth.get()) barFullWidth.set(w);
+            }}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            style={[
+              styles.pressableWrapper,
+              flush && styles.pressableWrapperFlush,
+            ]}
+          >
+            <Reanimated.View style={pressScaleStyle}>
               {renderFiles ? (
-                <Animated.View
-                  onLayout={e => setDrawerHeight(e.nativeEvent.layout.height)}
-                  style={{
-                    transform: [{ translateY: filesAnim.interpolate({ inputRange: [0, 1], outputRange: [drawerHeight, 0] }) }],
-                  }}
+                <Reanimated.View
+                  onLayout={(e) =>
+                    drawerHeight.set(e.nativeEvent.layout.height)
+                  }
+                  style={filesDrawerStyle}
                 >
-                  <View style={[styles.filesContainerTop, incognito && styles.filesContainerTopIncognito, editing && !hasAttachments && styles.filesContainerTopEditOnly]}>
+                  <View
+                    style={[
+                      styles.filesContainerTop,
+                      incognito && styles.filesContainerTopIncognito,
+                      editing &&
+                        !hasAttachments &&
+                        styles.filesContainerTopEditOnly,
+                    ]}
+                  >
                     <View style={styles.fileChipsContainer}>
                       {editing && (
                         <View style={styles.editTrayRow}>
-                          <AppIcon source={pencilIcon} style={styles.filePreviewDocumentIconTop} tintColor={Colors.textMuted} />
-                          <Text style={styles.editTrayText} numberOfLines={1}>{t("chatbar.editingMessage")}</Text>
+                          <AppIcon
+                            source={pencilIcon}
+                            style={styles.filePreviewDocumentIconTop}
+                            tintColor={Colors.textMuted}
+                          />
+                          <Text style={styles.editTrayText} numberOfLines={1}>
+                            {t("chatbar.editingMessage")}
+                          </Text>
                           <IconButton
                             icon={cancelIcon}
                             label={t("common.cancel")}
@@ -1250,184 +1666,415 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
                       )}
                       {appContextChip && (
                         <View style={styles.filePreviewContainerTop}>
-                          <Image source={{ uri: appContextChip.icon }} style={styles.appContextChipIcon} resizeMode="contain" />
+                          <Image
+                            source={{ uri: appContextChip.icon }}
+                            style={styles.appContextChipIcon}
+                            resizeMode="contain"
+                          />
                           {onAppContextRemove && (
-                            <Pressable style={pressStyle(styles.removeFileBtnTop, "fadeLight")} onPress={buzzPress(onAppContextRemove)}>
+                            <Pressable
+                              style={pressStyle(
+                                styles.removeFileBtnTop,
+                                "fadeLight",
+                              )}
+                              onPress={buzzPress(onAppContextRemove)}
+                            >
                               <Text style={styles.removeFileBtnTextTop}>✕</Text>
                             </Pressable>
                           )}
                         </View>
                       )}
-                      {attachments.map(chip => (
-                        <View key={chip.key} style={styles.filePreviewContainerTop}>
-                          {chip.kind === 'image' ? (
-                            <Image source={{ uri: chip.uri }} style={styles.filePreviewImageTop} />
+                      {attachments.map((chip) => (
+                        <View
+                          key={chip.key}
+                          style={styles.filePreviewContainerTop}
+                        >
+                          {chip.kind === "image" ? (
+                            <Image
+                              source={{ uri: chip.uri }}
+                              style={styles.filePreviewImageTop}
+                            />
                           ) : (
                             <View style={styles.filePreviewAudioTop}>
-                              {chip.kind === 'document' ? (
-                                <AppIcon source={fileIcon} style={styles.filePreviewDocumentIconTop} tintColor={Colors.textOnPrimary} />
+                              {chip.kind === "document" ? (
+                                <AppIcon
+                                  source={fileIcon}
+                                  style={styles.filePreviewDocumentIconTop}
+                                  tintColor={Colors.textOnPrimary}
+                                />
                               ) : (
-                                <Text style={styles.filePreviewAudioTextTop} numberOfLines={1}>{chip.name}</Text>
+                                <Text
+                                  style={styles.filePreviewAudioTextTop}
+                                  numberOfLines={1}
+                                >
+                                  {chip.name}
+                                </Text>
                               )}
                             </View>
                           )}
-                          <Pressable style={pressStyle(styles.removeFileBtnTop, "fadeLight")} onPress={buzzPress(chip.onRemove)}>
+                          <Pressable
+                            style={pressStyle(
+                              styles.removeFileBtnTop,
+                              "fadeLight",
+                            )}
+                            onPress={buzzPress(chip.onRemove)}
+                          >
                             <Text style={styles.removeFileBtnTextTop}>✕</Text>
                           </Pressable>
                         </View>
                       ))}
                     </View>
                   </View>
-                </Animated.View>
+                </Reanimated.View>
               ) : null}
 
-              <View style={styles.barRow}>
-              <ChatBarGlow
-                isRecording={isRecording}
-                isGenerating={isGenerating}
-                isThinking={isThinking}
-                incognito={incognito}
-                getVolume={getAudioVolume}
-              />
-              <Animated.View
-                style={[
-                  styles.container,
-                  styles.containerFill,
-                  isDesktop && { paddingHorizontal: 8, paddingVertical: 6, minHeight: 48 },
-                  { backgroundColor: backgroundColor }
-                ]}
-              >
-                {leadingElement && <View style={{ marginRight: 8 }}>{leadingElement}</View>}
-
-                {supportsFiles && !isRecording && (
-                  <Pressable onPress={Platform.OS === 'web' ? handlePickFiles : toggleAttachmentSheet} onPressIn={handlePressIn} onPressOut={handlePressOut} hitSlop={HIT_SLOP} style={pressStyle(styles.plusButton, "fadeLight")}>
-                    <AppIcon source={addIcon} style={styles.plusIcon} tintColor={Colors.textOnPrimary} />
-                  </Pressable>
-                )}
-
-                {(Platform.OS !== 'web' || Settings.getCached().whisperModel !== 'none' || canTranscribeRemotely) && hasPlatformFeature('android.hardware.microphone') && !isGenerating && (
-                  <Pressable onPress={handleMicPress} onPressIn={handlePressIn} onPressOut={handlePressOut} hitSlop={HIT_SLOP} style={pressStyle(styles.micButton, "fadeLight")}>
-                    <Animated.View style={{ opacity: isRecording ? pulseAnim : 1 }}>
-                      <AppIcon source={isRecording ? stopIcon : micIcon} style={styles.micIcon} tintColor={Colors.textOnPrimary} />
-                    </Animated.View>
-                  </Pressable>
-                )}
-
-                {isRecording ? (
-                  //negative margin reaches the bar border
-                  <VoiceGrid getVolume={getAudioVolume} color={Colors.textOnPrimary} style={[styles.voiceIndicatorContainer, { marginVertical: -10 }]} />
-                ) : (
-                  <View style={{ flex: 1, marginLeft: 8, justifyContent: 'center' }}>
-                    {Platform.OS !== 'web' && !isTranscribing && mentionSpans.length > 0 && (
-                      <MentionBoxes text={text} spans={mentionSpans} scrollY={inputScrollY} />
-                    )}
-                    {/* mirror drawn behind the web textarea */}
-                    {Platform.OS === 'web' && mentionSpans.length > 0 && (
-                      <View pointerEvents="none" style={styles.inputMirrorClip}>
-                        <Text style={[styles.input, styles.inputMirror, { transform: [{ translateY: -inputScrollY }] }]}>
-                          {renderInputText()}
-                        </Text>
-                      </View>
-                    )}
-                    <Animated.View style={{ height: inputHeightAnim, overflow: 'hidden' }}>
-                    {/* fixed box so yoga never caps the input at the animated height */}
-                    <View style={Platform.OS !== 'web' && { height: INPUT_MAX_HEIGHT }}>
-                    <TextInputWrapper
-                      onPaste={(payload) => {
-                        if (payload.type !== "images") return;
-                        //same rejection flow as the pickers
-                        const error = attachmentError('image', t("chatbar.unsupportedFile"));
-                        if (error) {
-                          setModalConfig(error);
-                          setModalVisible(true);
-                          return;
-                        }
-                        const newFiles: SelectedFile[] = payload.uris.map(uri => {
-                          const name = uri.split('/').pop() || "pasted_image.png";
-                          const extension = name.split('.').pop()?.toLowerCase();
-                          return { uri, type: "image", name, mimeType: `image/${extension === 'jpg' ? 'jpeg' : extension || 'png'}` };
-                        });
-                        setSelectedFiles(prev => [...prev, ...newFiles]);
-                      }}
+              <Reanimated.View style={[styles.barRow, barRowStyle]}>
+                <ChatBarGlow
+                  isRecording={liveOpen ? liveListening : isRecording}
+                  isGenerating={
+                    liveOpen ? liveThinking || liveSpeaking : isGenerating
+                  }
+                  isThinking={liveOpen ? liveThinking : isThinking}
+                  incognito={incognito}
+                  getVolume={liveOpen ? getLiveGlowVolume : getAudioVolume}
+                />
+                <Reanimated.View
+                  style={[
+                    styles.container,
+                    styles.containerFill,
+                    isDesktop && {
+                      paddingHorizontal: 8,
+                      paddingVertical: 6,
+                      minHeight: 52,
+                    },
+                    barColorStyle,
+                  ]}
+                >
+                  <View style={styles.barSlot}>
+                    <Reanimated.View
+                      style={[styles.innerRow, chatContentStyle]}
+                      pointerEvents={liveOpen ? "none" : "auto"}
                     >
-                      <TextInput
-                        ref={inputRef}
-                        style={[
-                          styles.input,
-                          { maxHeight: INPUT_MAX_HEIGHT, minHeight: Platform.OS === 'web' ? 22 : 32, lineHeight: Platform.OS === 'web' ? WEB_INPUT_LINE_HEIGHT : INPUT_LINE_HEIGHT },
-                          //default edittext padding offsets the boxes
-                          Platform.OS === 'android' && { paddingHorizontal: 0 },
-                          Platform.OS === 'web' && ({
-                            outlineStyle: 'none',
-                            margin: 0,
-                            paddingHorizontal: 0,
-                            paddingVertical: 0,
-                            minHeight: 22,
-                            height: text ? webInputHeight : 22,
-                            overflow: 'auto',
-                            resize: 'none',
-                            fieldSizing: 'content',
-                            scrollbarWidth: 'none',
-                            msOverflowStyle: 'none',
-                          } as any),
-                          Platform.OS === 'web' && mentionSpans.length > 0 && [styles.inputUnderMirror, { caretColor: Colors.textOnPrimary } as any],
-                        ]}
-                        value={Platform.OS === 'web' ? (isTranscribing ? t("chatbar.transcribing") : text) : undefined}
-                        onChangeText={isTranscribing ? undefined : (newText) => {
-                          if (!newText && webInputHeight !== undefined) setWebInputHeight(undefined);
-                          handleChangeText(newText);
-                        }}
-                        onScroll={(e: any) => setInputScrollY(e.nativeEvent.contentOffset?.y ?? e.nativeEvent.target?.scrollTop ?? 0)}
-                        placeholder={placeholder ?? t("chatbar.placeholder")}
-                        placeholderTextColor={Colors.whiteSoft}
-                        multiline={true}
-                        numberOfLines={Platform.OS === 'web' ? 1 : undefined}
-                        onContentSizeChange={Platform.OS === 'web' ? (e) => {
-                          const h = e.nativeEvent.contentSize?.height;
-                          if (h && h > 0) {
-                            setWebInputHeight(Math.min(132, Math.max(22, h)));
+                      {leadingElement && (
+                        <View style={{ marginRight: 8 }}>{leadingElement}</View>
+                      )}
+
+                      {supportsFiles && !isRecording && (
+                        <Pressable
+                          onPress={
+                            Platform.OS === "web"
+                              ? handlePickFiles
+                              : toggleAttachmentSheet
                           }
-                        } : undefined}
-                        editable={!isTranscribing}
-                        onLayout={handleInputLayout}
-                        onTouchStart={handlePressIn}
-                        onTouchEnd={handlePressOut}
-                        onKeyPress={handleKeyPress}
-                        {...(Platform.OS === 'web' && ({ dataSet: { chatbarInput: true } } as any))}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
+                          hitSlop={HIT_SLOP}
+                          style={pressStyle(styles.plusButton, "fadeLight")}
+                        >
+                          <AppIcon
+                            source={addIcon}
+                            style={styles.plusIcon}
+                            tintColor={Colors.textOnPrimary}
+                          />
+                        </Pressable>
+                      )}
+
+                      {(Platform.OS !== "web" ||
+                        Settings.getCached().whisperModel !== "none" ||
+                        canTranscribeRemotely) &&
+                        hasPlatformFeature("android.hardware.microphone") &&
+                        !isGenerating && (
+                          <Pressable
+                            onPress={handleMicPress}
+                            onPressIn={handlePressIn}
+                            onPressOut={handlePressOut}
+                            hitSlop={HIT_SLOP}
+                            style={pressStyle(styles.micButton, "fadeLight")}
+                          >
+                            <Reanimated.View style={micPulseStyle}>
+                              <AppIcon
+                                source={isRecording ? stopIcon : micIcon}
+                                style={styles.micIcon}
+                                tintColor={Colors.textOnPrimary}
+                              />
+                            </Reanimated.View>
+                          </Pressable>
+                        )}
+
+                      {isRecording ? (
+                        //negative margin reaches the bar border
+                        <VoiceGrid
+                          getVolume={getAudioVolume}
+                          color={Colors.textOnPrimary}
+                          style={[
+                            styles.voiceIndicatorContainer,
+                            { marginVertical: -10 },
+                          ]}
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            flex: 1,
+                            marginLeft: 8,
+                            justifyContent: "center",
+                          }}
+                        >
+                          {Platform.OS !== "web" &&
+                            !isTranscribing &&
+                            mentionSpans.length > 0 && (
+                              <MentionBoxes
+                                text={text}
+                                spans={mentionSpans}
+                                scrollY={inputScrollY}
+                              />
+                            )}
+                          {/* mirror drawn behind the web textarea */}
+                          {Platform.OS === "web" && mentionSpans.length > 0 && (
+                            <View
+                              pointerEvents="none"
+                              style={styles.inputMirrorClip}
+                            >
+                              <Text
+                                style={[
+                                  styles.input,
+                                  styles.inputMirror,
+                                  {
+                                    transform: [{ translateY: -inputScrollY }],
+                                  },
+                                ]}
+                              >
+                                {renderInputText()}
+                              </Text>
+                            </View>
+                          )}
+                          <Reanimated.View
+                            style={[inputHeightStyle, { overflow: "hidden" }]}
+                          >
+                            {/* fixed box so yoga never caps the input at the animated height */}
+                            <View
+                              style={
+                                Platform.OS !== "web" && {
+                                  height: INPUT_MAX_HEIGHT,
+                                }
+                              }
+                            >
+                              <TextInputWrapper
+                                onPaste={(payload) => {
+                                  if (payload.type !== "images") return;
+                                  //same rejection flow as the pickers
+                                  const error = attachmentError(
+                                    "image",
+                                    t("chatbar.unsupportedFile"),
+                                  );
+                                  if (error) {
+                                    setModalConfig(error);
+                                    setModalVisible(true);
+                                    return;
+                                  }
+                                  const newFiles: SelectedFile[] =
+                                    payload.uris.map((uri) => {
+                                      const name =
+                                        uri.split("/").pop() ||
+                                        "pasted_image.png";
+                                      const extension = name
+                                        .split(".")
+                                        .pop()
+                                        ?.toLowerCase();
+                                      return {
+                                        uri,
+                                        type: "image",
+                                        name,
+                                        mimeType: `image/${extension === "jpg" ? "jpeg" : extension || "png"}`,
+                                      };
+                                    });
+                                  setSelectedFiles((prev) => [
+                                    ...prev,
+                                    ...newFiles,
+                                  ]);
+                                }}
+                              >
+                                <TextInput
+                                  ref={inputRef}
+                                  style={[
+                                    styles.input,
+                                    {
+                                      maxHeight: INPUT_MAX_HEIGHT,
+                                      minHeight:
+                                        Platform.OS === "web" ? 22 : 32,
+                                      lineHeight:
+                                        Platform.OS === "web"
+                                          ? WEB_INPUT_LINE_HEIGHT
+                                          : INPUT_LINE_HEIGHT,
+                                    },
+                                    //default edittext padding offsets the boxes
+                                    Platform.OS === "android" && {
+                                      paddingHorizontal: 0,
+                                    },
+                                    Platform.OS === "web" &&
+                                      ({
+                                        outlineStyle: "none",
+                                        margin: 0,
+                                        paddingHorizontal: 0,
+                                        paddingVertical: 0,
+                                        minHeight: 22,
+                                        height: text ? webInputHeight : 22,
+                                        overflow: "auto",
+                                        resize: "none",
+                                        fieldSizing: "content",
+                                        scrollbarWidth: "none",
+                                        msOverflowStyle: "none",
+                                      } as any),
+                                    Platform.OS === "web" &&
+                                      mentionSpans.length > 0 && [
+                                        styles.inputUnderMirror,
+                                        {
+                                          caretColor: Colors.textOnPrimary,
+                                        } as any,
+                                      ],
+                                  ]}
+                                  value={
+                                    Platform.OS === "web"
+                                      ? isTranscribing
+                                        ? t("chatbar.transcribing")
+                                        : text
+                                      : undefined
+                                  }
+                                  onChangeText={
+                                    isTranscribing
+                                      ? undefined
+                                      : (newText) => {
+                                          if (
+                                            !newText &&
+                                            webInputHeight !== undefined
+                                          )
+                                            setWebInputHeight(undefined);
+                                          handleChangeText(newText);
+                                        }
+                                  }
+                                  onScroll={(e: any) =>
+                                    setInputScrollY(
+                                      e.nativeEvent.contentOffset?.y ??
+                                        e.nativeEvent.target?.scrollTop ??
+                                        0,
+                                    )
+                                  }
+                                  placeholder={
+                                    placeholder ?? t("chatbar.placeholder")
+                                  }
+                                  placeholderTextColor={Colors.whiteSoft}
+                                  multiline={true}
+                                  numberOfLines={
+                                    Platform.OS === "web" ? 1 : undefined
+                                  }
+                                  onContentSizeChange={
+                                    Platform.OS === "web"
+                                      ? (e) => {
+                                          const h =
+                                            e.nativeEvent.contentSize?.height;
+                                          if (h && h > 0) {
+                                            setWebInputHeight(
+                                              Math.min(132, Math.max(22, h)),
+                                            );
+                                          }
+                                        }
+                                      : undefined
+                                  }
+                                  editable={!isTranscribing}
+                                  onLayout={handleInputLayout}
+                                  onTouchStart={handlePressIn}
+                                  onTouchEnd={handlePressOut}
+                                  onKeyPress={handleKeyPress}
+                                  {...(Platform.OS === "web" &&
+                                    ({
+                                      dataSet: { chatbarInput: true },
+                                    } as any))}
+                                >
+                                  {/* native span colors the mention */}
+                                  {Platform.OS !== "web" && (
+                                    <Text>{renderInputText()}</Text>
+                                  )}
+                                </TextInput>
+                              </TextInputWrapper>
+                            </View>
+                          </Reanimated.View>
+                        </View>
+                      )}
+
+                      {isGenerating ? (
+                        <Pressable
+                          onPress={onStop}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
+                          hitSlop={HIT_SLOP}
+                          style={pressStyle(styles.sendButton, "fadeLight")}
+                        >
+                          <AppIcon
+                            source={stopIcon}
+                            style={styles.sendIcon}
+                            tintColor={Colors.textOnPrimary}
+                          />
+                        </Pressable>
+                      ) : onOpenLive &&
+                        !isRecording &&
+                        !text.trim() &&
+                        !/[\r\n]/.test(text) &&
+                        attachments.length === 0 ? (
+                        <Pressable
+                          accessibilityLabel={t("chatbar.live")}
+                          onPress={onOpenLive}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
+                          hitSlop={HIT_SLOP}
+                          style={pressStyle(styles.sendButton, "fadeLight")}
+                        >
+                          <AppIcon
+                            source={liveIcon}
+                            style={styles.sendIcon}
+                            tintColor={Colors.textOnPrimary}
+                          />
+                        </Pressable>
+                      ) : (
+                        <Pressable
+                          onPress={handleSend}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
+                          hitSlop={HIT_SLOP}
+                          style={pressStyle(styles.sendButton, "fadeLight")}
+                        >
+                          <AppIcon
+                            source={nextWhiteIcon}
+                            style={styles.sendIcon}
+                            tintColor={Colors.textOnPrimary}
+                          />
+                        </Pressable>
+                      )}
+                    </Reanimated.View>
+                    {liveMounted && live && (
+                      <Reanimated.View
+                        style={[styles.liveRowOverlay, liveContentStyle]}
+                        pointerEvents={liveOpen ? "auto" : "none"}
                       >
-                        {/* native span colors the mention */}
-                        {Platform.OS !== 'web' && <Text>{renderInputText()}</Text>}
-                      </TextInput>
-                    </TextInputWrapper>
-                    </View>
-                    </Animated.View>
+                        <LiveControls
+                          ctrl={liveCtrl}
+                          backend={live.backend}
+                          incognito={incognito}
+                          isDesktop={isDesktop}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
+                          onClose={live.onClose}
+                        />
+                      </Reanimated.View>
+                    )}
                   </View>
-                )}
-
-                {isGenerating ? (
-                  <Pressable onPress={onStop} onPressIn={handlePressIn} onPressOut={handlePressOut} hitSlop={HIT_SLOP} style={pressStyle(styles.sendButton, "fadeLight")}>
-                    <AppIcon source={stopIcon} style={styles.sendIcon} tintColor={Colors.textOnPrimary} />
-                  </Pressable>
-                ) : onOpenLive && !isRecording && !text.trim() && attachments.length === 0 ? (
-                  <Pressable accessibilityLabel={t("chatbar.live")} onPress={onOpenLive} onPressIn={handlePressIn} onPressOut={handlePressOut} hitSlop={HIT_SLOP} style={pressStyle(styles.sendButton, "fadeLight")}>
-                    <AppIcon source={liveIcon} style={styles.sendIcon} tintColor={Colors.textOnPrimary} />
-                  </Pressable>
-                ) : (
-                  <Pressable onPress={handleSend} onPressIn={handlePressIn} onPressOut={handlePressOut} hitSlop={HIT_SLOP} style={pressStyle(styles.sendButton, "fadeLight")}>
-                    <AppIcon source={nextWhiteIcon} style={styles.sendIcon} tintColor={Colors.textOnPrimary} />
-                  </Pressable>
-                )}
-              </Animated.View>
-
-              </View>
-            </Animated.View>
+                </Reanimated.View>
+              </Reanimated.View>
+            </Reanimated.View>
           </Pressable>
-
-        </Animated.View>
+        </View>
       </View>
 
       {/* keeps the bar clear of the safe area */}
-      <View style={{ width: '100%', height: insets.bottom }} />
+      <View style={{ width: "100%", height: insets.bottom }} />
 
       <NotificationModal
         visible={modalVisible}
@@ -1442,317 +2089,334 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar({
 
 export default ChatBar;
 
-const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
-  pressableWrapper: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-  },
-  pressableWrapperFlush: {
-    marginHorizontal: 0,
-    marginBottom: 0,
-  },
-  container: {
-    zIndex: 2,
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: Radius.window,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 2,
-    borderColor: Colors.borderOnPrimary,
-    minHeight: 56,
-  },
-  barRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: Spacing.md,
-  },
-  containerFill: {
-    flex: 1,
-  },
-  plusButton: {
-    width: 28,
-    height: 28,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  micButton: {
-    width: 28,
-    height: 28,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 6,
-  },
-  micIcon: {
-    width: 18,
-    height: 18,
-  },
-  plusIcon: {
-    width: 18,
-    height: 18,
-
-  },
-  input: {
-    color: Colors.textOnPrimary,
-    fontSize: FontSizes.md,
-    paddingVertical: INPUT_PADDING_VERTICAL,
-  },
-  inputMention: {
-    color: Colors.primary,
-  },
-  inputMentionIncognito: {
-    color: Colors.incognito,
-  },
-  //ring outside, mirror stays aligned
-  inputMentionWeb: {
-    backgroundColor: Colors.textOnPrimary,
-    borderRadius: Radius.sm,
-    boxShadow: `0px 0px 0px 2px ${Colors.textOnPrimary}, 0px 0px 0px 4px ${Colors.borderOnPrimary}`,
-  },
-  mentionBox: {
-    position: 'absolute',
-    backgroundColor: Colors.textOnPrimary,
-    borderRadius: Radius.sm,
-    boxShadow: `0px 0px 0px 2px ${Colors.textOnPrimary}, 0px 0px 0px 4px ${Colors.borderOnPrimary}`,
-  },
-  mentionMeasure: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingVertical: 0,
-    lineHeight: INPUT_LINE_HEIGHT,
-    opacity: 0,
-  },
-  mentionMeasureWord: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    paddingVertical: 0,
-    lineHeight: INPUT_LINE_HEIGHT,
-    opacity: 0,
-  },
-  inputMirrorClip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-  },
-  //matches the web textarea metrics
-  inputMirror: {
-    lineHeight: WEB_INPUT_LINE_HEIGHT,
-    paddingVertical: 0,
-  },
-  inputUnderMirror: {
-    color: 'transparent',
-  },
-  voiceIndicatorContainer: {
-    flex: 1,
-    alignSelf: "stretch",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    overflow: "hidden",
-    marginLeft: 8,
-    marginRight: 8,
-  },
-  sendButton: {
-    width: 28,
-    height: 28,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  sendIcon: {
-    width: 18,
-    height: 18,
-  },
-  filesContainerTop: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.lg2,
-    borderTopRightRadius: Radius.lg2,
-    overflow: 'hidden',
-    paddingHorizontal: 4,
-    paddingTop: 4,
-    paddingBottom: 10,
-    marginBottom: -10,
-    marginHorizontal: 10,
-    minHeight: 52,
-  },
-  filesContainerTopIncognito: {
-    backgroundColor: Colors.incognitoSurface,
-  },
-  fileChipsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  filePreviewContainerTop: {
-    position: 'relative',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  filePreviewImageTop: {
-    width: 44,
-    height: 32,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    backgroundColor: Colors.textMuted,
-  },
-  appContextChipIcon: {
-    width: 32,
-    height: 32,
-    backgroundColor: 'transparent',
-  },
-  filePreviewAudioTop: {
-    width: 44,
-    height: 32,
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    backgroundColor: Colors.textMuted,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 2,
-  },
-  filePreviewAudioTextTop: {
-    color: 'white',
-    fontSize: FontSizes.xxs,
-    textAlign: 'center',
-  },
-  filePreviewDocumentIconTop: {
-    width: 18,
-    height: 18,
-  },
-  removeFileBtnTop: {
-    position: 'absolute',
-    right: 4,
-    backgroundColor: Colors.overlayStrong,
-    borderRadius: Radius.xl,
-    width: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  removeFileBtnTextTop: {
-    color: 'white',
-    fontSize: FontSizes.labelSm,
-    fontWeight: 'bold',
-  },
-  mentionPopup: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.huge,
-    marginHorizontal: Spacing.xl2,
-    marginBottom: Spacing.md,
-    boxShadow: `0px 4px 12px ${Colors.overlay}`,
-    elevation: 8,
-  },
-  mentionPopupFlush: {
-    marginHorizontal: 0,
-  },
-  mentionPopupIncognito: {
-    backgroundColor: Colors.incognitoSurface,
-  },
-  mentionList: {
-    maxHeight: MENTION_LIST_MAX_HEIGHT,
-  },
-  mentionListContent: {
-    padding: Spacing.md,
-  },
-  mentionOptionsList: {
-    gap: Spacing.xs,
-  },
-  mentionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.lg2,
-    paddingHorizontal: Spacing.lg2,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.xl,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  mentionRowActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.borderOnPrimary,
-  },
-  mentionRowActiveIncognito: {
-    backgroundColor: Colors.incognito,
-    borderColor: Colors.borderOnPrimary,
-  },
-  mentionRowActivePressedIncognito: {
-    backgroundColor: Colors.incognitoBright,
-  },
-  mentionRowPressedIncognito: {
-    backgroundColor: Colors.incognitoPressed,
-  },
-  mentionIcon: {
-    width: 18,
-    height: 18,
-  },
-  mentionBody: {
-    flex: 1,
-    gap: Spacing.xs2,
-  },
-  mentionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  mentionName: {
-    fontFamily: Fonts.mono,
-    fontSize: FontSizes.bodyMd,
-    color: Colors.textPrimary,
-  },
-  mentionNameIncognito: {
-    color: Colors.textOnPrimary,
-  },
-  mentionHighlight: {
-    color: Colors.primary,
-  },
-  mentionHighlightIncognito: {
-    color: Colors.incognitoBright,
-  },
-  mentionRequires: {
-    flexShrink: 1,
-    fontFamily: Fonts.mono,
-    fontSize: FontSizes.label,
-    color: Colors.textMuted,
-  },
-  mentionRequiresIncognito: {
-    color: Colors.whiteSoft,
-  },
-  mentionDescription: {
-    fontFamily: Fonts.body,
-    fontSize: FontSizes.caption,
-    lineHeight: 18,
-    color: Colors.textMuted,
-  },
-  mentionDescriptionIncognito: {
-    color: Colors.whiteSoft,
-  },
-  mentionTextOnPrimary: {
-    color: Colors.textOnPrimary,
-  },
-  filesContainerTopEditOnly: {
-    minHeight: 0,
-  },
-  editTrayRow: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingLeft: Spacing.md,
-    minHeight: 32,
-  },
-  editTrayText: {
-    flex: 1,
-    fontFamily: Fonts.mono,
-    color: Colors.textMuted,
-    fontSize: FontSizes.bodyMd,
-  },
-});
+const makeStyles = (Colors: ThemeColors) =>
+  StyleSheet.create({
+    pressableWrapper: {
+      marginHorizontal: 16,
+      marginBottom: 16,
+    },
+    pressableWrapperFlush: {
+      marginHorizontal: 0,
+      marginBottom: 0,
+    },
+    container: {
+      zIndex: 2,
+      flexDirection: "row",
+      alignItems: "center",
+      borderRadius: Radius.window,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderWidth: 2,
+      borderColor: Colors.borderOnPrimary,
+      minHeight: 56,
+    },
+    barRow: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: Spacing.md,
+    },
+    containerFill: {
+      flex: 1,
+    },
+    barSlot: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      position: "relative",
+    },
+    innerRow: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    liveRowOverlay: {
+      ...StyleSheet.absoluteFill,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+    },
+    plusButton: {
+      width: 28,
+      height: 28,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    micButton: {
+      width: 28,
+      height: 28,
+      justifyContent: "center",
+      alignItems: "center",
+      marginLeft: 6,
+    },
+    micIcon: {
+      width: 18,
+      height: 18,
+    },
+    plusIcon: {
+      width: 18,
+      height: 18,
+    },
+    input: {
+      color: Colors.textOnPrimary,
+      fontSize: FontSizes.md,
+      paddingVertical: INPUT_PADDING_VERTICAL,
+    },
+    inputMention: {
+      color: Colors.primary,
+    },
+    inputMentionIncognito: {
+      color: Colors.incognito,
+    },
+    //ring outside, mirror stays aligned
+    inputMentionWeb: {
+      backgroundColor: Colors.textOnPrimary,
+      borderRadius: Radius.sm,
+      boxShadow: `0px 0px 0px 2px ${Colors.textOnPrimary}, 0px 0px 0px 4px ${Colors.borderOnPrimary}`,
+    },
+    mentionBox: {
+      position: "absolute",
+      backgroundColor: Colors.textOnPrimary,
+      borderRadius: Radius.sm,
+      boxShadow: `0px 0px 0px 2px ${Colors.textOnPrimary}, 0px 0px 0px 4px ${Colors.borderOnPrimary}`,
+    },
+    mentionMeasure: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      paddingVertical: 0,
+      lineHeight: INPUT_LINE_HEIGHT,
+      opacity: 0,
+    },
+    mentionMeasureWord: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      paddingVertical: 0,
+      lineHeight: INPUT_LINE_HEIGHT,
+      opacity: 0,
+    },
+    inputMirrorClip: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      overflow: "hidden",
+    },
+    //matches the web textarea metrics
+    inputMirror: {
+      lineHeight: WEB_INPUT_LINE_HEIGHT,
+      paddingVertical: 0,
+    },
+    inputUnderMirror: {
+      color: "transparent",
+    },
+    voiceIndicatorContainer: {
+      flex: 1,
+      alignSelf: "stretch",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      overflow: "hidden",
+      marginLeft: 8,
+      marginRight: 8,
+    },
+    sendButton: {
+      width: 28,
+      height: 28,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    sendIcon: {
+      width: 18,
+      height: 18,
+    },
+    filesContainerTop: {
+      backgroundColor: Colors.surface,
+      borderTopLeftRadius: Radius.lg2,
+      borderTopRightRadius: Radius.lg2,
+      overflow: "hidden",
+      paddingHorizontal: 4,
+      paddingTop: 4,
+      paddingBottom: 10,
+      marginBottom: -10,
+      marginHorizontal: 10,
+      minHeight: 52,
+    },
+    filesContainerTopIncognito: {
+      backgroundColor: Colors.incognitoSurface,
+    },
+    fileChipsContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 6,
+    },
+    filePreviewContainerTop: {
+      position: "relative",
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    filePreviewImageTop: {
+      width: 44,
+      height: 32,
+      borderTopLeftRadius: Radius.lg,
+      borderTopRightRadius: Radius.lg,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      backgroundColor: Colors.textMuted,
+    },
+    appContextChipIcon: {
+      width: 32,
+      height: 32,
+      backgroundColor: "transparent",
+    },
+    filePreviewAudioTop: {
+      width: 44,
+      height: 32,
+      borderTopLeftRadius: Radius.lg,
+      borderTopRightRadius: Radius.lg,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      backgroundColor: Colors.textMuted,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 2,
+    },
+    filePreviewAudioTextTop: {
+      color: "white",
+      fontSize: FontSizes.xxs,
+      textAlign: "center",
+    },
+    filePreviewDocumentIconTop: {
+      width: 18,
+      height: 18,
+    },
+    removeFileBtnTop: {
+      position: "absolute",
+      right: 4,
+      backgroundColor: Colors.overlayStrong,
+      borderRadius: Radius.xl,
+      width: 16,
+      height: 16,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    removeFileBtnTextTop: {
+      color: "white",
+      fontSize: FontSizes.labelSm,
+      fontWeight: "bold",
+    },
+    mentionPopup: {
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
+      marginHorizontal: Spacing.xl2,
+      marginBottom: Spacing.md,
+      boxShadow: `0px 4px 12px ${Colors.overlay}`,
+      elevation: 8,
+    },
+    mentionPopupFlush: {
+      marginHorizontal: 0,
+    },
+    mentionPopupIncognito: {
+      backgroundColor: Colors.incognitoSurface,
+    },
+    mentionList: {
+      maxHeight: MENTION_LIST_MAX_HEIGHT,
+    },
+    mentionListContent: {
+      padding: Spacing.md,
+    },
+    mentionOptionsList: {
+      gap: Spacing.xs,
+    },
+    mentionRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.lg2,
+      paddingHorizontal: Spacing.lg2,
+      paddingVertical: Spacing.md,
+      borderRadius: Radius.xl,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    mentionRowActive: {
+      backgroundColor: Colors.primary,
+      borderColor: Colors.borderOnPrimary,
+    },
+    mentionRowActiveIncognito: {
+      backgroundColor: Colors.incognito,
+      borderColor: Colors.borderOnPrimary,
+    },
+    mentionRowActivePressedIncognito: {
+      backgroundColor: Colors.incognitoBright,
+    },
+    mentionRowPressedIncognito: {
+      backgroundColor: Colors.incognitoPressed,
+    },
+    mentionIcon: {
+      width: 18,
+      height: 18,
+    },
+    mentionBody: {
+      flex: 1,
+      gap: Spacing.xs2,
+    },
+    mentionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+    },
+    mentionName: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textPrimary,
+    },
+    mentionNameIncognito: {
+      color: Colors.textOnPrimary,
+    },
+    mentionHighlight: {
+      color: Colors.primary,
+    },
+    mentionHighlightIncognito: {
+      color: Colors.incognitoBright,
+    },
+    mentionRequires: {
+      flexShrink: 1,
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.label,
+      color: Colors.textMuted,
+    },
+    mentionRequiresIncognito: {
+      color: Colors.whiteSoft,
+    },
+    mentionDescription: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      lineHeight: 18,
+      color: Colors.textMuted,
+    },
+    mentionDescriptionIncognito: {
+      color: Colors.whiteSoft,
+    },
+    mentionTextOnPrimary: {
+      color: Colors.textOnPrimary,
+    },
+    filesContainerTopEditOnly: {
+      minHeight: 0,
+    },
+    editTrayRow: {
+      width: "100%",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      paddingLeft: Spacing.md,
+      minHeight: 32,
+    },
+    editTrayText: {
+      flex: 1,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+      fontSize: FontSizes.bodyMd,
+    },
+  });

@@ -41,7 +41,7 @@ import keyIcon from "../../../assets/icons/key2.svg";
 import laptopIcon from "../../../assets/icons/laptop2.svg";
 import phoneIcon from "../../../assets/icons/phone2.svg";
 import cameraIcon from "../../../assets/icons/camera2.svg";
-import codeIcon from "../../../assets/icons/code2.svg";
+import codepinIcon from "../../../assets/icons/codepin2.svg";
 import qrcodeIcon from "../../../assets/icons/qrcode2.svg";
 import wifiIcon from "../../../assets/icons/wifi2.svg";
 import { hasPlatformFeature } from "../../services/platform";
@@ -405,7 +405,7 @@ export default function HubPairingSheet({
           onSelect={(id) => setCodeMode(id === "code")}
           options={[
             { id: "qr", label: t("hubPairing.tabQr"), icon: qrcodeIcon },
-            { id: "code", label: t("hubPairing.tabCode"), icon: codeIcon },
+            { id: "code", label: t("hubPairing.tabCode"), icon: codepinIcon },
           ]}
         />
       </Group>

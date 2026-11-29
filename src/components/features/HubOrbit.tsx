@@ -15,6 +15,10 @@ import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { type IconSource } from "../ui/AppIcon";
 import AppIcon from "../ui/AppIcon";
+import desktopDeviceIcon from "../../../assets/icons/laptop2.svg";
+import operaIcon from "../../../assets/icons/operaicon.svg";
+import phoneDeviceIcon from "../../../assets/icons/phone2.svg";
+import webDeviceIcon from "../../../assets/icons/website2.svg";
 import { pressStyle } from "../ui/pressStyle";
 import { useHomeEditing } from "./homeEditing";
 
@@ -56,6 +60,22 @@ const FLASH_PAD = Spacing.xl2;
 //devices already shown, a remount does not welcome them again
 const seenNodes = new Set<string>();
 
+export const HUB_DEVICE_ICONS: Record<string, IconSource> = {
+  phone: phoneDeviceIcon,
+  desktop: desktopDeviceIcon,
+  web: webDeviceIcon,
+};
+
+//a device seen this recently counts as connected
+const HUB_CONNECTED_WITHIN_S = 120;
+
+export type OrbitDevice = {
+  id: string;
+  name: string;
+  kind: string;
+  lastSeen?: number;
+};
+
 export type OrbitNode = {
   key: string;
   name: string;
@@ -64,6 +84,24 @@ export type OrbitNode = {
   connected: boolean;
   onPress?: () => void;
 };
+
+//map paired devices to orbit nodes
+export function hubDeviceNodes(
+  devices: OrbitDevice[] | null | undefined,
+  thisDeviceId: string | null,
+  devicesAt: number,
+  getOnPress?: (device: OrbitDevice) => (() => void) | undefined,
+): OrbitNode[] {
+  return (devices ?? []).map((device) => ({
+    key: device.id,
+    name: device.name,
+    icon: HUB_DEVICE_ICONS[device.kind] ?? operaIcon,
+    connected:
+      device.id === thisDeviceId ||
+      (!!device.lastSeen && devicesAt - device.lastSeen <= HUB_CONNECTED_WITHIN_S),
+    onPress: getOnPress?.(device),
+  }));
+}
 
 type HubOrbitProps = {
   hubIcon: IconSource;

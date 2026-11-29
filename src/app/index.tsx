@@ -73,7 +73,6 @@ import { sheetTravel } from "../components/features/DrawerSheet";
 import ImagePreviewSheet, {
   PreviewImage,
 } from "../components/features/ImagePreviewSheet";
-import LiveScreen from "../components/features/LiveScreen";
 import MessageDetailsSheet, {
   PreviewDetails,
 } from "../components/features/MessageDetailsSheet";
@@ -2972,72 +2971,65 @@ export default function Index() {
                     <View style={{ width: "100%", height: insets.bottom }} />
                   </View>
                 ) : (
-                  <>
-                    {liveOpen && currentLiveBackend && (
-                      <LiveScreen
-                        backend={currentLiveBackend}
-                        instructions={liveInstructions}
-                        incognito={
-                          activeConversation
-                            ? activeConversation.id.startsWith("incognito_")
-                            : incognitoMode
-                        }
-                        transcribe={liveTranscribe}
-                        onTurn={handleLiveTurn}
-                        onClose={() => {
-                          setLiveOpen(false);
-                          //hanging up leaves no empty reply behind
-                          liveQueueRef.current =
-                            liveQueueRef.current.then(dropLiveSlot);
-                        }}
-                      />
-                    )}
-                    {/* stays mounted so the draft survives the call */}
-                    <View style={liveOpen ? { display: "none" } : undefined}>
-                      <ChatBar
-                        ref={chatBarRef}
-                        onSend={(text, images, viaVoice) =>
-                          editSession
-                            ? confirmEdit(text, images)
-                            : handleSend(text, images, viaVoice)
-                        }
-                        editing={!!editSession}
-                        onEditCancel={handleEditCancel}
-                        editDraft={editDraft}
-                        editFiles={editFiles}
-                        incognito={
-                          activeConversation
-                            ? activeConversation.id.startsWith("incognito_")
-                            : incognitoMode
-                        }
-                        isGenerating={isChatGenerating}
-                        isThinking={isChatThinking}
-                        onStop={handleStop}
-                        onTranscribe={handleTranscribe}
-                        canTranscribeRemotely={
-                          !alwaysWhisper &&
-                          modelCapabilities.includes("audio") &&
-                          !!selectedModel
-                        }
-                        modelCapabilities={modelCapabilities}
-                        onOpenSettings={() => {
-                          openDrawerSafely(() => {
-                            setSettingsInitialSubPage("main");
-                            setSettingsDrawerVisible(true);
-                          });
-                        }}
-                        picker={attachments}
-                        leadingElement={isDesktop ? modelTrigger : undefined}
-                        onOpenLive={
-                          currentLiveBackend &&
-                          !editSession &&
-                          hasPlatformFeature("android.hardware.microphone")
-                            ? openLive
-                            : undefined
-                        }
-                      />
-                    </View>
-                  </>
+                  <ChatBar
+                    ref={chatBarRef}
+                    onSend={(text, images, viaVoice) =>
+                      editSession
+                        ? confirmEdit(text, images)
+                        : handleSend(text, images, viaVoice)
+                    }
+                    editing={!!editSession}
+                    onEditCancel={handleEditCancel}
+                    editDraft={editDraft}
+                    editFiles={editFiles}
+                    incognito={
+                      activeConversation
+                        ? activeConversation.id.startsWith("incognito_")
+                        : incognitoMode
+                    }
+                    isGenerating={isChatGenerating}
+                    isThinking={isChatThinking}
+                    onStop={handleStop}
+                    onTranscribe={handleTranscribe}
+                    canTranscribeRemotely={
+                      !alwaysWhisper &&
+                      modelCapabilities.includes("audio") &&
+                      !!selectedModel
+                    }
+                    modelCapabilities={modelCapabilities}
+                    onOpenSettings={() => {
+                      openDrawerSafely(() => {
+                        setSettingsInitialSubPage("main");
+                        setSettingsDrawerVisible(true);
+                      });
+                    }}
+                    picker={attachments}
+                    leadingElement={isDesktop ? modelTrigger : undefined}
+                    onOpenLive={
+                      currentLiveBackend &&
+                      !editSession &&
+                      hasPlatformFeature("android.hardware.microphone")
+                        ? openLive
+                        : undefined
+                    }
+                    live={
+                      currentLiveBackend
+                        ? {
+                            open: liveOpen,
+                            backend: currentLiveBackend,
+                            instructions: liveInstructions,
+                            transcribe: liveTranscribe,
+                            onTurn: handleLiveTurn,
+                            onClose: () => {
+                              setLiveOpen(false);
+                              //hanging up leaves no empty reply behind
+                              liveQueueRef.current =
+                                liveQueueRef.current.then(dropLiveSlot);
+                            },
+                          }
+                        : null
+                    }
+                  />
                 )}
               </View>
             </Animated.View>
@@ -3413,9 +3405,11 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     bottomBarOverlay: {
       position: "absolute",
+      top: 0,
       bottom: 0,
       left: 0,
       right: 0,
+      justifyContent: "flex-end",
       zIndex: 100,
     },
     modelInfoRow: {

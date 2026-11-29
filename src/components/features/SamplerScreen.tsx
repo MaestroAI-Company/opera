@@ -37,14 +37,12 @@ import editIcon from "../../../assets/icons/edit2.svg";
 import homeIcon from "../../../assets/icons/home.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
-import desktopDeviceIcon from "../../../assets/icons/laptop2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import {
     default as profil2Icon,
     default as profilAddIcon,
 } from "../../../assets/icons/person_add2.svg";
-import phoneDeviceIcon from "../../../assets/icons/phone2.svg";
 import profilIcon from "../../../assets/icons/profile.svg";
 import quickIcon from "../../../assets/icons/quick.svg";
 import quick2Icon from "../../../assets/icons/quick2.svg";
@@ -58,7 +56,6 @@ import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
-import webDeviceIcon from "../../../assets/icons/website2.svg";
 import {
     FontSizes,
     Fonts,
@@ -125,13 +122,20 @@ import HomeSections from "./HomeSections";
 import HubDeviceSheet from "./HubDeviceSheet";
 import HubMcpSection, { HubMcpServerPage } from "./HubMcpSection";
 import HubMcpSheet, { HubFolderSheet } from "./HubMcpSheet";
-import HubModelsSection, { HubModelPage } from "./HubModelsSection";
+import HubModelsSection, {
+    HubModelPage,
+    type HubModelSelection,
+} from "./HubModelsSection";
 import HubModelsSheet from "./HubModelsSheet";
 import HubOnboarding, {
     forgetHubOnboarding,
     isHubOnboardingDone,
 } from "./HubOnboarding";
-import HubOrbit, { type OrbitNode } from "./HubOrbit";
+import HubOrbit, {
+    HUB_DEVICE_ICONS,
+    hubDeviceNodes,
+    type OrbitNode,
+} from "./HubOrbit";
 import HubPairingSheet from "./HubPairingSheet";
 import HubProfileSheet from "./HubProfileSheet";
 import HubQrSheet from "./HubQrSheet";
@@ -149,14 +153,7 @@ import {
 } from "./drawerAnimation";
 import { setHomeEditing, useHomeEditing } from "./homeEditing";
 
-const HUB_DEVICE_ICONS: Record<string, IconSource> = {
-  phone: phoneDeviceIcon,
-  desktop: desktopDeviceIcon,
-  web: webDeviceIcon,
-};
 const HUB_INACTIVE_AFTER_S = 30 * 24 * 60 * 60;
-//a device seen this recently counts as connected
-const HUB_CONNECTED_WITHIN_S = 120;
 const USAGE_POLL_MS = 5000;
 //a connected hub answers far sooner
 const STATUS_TIMEOUT_MS = 8000;
@@ -202,7 +199,7 @@ type Page =
   | "preferences";
 //pages pushed from a section page
 type SubPage = Page | "profile" | "modelPreferences";
-type Detail = { file: string; name: string };
+type Detail = HubModelSelection;
 type HubState = "checking" | "online" | "offline" | "revoked" | "outdated";
 
 const failedState = (e: unknown): HubState => {
@@ -1169,7 +1166,7 @@ export default function SamplerScreen({
   );
 
   const modelsSection = () => (
-    <HubModelsSection onOpenModel={(file, name) => setDetail({ file, name })} />
+    <HubModelsSection onOpenModel={(selection) => setDetail(selection)} />
   );
 
   const myMcpSection = () => (
@@ -1700,19 +1697,15 @@ export default function SamplerScreen({
 
   //the hub with its devices turning around it
   const renderHubOrbit = () => {
-    const nodes: OrbitNode[] = (devices ?? []).map((device) => ({
-      key: device.id,
-      name: device.name,
-      icon: HUB_DEVICE_ICONS[device.kind] ?? operaIcon,
-      connected:
-        device.id === thisDeviceId ||
-        (!!device.lastSeen &&
-          devicesAt - device.lastSeen <= HUB_CONNECTED_WITHIN_S),
-      onPress:
+    const nodes: OrbitNode[] = hubDeviceNodes(
+      devices,
+      thisDeviceId,
+      devicesAt,
+      (device) =>
         isAdmin || device.id === thisDeviceId
           ? () => setSelectedDeviceId(device.id)
           : undefined,
-    }));
+    );
     const connectedCount = nodes.filter((node) => node.connected).length;
     return (
       <View style={styles.contentCard}>
@@ -2431,9 +2424,16 @@ export default function SamplerScreen({
           : []),
         { title: t("sampler.linkHub"), body: t("sampler.helpLink") },
       ],
+      [{ title: t("help.howToUse"), body: t("sampler.helpSteps") }],
     ],
-    models: [[{ body: t("sampler.helpModels", { hub: hubName }) }]],
-    mcp: [[{ body: t("sampler.helpMcp", { hub: hubName }) }]],
+    models: [
+      [{ body: t("sampler.helpModels", { hub: hubName }) }],
+      [{ title: t("help.howToUse"), body: t("sampler.helpModelsSteps") }],
+    ],
+    mcp: [
+      [{ body: t("sampler.helpMcp", { hub: hubName }) }],
+      [{ title: t("help.howToUse"), body: t("sampler.helpMcpSteps") }],
+    ],
   };
 
   const hubUp = !!pairedHub && !!profile && online && !hubStopped;
@@ -2604,7 +2604,7 @@ export default function SamplerScreen({
         keyboardShouldPersistTaps="handled"
       >
         {detail && (
-          <HubModelPage file={detail.file} onDeleted={() => setDetail(null)} />
+          <HubModelPage selection={detail} onDeleted={() => setDetail(null)} />
         )}
       </SheetScrollView>
     </DrawerSheet>
@@ -2896,6 +2896,7 @@ export default function SamplerScreen({
               <HubOnboarding
                 mode={onboarding}
                 hub={pairedHub}
+                active={visible}
                 profileName={profile.name}
                 status={status}
                 settings={settings}

@@ -496,6 +496,7 @@ const WIDE_SETTINGS_WIDTH = 580;
 
 type LitertPage = "browse" | "search" | "model";
 type CloudModelsPage = "server" | "list" | "model";
+type HubModelsPage = "server" | "model";
 
 const MODEL_PAGE_SIZE = 50;
 //cloud page previews before the full sheet
@@ -550,7 +551,13 @@ const PromptTierSelector = memo(function PromptTierSelector({
 
   return (
     <>
-      <Text style={[styles.settingLabel, !first && styles.litertDetailSection]}>
+      <Text
+        style={[
+          styles.settingLabel,
+          !first && styles.litertDetailSection,
+          { marginBottom: Spacing.md },
+        ]}
+      >
         {t("settings.model.promptSize")}
       </Text>
       <Group>
@@ -578,7 +585,6 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   service,
   url,
   onCapabilitiesChange,
-  onPromptTierChange,
   style,
   labelStyle,
 }: {
@@ -586,7 +592,6 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   service: string;
   url: string;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
-  onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<ViewStyle>;
 }) {
@@ -618,31 +623,30 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
 
   if (!capabilities) return null;
   return (
-    <View style={style}>
-      {MODEL_CAPABILITY_ROWS.map((c) => (
-        <View key={c} style={styles.toggleGroupRow}>
-          <View style={[styles.litertCapability, labelStyle]}>
-            <AppIcon
-              source={MODEL_CAPABILITY_ICONS[c]}
-              style={styles.litertCapabilityIcon}
-              tintColor={Colors.textSecondary}
+    <View style={styles.sheetCard}>
+      <Text style={styles.settingLabel}>
+        {t("settings.ollama.capabilities")}
+      </Text>
+      <View style={style}>
+        {MODEL_CAPABILITY_ROWS.map((c) => (
+          <View key={c} style={styles.toggleGroupRow}>
+            <View style={[styles.litertCapability, labelStyle]}>
+              <AppIcon
+                source={MODEL_CAPABILITY_ICONS[c]}
+                style={styles.litertCapabilityIcon}
+                tintColor={Colors.textSecondary}
+              />
+              <Text style={styles.litertDetailMeta}>
+                {t(MODEL_CAPABILITY_KEYS[c])}
+              </Text>
+            </View>
+            <Checkbox
+              checked={capabilities.includes(c)}
+              onToggle={(v) => toggleCapability(c, v)}
             />
-            <Text style={styles.litertDetailMeta}>
-              {t(MODEL_CAPABILITY_KEYS[c])}
-            </Text>
           </View>
-          <Checkbox
-            checked={capabilities.includes(c)}
-            onToggle={(v) => toggleCapability(c, v)}
-          />
-        </View>
-      ))}
-      <PromptTierSelector
-        model={model}
-        service={service}
-        url={url}
-        onPromptTierChange={onPromptTierChange}
-      />
+        ))}
+      </View>
     </View>
   );
 });
@@ -659,7 +663,6 @@ const hubModelIcon = (key: string) => {
 const ProviderModelDetail = memo(function ProviderModelDetail({
   model,
   serverLabel,
-  icon,
   service,
   url,
   enabled,
@@ -669,7 +672,6 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
 }: {
   model: string;
   serverLabel: string;
-  icon?: IconSource;
   service: string;
   url: string;
   enabled: boolean;
@@ -677,44 +679,50 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
 }) {
-  const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
-  const t = useT();
 
   return (
-    <View style={styles.sheetCard}>
-      <View style={styles.toggleGroupRow}>
-        <View style={[styles.toggleGroupContent, styles.cloudModelText]}>
-          <Text style={styles.litertDetailName}>{model}</Text>
-          {icon ? (
-            <View style={styles.litertCapability}>
-              <AppIcon
-                source={icon}
-                style={styles.litertCapabilityIcon}
-                tintColor={Colors.textSecondary}
-              />
-              <Text style={styles.litertDetailMeta}>{serverLabel}</Text>
-            </View>
-          ) : (
-            <Text style={styles.litertDetailMeta}>{serverLabel}</Text>
-          )}
+    <>
+      {/* lit while the model is enabled */}
+      <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+        <View style={styles.toggleGroupRow}>
+          <View style={styles.toggleGroupContent}>
+            <Text style={[styles.settingLabel, enabled && styles.litText]}>
+              {model}
+            </Text>
+            <Text
+              style={[
+                styles.litertDetailMeta,
+                styles.modelServerLine,
+                enabled && styles.litText,
+              ]}
+            >
+              {serverLabel}
+            </Text>
+          </View>
+          <Toggle checked={enabled} onToggle={onToggle} />
         </View>
-        <Toggle checked={enabled} onToggle={onToggle} />
       </View>
-      <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-        {t("settings.ollama.capabilities")}
-      </Text>
       <ModelCapabilityToggles
         key={`${url}|${model}`}
         model={model}
         service={service}
         url={url}
         onCapabilitiesChange={onCapabilitiesChange}
-        onPromptTierChange={onPromptTierChange}
         style={styles.cloudModelCapabilities}
         labelStyle={styles.cloudModelCapabilityLabel}
       />
-    </View>
+      <View style={styles.sheetCard}>
+        <PromptTierSelector
+          key={`${url}|${model}`}
+          model={model}
+          service={service}
+          url={url}
+          onPromptTierChange={onPromptTierChange}
+          first
+        />
+      </View>
+    </>
   );
 });
 
@@ -807,14 +815,11 @@ const ModelToggleList = memo(function ModelToggleList({
         {badge && (
           <AppIcon
             source={badge}
-            style={styles.menuIcon}
+            style={styles.litertCapabilityIcon}
             tintColor={Colors.textSecondary}
           />
         )}
-        <Text
-          style={[styles.modelRowName, !on && styles.modelRowNameOff]}
-          numberOfLines={1}
-        >
+        <Text style={styles.modelRowName} numberOfLines={1}>
           {name}
           {tag !== "" && <Text style={styles.modelRowTag}>{tag}</Text>}
         </Text>
@@ -825,6 +830,11 @@ const ModelToggleList = memo(function ModelToggleList({
               v ? disabled.filter((m) => m !== model) : [...disabled, model],
             )
           }
+        />
+        <AppIcon
+          source={arrowIcon}
+          style={styles.menuIcon}
+          tintColor={Colors.textMuted}
         />
       </Pressable>
     );
@@ -1073,12 +1083,14 @@ export default function SettingsDrawer({
   if (hubDetailUrl !== null && hubDetailUrl !== shownHubUrl) {
     setShownHubUrl(hubDetailUrl);
   }
-  //hub model opened in its info sheet
+  //hub model shown in server sheet
   const [hubModelKey, setHubModelKey] = useState<string | null>(null);
   const [shownHubModelKey, setShownHubModelKey] = useState<string | null>(null);
   if (hubModelKey !== null && hubModelKey !== shownHubModelKey) {
     setShownHubModelKey(hubModelKey);
   }
+  const [hubModelsScrolled, setHubModelsScrolled] = useState(false);
+  const [hubModelsWidth, setHubModelsWidth] = useState(320);
   //hub server prefs live outside react state
   const [, setHubPrefsTick] = useState(0);
   //ignore stale server answers
@@ -5375,6 +5387,27 @@ export default function SettingsDrawer({
     </View>
   );
 
+  const hubModelsPage: HubModelsPage =
+    hubModelKey !== null ? "model" : "server";
+
+  const hubModelsPageParent = (page: HubModelsPage) =>
+    page === "model" ? "server" : null;
+
+  const openHubModel = (key: string) => {
+    Keyboard.dismiss();
+    setHubModelsScrolled(false);
+    setHubModelKey(key);
+  };
+
+  //back returns to server page first
+  const handleHubModelsBack = () => {
+    if (hubModelKey === null) return false;
+    Keyboard.dismiss();
+    setHubModelsScrolled(false);
+    setHubModelKey(null);
+    return true;
+  };
+
   //hub server drawer content like the ollama one
   const renderHubServerContent = (
     server: ReturnType<typeof getHubServers>[number],
@@ -5406,7 +5439,7 @@ export default function SettingsDrawer({
           labelOf={hubModelLabel}
           iconOf={hubModelIcon}
           onChange={setHubDisabledKeys}
-          onOpenModel={setHubModelKey}
+          onOpenModel={openHubModel}
         />
 
         {/* actions section */}
@@ -5426,12 +5459,21 @@ export default function SettingsDrawer({
         {url === LLAMA_SERVER_URL && hubStatus?.ctxSize != null && (
           <View style={styles.sheetCard}>
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Text style={styles.settingLabel}>
-                {t("sampler.model.title")}
-              </Text>
-              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                {t("sampler.model.readOnly", { hub: hubName })}
-              </Text>
+              <View
+                style={[styles.toggleGroupRow, { marginBottom: Spacing.md }]}
+              >
+                <Text style={styles.settingLabel}>
+                  {t("sampler.model.title")}
+                </Text>
+                <Text
+                  style={[
+                    styles.helpText,
+                    { flexShrink: 1, textAlign: "right", marginTop: 0 },
+                  ]}
+                >
+                  {t("sampler.model.readOnly", { hub: hubName })}
+                </Text>
+              </View>
               <Group style={styles.infoGroup}>
                 {[
                   {
@@ -5456,6 +5498,8 @@ export default function SettingsDrawer({
                   <ActionButton
                     key={row.label}
                     label={row.label}
+                    //same inset as the title above
+                    style={{ paddingHorizontal: Spacing.md }}
                     rightElement={
                       <Text style={styles.infoValue} numberOfLines={1}>
                         {row.value}
@@ -6517,12 +6561,8 @@ export default function SettingsDrawer({
         ],
         [
           {
-            title: t("settings.service.helpAddTitle"),
-            body: t("settings.service.helpAdd"),
-          },
-          {
-            title: t("settings.service.helpUseTitle"),
-            body: t("settings.service.helpUse"),
+            title: t("help.howToUse"),
+            body: t("settings.service.helpSteps"),
           },
         ],
       ],
@@ -6591,8 +6631,8 @@ export default function SettingsDrawer({
         [{ body: t("settings.tools.helpMcpWhat") }],
         [
           {
-            title: t("settings.service.helpAddTitle"),
-            body: t("settings.tools.helpMcpAdd"),
+            title: t("help.howToUse"),
+            body: t("settings.tools.helpMcpSteps"),
           },
         ],
       ],
@@ -6991,35 +7031,6 @@ export default function SettingsDrawer({
     />
   );
 
-  //hub server detail sheet
-  const hubServerSheet = (
-    <DrawerSheet
-      visible={hubDetailUrl !== null && !!shownHubServer}
-      onClose={() => setHubDetailUrl(null)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      <SheetKeyboardAwareScrollView
-        bottomOffset={Spacing.xl2}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-        onLayout={(e) => setSheetWidth(e.nativeEvent.layout.width)}
-      >
-        {shownHubServer && renderHubServerContent(shownHubServer)}
-      </SheetKeyboardAwareScrollView>
-    </DrawerSheet>
-  );
-
   const shownHubModel = shownHubModelKey
     ? splitHubModelKey(shownHubModelKey)
     : null;
@@ -7032,12 +7043,10 @@ export default function SettingsDrawer({
     model: string,
   ) => {
     const disabled = server.disabledModels ?? NO_DISABLED_MODELS;
-    const icon = hubModelIcon(hubModelKeyOf(server.url, model));
     return (
       <ProviderModelDetail
         model={model}
         serverLabel={server.name}
-        icon={icon}
         service={HUB_PROVIDER_ID}
         url={server.url}
         enabled={!disabled.includes(model)}
@@ -7063,11 +7072,63 @@ export default function SettingsDrawer({
     );
   };
 
-  //hub model info over the hub sheet
-  const hubModelSheet = (
+  const renderHubServerPage = (page: HubModelsPage, active: boolean) => {
+    const onScroll = active
+      ? (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+          setHubModelsScrolled(e.nativeEvent.contentOffset.y > 4)
+      : undefined;
+
+    return (
+      <>
+        {page === "server" ? (
+          <SheetKeyboardAwareScrollView
+            bottomOffset={Spacing.xl2}
+            contentContainerStyle={styles.addModelSheetContent}
+            keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+          >
+            {shownHubServer && renderHubServerContent(shownHubServer)}
+          </SheetKeyboardAwareScrollView>
+        ) : (
+          <SheetScrollView
+            contentContainerStyle={styles.addModelSheetContent}
+            keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+          >
+            {/* band for the floating back button */}
+            <View style={styles.hubModelBackBand} />
+            {shownHubModelServer &&
+              shownHubModel &&
+              renderHubModelContent(shownHubModelServer, shownHubModel.model)}
+          </SheetScrollView>
+        )}
+
+        {/* floats over the scroll like the settings back button */}
+        {page === "model" && (
+          <View style={styles.litertBackWrapper} pointerEvents="box-none">
+            <DrawerBackButton
+              kind="back"
+              onPress={handleHubModelsBack}
+              scrolled={hubModelsScrolled}
+              pulseKey={shownHubModelKey ?? page}
+            />
+          </View>
+        )}
+      </>
+    );
+  };
+
+  //hub server sheet with model page
+  const hubServerSheet = (
     <DrawerSheet
-      visible={hubModelKey !== null && !!shownHubModelServer}
-      onClose={() => setHubModelKey(null)}
+      visible={hubDetailUrl !== null && !!shownHubServer}
+      onClose={() => {
+        setHubDetailUrl(null);
+        setHubModelKey(null);
+      }}
+      onBackPress={handleHubModelsBack}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -7076,21 +7137,27 @@ export default function SettingsDrawer({
       sheetStyle={[
         styles.addModelSheet,
         {
-          maxHeight: sheetMaxHeight,
+          height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
     >
-      <SheetKeyboardAwareScrollView
-        bottomOffset={Spacing.xl2}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-        onLayout={(e) => setSheetWidth(e.nativeEvent.layout.width)}
+      <SheetBody
+        style={styles.litertSheetBody}
+        onLayout={(e) => {
+          const width = e.nativeEvent.layout.width;
+          setHubModelsWidth((prev) => (prev !== width ? width : prev));
+        }}
       >
-        {shownHubModelServer &&
-          shownHubModel &&
-          renderHubModelContent(shownHubModelServer, shownHubModel.model)}
-      </SheetKeyboardAwareScrollView>
+        <PageStack
+          page={hubModelsPage}
+          visible={hubDetailUrl !== null && !!shownHubServer}
+          width={hubModelsWidth}
+          parentOf={hubModelsPageParent}
+          onBack={handleHubModelsBack}
+          renderPage={renderHubServerPage}
+        />
+      </SheetBody>
     </DrawerSheet>
   );
 
@@ -9012,7 +9079,6 @@ export default function SettingsDrawer({
           {hubServerSheet}
           {personalitySheet}
           {bugReportSheet}
-          {hubModelSheet}
           {openaiAddServerSheet}
           {openaiServerSheet}
           {mcpAddServerSheet}
@@ -9138,7 +9204,6 @@ export default function SettingsDrawer({
             {hubServerSheet}
             {personalitySheet}
             {bugReportSheet}
-            {hubModelSheet}
             {openaiAddServerSheet}
             {openaiServerSheet}
             {mcpAddServerSheet}
@@ -9202,7 +9267,6 @@ export default function SettingsDrawer({
       {hubServerSheet}
       {personalitySheet}
       {bugReportSheet}
-      {hubModelSheet}
       {openaiAddServerSheet}
       {openaiServerSheet}
       {mcpAddServerSheet}
@@ -9537,13 +9601,14 @@ const makeStyles = (Colors: ThemeColors) =>
     litertDetailSection: {
       marginTop: Spacing.xxl,
     },
-    //texts inset like settingLabel, controls stay on the edge
-    cloudModelText: {
-      paddingTop: Spacing.xs,
+    //server line inset like the label
+    modelServerLine: {
+      marginTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
     },
     cloudModelCapabilityLabel: {
       paddingHorizontal: Spacing.md,
+      gap: Spacing.md,
     },
     cloudModelCapabilities: {
       gap: Spacing.md,
@@ -9595,27 +9660,30 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },
+    //select all box above row boxes
     modelListHeader: {
-      paddingRight: Spacing.md,
+      paddingRight: Spacing.md * 2 + 18,
       marginBottom: Spacing.md,
     },
     modelListSearch: {
       marginBottom: Spacing.md,
     },
     //pressed fill stays concentric with the card
+    //match capability row icon and font
     modelRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: Spacing.md,
-      paddingVertical: Spacing.lg,
+      paddingVertical: Spacing.xs,
       paddingHorizontal: Spacing.md,
       borderRadius: Radius.xxl,
     },
     modelRowName: {
       flex: 1,
-      fontFamily: Fonts.mono,
-      fontSize: FontSizes.body,
-      color: Colors.textPrimary,
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textSecondary,
+      lineHeight: 20,
     },
     modelRowNameOff: {
       color: Colors.textMuted,
@@ -9666,6 +9734,10 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 40,
       zIndex: 10,
       elevation: 10,
+    },
+    //back button height, the cards start under it
+    hubModelBackBand: {
+      height: 40,
     },
     litertSearchWithBack: {
       marginLeft: 40 + Spacing.md,

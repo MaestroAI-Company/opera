@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import {
     Fonts,
     FontSizes,
+    LightColors,
     Radius,
     Spacing,
     ThemeColors,
@@ -28,6 +29,7 @@ import {
 } from "../../services/ai/providers/sources";
 import { LLAMA_SERVER_URL } from "../../services/hub/modelOptions";
 import ActionButton from "../ui/ActionButton";
+import AppIcon from "../ui/AppIcon";
 import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
@@ -37,9 +39,26 @@ import cancelIcon from "../../../assets/icons/cancel2.svg";
 import cloudIcon from "../../../assets/icons/cloud2.svg";
 import binIcon from "../../../assets/icons/delete2.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
+import ollamaIcon from "../../../assets/icons/ollama.svg";
+
+export type HubModelSelection =
+  | { kind: "llama"; file: string; name: string }
+  | {
+      kind: "provider";
+      provider: string;
+      providerKind: "ollama" | "openai" | "mcp";
+      model: string;
+    };
 
 type HubModelsSectionProps = {
-  onOpenModel: (file: string, name: string) => void;
+  onOpenModel: (model: HubModelSelection) => void;
+};
+
+type RelayedModelEntry = {
+  url: string;
+  provider: string;
+  providerKind: "ollama" | "openai" | "mcp";
+  model: string;
 };
 
 //llama.cpp models the hub runs, admins only
@@ -49,8 +68,8 @@ export default function HubModelsSection({
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const { status, catalog } = useHubModels();
-  //models of the servers the hub relays, listed only
-  const [relayed, setRelayed] = useState<GridCard[]>([]);
+  //models of the servers the hub relays
+  const [relayed, setRelayed] = useState<RelayedModelEntry[]>([]);
   useEffect(() => {
     let dropped = false;
     Promise.all(
@@ -60,11 +79,11 @@ export default function HubModelsSection({
           AIModule.getModelsFor(HUB_PROVIDER_ID, s.url, true)
             .catch(() => [] as string[])
             .then((models) =>
-              models.map((m) => ({
-                key: `${s.url}|${m}`,
-                title: m,
-                status: s.provider,
-                badge: s.kind === "openai" ? cloudIcon : undefined,
+              models.map((model) => ({
+                url: s.url,
+                provider: s.provider,
+                providerKind: s.kind,
+                model,
               })),
             ),
         ),
@@ -86,15 +105,29 @@ export default function HubModelsSection({
         : t("hubModels.downloading", {
             percent: d.total ? Math.floor((d.received / d.total) * 100) : 0,
           }),
-      onPress: () => onOpenModel(d.file, nameOf(d.file)),
+      onPress: () =>
+        onOpenModel({ kind: "llama", file: d.file, name: nameOf(d.file) }),
     })),
     ...(status?.installed ?? []).map((m) => ({
       key: m.file,
       title: nameOf(m.file),
       status: formatBytes(m.size),
-      onPress: () => onOpenModel(m.file, nameOf(m.file)),
+      onPress: () =>
+        onOpenModel({ kind: "llama", file: m.file, name: nameOf(m.file) }),
     })),
-    ...relayed,
+    ...relayed.map((entry) => ({
+      key: `${entry.url}|${entry.model}`,
+      title: entry.model,
+      status: entry.provider,
+      badge: entry.providerKind === "openai" ? cloudIcon : undefined,
+      onPress: () =>
+        onOpenModel({
+          kind: "provider",
+          provider: entry.provider,
+          providerKind: entry.providerKind,
+          model: entry.model,
+        }),
+    })),
   ];
 
   return (
@@ -114,24 +147,77 @@ export default function HubModelsSection({
 
 //a running download opens its progress, an installed model its page
 export function HubModelPage({
-  file,
+  selection,
   onDeleted,
 }: {
-  file: string;
+  selection: HubModelSelection;
   onDeleted: () => void;
 }) {
   const { status } = useHubModels();
-  const running = status?.downloads.find((d) => d.file === file && !d.error);
+  if (selection.kind === "provider") {
+    return (
+      <HubProviderModelPage
+        provider={selection.provider}
+        providerKind={selection.providerKind}
+        model={selection.model}
+      />
+    );
+  }
+  const running = status?.downloads.find(
+    (d) => d.file === selection.file && !d.error,
+  );
   if (running)
     return (
       <HubDownloadPage
-        file={file}
+        file={selection.file}
         received={running.received}
         total={running.total}
         onClosed={onDeleted}
       />
     );
-  return <HubInstalledPage file={file} onDeleted={onDeleted} />;
+  return <HubInstalledPage file={selection.file} onDeleted={onDeleted} />;
+}
+
+//detail sheet for a relayed model
+function HubProviderModelPage({
+  provider,
+  providerKind,
+  model,
+}: {
+  provider: string;
+  providerKind: "ollama" | "openai" | "mcp";
+  model: string;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const publisher = hubModelPublisher(model);
+
+  return (
+    <View style={styles.sheetCard}>
+      <View style={styles.detailHeader}>
+        <View style={styles.detailTile}>
+          {publisher ? (
+            <Image
+              source={{ uri: hubModelAvatar(model) }}
+              style={styles.tileImage}
+            />
+          ) : (
+            <AppIcon
+              source={providerKind === "openai" ? cloudIcon : ollamaIcon}
+              style={styles.tileIcon}
+              tintColor={LightColors.textPrimary}
+            />
+          )}
+        </View>
+        <View style={styles.detailInfo}>
+          <Text style={styles.detailName}>{model}</Text>
+          <Text style={styles.detailMeta}>{provider}</Text>
+          {!!publisher && (
+            <Text style={styles.detailMeta}>{publisher.publisher}</Text>
+          )}
+        </View>
+      </View>
+    </View>
+  );
 }
 
 //same layout as the on-device download sheet
@@ -181,56 +267,87 @@ function HubDownloadPage({
 
   const starting = t("download.starting");
   const eta = speed > 0 && total ? Math.round((total - received) / speed) : 0;
+  const name = hubModelName(file, catalog);
+  const repo = catalog.find((m) => m.file === file)?.repo;
   return (
-    <View style={styles.sheetCard}>
-      <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-        {t("settings.litert.downloadingModel", {
-          name: hubModelName(file, catalog),
-        })}
-      </Text>
-      {!!error && (
-        <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-          {error}
+    <>
+      {/* model header section */}
+      <View style={styles.sheetCard}>
+        <View style={styles.detailHeader}>
+          <View style={styles.detailTile}>
+            <Image
+              source={{ uri: hubModelAvatar(name, repo) }}
+              style={styles.tileImage}
+            />
+          </View>
+          <View style={styles.detailInfo}>
+            <Text style={styles.detailName}>{name}</Text>
+            {!!hubModelPublisher(name) && (
+              <Text style={styles.detailMeta}>
+                {hubModelPublisher(name)!.publisher}
+              </Text>
+            )}
+            {!!total && (
+              <Text style={styles.detailMeta}>{formatBytes(total)}</Text>
+            )}
+            <Text style={styles.detailMeta}>{file}</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.sheetCard}>
+        <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+          {t("settings.litert.downloadingModel", { name })}
         </Text>
-      )}
-      <Group style={{ marginBottom: Spacing.lg2 }}>
-        <ProgressBar
-          progress={total ? received / total : 0}
-          icon={downloadIcon}
-        />
-        <ActionButton
-          label={t("settings.litert.downloaded")}
-          rightElement={
-            <Text style={styles.rowMeta}>
-              {total
-                ? `${formatBytes(received)} / ${formatBytes(total)}`
-                : starting}
-            </Text>
-          }
-        />
-        <ActionButton
-          label={t("settings.litert.speed")}
-          rightElement={
-            <Text style={styles.rowMeta}>
-              {speed ? `${formatBytes(speed)}/s` : starting}
-            </Text>
-          }
-        />
-        <ActionButton
-          label={t("settings.litert.timeLeft")}
-          rightElement={
-            <Text style={styles.rowMeta}>{eta ? `${eta}s` : starting}</Text>
-          }
-        />
-      </Group>
-      <Group>
-        <ActionButton
-          icon={cancelIcon}
-          label={t("settings.litert.cancelDownload")}
-          onPress={cancel}
-        />
-      </Group>
-    </View>
+        {!!error && (
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {error}
+          </Text>
+        )}
+        <Group style={styles.infoGroup}>
+          <ProgressBar
+            progress={total ? received / total : 0}
+            icon={downloadIcon}
+          />
+          <ActionButton
+            label={t("settings.litert.downloaded")}
+            rightElement={
+              <Text style={styles.rowMeta}>
+                {total
+                  ? `${formatBytes(received)} / ${formatBytes(total)}`
+                  : starting}
+              </Text>
+            }
+          />
+          <ActionButton
+            label={t("settings.litert.speed")}
+            rightElement={
+              <Text style={styles.rowMeta}>
+                {speed ? `${formatBytes(speed)}/s` : starting}
+              </Text>
+            }
+          />
+          <ActionButton
+            label={t("settings.litert.timeLeft")}
+            rightElement={
+              <Text style={styles.rowMeta}>{eta ? `${eta}s` : starting}</Text>
+            }
+          />
+        </Group>
+      </View>
+
+      {/* actions section */}
+      <View style={styles.sheetCard}>
+        <Group style={styles.highlightGroup}>
+          <ActionButton
+            icon={cancelIcon}
+            label={t("settings.litert.cancelDownload")}
+            variant="highlight"
+            onPress={cancel}
+          />
+        </Group>
+      </View>
+    </>
   );
 }
 
@@ -405,6 +522,9 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.primary,
       borderColor: Colors.borderOnPrimary,
     },
+    infoGroup: {
+      borderWidth: 0,
+    },
     highlightGroupDisabled: {
       opacity: 0.5,
     },
@@ -420,10 +540,16 @@ const makeStyles = (Colors: ThemeColors) =>
       borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
     },
     tileImage: {
       width: "100%",
       height: "100%",
+    },
+    tileIcon: {
+      width: 40,
+      height: 40,
     },
     detailInfo: {
       flex: 1,

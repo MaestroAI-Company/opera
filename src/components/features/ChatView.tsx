@@ -441,7 +441,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                 size={18}
                 containerSize={28}
                 pressedColor={Colors.surfacePressed}
-                tintColor={dark ? Colors.surface : Colors.textMuted}
+                tintColor={dark ? Colors.responseTextStrong : Colors.textMuted}
               />
             </View>
           )}
@@ -499,7 +499,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                   size={18}
                   containerSize={28}
                   pressedColor={Colors.surfacePressed}
-                  tintColor={isSpeaking ? (incognito ? Colors.incognito : Colors.primary) : (dark ? Colors.surface : Colors.textMuted)}
+                  tintColor={isSpeaking ? (incognito ? Colors.incognito : Colors.primary) : (dark ? Colors.responseTextStrong : Colors.textMuted)}
                 />
               )}
               <IconButton
@@ -510,7 +510,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                 size={18}
                 containerSize={28}
                 pressedColor={Colors.surfacePressed}
-                tintColor={dark ? Colors.surface : Colors.textMuted}
+                tintColor={dark ? Colors.responseTextStrong : Colors.textMuted}
               />
               <IconButton
                 icon={copyIcon}
@@ -521,7 +521,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                 size={18}
                 containerSize={28}
                 pressedColor={Colors.surfacePressed}
-                tintColor={dark ? Colors.surface : Colors.textMuted}
+                tintColor={dark ? Colors.responseTextStrong : Colors.textMuted}
               />
               {!!onOpenInApp && (
                 <IconButton
@@ -531,7 +531,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                   size={18}
                   containerSize={28}
                   pressedColor={Colors.surfacePressed}
-                  tintColor={dark ? Colors.surface : Colors.textMuted}
+                  tintColor={dark ? Colors.responseTextStrong : Colors.textMuted}
                 />
               )}
               {editAiEnabled && !!onEditMessage && (
@@ -543,7 +543,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                   size={18}
                   containerSize={28}
                   pressedColor={Colors.surfacePressed}
-                  tintColor={dark ? Colors.surface : Colors.textMuted}
+                  tintColor={dark ? Colors.responseTextStrong : Colors.textMuted}
                 />
               )}
               {!!onDetailsPress && (
@@ -559,7 +559,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
                   size={18}
                   containerSize={28}
                   pressedColor={Colors.surfacePressed}
-                  tintColor={dark ? Colors.surface : Colors.textMuted}
+                  tintColor={dark ? Colors.responseTextStrong : Colors.textMuted}
                 />
               )}
             </View>

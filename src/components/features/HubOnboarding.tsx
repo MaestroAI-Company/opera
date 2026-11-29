@@ -30,7 +30,7 @@ import {
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
-import { HubSettings, HubStatus, PairedHub, SamplerHub, hubErrorText } from "../../services/hub/SamplerHubService";
+import { HubDevice, HubSettings, HubStatus, PairedHub, SamplerHub, hubErrorText } from "../../services/hub/SamplerHubService";
 import { LLAMA_SERVER_URL } from "../../services/hub/modelOptions";
 import { McpService } from "../../services/mcp/McpService";
 import { Settings } from "../../services/settings/SettingsService";
@@ -42,7 +42,7 @@ import Reveal from "../ui/Reveal";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import { pressStyle } from "../ui/pressStyle";
-import ButterflyCluster from "./ButterflyCluster";
+import HubOrbit, { HUB_DEVICE_ICONS, hubDeviceNodes } from "./HubOrbit";
 import HubQrSheet, { HubQrContent } from "./HubQrSheet";
 import AppIcon from "../ui/AppIcon";
 import arrowIcon from "../../../assets/icons/arrow.svg";
@@ -51,6 +51,8 @@ import profilIcon from "../../../assets/icons/person_add2.svg";
 import { buzzPress } from "../ui/buzzPress";
 
 const BACK_BUTTON_SIZE = 56;
+//keep ready orbit live
+const DEVICES_POLL_MS = 10000;
 //kept local so new devices onboard
 const DONE_KEY = "hubOnboardingDone";
 
@@ -90,6 +92,8 @@ type Step = {
 type HubOnboardingProps = {
   mode: "admin" | "member";
   hub: PairedHub;
+  //pauses orbit animations when hidden
+  active?: boolean;
   //member only, greeted on ready step
   profileName?: string;
   //admin only, hub status and settings
@@ -105,6 +109,7 @@ type HubOnboardingProps = {
 export default function HubOnboarding({
   mode,
   hub,
+  active = true,
   profileName,
   status,
   settings,
@@ -137,6 +142,9 @@ export default function HubOnboarding({
   const [prefs, setPrefs] = useState<SyncPrefs>(() => SyncPrefsStore.get());
   const [offersTick, setOffersTick] = useState(0);
   const [modelNames, setModelNames] = useState<string[]>([]);
+  const [devices, setDevices] = useState<HubDevice[] | null>(null);
+  const [devicesAt, setDevicesAt] = useState(0);
+  const [thisDeviceId, setThisDeviceId] = useState<string | null>(null);
 
   const isAdmin = mode === "admin";
   //module lists recomputed each refresh
@@ -177,16 +185,37 @@ export default function HubOnboarding({
       .catch((e) => console.warn("[HubOnboarding] hub providers not loaded:", e))
       .finally(() => setOffersTick((tick) => tick + 1));
 
+  const refreshDevices = useCallback(() => {
+    SamplerHub.devices(hub)
+      .then((next) => {
+        setDevices(next);
+        setDevicesAt(Date.now() / 1000);
+      })
+      .catch(() => {});
+  }, [hub]);
+
   //member needs sync choices and hub offers
   useEffect(() => {
     if (isAdmin) return;
     SyncPrefsStore.load().then(setPrefs);
     loadProviders();
+    SamplerHub.deviceId()
+      .then(setThisDeviceId)
+      .catch(() => setThisDeviceId(null));
+    refreshDevices();
     const subs = [AppEvents.settingsChanged, AppEvents.mcpServersChanged].map((event) =>
       DeviceEventEmitter.addListener(event, () => setOffersTick((tick) => tick + 1)),
     );
     return () => subs.forEach((sub) => sub.remove());
-  }, [isAdmin]);
+  }, [isAdmin, refreshDevices]);
+
+  //keep ready orbit devices fresh
+  useEffect(() => {
+    if (isAdmin || !active || current !== "ready") return;
+    refreshDevices();
+    const timer = setInterval(refreshDevices, DEVICES_POLL_MS);
+    return () => clearInterval(timer);
+  }, [isAdmin, active, current, refreshDevices]);
 
   const hasLlama = !!hubLlama;
   useEffect(() => {
@@ -465,11 +494,22 @@ export default function HubOnboarding({
     </>
   );
 
+  const readyNodes = useMemo(
+    () => hubDeviceNodes(devices, thisDeviceId, devicesAt),
+    [devices, thisDeviceId, devicesAt],
+  );
+
   const renderReady = () => {
     const name = profileName?.trim();
     return (
       <View style={styles.readyContent}>
-        <ButterflyCluster style={styles.readyButterfly} />
+        <HubOrbit
+          hubIcon={HUB_DEVICE_ICONS.desktop}
+          nodes={readyNodes}
+          active={active && current === "ready"}
+          ripple="in"
+          bareHub
+        />
         <Reveal delay={120}>
           <Text style={[styles.title, styles.centered]}>
             {name ? t("hubOnboarding.ready.title", { name }) : t("hubOnboarding.ready.titleNoName")}
@@ -626,7 +666,10 @@ export default function HubOnboarding({
 
       <HubQrSheet
         visible={qrSheet !== null}
-        onClose={() => setQrSheet(null)}
+        onClose={() => {
+          setQrSheet(null);
+          if (!isAdmin) refreshDevices();
+        }}
         hub={hub}
         mode={qrSheet ?? "link"}
         isLargeScreen={isLargeScreen}
@@ -796,10 +839,6 @@ const makeStyles = (Colors: ThemeColors) =>
     readyContent: {
       alignItems: "center",
       gap: Spacing.xxl,
-    },
-    readyButterfly: {
-      width: 220,
-      height: 220,
     },
     ctaWrap: {
       flex: 1,

@@ -9,7 +9,6 @@ import {
   canCancelInstall,
   cancelInstall,
   getInstallSnapshot,
-  isInstalling,
   subscribeInstall,
   supportedEngineIds,
 } from "../../services/speech/engines";
@@ -96,7 +95,7 @@ export default function VoiceDownloadSheet({ visible, onClose, isLargeScreen = f
                 <ActionButton
                   icon={cancelIcon}
                   label={t("settings.litert.cancelDownload")}
-                  disabled={!isInstalling(packId)}
+                  disabled={!snapshot}
                   onPress={() => cancelInstall(packId)}
                 />
               </Group>

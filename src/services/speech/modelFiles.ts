@@ -31,8 +31,15 @@ export function isDownloaded(sources: string[]): boolean {
 }
 
 //fetcher skips files already on disk
+let fetching = false;
+
 export async function downloadFiles(sources: string[], onProgress: (progress: number) => void): Promise<void> {
-  await requireExecutorch().ResourceFetcher.fetch(onProgress, ...sources);
+  fetching = true;
+  try {
+    await requireExecutorch().ResourceFetcher.fetch(onProgress, ...sources);
+  } finally {
+    fetching = false;
+  }
 }
 
 //only the expo fetcher can stop a running download
@@ -41,12 +48,16 @@ export function canCancelDownload(): boolean {
 }
 
 export async function cancelDownload(sources: string[]): Promise<void> {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { ExpoResourceFetcher } = require('react-native-executorch-expo-resource-fetcher');
-    await ExpoResourceFetcher.cancelFetching(...sources);
-  } catch {
-    //nothing running anymore
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { ExpoResourceFetcher } = require('react-native-executorch-expo-resource-fetcher');
+  //cancel throws when nothing is downloading
+  while (fetching) {
+    try {
+      await ExpoResourceFetcher.cancelFetching(...sources);
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
 }
 

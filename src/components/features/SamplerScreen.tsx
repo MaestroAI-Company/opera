@@ -54,6 +54,7 @@ import {
   HubProfile,
   HubSettings,
   HubStatus,
+  LlamaStatus,
   McpAction,
   McpServerSummary,
   NearbyHub,
@@ -1937,6 +1938,21 @@ export default function SamplerScreen({
   );
 
   //share, nightly build and llama.cpp options
+  const llamaStateText = (status: LlamaStatus) => {
+    const backend = status.backend ?? "cpu";
+    if (status.state === "installing") return t("hubModels.installing");
+    if (status.state === "failed")
+      return t("hubModels.startFailed", { error: status.message ?? "" });
+    if (status.state === "running")
+      return t(
+        status.channel === "nightly"
+          ? "hubModels.runningNightly"
+          : "hubModels.running",
+        { backend },
+      );
+    return t("hubModels.idle");
+  };
+
   const renderModelSettings = () => (
     <>
       {modelsOn && settings && (
@@ -1978,6 +1994,11 @@ export default function SamplerScreen({
                 />
               </Group>
             </View>
+          )}
+          {modelsStatus && (
+            <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+              {llamaStateText(modelsStatus)}
+            </Text>
           )}
         </View>
       )}

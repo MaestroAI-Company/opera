@@ -3,6 +3,89 @@ import FoundationModels
 import ImageIO
 import React
 
+//stops the session once the model picks a tool
+private struct ToolCaptured: Error {}
+
+//tool calls the js side runs itself
+private final class CallRecorder: @unchecked Sendable {
+  private let lock = NSLock()
+  private var calls: [[String: Any]] = []
+
+  func add(name: String, arguments: String) {
+    let parsed: Any = (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) ?? [String: Any]()
+    lock.lock()
+    calls.append(["name": name, "arguments": parsed])
+    lock.unlock()
+  }
+
+  func json() -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !calls.isEmpty, let data = try? JSONSerialization.data(withJSONObject: calls) else { return nil }
+    return String(decoding: data, as: UTF8.self)
+  }
+}
+
+//js tool with a schema built at runtime
+@available(iOS 26.0, *)
+private struct CapturedTool: Tool {
+  let name: String
+  let description: String
+  let parameters: GenerationSchema
+  let recorder: CallRecorder
+
+  func call(arguments: GeneratedContent) async throws -> String {
+    recorder.add(name: name, arguments: arguments.jsonString)
+    throw ToolCaptured()
+  }
+}
+
+//json schema subset to a dynamic schema
+@available(iOS 26.0, *)
+private func dynamicSchema(_ json: [String: Any], name: String) -> DynamicGenerationSchema {
+  let description = json["description"] as? String
+  if let choices = json["enum"] as? [Any], !choices.isEmpty {
+    return DynamicGenerationSchema(name: name, description: description, anyOf: choices.map { "\($0)" })
+  }
+  //a type list may include null
+  let type = (json["type"] as? String) ?? (json["type"] as? [String])?.first { $0 != "null" }
+  switch type {
+  case "object":
+    let properties = json["properties"] as? [String: [String: Any]] ?? [:]
+    let required = Set(json["required"] as? [String] ?? [])
+    return DynamicGenerationSchema(name: name, description: description, properties: properties.keys.sorted().map { key in
+      let property = properties[key] ?? [:]
+      return DynamicGenerationSchema.Property(
+        name: key,
+        description: property["description"] as? String,
+        //nested names must stay unique
+        schema: dynamicSchema(property, name: "\(name)_\(key)"),
+        isOptional: !required.contains(key)
+      )
+    })
+  case "array":
+    let items = json["items"] as? [String: Any] ?? ["type": "string"]
+    return DynamicGenerationSchema(arrayOf: dynamicSchema(items, name: "\(name)_item"))
+  case "integer": return DynamicGenerationSchema(type: Int.self)
+  case "number": return DynamicGenerationSchema(type: Double.self)
+  case "boolean": return DynamicGenerationSchema(type: Bool.self)
+  default: return DynamicGenerationSchema(type: String.self)
+  }
+}
+
+//ollama style tool json to native tools
+@available(iOS 26.0, *)
+private func capturedTools(_ toolsJson: String?, _ recorder: CallRecorder) -> [any Tool] {
+  guard let toolsJson, let list = (try? JSONSerialization.jsonObject(with: Data(toolsJson.utf8))) as? [[String: Any]] else { return [] }
+  return list.compactMap { entry -> (any Tool)? in
+    guard let function = entry["function"] as? [String: Any], let name = function["name"] as? String else { return nil }
+    let parameters = function["parameters"] as? [String: Any] ?? ["type": "object"]
+    //a schema the framework rejects drops the tool
+    guard let schema = try? GenerationSchema(root: dynamicSchema(parameters, name: name), dependencies: []) else { return nil }
+    return CapturedTool(name: name, description: function["description"] as? String ?? "", parameters: schema, recorder: recorder)
+  }
+}
+
 //bridges apple foundation models to js
 @objc(AppleFMModule)
 class AppleFMModule: RCTEventEmitter {
@@ -22,7 +105,7 @@ class AppleFMModule: RCTEventEmitter {
     let model = SystemLanguageModel.default
     switch model.availability {
     case .available:
-      var result: [String: Any] = ["status": 3, "variant": variantName(), "vision": supportsVision()]
+      var result: [String: Any] = ["status": 3, "variant": variantName(), "vision": supportsVision(), "tools": true]
       //docs say it may throw
       if let size = try? model.contextSize { result["contextSize"] = size }
       resolve(result)
@@ -71,7 +154,8 @@ class AppleFMModule: RCTEventEmitter {
     return session.streamResponse(to: prompt)
   }
 
-  @objc func generate(_ requestId: String, system: String, prompt: String, image: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+  //resolves with the tool calls json, nil when none
+  @objc func generate(_ requestId: String, system: String, prompt: String, image: String?, tools: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
     guard #available(iOS 26.0, *) else {
       reject("apple_fm_unavailable", "Apple Foundation Models needs iOS 26", nil)
       return
@@ -79,8 +163,9 @@ class AppleFMModule: RCTEventEmitter {
     //store the task before it can finish
     lock.lock()
     tasks[requestId] = Task {
+      let recorder = CallRecorder()
       do {
-        let session = LanguageModelSession(instructions: system)
+        let session = LanguageModelSession(tools: capturedTools(tools, recorder), instructions: system)
         var sent = ""
         for try await snapshot in self.stream(session, prompt, image) {
           let text = snapshot.content
@@ -91,9 +176,12 @@ class AppleFMModule: RCTEventEmitter {
             self.sendEvent(withName: "AppleFMToken", body: ["requestId": requestId, "chunk": chunk])
           }
         }
-        resolve(nil)
+        resolve(recorder.json())
       } catch {
-        if error is CancellationError || Task.isCancelled {
+        if let calls = recorder.json() {
+          //the capture error ends the turn
+          resolve(calls)
+        } else if error is CancellationError || Task.isCancelled {
           resolve(nil)
         } else {
           reject("apple_fm_error", error.localizedDescription, error)

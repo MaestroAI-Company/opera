@@ -16,6 +16,7 @@ extern "C" {
         system: *const c_char,
         prompt: *const c_char,
         image: *const c_char,
+        tools: *const c_char,
         callback: Callback,
     );
     fn opera_afm_abort(id: *const c_char);
@@ -30,14 +31,14 @@ struct Token {
 
 //the swift callback has no context argument
 static APP: OnceLock<AppHandle> = OnceLock::new();
-static PENDING: LazyLock<Mutex<HashMap<String, oneshot::Sender<Result<(), String>>>>> =
+static PENDING: LazyLock<Mutex<HashMap<String, oneshot::Sender<Result<String, String>>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn text(ptr: *const c_char) -> String {
     unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
 }
 
-//kind is chunk done or error
+//kind is chunk done or error, done carries tool calls
 extern "C" fn on_event(id: *const c_char, kind: i32, payload: *const c_char) {
     let id = text(id);
     let payload = text(payload);
@@ -49,7 +50,7 @@ extern "C" fn on_event(id: *const c_char, kind: i32, payload: *const c_char) {
     }
     let sender = PENDING.lock().ok().and_then(|mut map| map.remove(&id));
     if let Some(sender) = sender {
-        let _ = sender.send(if kind == 1 { Ok(()) } else { Err(payload) });
+        let _ = sender.send(if kind == 1 { Ok(payload) } else { Err(payload) });
     }
 }
 
@@ -71,12 +72,17 @@ pub async fn afm_generate(
     system: String,
     prompt: String,
     image: Option<String>,
-) -> Result<(), String> {
+    tools: Option<String>,
+) -> Result<String, String> {
     let _ = APP.set(app);
     let id = CString::new(request_id.clone()).map_err(|e| e.to_string())?;
     let system = CString::new(system).map_err(|e| e.to_string())?;
     let prompt = CString::new(prompt).map_err(|e| e.to_string())?;
     let image = image
+        .map(CString::new)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let tools = tools
         .map(CString::new)
         .transpose()
         .map_err(|e| e.to_string())?;
@@ -88,7 +94,17 @@ pub async fn afm_generate(
         .insert(request_id, tx);
     //null when there is no image
     let image_ptr = image.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
-    unsafe { opera_afm_generate(id.as_ptr(), system.as_ptr(), prompt.as_ptr(), image_ptr, on_event) };
+    let tools_ptr = tools.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
+    unsafe {
+        opera_afm_generate(
+            id.as_ptr(),
+            system.as_ptr(),
+            prompt.as_ptr(),
+            image_ptr,
+            tools_ptr,
+            on_event,
+        )
+    };
     rx.await.map_err(|e| e.to_string())?
 }
 

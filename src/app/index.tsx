@@ -88,6 +88,7 @@ import TopBar from "../components/features/TopBar";
 import WhatsNewSheet from "../components/features/WhatsNewSheet";
 import ActionButton from "../components/ui/ActionButton";
 import AppIcon from "../components/ui/AppIcon";
+import { buzzPress } from "../components/ui/buzzPress";
 import Group from "../components/ui/Group";
 import { isReplyThinking } from "../components/ui/MarkdownText";
 import NotificationModal from "../components/ui/NotificationModal";
@@ -184,7 +185,6 @@ import {
   ReleaseNotes,
   takeReleaseNotes,
 } from "../services/updates/UpdateService";
-import { buzzPress } from "../components/ui/buzzPress";
 
 const texture2 = require("../../assets/images/texture/texture2.png");
 
@@ -711,6 +711,12 @@ export default function Index() {
       await DB.deleteMessage(pending.id);
     setMessages((prev) => prev.filter((m) => m.id !== pending.id));
   }, [setLivePendingSlot]);
+  const closeLive = useCallback(() => {
+    setLiveOpen(false);
+    //hanging up leaves no empty reply behind
+    liveQueueRef.current = liveQueueRef.current.then(dropLiveSlot);
+  }, [dropLiveSlot]);
+
   const currentLiveBackend = useMemo(
     () => liveBackend(aiService, ollamaUrl, selectedModel, modelCapabilities),
     [aiService, ollamaUrl, selectedModel, modelCapabilities],
@@ -1622,18 +1628,10 @@ export default function Index() {
 
   //start new empty conversation
   const startNewConversation = useCallback(() => {
+    if (liveOpenRef.current) closeLive();
     setActiveConversation(null);
     setMessages([]);
-  }, []);
-
-  //same as above but refused during a live call
-  const requestNewConversation = useCallback(() => {
-    if (liveOpenRef.current) {
-      setLiveLockedVisible(true);
-      return;
-    }
-    startNewConversation();
-  }, [startNewConversation]);
+  }, [closeLive]);
 
   //desktop shells open settings in their own os window instead of the drawer
   const settingsWindowOpenRef = useRef(false);
@@ -1845,7 +1843,7 @@ export default function Index() {
   //open a new chat when the home screen shortcut is pressed
   useQuickActionCallback((action) => {
     if (action.id === NEW_CHAT_ACTION_ID) {
-      requestNewConversation();
+      startNewConversation();
     }
   });
 
@@ -2727,7 +2725,7 @@ export default function Index() {
       conversations={conversations}
       selectedConversationId={activeConversation?.id ?? null}
       onSelectConversation={selectConversation}
-      onNewConversation={requestNewConversation}
+      onNewConversation={startNewConversation}
       onDeleteConversation={deleteConversation}
       onTogglePinConversation={togglePinConversation}
       onShareConversation={askToShareConversation}
@@ -3020,12 +3018,7 @@ export default function Index() {
                             instructions: liveInstructions,
                             transcribe: liveTranscribe,
                             onTurn: handleLiveTurn,
-                            onClose: () => {
-                              setLiveOpen(false);
-                              //hanging up leaves no empty reply behind
-                              liveQueueRef.current =
-                                liveQueueRef.current.then(dropLiveSlot);
-                            },
+                            onClose: closeLive,
                           }
                         : null
                     }

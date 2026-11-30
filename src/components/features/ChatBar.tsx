@@ -106,7 +106,7 @@ import VoiceGrid from "./VoiceGrid";
 const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
 const PRESS_IN_SPRING = { damping: 24, stiffness: 420, mass: 0.7 };
 const PRESS_OUT_SPRING = { damping: 22, stiffness: 320, mass: 0.7 };
-const LIVE_LAYOUT_SPRING = { damping: 28, stiffness: 300, mass: 0.9 };
+const LIVE_LAYOUT_SPRING = { damping: 23, stiffness: 300, mass: 0.9 };
 
 const IMAGE_MAX_WIDTH = 1280;
 const IMAGE_COMPRESS_QUALITY = 0.7;

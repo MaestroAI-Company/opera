@@ -103,7 +103,34 @@ jobs:
           # reused build numbers are refused
           config=$(printf '{"version":"%s","bundle":{"macOS":{"bundleVersion":"%s","signingIdentity":"%s"}}}' "$APP_VERSION" "${{ github.run_number }}" "$APP_IDENTITY")
           npm run build:desktop -- --bundles app --config src-tauri/tauri.appstore.conf.json --config "$config" -- --no-default-features
-          codesign -d --entitlements - src-tauri/target/release/bundle/macos/Opera.app
+
+      # the sandbox refuses downloaded executables
+      - name: Bundle llama-server
+        run: |
+          build=$(node -p "require('./src-tauri/llama-server.json').build")
+          sha=$(node -p "require('./src-tauri/llama-server.json').sha256")
+          archive="llama-$build-bin-macos-arm64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/ggml-org/llama.cpp/releases/download/$build/$archive"
+          echo "$sha  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/llama"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/llama"
+          bin=$(dirname "$(find "$RUNNER_TEMP/llama" -type f -name llama-server | head -n 1)")
+          app=src-tauri/target/release/bundle/macos/Opera.app
+          mkdir -p "$app/Contents/Frameworks"
+          cp "$bin/llama-server" "$app/Contents/MacOS/llama-server"
+          cp -a "$bin"/*.dylib "$app/Contents/Frameworks/"
+          otool -L "$app/Contents/MacOS/llama-server"
+          install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/llama-server"
+          xattr -cr "$app"
+          # inside out, links stay unsigned
+          for lib in "$app"/Contents/Frameworks/*.dylib; do
+            [ -L "$lib" ] || codesign --force --options runtime --sign "$APP_IDENTITY" "$lib"
+          done
+          codesign --force --options runtime --sign "$APP_IDENTITY" --entitlements src-tauri/Entitlements.llama.plist "$app/Contents/MacOS/llama-server"
+          codesign --force --options runtime --sign "$APP_IDENTITY" --entitlements src-tauri/Entitlements.appstore.plist "$app"
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app/Contents/MacOS/llama-server"
+          codesign -d --entitlements - "$app"
 
       - name: Package and upload to TestFlight
         run: |

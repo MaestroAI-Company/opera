@@ -984,6 +984,8 @@ export const de: Translations = {
   "settings.local.noBackend": "Dieses Gerät hat kein integriertes KI-Modell.",
 
   "settings.model.capTools": "Werkzeuge",
+  "settings.model.promptToolsTitle": "Werkzeuge über den Prompt",
+  "settings.model.promptToolsMessage": "Dieses Modell unterstützt Werkzeuge nicht nativ. Opera beschreibt die Werkzeuge im Prompt und liest die Aufrufe aus der Antwort. Das funktioniert mit jedem Modell, ist aber weniger zuverlässig: Das Modell kann ein Werkzeug ignorieren oder den Aufruf falsch schreiben.",
   "settings.model.capVision": "Bilder",
   "settings.model.capThinking": "Denken",
   "settings.model.capAudio": "Audio",

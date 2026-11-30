@@ -984,6 +984,8 @@ export const pt: Translations = {
   "settings.local.noBackend": "Este dispositivo não tem um modelo de IA integrado.",
 
   "settings.model.capTools": "Ferramentas",
+  "settings.model.promptToolsTitle": "Ferramentas pelo prompt",
+  "settings.model.promptToolsMessage": "Este modelo não suporta ferramentas nativamente. O Opera vai descrever as ferramentas no prompt e ler as chamadas na resposta. Funciona com qualquer modelo, mas é menos confiável: o modelo pode ignorar uma ferramenta ou escrever a chamada errado.",
   "settings.model.capVision": "Visão",
   "settings.model.capThinking": "Raciocínio",
   "settings.model.capAudio": "Áudio",

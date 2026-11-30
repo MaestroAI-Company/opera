@@ -588,6 +588,8 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const [capabilities, setCapabilities] = useState<string[] | null>(null);
+  const [nativeTools, setNativeTools] = useState(true);
+  const [promptToolsNotice, setPromptToolsNotice] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -595,6 +597,11 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
       .catch(() => [] as string[])
       .then((caps) => {
         if (!cancelled) setCapabilities(caps);
+      });
+    AIModule.getNativeCapabilitiesFor(service, url, model)
+      .catch(() => [] as string[])
+      .then((caps) => {
+        if (!cancelled) setNativeTools(caps.includes("tools"));
       });
     return () => {
       cancelled = true;
@@ -608,6 +615,8 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
     );
     setCapabilities(next);
     onCapabilitiesChange(model, next);
+    //forced tools go through the prompt
+    if (id === "tools" && on && !nativeTools) setPromptToolsNotice(true);
   };
 
   if (!capabilities) return null;
@@ -639,6 +648,12 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
           onPromptTierChange={onPromptTierChange}
         />
       )}
+      <NotificationModal
+        visible={promptToolsNotice}
+        title={t("settings.model.promptToolsTitle")}
+        message={t("settings.model.promptToolsMessage")}
+        onClose={() => setPromptToolsNotice(false)}
+      />
     </View>
   );
 });

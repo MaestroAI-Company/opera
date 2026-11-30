@@ -256,6 +256,11 @@ class CentralAIModule {
   async getModelCapabilitiesFor(mode: string, ollamaUrl: string | undefined, modelName: string): Promise<string[]> {
     const override = getCapabilityOverride(mode, ollamaUrl ?? '', modelName);
     if (override) return override;
+    return this.getNativeCapabilitiesFor(mode, ollamaUrl, modelName);
+  }
+
+  //provider caps of any model, ignoring user overrides
+  async getNativeCapabilitiesFor(mode: string, ollamaUrl: string | undefined, modelName: string): Promise<string[]> {
     const provider = this.providerFor(mode, ollamaUrl);
     if (!provider?.getModelCapabilities) return [];
 

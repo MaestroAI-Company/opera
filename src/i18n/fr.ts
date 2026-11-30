@@ -1020,6 +1020,8 @@ export const fr: Translations = {
   "settings.local.noBackend": "Cet appareil n'a pas de modèle d'IA intégré.",
 
   "settings.model.capTools": "Outils",
+  "settings.model.promptToolsTitle": "Outils via le prompt",
+  "settings.model.promptToolsMessage": "Ce modèle ne gère pas les outils nativement. Opera les décrira dans son prompt et lira les appels dans sa réponse. Ça marche avec tous les modèles mais c'est moins fiable : le modèle peut ignorer un outil ou mal écrire l'appel.",
   "settings.model.capVision": "Vision",
   "settings.model.capThinking": "Réflexion",
   "settings.model.capAudio": "Audio",

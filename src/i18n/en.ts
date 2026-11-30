@@ -1011,6 +1011,8 @@ export const en = {
   "settings.local.noBackend": "This device has no built-in AI model.",
 
   "settings.model.capTools": "Tools",
+  "settings.model.promptToolsTitle": "Tools via the prompt",
+  "settings.model.promptToolsMessage": "This model does not support tools natively. Opera will describe the tools in its prompt and read the calls from its reply. It works with any model but is less reliable: the model may ignore a tool or write the call incorrectly.",
   "settings.model.capVision": "Vision",
   "settings.model.capThinking": "Thinking",
   "settings.model.capAudio": "Audio",

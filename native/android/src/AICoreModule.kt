@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,6 +52,10 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
     )
     //api accepts up to 10 images
     private const val MAX_IMAGES = 10
+    //raw function call tokens of gemini nano
+    private const val CALL_OPEN = "<ctrl42>"
+    private const val CALL_CLOSE = "<ctrl43>"
+    private const val STRING_MARK = "<ctrl46>"
   }
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -268,7 +273,12 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
       fullText += chunk
       emit("AICoreToken", mapOf("requestId" to requestId, "chunk" to chunk))
     }
-    model.generateContentStream(request).collect { response ->
+    //raw answer text, calls may arrive as tokens
+    var raw = ""
+    var emitted = 0
+    var callMode = false
+    var stop = false
+    model.generateContentStream(request).takeWhile { !stop }.collect { response ->
       if (think) {
         val thought = response.thoughtProcess.joinToString("") { it.text ?: "" }
         if (thought != seenThought) {
@@ -295,10 +305,33 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
           push("\n</think>\n")
           thinkOpened = false
         }
-        push(text)
+        raw += text
+        if (!callMode) {
+          val idx = raw.indexOf(CALL_OPEN)
+          if (idx >= 0) {
+            if (idx > emitted) push(raw.substring(emitted, idx))
+            emitted = idx
+            callMode = true
+          } else {
+            //hold back a split call marker
+            val hold = (CALL_OPEN.length - 1 downTo 1).firstOrNull { raw.endsWith(CALL_OPEN.take(it)) } ?: 0
+            val safe = raw.length - hold
+            if (safe > emitted) push(raw.substring(emitted, safe))
+            emitted = safe
+          }
+        }
+        //text after the calls is unfounded
+        if (callMode) {
+          val close = raw.lastIndexOf(CALL_CLOSE)
+          val tail = if (close >= 0) raw.substring(close + CALL_CLOSE.length).trimStart() else ""
+          if (tail.isNotEmpty() && !tail.startsWith(CALL_OPEN.take(tail.length.coerceAtMost(CALL_OPEN.length)))) stop = true
+        }
       }
     }
+    if (!callMode && raw.length > emitted) push(raw.substring(emitted))
     if (thinkOpened) push("\n</think>\n")
+    //sdk calls win, tokens are a fallback
+    if (callMode && calls.isEmpty()) parseCallTokens(raw.substring(emitted)).forEachIndexed { i, call -> calls["${call.name}#tok$i"] = call }
     val out = JSONArray()
     for (call in calls.values) {
       out.put(JSONObject().apply {
@@ -308,6 +341,53 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
       })
     }
     return fullText to out
+  }
+
+  //nano writes call:name{...} between control tokens
+  private fun parseCallTokens(text: String): List<FunctionCall> {
+    val out = mutableListOf<FunctionCall>()
+    var start = text.indexOf(CALL_OPEN)
+    while (start >= 0) {
+      val head = start + CALL_OPEN.length
+      val end = text.indexOf(CALL_CLOSE, head).let { if (it < 0) text.length else it }
+      val segment = text.substring(head, end).trim().removePrefix("call:")
+      val brace = segment.indexOf('{')
+      if (brace > 0) {
+        val name = segment.substring(0, brace).trim()
+        runCatching { JSONObject(tokensToJson(segment.substring(brace))) }
+          .onSuccess { out.add(FunctionCall(name, jsonToArgs(it), null)) }
+      }
+      start = text.indexOf(CALL_OPEN, end)
+    }
+    return out
+  }
+
+  //bare keys and ctrl46 strings to json
+  private fun tokensToJson(s: String): String {
+    val out = StringBuilder()
+    var i = 0
+    while (i < s.length) {
+      if (s.startsWith(STRING_MARK, i)) {
+        val from = i + STRING_MARK.length
+        val to = s.indexOf(STRING_MARK, from).let { if (it < 0) s.length else it }
+        out.append(JSONObject.quote(s.substring(from, to)))
+        i = to + STRING_MARK.length
+        continue
+      }
+      val c = s[i]
+      if (c.isLetter() || c == '_') {
+        var j = i
+        while (j < s.length && (s[j].isLetterOrDigit() || s[j] == '_')) j++
+        val word = s.substring(i, j)
+        val next = s.substring(j).trimStart().firstOrNull()
+        out.append(if (next == ':' || word !in setOf("true", "false", "null")) JSONObject.quote(word) else word)
+        i = j
+        continue
+      }
+      out.append(c)
+      i++
+    }
+    return out.toString()
   }
 
   //contents json from js, see AICoreProvider

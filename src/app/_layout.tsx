@@ -17,6 +17,7 @@ import CodeDownloadHost from "../components/features/CodeDownloadHost";
 import DesktopOverlay from "../components/features/DesktopOverlay";
 import DesktopStage from "../components/features/DesktopStage";
 import OverlayNoticeHost from "../components/features/OverlayNoticeHost";
+import CrashScreen from "../components/features/CrashScreen";
 import SettingsWindow from "../components/features/SettingsWindow";
 import TauriTitleBar from "../components/features/TauriTitleBar";
 import VoicePackHost from "../components/features/VoicePackHost";
@@ -96,6 +97,9 @@ const screenLayout = ({ children }: { children: ReactNode }) => (
     {children}
   </>
 );
+
+//render errors become a crash report
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   const isDark = useIsDark();

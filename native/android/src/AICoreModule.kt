@@ -286,7 +286,7 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
       }
       val candidate = response.candidates.firstOrNull() ?: return@collect
       candidate.functionCalls.forEachIndexed { i, call ->
-        calls[call.id.ifEmpty { "${call.name}#$i" }] = call
+        calls[call.id?.ifEmpty { null } ?: "${call.name}#$i"] = call
       }
       val text = candidate.text ?: ""
       if (text.isNotEmpty()) {

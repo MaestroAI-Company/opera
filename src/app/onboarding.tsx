@@ -1,8 +1,10 @@
-import { useAudioPlayer } from "expo-audio";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useRouter } from "expo-router";
+import LottieView from "lottie-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -24,53 +26,52 @@ import {
 } from "react-native";
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import arrowIcon from "../../assets/icons/arrow.svg";
+import cameraIcon from "../../assets/icons/camera2.svg";
+import cloudIcon from "../../assets/icons/cloud2.svg";
+import pencilIcon from "../../assets/icons/edit2.svg";
+import fileIcon from "../../assets/icons/file.svg";
+import locationIcon from "../../assets/icons/location2.svg";
+import micIcon from "../../assets/icons/microphone2.svg";
+import photoIcon from "../../assets/icons/photo.svg";
+import hubIcon from "../../assets/icons/server2.svg";
+import timeIcon from "../../assets/icons/time2.svg";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../constants/theme";
 import ButterflyCluster from "../components/features/ButterflyCluster";
 import DrawerSheet, { SheetScrollView } from "../components/features/DrawerSheet";
 import HubOnboarding, { isHubOnboardingDone } from "../components/features/HubOnboarding";
 import HubPairingSheet from "../components/features/HubPairingSheet";
 import HubProfileSheet from "../components/features/HubProfileSheet";
-import VoiceDownloadSheet from "../components/features/VoiceDownloadSheet";
 import { PersonalityPicker } from "../components/features/PersonalitySheet";
+import VoiceDownloadSheet from "../components/features/VoiceDownloadSheet";
 import VoiceEngineCard from "../components/features/VoiceEngineCard";
 import { VOICE_OPTIONS, selectVoice, useVoice } from "../components/features/maestroButterfly";
 import ActionButton from "../components/ui/ActionButton";
+import AppIcon, { type IconSource } from "../components/ui/AppIcon";
 import Group from "../components/ui/Group";
-import Reveal from "../components/ui/Reveal";
 import IconSelector from "../components/ui/IconSelector";
 import NotificationModal, { type ModalButton } from "../components/ui/NotificationModal";
+import Reveal from "../components/ui/Reveal";
 import Slider from "../components/ui/Slider";
-import { useSliderDragging } from "../components/ui/lockTextSelection";
 import TextInputField from "../components/ui/TextInputField";
-import LottieView from "lottie-react-native";
+import { useSliderDragging } from "../components/ui/lockTextSelection";
+import { pressStyle } from "../components/ui/pressStyle";
 import { useAnimatedValue } from "../hooks/useAnimatedValue";
 import { useResponsive } from "../hooks/useResponsive";
-import { useVoicePackInstalled } from "../hooks/useVoicePackInstalled";
 import { useColors, useThemedStyles } from "../hooks/useTheme";
+import { useVoicePackInstalled } from "../hooks/useVoicePackInstalled";
 import { useT } from "../i18n";
 import { BackupService } from "../services/BackupService";
 import { CloudSync } from "../services/CloudSyncService";
 import { CLOUD_PROVIDERS, getCloudProviderDefinition } from "../services/cloud/registry";
-import { LocationService } from "../services/location/LocationService";
-import { Settings } from "../services/settings/SettingsService";
 import { HubSync } from "../services/hub/HubSync";
-import { HubProfile, SamplerHub, PairedHub, NearbyHub } from "../services/hub/SamplerHubService";
-import { TTS_SPEEDS, supportedEngineIds } from "../services/speech/engines";
+import { HubProfile, NearbyHub, PairedHub, SamplerHub } from "../services/hub/SamplerHubService";
+import { LocationService } from "../services/location/LocationService";
+import { hasPlatformFeature } from "../services/platform";
+import { Settings } from "../services/settings/SettingsService";
 import { STT } from "../services/speech/STTService";
 import { TTS } from "../services/speech/TTSService";
-import { hasPlatformFeature } from "../services/platform";
-import { pressStyle } from "../components/ui/pressStyle";
-import AppIcon, { type IconSource } from "../components/ui/AppIcon";
-import arrowIcon from "../../assets/icons/arrow.svg";
-import pencilIcon from "../../assets/icons/edit2.svg";
-import micIcon from "../../assets/icons/microphone2.svg";
-import photoIcon from "../../assets/icons/photo.svg";
-import timeIcon from "../../assets/icons/time2.svg";
-import cloudIcon from "../../assets/icons/cloud2.svg";
-import fileIcon from "../../assets/icons/file.svg";
-import hubIcon from "../../assets/icons/server2.svg";
-import cameraIcon from "../../assets/icons/camera2.svg";
-import locationIcon from "../../assets/icons/location2.svg";
+import { TTS_SPEEDS, supportedEngineIds } from "../services/speech/engines";
 
 const texture2 = require("../../assets/images/texture/texture2.png");
 const wordmarkAnimation = require("../../assets/animations/wordmark.json");
@@ -138,6 +139,35 @@ const buildRumble = (fadeMs: number) => {
 };
 //starts with the sound and fades out around eight seconds
 const INTRO_RUMBLE = buildRumble(8400);
+
+//ios ignores vibration durations
+const playIosRumble = (pattern: number[]) => {
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  let elapsed = 0;
+  let lastTap = -Infinity;
+  for (let i = 1; i < pattern.length; i += 2) {
+    const tick = pattern[i];
+    const gap = pattern[i + 1] ?? 0;
+    if (elapsed - lastTap >= 45) {
+      const style =
+        tick >= 14
+          ? Haptics.ImpactFeedbackStyle.Heavy
+          : tick >= 9
+            ? Haptics.ImpactFeedbackStyle.Medium
+            : tick >= 7
+              ? Haptics.ImpactFeedbackStyle.Light
+              : Haptics.ImpactFeedbackStyle.Soft;
+      timers.push(
+        setTimeout(() => {
+          Haptics.impactAsync(style).catch(() => {});
+        }, elapsed),
+      );
+      lastTap = elapsed;
+    }
+    elapsed += tick + gap;
+  }
+  return () => timers.forEach(clearTimeout);
+};
 
 const PHRASE_HOLD = 2000;
 //blur is android 12+ and web only
@@ -647,11 +677,26 @@ export default function OnboardingPage() {
 
   //sound and rumble ride the logo animation
   useEffect(() => {
-    startupPlayer.play();
-    //ios plays every buzz at a fixed length
-    if (Platform.OS !== "android") return;
-    Vibration.vibrate(INTRO_RUMBLE);
-    return () => Vibration.cancel();
+    let cancelled = false;
+    let stopRumble: (() => void) | undefined;
+
+    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "mixWithOthers" })
+      .catch(() => {})
+      .finally(() => {
+        if (cancelled) return;
+        startupPlayer.play();
+        if (Platform.OS === "android") {
+          Vibration.vibrate(INTRO_RUMBLE);
+          stopRumble = () => Vibration.cancel();
+        } else if (Platform.OS === "ios") {
+          stopRumble = playIosRumble(INTRO_RUMBLE);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      stopRumble?.();
+    };
   }, [startupPlayer]);
 
   //hardware back walks steps backward

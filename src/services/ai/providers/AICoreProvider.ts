@@ -74,6 +74,37 @@ type Turn = { role: "user" | "model"; parts: Part[] };
 
 const stripThink = (s: string) => s.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").trim();
 
+//nano sends a few words every quarter second
+const PACE_MS = 40;
+const PACE_STEPS = 6;
+
+//spreads each chunk until the next one arrives
+function createPacer(emit: (chunk: string) => void) {
+  let queue = "";
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const stop = () => {
+    if (timer) clearInterval(timer);
+    timer = null;
+  };
+  const tick = () => {
+    if (!queue) return stop();
+    const size = Math.ceil(queue.length / PACE_STEPS);
+    emit(queue.slice(0, size));
+    queue = queue.slice(size);
+  };
+  return {
+    push(text: string) {
+      queue += text;
+      if (!timer) timer = setInterval(tick, PACE_MS);
+    },
+    flush() {
+      stop();
+      if (queue) emit(queue);
+      queue = "";
+    },
+  };
+}
+
 //chat history to ml kit contents
 function toContents(messages: ChatMessage[], nativeTools: boolean): Turn[] {
   const turns: Turn[] = [];
@@ -317,6 +348,7 @@ export class AICoreProvider implements LocalBackend {
           let accumulated = "";
           //stream mode state
           let streamMode: boolean | null = hasTools && !nativeTools ? null : true;
+          const pacer = createPacer(onChunk);
 
           const tokenSub = DeviceEventEmitter.addListener(
             "AICoreToken",
@@ -326,7 +358,7 @@ export class AICoreProvider implements LocalBackend {
               accumulated += e.chunk;
 
               if (streamMode === true) {
-                onChunk(e.chunk);
+                pacer.push(e.chunk);
                 return;
               }
 
@@ -341,11 +373,11 @@ export class AICoreProvider implements LocalBackend {
                 if (trimmed.startsWith("{") || trimmed.startsWith("```json")) {
                   //stream tool call for ui
                   streamMode = true;
-                  onChunk(accumulated);
+                  pacer.push(accumulated);
                 } else {
                   //flush normal text
                   streamMode = true;
-                  onChunk(accumulated);
+                  pacer.push(accumulated);
                 }
               }
             },
@@ -354,12 +386,15 @@ export class AICoreProvider implements LocalBackend {
             "AICoreError",
             (e: any) => {
               if (e.requestId !== requestId) return;
+              pacer.flush();
               tokenSub.remove();
               errorSub.remove();
               reject(new Error(e.message || "AICore generation error"));
             },
           );
           const cleanup = () => {
+            //the reply ends with all its text
+            pacer.flush();
             tokenSub.remove();
             errorSub.remove();
             signal?.removeEventListener("abort", onAbort);

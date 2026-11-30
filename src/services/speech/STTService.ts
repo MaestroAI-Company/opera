@@ -28,6 +28,16 @@ export type WhisperSurface = {
   downloadModel(modelName: string, onProgress?: (progress: number, etaSeconds: number, speedStr: string, sizeStr: string) => void): Promise<void>;
 };
 
+//ios rejects bare codes like en
+function withRegion(locale: string): string {
+  if (!locale || locale.includes('-')) return locale;
+  try {
+    const device = Intl.DateTimeFormat().resolvedOptions().locale;
+    if (device.split('-')[0] === locale && device.includes('-')) return device;
+  } catch {}
+  return locale;
+}
+
 class SpeechToTextService {
   private subscribers: { remove: () => void }[] = [];
   private listening = false;
@@ -103,7 +113,7 @@ class SpeechToTextService {
 
     try {
       ExpoSpeechRecognitionModule.start({
-        lang: locale || undefined,
+        lang: withRegion(locale) || undefined,
         interimResults: true,
         continuous: true,
         iosTaskHint: 'dictation',

@@ -183,6 +183,7 @@ import { useSliderDragging } from "../ui/lockTextSelection";
 import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
+import { getPendingCrash } from "../../services/logging/CrashReporter";
 import BugReportSheet from "./BugReportSheet";
 import DrawerSheet, {
     SheetBody,
@@ -6790,6 +6791,8 @@ export default function SettingsDrawer({
   const bugReportSheet = (
     <BugReportSheet
       visible={bugReportSheetVisible}
+      //unsent crash stays reportable here
+      crash={bugReportSheetVisible ? getPendingCrash() : null}
       onClose={() => setBugReportSheetVisible(false)}
       autoFocus
       isLargeScreen={isLargeScreen}

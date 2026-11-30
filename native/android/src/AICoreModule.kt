@@ -131,7 +131,7 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
   fun isThinkingModeAvailable(modelName: String, promise: Promise) {
     scope.launch {
       try {
-        promise.resolve(getModel(modelName).isThinkingModeAvailable())
+        promise.resolve(getModel(modelName).getAvailableFeatures().contains(Feature.THINKING_MODE))
       } catch (e: Exception) {
         promise.reject("ERROR", e.message ?: "error")
       }
@@ -215,7 +215,7 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
         emit("AICoreDone", mapOf("requestId" to requestId, "text" to result.first))
         val out = Arguments.createMap()
         out.putString("text", result.first)
-        if (result.second.isNotEmpty()) out.putString("functionCalls", result.second.toString())
+        if (result.second.length() > 0) out.putString("functionCalls", result.second.toString())
         promise.resolve(out)
       } catch (e: CancellationException) {
         emit("AICoreAborted", mapOf("requestId" to requestId))
@@ -285,8 +285,8 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
         }
       }
       val candidate = response.candidates.firstOrNull() ?: return@collect
-      candidate.functionCalls?.forEachIndexed { i, call ->
-        calls[call.id ?: "${call.name}#$i"] = call
+      candidate.functionCalls.forEachIndexed { i, call ->
+        calls[call.id.ifEmpty { "${call.name}#$i" }] = call
       }
       val text = candidate.text ?: ""
       if (text.isNotEmpty()) {

@@ -28,19 +28,23 @@ export type WhisperSurface = {
   downloadModel(modelName: string, onProgress?: (progress: number, etaSeconds: number, speedStr: string, sizeStr: string) => void): Promise<void>;
 };
 
-//ios rejects bare codes like en
-function withRegion(locale: string): string {
-  if (!locale || locale.includes('-')) return locale;
+//ios rejects unknown regions
+function matchLocale(locale: string, supported: string[]): string {
+  if (!locale || !supported.length || supported.includes(locale)) return locale;
+  const lang = locale.split('-')[0];
+  let device = '';
   try {
-    const device = Intl.DateTimeFormat().resolvedOptions().locale;
-    if (device.split('-')[0] === locale && device.includes('-')) return device;
+    device = Intl.DateTimeFormat().resolvedOptions().locale;
   } catch {}
-  return locale;
+  const sameLang = supported.filter((l) => l.split('-')[0] === lang).sort();
+  const preferred = [device, `${lang}-${lang.toUpperCase()}`, `${lang}-US`];
+  return preferred.find((l) => sameLang.includes(l)) ?? sameLang[0] ?? locale;
 }
 
 class SpeechToTextService {
   private subscribers: { remove: () => void }[] = [];
   private listening = false;
+  private supportedLocales: string[] = [];
 
   isSupported(): boolean {
     return ExpoSpeechRecognitionModule != null;
@@ -67,9 +71,13 @@ class SpeechToTextService {
     try {
       //prompt pauses activity even if granted
       const current = await ExpoSpeechRecognitionModule.getPermissionsAsync();
-      if (current.granted) return true;
-      const result = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      return !!result.granted;
+      const granted = current.granted || !!(await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted;
+      //preload because start is sync
+      if (granted && !this.supportedLocales.length) {
+        const list = await ExpoSpeechRecognitionModule.getSupportedLocales({}).catch(() => null);
+        this.supportedLocales = list?.locales ?? [];
+      }
+      return granted;
     } catch (e) {
       console.warn('STT permission error:', e);
       return false;
@@ -113,7 +121,7 @@ class SpeechToTextService {
 
     try {
       ExpoSpeechRecognitionModule.start({
-        lang: withRegion(locale) || undefined,
+        lang: matchLocale(locale, this.supportedLocales) || undefined,
         interimResults: true,
         continuous: true,
         iosTaskHint: 'dictation',

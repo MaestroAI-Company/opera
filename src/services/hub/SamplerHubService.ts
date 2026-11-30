@@ -85,6 +85,8 @@ export type LlamaStatus = {
   build?: string | null;
   latest?: string | null;
   channel?: 'stable' | 'nightly' | null;
+  //shipped with the app, updates with it
+  bundled?: boolean;
   message?: string | null;
   installed: InstalledModel[];
   downloads: ModelDownload[];

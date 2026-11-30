@@ -623,6 +623,8 @@ export const fr: Translations = {
   "sampler.model.nightly": "llama.cpp nightly",
   "sampler.model.nightlyHelp": "Utilise la build llama.cpp la plus récente au lieu de la stable. Un changement redémarre llama.cpp.",
   "sampler.model.updateBuild": "Mettre à jour llama.cpp",
+  "sampler.model.appStoreTitle": "llama.cpp est inclus dans Opera",
+  "sampler.model.appStoreMessage": "Sur l'App Store, llama.cpp fait partie d'Opera. Les nouvelles versions de llama.cpp arrivent avec les mises à jour d'Opera sur l'App Store.",
   "sampler.model.build": "Version de llama.cpp",
   "sampler.registries": "Registres MCP",
   "sampler.registriesHelp": "Là où {hub} cherche des serveurs MCP. Vide, il reste la sélection et les installations manuelles.",

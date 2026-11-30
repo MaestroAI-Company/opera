@@ -1938,6 +1938,17 @@ export default function SamplerScreen({
   );
 
   //share, nightly build and llama.cpp options
+  //the app store build updates it with opera
+  const llamaBundled = !!modelsStatus?.bundled;
+  const explainBundled = () =>
+    setModal({
+      title: t("sampler.model.appStoreTitle"),
+      message: t("sampler.model.appStoreMessage"),
+      buttons: [
+        { text: t("common.ok"), style: "secondary", onPress: closeModal },
+      ],
+    });
+
   const llamaStateText = (status: LlamaStatus) => {
     const backend = status.backend ?? "cpu";
     if (status.state === "installing") return t("hubModels.installing");
@@ -1968,7 +1979,10 @@ export default function SamplerScreen({
             t("sampler.model.nightly"),
             t("sampler.model.nightlyHelp"),
             settings.modelsNightly,
-            (value) => changeSettings({ modelsNightly: value }),
+            (value) =>
+              llamaBundled
+                ? explainBundled()
+                : changeSettings({ modelsNightly: value }),
             !modelsStatus?.build,
           )}
           {modelsStatus?.build && (
@@ -1989,7 +2003,9 @@ export default function SamplerScreen({
                   label={t("sampler.model.updateBuild")}
                   disabled={isHubModelsBusy(modelsStatus)}
                   onPress={() =>
-                    runHubModels((api) => api.update()).catch(() => {})
+                    llamaBundled
+                      ? explainBundled()
+                      : runHubModels((api) => api.update()).catch(() => {})
                   }
                 />
               </Group>

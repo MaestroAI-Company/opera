@@ -419,6 +419,8 @@ export const it: Translations = {
   "hubUpdate.checkFailed": "La ricerca degli aggiornamenti non è riuscita: {error}",
   "settings.hub.checkUpdate": "Cerca aggiornamenti",
   "sampler.model.updateBuild": "Aggiorna llama.cpp",
+  "sampler.model.appStoreTitle": "llama.cpp è incluso in Opera",
+  "sampler.model.appStoreMessage": "Sull'App Store, llama.cpp fa parte di Opera. Le nuove versioni di llama.cpp arrivano con gli aggiornamenti di Opera dall'App Store.",
   "settings.update.checks": "Cerca aggiornamenti",
   "settings.update.checksHelp": "Chiede a GitHub le nuove versioni di Opera. Disattiva per fermare tutte le richieste di aggiornamento.",
   "settings.hub.lanDiscoveryHelp": "I dispositivi sulla stessa rete trovano {hub} e si connettono anche senza internet. Accedono a un profilo esistente con la sua password, un nuovo profilo richiede un codice.",

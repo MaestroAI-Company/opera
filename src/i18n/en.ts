@@ -621,6 +621,8 @@ export const en = {
   "sampler.model.nightlyHelp": "Runs the newest llama.cpp build instead of the stable one. A change restarts llama.cpp.",
   "sampler.model.build": "llama.cpp version",
   "sampler.model.updateBuild": "Update llama.cpp",
+  "sampler.model.appStoreTitle": "llama.cpp comes with Opera",
+  "sampler.model.appStoreMessage": "On the App Store, llama.cpp is part of Opera. New llama.cpp versions arrive with Opera updates from the App Store.",
   "sampler.registries": "MCP registries",
   "sampler.registriesHelp": "Where {hub} searches for MCP servers. Empty, only the selection and manual installs remain.",
   "sampler.addRegistry": "Add a registry",

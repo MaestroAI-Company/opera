@@ -219,6 +219,10 @@ export function livePromptLabel(model: string): string {
   return `${modelTier(model)} + ${LIVE_PROMPT_TAG}`;
 }
 
+//base64 images bloat storage and sync
+const IMAGE_DATA_URI = /!?\[[^\]]*\]\(data:image\/[^)]*\)/g;
+const IMAGE_DATA_URI_TAIL = /!?\[[^\]]*\]\(data:image\/[^)]*$/;
+
 //one streaming path for both screens
 export async function streamAssistantReply(params: {
   model: string;
@@ -230,6 +234,8 @@ export async function streamAssistantReply(params: {
   onMetrics?: (metrics: MessageMetrics) => void;
 }): Promise<ReplyOutcome> {
   let content = '';
+  //raw keeps images split across chunks
+  let raw = '';
   let metrics: MessageMetrics | undefined;
   //consulted sources narrowed to cited ones
   let sources: ToolSource[] | undefined;
@@ -241,7 +247,13 @@ export async function streamAssistantReply(params: {
       systemPrompt,
       params.history,
       (chunk) => {
-        content += chunk;
+        raw += chunk;
+        if (raw.includes('data:image')) {
+          raw = raw.replace(IMAGE_DATA_URI, '');
+          content = raw.replace(IMAGE_DATA_URI_TAIL, '');
+        } else {
+          content = raw;
+        }
         params.onContent(content);
       },
       params.signal,

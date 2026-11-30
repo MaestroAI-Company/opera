@@ -544,6 +544,7 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
       putString("build", status.build)
       putString("latest", status.latest)
       putString("channel", status.channel)
+      putBoolean("bundled", status.bundled)
       putString("message", status.message)
       putArray("installed", Arguments.createArray().apply {
         for (model in status.installed) {

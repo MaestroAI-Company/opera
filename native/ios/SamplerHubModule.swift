@@ -480,6 +480,7 @@ class SamplerHubModule: NSObject {
       "build": opt(status.build),
       "latest": opt(status.latest),
       "channel": opt(status.channel),
+      "bundled": status.bundled,
       "message": opt(status.message),
       "installed": status.installed.map { model in
         ["file": model.file, "size": Double(model.size), "repo": opt(model.repo)] as [String: Any]

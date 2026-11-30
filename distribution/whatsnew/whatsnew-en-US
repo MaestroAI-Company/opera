@@ -1,1 +1,1 @@
-The Sampler Hub model settings now show whether llama.cpp is starting, running or failed, with the reason when it fails. A hub pairing is forgotten when the hub no longer knows your device.
+The processor and memory graph of Sampler Hub works again on the Mac App Store version. Voice recognition on iPhone picks the right language variant for your region. New application icons.

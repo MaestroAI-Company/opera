@@ -107,7 +107,8 @@ export class AppleFMProvider implements LocalBackend {
   async preloadModel(modelName: string): Promise<void> {}
 
   async getModelCapabilities(modelName: string): Promise<string[]> {
-    return (await this.info()).vision ? ["vision", "tools"] : ["tools"];
+    //tools go through the prompt, not native
+    return (await this.info()).vision ? ["vision"] : [];
   }
 
   async getModelSheet(): Promise<LocalModelSheet> {

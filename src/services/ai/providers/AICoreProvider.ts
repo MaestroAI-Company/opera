@@ -180,14 +180,11 @@ export class AICoreProvider implements LocalBackend {
 
   async getModelCapabilities(modelName: string): Promise<string[]> {
     if (!this.supported()) return [];
-    //tools work natively or through the prompt
-    const caps = ["vision", "tools"];
-    try {
-      if (await MODULE.isThinkingModeAvailable(modelName))
-        caps.push("thinking");
-    } catch (e) {
-      console.warn("AICore isThinkingModeAvailable error:", e);
-    }
+    const info = await this.readInfo(modelName);
+    const caps = ["vision"];
+    //native tool calls need the function calling feature
+    if (info.functionCalling) caps.push("tools");
+    if (info.thinking) caps.push("thinking");
     return caps;
   }
 

@@ -234,6 +234,14 @@ class CentralAIModule {
 
     const override = getCapabilityOverride(this.activeMode.toLowerCase(), this.activeUrl, modelName);
     if (override) return override;
+    return this.getNativeCapabilities(modelName);
+  }
+
+  //what the provider supports, ignoring user overrides
+  async getNativeCapabilities(modelName: string): Promise<string[]> {
+    if (!this.modeConfigured) return [];
+    const provider = this.getActiveProvider();
+    if (!provider.getModelCapabilities) return [];
 
     const cacheKey = `${this.activeMode}:${modelName}`;
     const cached = this.capabilitiesCache.get(cacheKey);
@@ -356,17 +364,20 @@ class CentralAIModule {
     await this.failoverIfUnreachable(modelName);
     const provider = this.getActiveProvider();
 
-    //check if model supports tools
+    //native tools by default, forced ones go through the prompt
+    let useTools = !!toolFilter?.length;
     let supportsTools = false;
     //unknown capabilities keep vision tools
     let canSeeImages = true;
     try {
       const caps = await this.getModelCapabilities(modelName);
-      supportsTools = caps.includes('tools');
+      const native = await this.getNativeCapabilities(modelName);
+      useTools = useTools || caps.includes('tools');
+      supportsTools = native.includes('tools');
       if (caps.length > 0) canSeeImages = caps.includes('vision');
     } catch {}
 
-    const tools = ToolManager.getDefinitions(toolFilter, canSeeImages);
+    const tools = useTools ? ToolManager.getDefinitions(toolFilter, canSeeImages) : [];
     const processedMessages = await this.processImages(messages);
     const enhancedPrompt = systemPrompt + this.buildContextBlock();
 

@@ -113,6 +113,7 @@ import {
     PROMPT_TIERS,
     serializeProviders,
     serializeServers,
+    setDeviceCapabilities,
     setLitertPromptTier,
     setOpenAIApiKey,
     splitHubModelKey,
@@ -518,14 +519,11 @@ const PromptTierSelector = memo(function PromptTierSelector({
   service,
   url,
   onPromptTierChange,
-  first,
 }: {
   model: string;
   service: string;
   url: string;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
-  //drops the gap above
-  first?: boolean;
 }) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
@@ -545,7 +543,7 @@ const PromptTierSelector = memo(function PromptTierSelector({
 
   return (
     <>
-      <Text style={[styles.settingLabel, !first && styles.litertDetailSection]}>
+      <Text style={[styles.settingLabel, styles.litertDetailSection]}>
         {t("settings.model.promptSize")}
       </Text>
       <Group>
@@ -581,7 +579,8 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   service: string;
   url: string;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
-  onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
+  //omitted where the prompt size is not stored
+  onPromptTierChange?: (model: string, tier: PromptTier | undefined) => void;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<ViewStyle>;
 }) {
@@ -632,12 +631,14 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
           />
         </View>
       ))}
-      <PromptTierSelector
-        model={model}
-        service={service}
-        url={url}
-        onPromptTierChange={onPromptTierChange}
-      />
+      {onPromptTierChange && (
+        <PromptTierSelector
+          model={model}
+          service={service}
+          url={url}
+          onPromptTierChange={onPromptTierChange}
+        />
+      )}
     </View>
   );
 });
@@ -7916,6 +7917,16 @@ export default function SettingsDrawer({
                 />
               )}
             </View>
+
+            <View style={styles.sheetCard}>
+              <ModelCapabilityToggles
+                key={selectedLocalModel.id}
+                model={selectedLocalModel.id}
+                service="local"
+                url=""
+                onCapabilitiesChange={setDeviceCapabilities}
+              />
+            </View>
           </SheetScrollView>
         </SheetBody>
       )}
@@ -8103,12 +8114,12 @@ export default function SettingsDrawer({
             </View>
 
             <View style={styles.sheetCard}>
-              <PromptTierSelector
+              <ModelCapabilityToggles
                 key={installedEntry.repoId}
                 model={installedEntry.repoId}
                 service="litert"
                 url=""
-                first
+                onCapabilitiesChange={setDeviceCapabilities}
                 onPromptTierChange={setLitertPromptTier}
               />
             </View>

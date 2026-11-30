@@ -1033,7 +1033,7 @@ export const fr: Translations = {
   "settings.local.status.downloading": "Téléchargement",
   "settings.local.status.unavailable": "Indisponible",
   "settings.local.download": "Télécharger le modèle",
-  "settings.local.downloading": "Téléchargement du modèle du navigateur",
+  "settings.local.downloading": "Téléchargement du modèle",
   "settings.local.notDownloaded": "Le modèle du navigateur n'est pas encore téléchargé. Télécharge-le depuis Réglages > Sur l'appareil.",
   "settings.local.appleIntelligenceOff": "Apple Intelligence est désactivé. Active-le dans Réglages > Apple Intelligence et Siri.",
   "settings.local.appleModelNotReady": "Le modèle Apple n'est pas encore prêt. Réessaie dans un instant.",

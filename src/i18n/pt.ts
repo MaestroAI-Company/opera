@@ -997,7 +997,7 @@ export const pt: Translations = {
   "settings.local.status.downloading": "A transferir",
   "settings.local.status.unavailable": "Indisponível",
   "settings.local.download": "Transferir o modelo",
-  "settings.local.downloading": "A transferir o modelo do navegador",
+  "settings.local.downloading": "A transferir o modelo",
   "settings.local.notDownloaded": "O modelo do navegador ainda não foi transferido. Transfere-o em Definições, No dispositivo.",
   "settings.local.appleIntelligenceOff": "O Apple Intelligence está desativado. Ativa-o em Definições, Apple Intelligence e Siri.",
   "settings.local.appleModelNotReady": "O modelo da Apple ainda está a ser preparado. Tenta novamente dentro de instantes.",

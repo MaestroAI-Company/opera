@@ -1024,7 +1024,7 @@ export const en = {
   "settings.local.status.downloading": "Downloading",
   "settings.local.status.unavailable": "Unavailable",
   "settings.local.download": "Download the model",
-  "settings.local.downloading": "Downloading the browser model",
+  "settings.local.downloading": "Downloading the model",
   "settings.local.notDownloaded": "The browser model is not downloaded yet. Download it in Settings, On-Device.",
   "settings.local.appleIntelligenceOff": "Apple Intelligence is turned off. Turn it on in Settings, Apple Intelligence & Siri.",
   "settings.local.appleModelNotReady": "The Apple model is still getting ready. Try again in a moment.",

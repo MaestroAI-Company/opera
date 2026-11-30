@@ -157,6 +157,8 @@ export class AICoreProvider implements LocalBackend {
       const byId = new Map(ids.map((id, i) => [id, infos[i]]));
       //preview pointing at the stable model is a duplicate
       return ids.filter((id) => {
+        //variants this device cannot run stay hidden
+        if (STATUS[byId.get(id)?.status ?? -1] === "unavailable") return false;
         if (!id.endsWith("-preview")) return true;
         const preview = byId.get(id)?.baseModelName;
         const stable = byId.get(id.replace(/-preview$/, "-stable"))?.baseModelName;

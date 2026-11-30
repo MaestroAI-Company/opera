@@ -997,7 +997,7 @@ export const it: Translations = {
   "settings.local.status.downloading": "Download in corso",
   "settings.local.status.unavailable": "Non disponibile",
   "settings.local.download": "Scarica il modello",
-  "settings.local.downloading": "Download del modello del browser",
+  "settings.local.downloading": "Download del modello",
   "settings.local.notDownloaded": "Il modello del browser non è ancora scaricato. Scaricalo in Impostazioni, Sul dispositivo.",
   "settings.local.appleIntelligenceOff": "Apple Intelligence è disattivato. Attivalo in Impostazioni, Apple Intelligence e Siri.",
   "settings.local.appleModelNotReady": "Il modello Apple si sta ancora preparando. Riprova tra un momento.",

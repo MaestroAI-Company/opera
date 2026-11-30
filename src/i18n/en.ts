@@ -926,7 +926,8 @@ export const en = {
   "settings.cloud.syncAccount": "Sync account",
   "settings.cloud.selectSyncAccount": "Select a sync account",
   "settings.cloud.backup": "Cloud backup",
-  "settings.cloud.backupHelp": "Once a day, your profile goes to your cloud, sealed with its password. Sampler keeps syncing your devices.",
+  "settings.cloud.backupHelp": "Daily cloud backup, sealed with your profile.",
+  "settings.cloud.backupDetailHelp": "Once a day, your data is backed up to your cloud, encrypted with your Sampler profile password. Your devices keep syncing through Sampler.",
   "settings.cloud.backupNeedsProfile": "Choose your Sampler profile first, the backup is sealed with it.",
   "settings.cloud.connectionError": "Connection Error",
   "settings.cloud.connectFailed":
@@ -1018,6 +1019,8 @@ export const en = {
   "settings.litert.loadFailed": "The model list could not be loaded. Check your connection.",
   "settings.litert.downloadingModel": "Downloading {name}",
   "settings.litert.cancelDownload": "Cancel download",
+  "settings.litert.cancelTitle": "Stop downloading {name}?",
+  "settings.litert.cancelMessage": "The part already downloaded is deleted.",
   "settings.litert.downloadingPercent": "Downloading {percent}%",
   "settings.litert.downloaded": "Downloaded",
   "settings.litert.speed": "Speed",

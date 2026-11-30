@@ -1031,7 +1031,7 @@ export default function OnboardingPage() {
                   {CLOUD_PROVIDERS.map((def) => (
                     <ActionButton
                       key={def.id}
-                      icon={cloudIcon}
+                      icon={def.icon}
                       label={def.label}
                       onPress={() => handleSelectCloudProvider(def.id)}
                     />

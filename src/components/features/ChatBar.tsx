@@ -221,6 +221,7 @@ const MENTION_LIST_MAX_HEIGHT = 240;
 const INPUT_LINE_HEIGHT = 20;
 const WEB_INPUT_LINE_HEIGHT = 22;
 const INPUT_MAX_HEIGHT = 132;
+const SINGLE_LINE_INPUT_HEIGHT = Platform.OS === "web" ? 22 : 32;
 
 //mention boxes drawn behind the input
 function MentionBoxes({
@@ -465,8 +466,13 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const pulseOpacity = useSharedValue(1);
   const pressProgress = useSharedValue(0);
   //input slot height follows the text lines
-  const inputHeight = useSharedValue(Platform.OS === "web" ? 22 : 32);
+  const inputHeight = useSharedValue(SINGLE_LINE_INPUT_HEIGHT);
   const inputMeasuredRef = useRef(false);
+  const liveOpen = !!live?.open;
+  const [liveMounted, setLiveMounted] = useState(liveOpen);
+  if (liveOpen && !liveMounted) setLiveMounted(true);
+  const liveLayoutLocked = liveOpen || liveMounted;
+  const preLiveInputHeightRef = useRef<number | null>(null);
 
   const liveTextRef = useRef<string>("");
   const nativeAudioUriRef = useRef<string | null>(null);
@@ -806,7 +812,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   //pinned textarea never reports a smaller content height
   const fitWebInput = () => {
     const node = inputRef.current as any;
-    if (Platform.OS !== "web" || !node?.style) return;
+    if (liveLayoutLocked || Platform.OS !== "web" || !node?.style) return;
     const pinned = node.style.height;
     node.style.height = "0px";
     const natural = node.scrollHeight;
@@ -826,6 +832,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   }, [isRecording]);
 
   const handleInputLayout = (e: LayoutChangeEvent) => {
+    //keep live pill height fixed
+    if (liveLayoutLocked) return;
     const { height, width } = e.nativeEvent.layout;
     if (width !== inputWidthRef.current) {
       inputWidthRef.current = width;
@@ -1420,9 +1428,6 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     setModalVisible(true);
   }, [selectedFiles, supportsImages, supportsAudio, supportsVideo, t]);
 
-  const liveOpen = !!live?.open;
-  const [liveMounted, setLiveMounted] = useState(liveOpen);
-  if (liveOpen && !liveMounted) setLiveMounted(true);
   const barFullWidth = useSharedValue(0);
   const liveProgress = useSharedValue(liveOpen ? 1 : 0);
   //separate value for layout width animation
@@ -1441,6 +1446,17 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   useEffect(() => {
     if (liveOpen) {
       Keyboard.dismiss();
+      if (preLiveInputHeightRef.current === null) {
+        preLiveInputHeightRef.current = inputHeight.get();
+      }
+      if (inputHeight.get() !== SINGLE_LINE_INPUT_HEIGHT) {
+        inputHeight.set(
+          withTiming(SINGLE_LINE_INPUT_HEIGHT, {
+            duration: 160,
+            easing: Easing.out(Easing.cubic),
+          }),
+        );
+      }
       liveProgress.set(
         withTiming(1, {
           duration: 260,
@@ -1461,7 +1477,25 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         }),
       );
     }
-  }, [liveOpen, liveProgress, liveLayoutProgress]);
+  }, [liveOpen, liveProgress, liveLayoutProgress, inputHeight]);
+
+  useEffect(() => {
+    if (liveOpen || liveMounted || preLiveInputHeightRef.current === null) {
+      return;
+    }
+    const saved = preLiveInputHeightRef.current;
+    preLiveInputHeightRef.current = null;
+    if (inputHeight.get() !== saved) {
+      inputHeight.set(
+        withTiming(saved, {
+          duration: 160,
+          easing: Easing.out(Easing.cubic),
+        }),
+      );
+    }
+    if (text) fitWebInput();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveOpen, liveMounted]);
 
   const barRowStyle = useAnimatedStyle(() => {
     const full = barFullWidth.value;
@@ -1969,6 +2003,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                                   onContentSizeChange={
                                     Platform.OS === "web"
                                       ? (e) => {
+                                          if (liveLayoutLocked) return;
                                           const h =
                                             e.nativeEvent.contentSize?.height;
                                           if (h && h > 0) {

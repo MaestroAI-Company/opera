@@ -274,6 +274,7 @@ import cancelIcon from "../../../assets/icons/cancel2.svg";
 import activateIcon from "../../../assets/icons/check2.svg";
 import cloudIcon from "../../../assets/icons/cloud.svg";
 import providerCloudIcon from "../../../assets/icons/cloud2.svg";
+import codepinIcon from "../../../assets/icons/codepin2.svg";
 import confidentialityIcon from "../../../assets/icons/confidentiality.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import edit2Icon from "../../../assets/icons/edit2.svg";
@@ -287,6 +288,7 @@ import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
+import live2Icon from "../../../assets/icons/live2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
 import message2Icon from "../../../assets/icons/message2.svg";
 import micIcon from "../../../assets/icons/microphone2.svg";
@@ -329,7 +331,7 @@ const MODEL_CAPABILITY_ICONS = {
   thinking: brainIcon,
   audio: micIcon,
   video: videocamIcon,
-  live: phoneIcon,
+  live: live2Icon,
 } as const satisfies Record<ModelCapabilityId, IconSource>;
 const cloudInfoImage = require("../../../assets/images/ImageCard/CloudInfo.png");
 const toolInfoImage = require("../../../assets/images/ImageCard/ToolInfo.png");
@@ -443,6 +445,7 @@ export type SubPage =
   | "tools"
   | "profile"
   | "cloud"
+  | "cloudbackup"
   | "syncchoices"
   | "datamanagement"
   | "mcpservers"
@@ -467,6 +470,7 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   tools: "main",
   profile: "main",
   cloud: "main",
+  cloudbackup: "cloud",
   syncchoices: "cloud",
   datamanagement: "cloud",
   sociallinks: "main",
@@ -743,8 +747,11 @@ const ModelToggleList = memo(function ModelToggleList({
   style,
   labelOf,
   iconOf,
+  reconnect,
 }: {
   models: string[];
+  //action shown under the list
+  reconnect?: { label: string; disabled?: boolean; onPress: () => void };
   //models are keys here, these show them
   labelOf?: (model: string) => string;
   iconOf?: (model: string) => IconSource | undefined;
@@ -910,6 +917,18 @@ const ModelToggleList = memo(function ModelToggleList({
             </View>
           )}
         </>
+      )}
+      {reconnect && (
+        <Group
+          style={models.length > 0 ? styles.modelListReconnect : undefined}
+        >
+          <ActionButton
+            icon={reconnectIcon}
+            label={reconnect.label}
+            disabled={reconnect.disabled}
+            onPress={reconnect.onPress}
+          />
+        </Group>
       )}
     </View>
   );
@@ -1272,6 +1291,7 @@ export default function SettingsDrawer({
     litertDownloadVisible ||
     voiceDownloadVisible ||
     cloudSetupVisible ||
+    cloudBackupPicking ||
     selectedLocalModel !== null ||
     installedModel !== null;
 
@@ -2669,7 +2689,29 @@ export default function SettingsDrawer({
   };
 
   const handleCancelLitert = () => {
-    if (downloadingLitert) cancelLiteRTDownload(downloadingLitert);
+    if (!downloadingLitert) return;
+    const target = downloadingLitert;
+    showAlert(
+      t("settings.litert.cancelTitle", {
+        name: getLiteRTModelLabel(target),
+      }),
+      t("settings.litert.cancelMessage"),
+      [
+        {
+          text: t("common.stop"),
+          style: "danger",
+          onPress: () => {
+            setAlertModalVisible(false);
+            cancelLiteRTDownload(target);
+          },
+        },
+        {
+          text: t("common.cancel"),
+          style: "secondary",
+          onPress: () => setAlertModalVisible(false),
+        },
+      ],
+    );
   };
 
   const confirmDownloadLitert = (entry: CatalogEntry) => {
@@ -3217,6 +3259,10 @@ export default function SettingsDrawer({
     } else {
       setCloudProvider("none");
       setCloudUserInfo(null);
+      if (CloudSync.isBackupMode()) {
+        await CloudSync.setBackupMode(false);
+        setCloudBackupMode(false);
+      }
       showAlert(
         t("settings.cloud.connectionError"),
         t("settings.cloud.connectFailed", {
@@ -3244,9 +3290,12 @@ export default function SettingsDrawer({
 
   const handleSetCloudProvider = async (v: string) => {
     //a cloud sync account replaces the backup
-    if (v !== HUB_SYNC_ID && CloudSync.isBackupMode()) {
-      await CloudSync.setBackupMode(false);
-      setCloudBackupMode(false);
+    if (v !== HUB_SYNC_ID) {
+      setCloudBackupPicking(false);
+      if (CloudSync.isBackupMode()) {
+        await CloudSync.setBackupMode(false);
+        setCloudBackupMode(false);
+      }
     }
     if (v === HUB_SYNC_ID) {
       if (pairedHub) {
@@ -3284,6 +3333,7 @@ export default function SettingsDrawer({
       return;
     }
     setCloudBackupPicking(false);
+    if (cloudProvider === "none" && !cloudBackupMode) return;
     setCloudProvider("none");
     await CloudSync.setProvider("none");
     await CloudSync.setBackupMode(false);
@@ -3321,6 +3371,8 @@ export default function SettingsDrawer({
             //full unlink, the selector only pauses
             await CloudSync.disconnect();
             setCloudProvider("none");
+            setCloudBackupMode(false);
+            setCloudBackupPicking(false);
             await completeCloudConnect("none");
             await refreshLastSync();
           },
@@ -4934,8 +4986,9 @@ export default function SettingsDrawer({
     </View>
   );
 
-  const renderCloudSubPage = () => {
+  const renderCloudAccountCard = () => {
     const cloudDef = getCloudProviderDefinition(cloudProvider);
+    if (!cloudDef || !cloudUserInfo) return null;
     //details only once a backup went up
     const cloudRows =
       hasSyncPin && lastSyncTime
@@ -4956,8 +5009,7 @@ export default function SettingsDrawer({
               : []),
           ]
         : [];
-    //the linked cloud, for sync or backup
-    const accountCard = cloudDef && cloudUserInfo && (
+    return (
       <View style={styles.contentCard}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <View style={styles.cloudAccount}>
@@ -5022,7 +5074,7 @@ export default function SettingsDrawer({
               ]}
             >
               <ActionButton
-                icon={hasCloudBackup ? download2Icon : exportIcon}
+                icon={codepinIcon}
                 label={
                   hasCloudBackup
                     ? t("cloudSync.enterPin")
@@ -5064,107 +5116,184 @@ export default function SettingsDrawer({
         </View>
       </View>
     );
+  };
+
+  const cloudBackupEnabled =
+    cloudBackupPicking ||
+    (cloudBackupMode && (cloudProvider !== "none" || cloudSetupVisible));
+
+  //account and daily backup subpage
+  const renderCloudBackupSubPage = () => {
+    const accountCard = renderCloudAccountCard();
+    const cloudDef = getCloudProviderDefinition(cloudProvider);
 
     return (
       <View style={styles.subPageContainer}>
-        {renderSubPageHeader(
-          t("settings.nav.cloud.title"),
-          renderHelpButton("cloud"),
-        )}
+        {renderSubPageHeader(t("settings.cloud.backup"))}
 
-        {/* sync account card, red while a sync account is active */}
+        {/* toggle card, lit while cloud backup is enabled */}
         <View
           style={[
             styles.contentCard,
-            syncAccount !== "none" && styles.activeCard,
+            cloudBackupEnabled && styles.contentCardLit,
           ]}
         >
-          <View
-            style={[
-              styles.settingRowVertical,
-              { marginBottom: 0 },
-              isWide && styles.toggleGroupRow,
-            ]}
-          >
-            <Text
-              style={[
-                styles.settingLabel,
-                syncAccount !== "none" && styles.activeLabel,
-                isWide
-                  ? styles.toggleGroupContent
-                  : { marginBottom: Spacing.md },
-              ]}
-            >
-              {t("settings.cloud.syncAccount")}
-            </Text>
-            <Group style={isWide && styles.sliderGroup}>
-              <Selector
-                options={cloudStorageOptions}
-                selectedValue={syncAccount}
-                onSelect={handleSetCloudProvider}
-                title={t("settings.cloud.selectSyncAccount")}
-                fullWidth
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    cloudBackupEnabled && styles.litText,
+                  ]}
+                >
+                  {t("settings.cloud.backup")}
+                </Text>
+                <Text
+                  style={[
+                    styles.helpText,
+                    cloudBackupEnabled && styles.litText,
+                  ]}
+                >
+                  {hubProfile
+                    ? t("settings.cloud.backupDetailHelp")
+                    : t("settings.cloud.backupNeedsProfile")}
+                </Text>
+              </View>
+              <Toggle
+                checked={cloudBackupEnabled}
+                onToggle={setCloudBackup}
+                disabled={!hubProfile}
               />
-            </Group>
+            </View>
           </View>
         </View>
 
-        {!cloudBackupMode && accountCard}
-
-        {/* daily profile backup while sampler syncs */}
-        {syncAccount === HUB_SYNC_ID && (
-          <View style={styles.contentCard}>
-            {renderHubToggle(
-              t("settings.cloud.backup"),
-              hubProfile
-                ? t("settings.cloud.backupHelp")
-                : t("settings.cloud.backupNeedsProfile"),
-              cloudBackupMode && cloudProvider !== "none",
-              setCloudBackup,
-              !cloudBackupPicking,
-              !hubProfile,
-            )}
-            {cloudBackupPicking && (
+        {hubProfile &&
+          cloudBackupMode &&
+          cloudProvider !== "none" &&
+          (accountCard ?? (
+            <View style={styles.contentCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
                 <Text
                   style={[styles.settingLabel, { marginBottom: Spacing.md }]}
                 >
-                  {t("settings.cloud.backupAccount")}
+                  {cloudDef?.label ?? t("settings.cloud.backupAccount")}
                 </Text>
                 <Group>
-                  {CLOUD_PROVIDERS.map((def) => (
-                    <ActionButton
-                      key={def.id}
-                      icon={providerCloudIcon}
-                      label={def.label}
-                      onPress={() => pickBackupCloud(def.id)}
-                    />
-                  ))}
+                  <ActionButton
+                    icon={disconnectIcon}
+                    label={t("cloudSync.disconnect")}
+                    onPress={handleDisconnectCloud}
+                  />
                 </Group>
               </View>
-            )}
-          </View>
-        )}
-        {cloudBackupMode && accountCard}
-
-        {/* navigation to sync choices and data management */}
-        <Group style={styles.groupSpacing}>
-          {syncAccount !== "none" &&
-            syncPrefs &&
-            renderToolsNavRow(
-              "syncchoices",
-              t("settings.nav.syncChoices.title"),
-              t("settings.nav.syncChoices.subtitle"),
-            )}
-          {renderToolsNavRow(
-            "datamanagement",
-            t("settings.data.management"),
-            t("settings.nav.dataManagement.subtitle"),
-          )}
-        </Group>
+            </View>
+          ))}
       </View>
     );
   };
+
+  const renderCloudSubPage = () => (
+    <View style={styles.subPageContainer}>
+      {renderSubPageHeader(
+        t("settings.nav.cloud.title"),
+        renderHelpButton("cloud"),
+      )}
+
+      {/* sync account card, red while a sync account is active */}
+      <View
+        style={[
+          styles.contentCard,
+          syncAccount !== "none" && styles.activeCard,
+        ]}
+      >
+        <View
+          style={[
+            styles.settingRowVertical,
+            { marginBottom: 0 },
+            isWide && styles.toggleGroupRow,
+          ]}
+        >
+          <Text
+            style={[
+              styles.settingLabel,
+              syncAccount !== "none" && styles.activeLabel,
+              isWide
+                ? styles.toggleGroupContent
+                : { marginBottom: Spacing.md },
+            ]}
+          >
+            {t("settings.cloud.syncAccount")}
+          </Text>
+          <Group style={isWide && styles.sliderGroup}>
+            <Selector
+              options={cloudStorageOptions}
+              selectedValue={syncAccount}
+              onSelect={handleSetCloudProvider}
+              title={t("settings.cloud.selectSyncAccount")}
+              fullWidth
+            />
+          </Group>
+        </View>
+      </View>
+
+      {!cloudBackupMode && renderCloudAccountCard()}
+
+      {/* daily profile backup while sampler syncs */}
+      {syncAccount === HUB_SYNC_ID && (
+        <Group style={styles.groupSpacing}>
+          <Pressable
+            style={
+              hubProfile
+                ? pressStyle(
+                    styles.toggleGroupRowItem,
+                    styles.toggleGroupCardPressed,
+                  )
+                : styles.toggleGroupRowItem
+            }
+            disabled={!hubProfile}
+            onPress={() => setActiveSubPage("cloudbackup")}
+          >
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.cloud.backup")}
+                </Text>
+                <Text style={styles.helpText}>
+                  {hubProfile
+                    ? t("settings.cloud.backupHelp")
+                    : t("settings.cloud.backupNeedsProfile")}
+                </Text>
+              </View>
+              <View style={styles.toggleDivider} />
+              <Toggle
+                checked={cloudBackupEnabled}
+                onToggle={setCloudBackup}
+                disabled={!hubProfile}
+              />
+            </View>
+          </Pressable>
+        </Group>
+      )}
+
+      {/* navigation to sync choices and data management */}
+      <Group style={styles.groupSpacing}>
+        {syncAccount !== "none" &&
+          syncPrefs &&
+          renderToolsNavRow(
+            "syncchoices",
+            t("settings.nav.syncChoices.title"),
+            t("settings.nav.syncChoices.subtitle"),
+          )}
+        {renderToolsNavRow(
+          "datamanagement",
+          t("settings.data.management"),
+          t("settings.nav.dataManagement.subtitle"),
+        )}
+      </Group>
+    </View>
+  );
 
   //one toggle row of the hub page
   const renderHubToggle = (
@@ -5440,20 +5569,15 @@ export default function SettingsDrawer({
           iconOf={hubModelIcon}
           onChange={setHubDisabledKeys}
           onOpenModel={openHubModel}
+          reconnect={
+            !ollamaModelsLoading && ollamaModels.length === 0
+              ? {
+                  label: t("settings.ollama.reconnect"),
+                  onPress: loadHubModels,
+                }
+              : undefined
+          }
         />
-
-        {/* actions section */}
-        {!ollamaModelsLoading && ollamaModels.length === 0 && (
-          <View style={styles.sheetCard}>
-            <Group>
-              <ActionButton
-                icon={reconnectIcon}
-                label={t("settings.ollama.reconnect")}
-                onPress={loadHubModels}
-              />
-            </Group>
-          </View>
-        )}
 
         {/* llama.cpp options, set in the sampler screen */}
         {url === LLAMA_SERVER_URL && hubStatus?.ctxSize != null && (
@@ -5976,6 +6100,8 @@ export default function SettingsDrawer({
         return renderProfileSubPage();
       case "cloud":
         return renderCloudSubPage();
+      case "cloudbackup":
+        return renderCloudBackupSubPage();
       case "general":
         return renderGeneralSubPage();
       case "maestro":
@@ -6907,26 +7033,22 @@ export default function SettingsDrawer({
                 patchOllamaServer(shownOllamaIndex, { disabledModels: next })
               }
               onOpenModel={setOllamaModel}
+              reconnect={
+                ollamaDetailConnected
+                  ? undefined
+                  : {
+                      label: ollamaModelsLoading
+                        ? t("settings.ollama.connecting")
+                        : t("settings.ollama.reconnect"),
+                      disabled:
+                        ollamaModelsLoading || ollamaDetailUrl.length === 0,
+                      onPress: () => reconnectOllamaServer(shownOllamaIndex),
+                    }
+              }
             />
 
             <View style={styles.sheetCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                {!ollamaDetailConnected && (
-                  <Group style={styles.groupSpacingTight}>
-                    <ActionButton
-                      icon={reconnectIcon}
-                      label={
-                        ollamaModelsLoading
-                          ? t("settings.ollama.connecting")
-                          : t("settings.ollama.reconnect")
-                      }
-                      disabled={
-                        ollamaModelsLoading || ollamaDetailUrl.length === 0
-                      }
-                      onPress={() => reconnectOllamaServer(shownOllamaIndex)}
-                    />
-                  </Group>
-                )}
                 <Group style={styles.highlightGroup}>
                   <ActionButton
                     icon={deleteIcon}
@@ -7308,24 +7430,21 @@ export default function SettingsDrawer({
               }}
               onOpenModel={openOpenAIModelDetail}
               onOpenSearch={openOpenAISearch}
+              reconnect={
+                openaiDetailConnected
+                  ? undefined
+                  : {
+                      label: openaiModelsLoading
+                        ? t("settings.ollama.connecting")
+                        : t("settings.ollama.reconnect"),
+                      disabled: openaiModelsLoading || url.length === 0,
+                      onPress: () => reconnectOpenAIServer(index),
+                    }
+              }
             />
 
             <View style={styles.sheetCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                {!openaiDetailConnected && (
-                  <Group style={styles.groupSpacingTight}>
-                    <ActionButton
-                      icon={reconnectIcon}
-                      label={
-                        openaiModelsLoading
-                          ? t("settings.ollama.connecting")
-                          : t("settings.ollama.reconnect")
-                      }
-                      disabled={openaiModelsLoading || url.length === 0}
-                      onPress={() => reconnectOpenAIServer(index)}
-                    />
-                  </Group>
-                )}
                 <Group style={styles.highlightGroup}>
                   <ActionButton
                     icon={deleteIcon}
@@ -8029,8 +8148,15 @@ export default function SettingsDrawer({
 
   const cloudSetupSheet = (
     <DrawerSheet
-      visible={cloudSetupVisible}
-      onClose={() => setCloudSetupVisible(false)}
+      visible={cloudSetupVisible || cloudBackupPicking}
+      onClose={() => {
+        setCloudBackupPicking(false);
+        setCloudSetupVisible(false);
+        if (cloudBackupMode && cloudProvider === "none") {
+          setCloudBackupMode(false);
+          CloudSync.setBackupMode(false);
+        }
+      }}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8049,13 +8175,34 @@ export default function SettingsDrawer({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.sheetCard}>
-          {CloudSetup && (
-            <CloudSetup
-              onDone={() => {
-                setCloudSetupVisible(false);
-                connectProvider(cloudSetupId);
-              }}
-            />
+          {cloudBackupPicking && !cloudSetupVisible ? (
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Text style={styles.settingLabel}>
+                {t("settings.cloud.backupAccount")}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("settings.cloud.backupHelp")}
+              </Text>
+              <Group>
+                {CLOUD_PROVIDERS.map((def) => (
+                  <ActionButton
+                    key={def.id}
+                    icon={def.icon}
+                    label={def.label}
+                    onPress={() => pickBackupCloud(def.id)}
+                  />
+                ))}
+              </Group>
+            </View>
+          ) : (
+            CloudSetup && (
+              <CloudSetup
+                onDone={() => {
+                  setCloudSetupVisible(false);
+                  connectProvider(cloudSetupId);
+                }}
+              />
+            )
           )}
         </View>
       </SheetScrollView>
@@ -8213,7 +8360,7 @@ export default function SettingsDrawer({
                   })}
                 </Text>
 
-                <Group style={styles.groupSpacingTight}>
+                <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
                   <ProgressBar
                     progress={litertDownloadProgress?.progress ?? 0}
                     icon={download2Icon}
@@ -8633,6 +8780,15 @@ export default function SettingsDrawer({
         t("settings.nav.cloud.title"),
         t("settings.nav.cloud.subtitle"),
       ),
+      ...(syncAccount === HUB_SYNC_ID
+        ? [
+            nav(
+              "cloudbackup",
+              t("settings.cloud.backup"),
+              t("settings.cloud.backupHelp"),
+            ),
+          ]
+        : []),
       nav(
         "syncchoices",
         t("settings.nav.syncChoices.title"),
@@ -9667,6 +9823,9 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     modelListSearch: {
       marginBottom: Spacing.md,
+    },
+    modelListReconnect: {
+      marginTop: Spacing.md,
     },
     //pressed fill stays concentric with the card
     //match capability row icon and font

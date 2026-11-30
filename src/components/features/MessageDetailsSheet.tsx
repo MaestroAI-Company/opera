@@ -200,7 +200,7 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   toolArgs: {
     fontSize: FontSizes.label,
     color: Colors.textMuted,
-    fontFamily: Fonts.mono,
+    fontFamily: Fonts.body,
     lineHeight: 18,
   },
   reasoningText: {

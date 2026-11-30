@@ -9,7 +9,7 @@ import Group from "../ui/Group";
 import TextInputField from "../ui/TextInputField";
 
 import linkIcon from "../../../assets/icons/link2.svg";
-import cloudIcon from "../../../assets/icons/cloud2.svg";
+import nextcloudIcon from "../../../assets/icons/nextcloud.svg";
 import cancelIcon from "../../../assets/icons/cancel2.svg";
 
 type NextcloudSetupProps = {
@@ -97,7 +97,7 @@ export default function NextcloudSetup({ onDone }: NextcloudSetupProps) {
         ) : (
           <Group style={[styles.highlightGroup, !canConnect && styles.highlightGroupDisabled]}>
             <ActionButton
-              icon={cloudIcon}
+              icon={nextcloudIcon}
               label={t("nextcloud.connect")}
               variant="highlight"
               disabled={!canConnect}

@@ -236,6 +236,7 @@ function HubDownloadPage({
   const t = useT();
   const { catalog } = useHubModels();
   const [error, setError] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   //speed from the gap between two polls, smoothed
   const last = useRef({ received, time: Date.now() });
   const [speed, setSpeed] = useState(0);
@@ -343,10 +344,32 @@ function HubDownloadPage({
             icon={cancelIcon}
             label={t("settings.litert.cancelDownload")}
             variant="highlight"
-            onPress={cancel}
+            onPress={() => setConfirmCancel(true)}
           />
         </Group>
       </View>
+
+      <NotificationModal
+        visible={confirmCancel}
+        title={t("hubModels.cancelTitle", { name })}
+        message={t("hubModels.cancelMessage")}
+        onClose={() => setConfirmCancel(false)}
+        buttons={[
+          {
+            text: t("hubModels.cancel"),
+            style: "danger",
+            onPress: () => {
+              setConfirmCancel(false);
+              void cancel();
+            },
+          },
+          {
+            text: t("common.cancel"),
+            style: "secondary",
+            onPress: () => setConfirmCancel(false),
+          },
+        ]}
+      />
     </>
   );
 }

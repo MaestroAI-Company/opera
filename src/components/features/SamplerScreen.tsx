@@ -39,6 +39,8 @@ import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
+import parallelIcon from "../../../assets/icons/parallel2.svg";
+import person2Icon from "../../../assets/icons/person2.svg";
 import {
     default as profil2Icon,
     default as profilAddIcon,
@@ -51,7 +53,6 @@ import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
 import settingsIcon from "../../../assets/icons/settings.svg";
 import stopIcon from "../../../assets/icons/stop.svg";
-import tilesIcon from "../../../assets/icons/tiles.svg";
 import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
@@ -1745,7 +1746,7 @@ export default function SamplerScreen({
       render: renderHubOrbit,
     },
     profiles: {
-      icon: profil2Icon,
+      icon: person2Icon,
       label: t("sampler.profiles"),
       available: true,
       render: renderProfilesCard,
@@ -1843,7 +1844,7 @@ export default function SamplerScreen({
       },
       {
         key: "parallel" as const,
-        icon: tilesIcon,
+        icon: parallelIcon,
         label: t("sampler.model.parallel"),
         help: t("sampler.model.parallelHelp"),
         options: PARALLEL_OPTIONS,

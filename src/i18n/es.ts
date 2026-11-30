@@ -899,7 +899,8 @@ export const es: Translations = {
   "settings.cloud.syncAccount": "Cuenta de sincronización",
   "settings.cloud.selectSyncAccount": "Selecciona una cuenta de sincronización",
   "settings.cloud.backup": "Copia en la nube",
-  "settings.cloud.backupHelp": "Una vez al día, tu perfil va a tu nube, sellado con su contraseña. Sampler sigue sincronizando tus dispositivos.",
+  "settings.cloud.backupHelp": "Copia diaria en tu nube, sellada con tu perfil.",
+  "settings.cloud.backupDetailHelp": "Una vez al día, tus datos se guardan en tu nube, cifrados con la contraseña de tu perfil Sampler. Tus dispositivos siguen sincronizándose mediante Sampler.",
   "settings.cloud.backupNeedsProfile": "Elige primero tu perfil de Sampler, la copia se sella con él.",
   "settings.cloud.connectionError": "Error de conexión",
   "settings.cloud.connectFailed":
@@ -990,6 +991,8 @@ export const es: Translations = {
   "settings.litert.loadFailed": "No se pudo cargar la lista de modelos. Comprueba tu conexión.",
   "settings.litert.downloadingModel": "Descargando {name}",
   "settings.litert.cancelDownload": "Cancelar descarga",
+  "settings.litert.cancelTitle": "¿Detener la descarga de {name}?",
+  "settings.litert.cancelMessage": "Se elimina la parte ya descargada.",
   "settings.litert.downloadingPercent": "Descargando {percent}%",
   "settings.litert.downloaded": "Descargado",
   "settings.litert.speed": "Velocidad",

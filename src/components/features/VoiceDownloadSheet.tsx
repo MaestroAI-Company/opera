@@ -21,6 +21,7 @@ import {
 } from "../../services/speech/engines";
 import ActionButton from "../ui/ActionButton";
 import Group from "../ui/Group";
+import NotificationModal from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { TTS_ENGINE_KEYS } from "./VoiceEngineCard";
@@ -52,6 +53,7 @@ export default function VoiceDownloadSheet({
   const [snapshot, setSnapshot] = useState<InstallSnapshot | null>(() =>
     packId ? getInstallSnapshot(packId) : null,
   );
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   useEffect(
     () =>
@@ -88,7 +90,7 @@ export default function VoiceDownloadSheet({
             <Text style={[styles.label, { marginBottom: Spacing.md }]}>
               {t("settings.litert.downloadingModel", { name: engine })}
             </Text>
-            <Group style={{ marginBottom: Spacing.lg2 }}>
+            <Group style={[styles.infoGroup, { marginBottom: Spacing.lg2 }]}>
               <ProgressBar
                 progress={snapshot?.progress ?? 0}
                 icon={downloadIcon}
@@ -126,13 +128,34 @@ export default function VoiceDownloadSheet({
                   icon={cancelIcon}
                   label={t("settings.litert.cancelDownload")}
                   disabled={!isInstalling(packId)}
-                  onPress={() => cancelInstall(packId)}
+                  onPress={() => setConfirmCancel(true)}
                 />
               </Group>
             )}
           </View>
         </SheetScrollView>
       </SheetBody>
+      <NotificationModal
+        visible={confirmCancel}
+        title={t("settings.litert.cancelTitle", { name: engine })}
+        message={t("settings.litert.cancelMessage")}
+        onClose={() => setConfirmCancel(false)}
+        buttons={[
+          {
+            text: t("common.stop"),
+            style: "danger",
+            onPress: () => {
+              setConfirmCancel(false);
+              cancelInstall(packId);
+            },
+          },
+          {
+            text: t("common.cancel"),
+            style: "secondary",
+            onPress: () => setConfirmCancel(false),
+          },
+        ]}
+      />
     </DrawerSheet>
   );
 }
@@ -181,6 +204,9 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.mono,
       paddingTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
+    },
+    infoGroup: {
+      borderWidth: 0,
     },
     rowMeta: {
       fontFamily: Fonts.body,

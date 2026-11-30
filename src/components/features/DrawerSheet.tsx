@@ -15,10 +15,7 @@ import {
     BackHandler,
     Keyboard,
     LayoutChangeEvent,
-    NativeScrollEvent,
-    NativeSyntheticEvent,
     PanResponder,
-    PanResponderGestureState,
     Platform,
     Pressable,
     ScrollView,
@@ -120,48 +117,16 @@ function SheetFade() {
   );
 }
 
-//scroll at top hands drag to sheet
-type SheetPull = {
-  move: (gestureState: PanResponderGestureState) => void;
-  release: (gestureState: PanResponderGestureState) => void;
-  cancel: () => void;
-};
-const SheetPullContext = createContext<SheetPull | null>(null);
-
 //wrapper clips scroll edges, android ignores radius
 function useSheetScroll(
   style: StyleProp<ViewStyle>,
   contentContainerStyle: StyleProp<ViewStyle>,
-  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void,
 ) {
   const { bottom, fade, bled, roundedBottom } = useContext(SheetInsetsContext);
-  const pull = useContext(SheetPullContext);
-  const offsetY = useRef(0);
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
   //margin so the clip matches the cards
   const side = Number(content.paddingHorizontal ?? 0);
-  const pullResponder = useMemo(
-    () =>
-      pull &&
-      PanResponder.create({
-        //capture before the scroll swallows it, android scroll takes over at 8
-        onMoveShouldSetPanResponderCapture: (_, gestureState) =>
-          offsetY.current <= 0 &&
-          gestureState.dy > 4 &&
-          Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_, gestureState) => pull.move(gestureState),
-        onPanResponderRelease: (_, gestureState) => pull.release(gestureState),
-        onPanResponderTerminate: () => pull.cancel(),
-      }),
-    [pull],
-  );
   return {
-    panHandlers: pullResponder?.panHandlers,
-    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offsetY.current = event.nativeEvent.contentOffset.y;
-      onScroll?.(event);
-    },
     wrapStyle: [
       style,
       scrollWrap,
@@ -213,12 +178,14 @@ export function SheetBody({ style, ...props }: ViewProps) {
 //drop-in ScrollView for a sheet body
 export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
   function SheetScrollView(props, ref) {
-    const { wrapStyle, contentContainerStyle, panHandlers, onScroll } =
-      useSheetScroll(props.style, props.contentContainerStyle, props.onScroll);
+    const { wrapStyle, contentContainerStyle } = useSheetScroll(
+      props.style,
+      props.contentContainerStyle,
+    );
     const { bled } = useContext(SheetInsetsContext);
     return (
       <>
-        <View style={wrapStyle} {...panHandlers}>
+        <View style={wrapStyle}>
           <ScrollView
             showsVerticalScrollIndicator={false}
             showsHorizontalScrollIndicator={false}
@@ -226,8 +193,6 @@ export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
             ref={ref}
             style={scrollFill}
             contentContainerStyle={contentContainerStyle}
-            onScroll={onScroll}
-            scrollEventThrottle={props.scrollEventThrottle ?? 16}
           />
         </View>
         {!bled && <SheetFade />}
@@ -240,12 +205,14 @@ export const SheetKeyboardAwareScrollView = forwardRef<
   KeyboardAwareScrollViewRef,
   KeyboardAwareScrollViewProps
 >(function SheetKeyboardAwareScrollView(props, ref) {
-  const { wrapStyle, contentContainerStyle, panHandlers, onScroll } =
-    useSheetScroll(props.style, props.contentContainerStyle, props.onScroll);
+  const { wrapStyle, contentContainerStyle } = useSheetScroll(
+    props.style,
+    props.contentContainerStyle,
+  );
   const { bled } = useContext(SheetInsetsContext);
   return (
     <>
-      <View style={wrapStyle} {...panHandlers}>
+      <View style={wrapStyle}>
         <KeyboardAwareScrollView
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
@@ -253,8 +220,6 @@ export const SheetKeyboardAwareScrollView = forwardRef<
           ref={ref}
           style={scrollFill}
           contentContainerStyle={contentContainerStyle}
-          onScroll={onScroll}
-          scrollEventThrottle={props.scrollEventThrottle ?? 16}
         />
       </View>
       {!bled && <SheetFade />}
@@ -378,34 +343,26 @@ export default function DrawerSheet({
   );
 
   //pull down moves the sheet with the finger
-  const pull = useMemo<SheetPull>(
-    () => ({
-      move: (gestureState) => {
-        dragDrawer(progress, 1 - gestureState.dy / travel);
-      },
-      release: (gestureState) => {
-        const velocity = -gestureVelocity(gestureState.vy, travel);
-        if (releaseOpens(1 - gestureState.dy / travel, -gestureState.vy)) {
-          settle(true, velocity);
-        } else {
-          dismiss(velocity);
-        }
-      },
-      cancel: () => settle(true),
-    }),
-    [dismiss, settle, progress, travel],
-  );
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, gestureState) =>
           gestureState.dy > 8 &&
           Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
-        onPanResponderMove: (_, gestureState) => pull.move(gestureState),
-        onPanResponderRelease: (_, gestureState) => pull.release(gestureState),
-        onPanResponderTerminate: () => pull.cancel(),
+        onPanResponderMove: (_, gestureState) => {
+          dragDrawer(progress, 1 - gestureState.dy / travel);
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          const velocity = -gestureVelocity(gestureState.vy, travel);
+          if (releaseOpens(1 - gestureState.dy / travel, -gestureState.vy)) {
+            settle(true, velocity);
+          } else {
+            dismiss(velocity);
+          }
+        },
+        onPanResponderTerminate: () => settle(true),
       }),
-    [pull],
+    [dismiss, settle, progress, travel],
   );
 
   //android back gesture pulls the sheet down, release closes it
@@ -493,9 +450,7 @@ export default function DrawerSheet({
             ({ dataSet: { drawerSheet: true } } as any))}
         >
           {handle}
-          <SheetPullContext.Provider value={pull}>
-            {children}
-          </SheetPullContext.Provider>
+          {children}
         </View>
       </Animated.View>
     );
@@ -567,11 +522,9 @@ export default function DrawerSheet({
           {...panResponder.panHandlers}
         >
           {handle}
-          <SheetPullContext.Provider value={pull}>
-            <SheetInsetsContext.Provider value={insets}>
-              {children}
-            </SheetInsetsContext.Provider>
-          </SheetPullContext.Provider>
+          <SheetInsetsContext.Provider value={insets}>
+            {children}
+          </SheetInsetsContext.Provider>
           {avoidKeyboard && <KeyboardSpacer />}
         </Animated.View>
       )}

@@ -932,7 +932,8 @@ export const fr: Translations = {
   "settings.cloud.syncAccount": "Compte de synchro",
   "settings.cloud.selectSyncAccount": "Choisir le compte de synchro",
   "settings.cloud.backup": "Sauvegarde cloud",
-  "settings.cloud.backupHelp": "Une fois par jour, ton profil part sur ton cloud, scellé avec son mot de passe. Sampler continue de synchroniser tes appareils.",
+  "settings.cloud.backupHelp": "Sauvegarde quotidienne, scellée avec ton profil.",
+  "settings.cloud.backupDetailHelp": "Une fois par jour, tes données partent sur ton cloud, chiffrées avec le mot de passe de ton profil Sampler. Tes appareils continuent de se synchroniser via Sampler.",
   "settings.cloud.backupNeedsProfile": "Choisis d'abord ton profil Sampler, la sauvegarde est scellée avec lui.",
   "settings.cloud.connectionError": "Erreur de connexion",
   "settings.cloud.connectFailed":
@@ -1029,6 +1030,8 @@ export const fr: Translations = {
     "La liste des modèles n'a pas pu être chargée. Vérifie ta connexion.",
   "settings.litert.downloadingModel": "Téléchargement de {name}",
   "settings.litert.cancelDownload": "Annuler le téléchargement",
+  "settings.litert.cancelTitle": "Arrêter le téléchargement de {name} ?",
+  "settings.litert.cancelMessage": "La partie déjà téléchargée est effacée.",
   "settings.litert.downloadingPercent": "Téléchargement {percent}%",
   "settings.litert.downloaded": "Téléchargé",
   "settings.litert.speed": "Vitesse",

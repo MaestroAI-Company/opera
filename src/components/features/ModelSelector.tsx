@@ -97,6 +97,9 @@ import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 const loadingAnimation = require("../../../assets/animations/loading.json");
 
 const REFLECTION_ICONS = { none: quickIcon, low: lowIcon, high: brainIcon };
+//built-in and litert models in one tab
+const DEVICE_TAB = "device";
+const DEVICE_SERVICES = ["local", "litert"];
 //first entry sits far right
 //sheet draws its own icons
 const CAPABILITY_ICONS = [
@@ -412,7 +415,14 @@ export function ModelSelectorDrawer({
 
   //group hub servers in single tab
   const { sources, hubUrls } = useMemo(() => {
-    const all = buildSources(localAvailable);
+    let all = buildSources(localAvailable);
+    //built-in models share the on-device tab
+    const litert = all.find((s) => s.service === "litert");
+    if (litert && all.some((s) => s.service === "local")) {
+      all = all
+        .filter((s) => s.service !== "local")
+        .map((s) => (s === litert ? { ...litert, key: DEVICE_TAB, service: DEVICE_TAB } : s));
+    }
     const hub = all.filter((s) => s.service === HUB_PROVIDER_ID);
     if (hub.length === 0) return { sources: all, hubUrls: [] };
     const merged: ModelSource = {
@@ -428,6 +438,10 @@ export function ModelSelectorDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- revision tracks the settings behind buildSources
   }, [localAvailable, sourcesRevision]);
   const isHub = (source?: ModelSource) => source?.service === HUB_PROVIDER_ID;
+  const isDevice = (source?: ModelSource) => source?.service === DEVICE_TAB;
+  //real service behind a row of the merged tab
+  const serviceOf = (source: ModelSource, model: string) =>
+    isDevice(source) ? (isLocalModel(model) ? "local" : "litert") : source.service;
   //fetch callback stays stable
   const hubUrlsRef = useRef(hubUrls);
   useEffect(() => {
@@ -437,7 +451,9 @@ export function ModelSelectorDrawer({
   //the source the app currently generates with, falls back to the first tab
   const matchesActive = (source?: ModelSource) =>
     !!source &&
-    source.service === aiService &&
+    (isDevice(source)
+      ? DEVICE_SERVICES.includes(aiService)
+      : source.service === aiService) &&
     (!source.url || source.url === ollamaUrl);
   const activeSource = useMemo(
     () => sources.find(matchesActive) ?? sources[0],
@@ -454,6 +470,12 @@ export function ModelSelectorDrawer({
       : selectedModel;
   //switch server when picking hub row
   const pickRow = (source: ModelSource, row: string) => {
+    if (isDevice(source) && row) {
+      const service = serviceOf(source, row);
+      if (aiService !== service) onServiceChange(service, "");
+      onModelChange(row);
+      return;
+    }
     if (!isHub(source) || !row) {
       if (!matchesActive(source)) onServiceChange(source.service, source.url);
       onModelChange(row);
@@ -509,6 +531,25 @@ export function ModelSelectorDrawer({
     if (pendingKey.current !== key) return;
     applyModels(getCachedModels(key), key);
     try {
+      if (isDevice(source)) {
+        //one failing backend keeps the other rows
+        const lists = await Promise.all(
+          DEVICE_SERVICES.map(async (service) => {
+            try {
+              if (!(await AIModule.isSourceAvailable(service, ""))) return null;
+              return await AIModule.getModelsFor(service, "");
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (pendingKey.current !== key) return;
+        setIsAvailable(lists.some((list) => list !== null));
+        const fetched = lists.flatMap((list) => list ?? []);
+        applyModels(fetched, key);
+        setCachedModels(key, fetched);
+        return;
+      }
       const urls = isHub(source) ? hubUrlsRef.current : [source.url];
       const lists = await Promise.all(
         urls.map(async (url) => {
@@ -630,7 +671,8 @@ export function ModelSelectorDrawer({
   const openSourceSettings = (source: ModelSource) => {
     if (!onOpenProviderSettings) return;
     onClose();
-    onOpenProviderSettings(source);
+    //settings open the same page for both
+    onOpenProviderSettings(isDevice(source) ? { ...source, service: "litert" } : source);
   };
 
   //tab switch restores its last model
@@ -643,6 +685,12 @@ export function ModelSelectorDrawer({
     setBrowsedKey(source.key);
     if (matchesActive(source)) return;
     const last = getLastModel(source.key);
+    if (isDevice(source)) {
+      //built-in first, the fetch picks a row
+      if (last) pickRow(source, last);
+      else onServiceChange("local", "");
+      return;
+    }
     if (isHub(source)) {
       //default to first hub server
       if (last) pickRow(source, last);
@@ -683,7 +731,7 @@ export function ModelSelectorDrawer({
           ? splitHubModelKey(model)
           : { url: source.url, model };
         return AIModule.getModelCapabilitiesFor(
-          source.service,
+          serviceOf(source, model),
           row.url,
           row.model,
         )

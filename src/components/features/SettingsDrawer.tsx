@@ -284,6 +284,7 @@ import download2Icon from "../../../assets/icons/import2.svg";
 import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
+import laptopIcon from "../../../assets/icons/laptop2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
 import message2Icon from "../../../assets/icons/message2.svg";
@@ -5057,7 +5058,12 @@ export default function SettingsDrawer({
                 ? [
                     {
                       key: "ondevice",
-                      icon: phoneIcon,
+                      icon:
+                        Platform.OS === "web"
+                          ? websiteIcon
+                          : isTauri
+                            ? laptopIcon
+                            : phoneIcon,
                       title: t("settings.service.litert"),
                       status: t(
                         onDeviceProviders.some((id) =>

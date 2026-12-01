@@ -426,7 +426,7 @@ export default function HubPairingSheet({
         </Text>
         <View style={styles.orbitStage}>
           <HubOrbit
-            hubIcon={Platform.OS === "android" ? phoneIcon : laptopIcon}
+            hubIcon={Platform.OS === "android" || Platform.OS === "ios" ? phoneIcon : laptopIcon}
             nodes={nearby.map((hub): OrbitNode => ({
               key: hub.id,
               name: hub.name,

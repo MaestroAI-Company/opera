@@ -1,4 +1,3 @@
-import { useAudioPlayer, type AudioPlayer } from "expo-audio";
 import { Camera } from "expo-camera";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -44,6 +43,7 @@ import {
     type LiveState,
 } from "../../services/live/LiveSession";
 import { hasPlatformFeature } from "../../services/platform";
+import { playCue } from "../../services/speech/CuePlayer";
 import AppIcon from "../ui/AppIcon";
 import Group from "../ui/Group";
 import { pressStyle } from "../ui/pressStyle";
@@ -69,17 +69,6 @@ const FRAME_INTERVAL_MS = 1000;
 const FRAME_QUALITY = 0.4;
 //speech rms rarely passes 0.15
 const VOICE_GRID_GAIN = 0.9;
-
-const liveOnSound = require("../../../assets/sounds/live_on.m4a");
-const liveOffSound = require("../../../assets/sounds/live_off.m4a");
-
-//rewind so short cues replay
-export function playCue(player: AudioPlayer) {
-  try {
-    void player.seekTo(0).catch(() => {});
-    player.play();
-  } catch {}
-}
 
 export type LiveModeConfig = {
   open: boolean;
@@ -180,14 +169,12 @@ export function useLiveMode(
   }, [active, backend, instructions, transcribe]);
 
   //cue on live toggle, not mount
-  const liveOnPlayer = useAudioPlayer(liveOnSound);
-  const liveOffPlayer = useAudioPlayer(liveOffSound);
   const wasActiveRef = useRef(active);
   useEffect(() => {
     if (wasActiveRef.current === active) return;
     wasActiveRef.current = active;
-    playCue(active ? liveOnPlayer : liveOffPlayer);
-  }, [active, liveOnPlayer, liveOffPlayer]);
+    playCue(active ? "liveOn" : "liveOff");
+  }, [active]);
 
   //call card in the status bar while live
   const toggleMuteRef = useRef(() => {});

@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import * as Calendar from "expo-calendar";
 import Constants from "expo-constants";
 import * as Contacts from "expo-contacts";
@@ -8,166 +9,171 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import {
-  memo,
-  ReactNode,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
+    memo,
+    ReactNode,
+    useCallback,
+    useDeferredValue,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
 } from "react";
 import {
-  Animated,
-  AppState,
-  BackHandler,
-  DeviceEventEmitter,
-  Image,
-  ImageSourcePropType,
-  Keyboard,
-  Linking,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  ViewStyle,
+    Animated,
+    AppState,
+    BackHandler,
+    DeviceEventEmitter,
+    Image,
+    ImageSourcePropType,
+    Keyboard,
+    Linking,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    PanResponder,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleProp,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+    ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import {
-  MODEL_CAPABILITY_KEYS,
-  type ModelCapabilityId,
+    MODEL_CAPABILITY_KEYS,
+    type ModelCapabilityId,
 } from "../../../constants/modelCapabilities";
 import {
-  Fonts,
-  FontSizes,
-  Radius,
-  Spacing,
-  ThemeColors,
+    Fonts,
+    FontSizes,
+    Radius,
+    Spacing,
+    ThemeColors,
 } from "../../../constants/theme";
 import { AIModule } from "../../services/ai/AIModule";
 import {
-  autoPromptTier,
-  contextFloorTokens,
+    autoPromptTier,
+    contextFloorTokens,
 } from "../../services/ai/generation/chatGeneration";
 import {
-  CatalogEntry,
-  familyPublisher,
-  fetchCatalogEntry,
-  fetchFamilies,
-  fetchModelDescription,
-  formatBytes,
-  getCachedFamilies,
-  getCatalogEntry,
-  hydrateLiteRTCatalog,
-  MIN_SEARCH_LENGTH,
-  modelAvatarUrl,
-  ModelFamily,
-  OTHER_FAMILY_ID,
-  sameFamilyModels,
-  searchModels,
-  similarModels,
+    CatalogEntry,
+    familyPublisher,
+    fetchCatalogEntry,
+    fetchFamilies,
+    fetchModelDescription,
+    formatBytes,
+    getCachedFamilies,
+    getCatalogEntry,
+    hydrateLiteRTCatalog,
+    MIN_SEARCH_LENGTH,
+    modelAvatarUrl,
+    ModelFamily,
+    OTHER_FAMILY_ID,
+    sameFamilyModels,
+    searchModels,
+    similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-  cancelLiteRTDownload,
-  deleteLiteRTModel,
-  downloadLiteRTModel,
-  getInstalledLiteRTModels,
-  getLiteRTModelLabel,
-  getPendingLiteRTDownload,
-  isLiteRTModelDownloaded,
-  LiteRTDownloadCancelled,
-  LiteRTDownloadSnapshot,
-  LiteRTModelInfo,
-  subscribeLiteRTDownload,
+    cancelLiteRTDownload,
+    deleteLiteRTModel,
+    downloadLiteRTModel,
+    getInstalledLiteRTModels,
+    getLiteRTModelLabel,
+    getPendingLiteRTDownload,
+    isLiteRTModelDownloaded,
+    LiteRTDownloadCancelled,
+    LiteRTDownloadSnapshot,
+    LiteRTModelInfo,
+    subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
 import { LocalModelSheet } from "../../services/ai/providers/LocalProvider";
 import { OpenAIProvider } from "../../services/ai/providers/OpenAIProvider";
 import {
-  buildSources,
-  getEnabledProviders,
-  getHubLabel,
-  getHubServers,
-  getOllamaServers,
-  getOllamaTuning,
-  getOpenAIApiKeyById,
-  getOpenAIServers,
-  getPromptTierOverride,
-  HUB_PROVIDER_ID,
-  hubModelKeyOf,
-  hubProviderKind,
-  isLocalUrl,
-  isProviderSupported,
-  newOpenAIServerId,
-  OllamaServer,
-  OPENAI_PROVIDER_ID,
-  openAIServerNames,
-  patchHubServer,
-  PROMPT_TIERS,
-  serializeProviders,
-  serializeServers,
-  setDeviceCapabilities,
-  setLitertPromptTier,
-  setOpenAIApiKey,
-  splitHubModelKey,
-  type PromptTier,
+    buildSources,
+    getEnabledProviders,
+    getHubLabel,
+    getHubServers,
+    getOllamaServers,
+    getOllamaTuning,
+    getOnDeviceDisabledModels,
+    getOpenAIApiKeyById,
+    getOpenAIServers,
+    getPromptTierOverride,
+    HUB_PROVIDER_ID,
+    hubModelKeyOf,
+    hubProviderKind,
+    isLocalUrl,
+    isProviderSupported,
+    newOpenAIServerId,
+    OllamaServer,
+    OPENAI_PROVIDER_ID,
+    openAIServerNames,
+    patchHubServer,
+    PROMPT_TIERS,
+    serializeProviders,
+    serializeServers,
+    setLitertPromptTier,
+    setOnDeviceCapabilities,
+    setOnDeviceDisabledModels,
+    setOpenAIApiKey,
+    splitHubModelKey,
+    type PromptTier,
 } from "../../services/ai/providers/sources";
 import {
-  parseQuickFlowOptionId,
-  quickFlowOptionId,
+    parseQuickFlowOptionId,
+    quickFlowOptionId,
 } from "../../services/ai/quickFlow";
 import { ITool } from "../../services/ai/tools/ITool";
 import { ToolManager } from "../../services/ai/tools/ToolManager";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
+import {
+    isDefaultAssistant,
+    openAssistantSettings,
+} from "../../services/assistant/DefaultAssistant";
 import { BackupService } from "../../services/BackupService";
 import { CloudUserInfo } from "../../services/cloud/CloudProvider";
 import {
-  CLOUD_PROVIDERS,
-  getCloudProviderDefinition,
+    CLOUD_PROVIDERS,
+    getCloudProviderDefinition,
 } from "../../services/cloud/registry";
 import { CloudSync } from "../../services/CloudSyncService";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
 import {
-  CTX_SIZE_OPTIONS,
-  KEEP_ALIVE_OPTIONS,
-  LLAMA_SERVER_URL,
-  optionLabel,
-  PARALLEL_OPTIONS,
+    CTX_SIZE_OPTIONS,
+    KEEP_ALIVE_OPTIONS,
+    LLAMA_SERVER_URL,
+    optionLabel,
+    PARALLEL_OPTIONS,
 } from "../../services/hub/modelOptions";
 import {
-  HubProfile,
-  HubStatus,
-  PairedHub,
-  SamplerHub,
+    HubProfile,
+    HubStatus,
+    PairedHub,
+    SamplerHub,
 } from "../../services/hub/SamplerHubService";
 import { McpService } from "../../services/mcp/McpService";
 import { McpServerConfig } from "../../services/mcp/types";
 import {
-  OVERLAY_SHORTCUTS,
-  pushDesktopOverlayConfig,
+    OVERLAY_SHORTCUTS,
+    pushDesktopOverlayConfig,
 } from "../../services/overlay/desktopOverlay";
 import { hasPlatformFeature } from "../../services/platform";
 import { PluginRegistry } from "../../services/plugins/PluginRegistry";
 import {
-  isScreenSaverActive,
-  openScreenSaverSettings,
+    isScreenSaverActive,
+    openScreenSaverSettings,
 } from "../../services/screensaver/ScreenSaver";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
 import { TTS_SPEEDS } from "../../services/speech/engines";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
-import { syncAppIcon } from "../../services/appIcon";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
-import CardGrid, { type GridCard } from "../ui/CardGrid";
+import CardGrid from "../ui/CardGrid";
 import Checkbox from "../ui/Checkbox";
 import DownloadProgress, { throttleProgress } from "../ui/DownloadProgress";
 import FloatingButton from "../ui/FloatingButton";
@@ -180,24 +186,22 @@ import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
 import Selector, { SelectorOption } from "../ui/Selector";
 import Slider from "../ui/Slider";
-import { useSliderDragging } from "../ui/lockTextSelection";
 import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
-import { getPendingCrash } from "../../services/logging/CrashReporter";
 import BugReportSheet from "./BugReportSheet";
 import DrawerSheet, {
-  SheetBody,
-  SheetKeyboardAwareScrollView,
-  SheetScrollView,
+    SheetBody,
+    SheetKeyboardAwareScrollView,
+    SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
 import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
 import PersonalitySheet, {
-  personalityParts,
-  readPersonality,
-  slotWord,
+    personalityParts,
+    readPersonality,
+    slotWord,
 } from "./PersonalitySheet";
 import ProfileCard from "./ProfileCard";
 import VoiceDownloadSheet from "./VoiceDownloadSheet";
@@ -223,8 +227,8 @@ type SettingsSearchEntry = {
 };
 
 import {
-  KeyboardAwareScrollView,
-  type KeyboardAwareScrollViewRef,
+    KeyboardAwareScrollView,
+    type KeyboardAwareScrollViewRef,
 } from "react-native-keyboard-controller";
 import { useDesktopUpdate } from "../../hooks/useDesktopUpdate";
 import { useResponsive } from "../../hooks/useResponsive";
@@ -232,20 +236,18 @@ import { useSettingsNotices } from "../../hooks/useSettingsNotices";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useVoicePackInstalled } from "../../hooks/useVoicePackInstalled";
 import {
-  getLaunchAtStartup,
-  setLaunchAtStartup,
+    getLaunchAtStartup,
+    setLaunchAtStartup,
 } from "../../services/desktop/launchAtStartup";
-import { isAppStore } from "../../services/platform";
 import {
-  getAvailableUpdate,
-  getBetaChannel,
-  getBuildVersion,
-  getCurrentReleaseNotes,
-  getUpdateChecks,
-  setBetaChannel,
-  setUpdateChecks,
-  type AppRelease,
-  type ReleaseNotes,
+    getAvailableUpdate,
+    getBetaChannel,
+    getCurrentReleaseNotes,
+    getUpdateChecks,
+    setBetaChannel,
+    setUpdateChecks,
+    type AppRelease,
+    type ReleaseNotes,
 } from "../../services/updates/UpdateService";
 
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
@@ -253,13 +255,13 @@ import { setThemeMode, useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT, type TranslationKey } from "../../i18n";
 import { pressStyle } from "../ui/pressStyle";
 import {
-  dragDrawer,
-  drawerWidthFor,
-  gestureVelocity,
-  releaseOpens,
-  settingsProgress,
-  settleDrawer,
-  settleLayoutDrawer,
+    dragDrawer,
+    drawerWidthFor,
+    gestureVelocity,
+    releaseOpens,
+    settingsProgress,
+    settleDrawer,
+    settleLayoutDrawer,
 } from "./drawerAnimation";
 import DrawerBackButton from "./DrawerBackButton";
 import PageStack from "./PageStack";
@@ -288,7 +290,6 @@ import download2Icon from "../../../assets/icons/import2.svg";
 import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
-import laptopIcon from "../../../assets/icons/laptop2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import live2Icon from "../../../assets/icons/live2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
@@ -326,6 +327,12 @@ const LITERT_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
   "audio",
   "thinking",
 ];
+//aicore exposes text vision tools thinking
+const LOCAL_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
+  "tools",
+  "vision",
+  "thinking",
+];
 //icon set differs from the sheet
 const MODEL_CAPABILITY_ICONS = {
   tools: tool2Icon,
@@ -337,6 +344,7 @@ const MODEL_CAPABILITY_ICONS = {
 } as const satisfies Record<ModelCapabilityId, IconSource>;
 const cloudInfoImage = require("../../../assets/images/ImageCard/CloudInfo.png");
 const toolInfoImage = require("../../../assets/images/ImageCard/ToolInfo.png");
+const assistantInfoImage = require("../../../assets/images/ImageCard/AssistantInfo.png");
 const standbyInfoImage = require("../../../assets/images/ImageCard/StandbyInfo.png");
 const errorImage = require("../../../assets/images/ImageCard/error.png");
 
@@ -438,6 +446,7 @@ export type SubPage =
   | "advanced"
   | "maestro"
   | "maestropreferences"
+  | "assistantoverlay"
   | "screensaver"
   | "service"
   | "confidentiality"
@@ -462,6 +471,7 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   advanced: "main",
   maestro: "main",
   maestropreferences: "maestro",
+  assistantoverlay: "general",
   screensaver: "general",
   service: "main",
   confidentiality: "main",
@@ -497,7 +507,14 @@ const SLIDER_WIDTH = 320;
 //switch to vertical when narrow
 const WIDE_SETTINGS_WIDTH = 580;
 
-type LitertPage = "browse" | "search" | "model";
+type LitertPage =
+  | "provider"
+  | "browse"
+  | "search"
+  | "catalogModel"
+  | "installed"
+  | "local"
+  | "download";
 type CloudModelsPage = "server" | "list" | "model";
 type HubModelsPage = "server" | "model";
 
@@ -587,6 +604,7 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   model,
   service,
   url,
+  rows = MODEL_CAPABILITY_ROWS,
   onCapabilitiesChange,
   style,
   labelStyle,
@@ -594,6 +612,7 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   model: string;
   service: string;
   url: string;
+  rows?: readonly ModelCapabilityId[];
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<ViewStyle>;
@@ -602,8 +621,6 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const [capabilities, setCapabilities] = useState<string[] | null>(null);
-  const [nativeTools, setNativeTools] = useState(true);
-  const [promptToolsNotice, setPromptToolsNotice] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -612,11 +629,6 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
       .then((caps) => {
         if (!cancelled) setCapabilities(caps);
       });
-    AIModule.getNativeCapabilitiesFor(service, url, model)
-      .catch(() => [] as string[])
-      .then((caps) => {
-        if (!cancelled) setNativeTools(caps.includes("tools"));
-      });
     return () => {
       cancelled = true;
     };
@@ -624,13 +636,9 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
 
   const toggleCapability = (id: string, on: boolean) => {
     const current = capabilities ?? [];
-    const next = MODEL_CAPABILITY_ROWS.filter((c) =>
-      c === id ? on : current.includes(c),
-    );
+    const next = rows.filter((c) => (c === id ? on : current.includes(c)));
     setCapabilities(next);
     onCapabilitiesChange(model, next);
-    //forced tools go through the prompt
-    if (id === "tools" && on && !nativeTools) setPromptToolsNotice(true);
   };
 
   if (!capabilities) return null;
@@ -640,7 +648,7 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
         {t("settings.ollama.capabilities")}
       </Text>
       <View style={style}>
-        {MODEL_CAPABILITY_ROWS.map((c) => (
+        {rows.map((c) => (
           <View key={c} style={styles.toggleGroupRow}>
             <View style={[styles.litertCapability, labelStyle]}>
               <AppIcon
@@ -659,12 +667,6 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
           </View>
         ))}
       </View>
-      <NotificationModal
-        visible={promptToolsNotice}
-        title={t("settings.model.promptToolsTitle")}
-        message={t("settings.model.promptToolsMessage")}
-        onClose={() => setPromptToolsNotice(false)}
-      />
     </View>
   );
 });
@@ -967,33 +969,10 @@ export default function SettingsDrawer({
   const { width } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
   const progress = settingsProgress;
-  const [activeSubPage, setActiveSubPage] = useState<SubPage>(
-    initialSubPage ?? "main",
-  );
-
-  //entry page swaps in before paint, never while sliding out
-  const [prevVisible, setPrevVisible] = useState(visible);
-  const [prevInitialSubPage, setPrevInitialSubPage] = useState(initialSubPage);
-  if (visible !== prevVisible || initialSubPage !== prevInitialSubPage) {
-    setPrevVisible(visible);
-    setPrevInitialSubPage(initialSubPage);
-    if (visible) setActiveSubPage(initialSubPage ?? "main");
-  }
-
-  const sliderDragging = useSliderDragging();
-
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, gestureState) => {
-          //yield left edge back swipes
-          if (
-            Platform.OS === "ios" &&
-            activeSubPage !== "main" &&
-            gestureState.x0 - (width - drawerWidth) < 40
-          ) {
-            return false;
-          }
           return (
             gestureState.dx > 10 &&
             Math.abs(gestureState.dx) > Math.abs(gestureState.dy)
@@ -1018,15 +997,27 @@ export default function SettingsDrawer({
           settleDrawer(progress, true);
         },
       }),
-    [onClose, drawerWidth, progress, activeSubPage, width],
+    [onClose, drawerWidth, progress],
   );
+
+  const [activeSubPage, setActiveSubPage] = useState<SubPage>(
+    initialSubPage ?? "main",
+  );
+
+  //entry page swaps in before paint, never while sliding out
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const [prevInitialSubPage, setPrevInitialSubPage] = useState(initialSubPage);
+  if (visible !== prevVisible || initialSubPage !== prevInitialSubPage) {
+    setPrevVisible(visible);
+    setPrevInitialSubPage(initialSubPage);
+    if (visible) setActiveSubPage(initialSubPage ?? "main");
+  }
 
   const wasVisibleRef = useRef(visible);
   useEffect(() => {
     //page stays mounted while closing, its input would keep the keyboard
     if (!visible && wasVisibleRef.current) {
       Keyboard.dismiss();
-      syncAppIcon();
       //keep chat message playback
       if (!TTS.getSpeakingId()) TTS.stop();
     }
@@ -1035,10 +1026,7 @@ export default function SettingsDrawer({
 
   //stop voice test leaving maestro
   useEffect(() => {
-    if (activeSubPage !== "maestro") {
-      syncAppIcon();
-      if (!TTS.getSpeakingId()) TTS.stop();
-    }
+    if (activeSubPage !== "maestro" && !TTS.getSpeakingId()) TTS.stop();
   }, [activeSubPage]);
 
   useEffect(
@@ -1157,8 +1145,10 @@ export default function SettingsDrawer({
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
   const [lastSyncSize, setLastSyncSize] = useState<number | null>(null);
 
-  const [addModelSheetVisible, setAddModelSheetVisible] = useState(false);
   const [litertSheetVisible, setLitertSheetVisible] = useState(false);
+  const [onDeviceDisabledModels, setOnDeviceDisabledModelsState] = useState<
+    string[]
+  >([]);
   const [openaiAddVisible, setOpenAIAddVisible] = useState(false);
   const [openaiModelsPage, setOpenAIModelsPage] =
     useState<CloudModelsPage>("server");
@@ -1209,13 +1199,12 @@ export default function SettingsDrawer({
     Settings.setLocal(SEARCH_RECENTS_KEY, JSON.stringify(next)).catch(() => {});
   };
   const [nameDraft, setNameDraft] = useState("");
-  const [litertDownloadVisible, setLitertDownloadVisible] = useState(false);
   const [voiceDownloadVisible, setVoiceDownloadVisible] = useState(false);
   //id outlives the close so the sheet keeps its content
   const [cloudSetupVisible, setCloudSetupVisible] = useState(false);
   const [cloudSetupId, setCloudSetupId] = useState("");
   const [addModelScrolled, setAddModelScrolled] = useState(false);
-  const [litertPage, setLitertPage] = useState<LitertPage>("browse");
+  const [litertPage, setLitertPage] = useState<LitertPage>("provider");
   //model steps back to the list it came from
   const [litertModelFrom, setLitertModelFrom] = useState<"browse" | "search">(
     "browse",
@@ -1307,7 +1296,6 @@ export default function SettingsDrawer({
     instructionsSheetVisible ||
     profileEditVisible ||
     searchSheetVisible ||
-    addModelSheetVisible ||
     litertSheetVisible ||
     ollamaDetailIndex !== null ||
     ollamaModel !== null ||
@@ -1316,12 +1304,9 @@ export default function SettingsDrawer({
     openaiAddVisible ||
     openaiDetailIndex !== null ||
     mcpAddVisible ||
-    litertDownloadVisible ||
     voiceDownloadVisible ||
     cloudSetupVisible ||
-    cloudBackupPicking ||
-    selectedLocalModel !== null ||
-    installedModel !== null;
+    cloudBackupPicking;
 
   const [hfModelInput, setHfModelInput] = useState("");
   //entry fields hand their focus to the search page
@@ -1334,6 +1319,16 @@ export default function SettingsDrawer({
   const [downloadingLitert, setDownloadingLitert] = useState<string | null>(
     null,
   );
+  //slide out keeps the finished model label
+  const [shownDownloadingLitert, setShownDownloadingLitert] = useState<
+    string | null
+  >(null);
+  if (
+    downloadingLitert !== null &&
+    downloadingLitert !== shownDownloadingLitert
+  ) {
+    setShownDownloadingLitert(downloadingLitert);
+  }
   const [litertDownloadProgress, setLitertDownloadProgress] =
     useState<LiteRTDownloadSnapshot | null>(null);
   //families browse as carousels
@@ -1477,6 +1472,8 @@ export default function SettingsDrawer({
   const [editAiMessages, setEditAiMessagesState] = useState(false);
   const [showDetectionBoxes, setShowDetectionBoxesState] = useState(false);
   const [advancedMode, setAdvancedModeState] = useState(false);
+  const [useAppContext, setUseAppContextState] = useState(true);
+  const [autoStartMic, setAutoStartMicState] = useState(true);
   const [overlayEnabled, setOverlayEnabledState] = useState(true);
   const [overlayShortcut, setOverlayShortcutState] = useState(
     OVERLAY_SHORTCUTS[0].id,
@@ -1667,6 +1664,14 @@ export default function SettingsDrawer({
     });
     return () => sub.remove();
   }, [visible, activeSubPage, refreshPermissionStatuses]);
+
+  //hide card without assistant role
+  const [assistantRoleAvailable, setAssistantRoleAvailable] = useState(true);
+  useEffect(() => {
+    isDefaultAssistant().then((held) =>
+      setAssistantRoleAvailable(held !== null),
+    );
+  }, []);
 
   //hides the open settings card once opera is the screen saver
   const [screenSaverActive, setScreenSaverActive] = useState(false);
@@ -1901,6 +1906,8 @@ export default function SettingsDrawer({
       setEditAiMessagesState(s.editAiMessages);
       setShowDetectionBoxesState(s.showDetectionBoxes);
       setAdvancedModeState(s.advancedMode);
+      setUseAppContextState(s.useAppContext);
+      setAutoStartMicState(s.autoStartMic);
       setOverlayEnabledState(s.overlayEnabled);
       setOverlayShortcutState(s.overlayShortcut);
       setCloseToTrayState(s.closeToTray);
@@ -1910,6 +1917,7 @@ export default function SettingsDrawer({
       setShowRemoteImagesState(s.showRemoteImages);
       setLitertForceLoadState(s.litertForceLoad);
       setLitertContextLengthState(String(s.litertContextLength));
+      setOnDeviceDisabledModelsState(getOnDeviceDisabledModels());
     };
     //other devices change settings through sync
     const sub = DeviceEventEmitter.addListener(AppEvents.settingsSynced, () =>
@@ -2681,8 +2689,27 @@ export default function SettingsDrawer({
     if (!isNaN(parsed)) Settings.set("litertContextLength", parsed);
   };
 
+  const saveOnDeviceDisabledModels = (next: string[]) => {
+    setOnDeviceDisabledModelsState(next);
+    setOnDeviceDisabledModels(next);
+  };
+
+  const toggleOnDeviceModel = (modelId: string, enabled: boolean) => {
+    saveOnDeviceDisabledModels(
+      enabled
+        ? onDeviceDisabledModels.filter((m) => m !== modelId)
+        : [...new Set([...onDeviceDisabledModels, modelId])],
+    );
+  };
+
+  //each page opens at the top
+  const showLitertPage = (page: LitertPage) => {
+    setAddModelScrolled(false);
+    setLitertPage(page);
+  };
+
   const handleDownloadLitert = async (entry: CatalogEntry) => {
-    setAddModelSheetVisible(false);
+    showLitertPage("provider");
     setDownloadingLitert(entry.repoId);
     setLitertDownloadProgress(null);
     try {
@@ -2699,7 +2726,9 @@ export default function SettingsDrawer({
     } finally {
       setDownloadingLitert(null);
       setLitertDownloadProgress(null);
-      setLitertDownloadVisible(false);
+      setLitertPage((current) =>
+        current === "download" ? "provider" : current,
+      );
       refreshLitertModels();
     }
   };
@@ -2771,7 +2800,12 @@ export default function SettingsDrawer({
               console.warn("Could not delete the model:", e);
             }
             refreshLitertModels();
-            setInstalledModel(null);
+            if (onDeviceDisabledModels.includes(model.id)) {
+              saveOnDeviceDisabledModels(
+                onDeviceDisabledModels.filter((m) => m !== model.id),
+              );
+            }
+            showLitertPage("provider");
           },
         },
         {
@@ -2783,13 +2817,18 @@ export default function SettingsDrawer({
     );
   };
 
+  const openLitertSheet = () => {
+    setLitertSearchHandoff(false);
+    showLitertPage("provider");
+    setLitertSheetVisible(true);
+  };
+
   const openAddModelSheet = async () => {
-    setLitertPage("browse");
     setLitertDetail(null);
     setHfModelInput("");
     setLitertSearchHandoff(false);
     setLitertSearchResults([]);
-    setAddModelSheetVisible(true);
+    showLitertPage("browse");
     //cache paints, hub refreshes behind
     const cached = getCachedFamilies();
     setLitertFamilies(cached);
@@ -2823,15 +2862,9 @@ export default function SettingsDrawer({
     [],
   );
 
-  //each page opens at the top
-  const showLitertPage = (page: LitertPage) => {
-    setAddModelScrolled(false);
-    setLitertPage(page);
-  };
-
   //a model found by search steps back to its results
   const openLitertSearch = () => {
-    if (litertPage !== "model" || litertModelFrom !== "search") {
+    if (litertPage !== "catalogModel" || litertModelFrom !== "search") {
       setHfModelInput("");
       setLitertSearchResults([]);
       setLitertSearchLoading(false);
@@ -2845,13 +2878,13 @@ export default function SettingsDrawer({
   const openLitertDetail = async (repoId: string) => {
     //keyboard slides away with the push
     Keyboard.dismiss();
-    if (litertPage === "model") {
+    if (litertPage === "catalogModel") {
       //similar model swaps in place
       addModelScrollRef.current?.scrollTo({ y: 0, animated: false });
-    } else {
+    } else if (litertPage === "browse" || litertPage === "search") {
       setLitertModelFrom(litertPage);
     }
-    showLitertPage("model");
+    showLitertPage("catalogModel");
     setLitertDetail({ repoId, entry: null, loading: true });
     fetchModelDescription(repoId).then((description) =>
       setLitertDetail((prev) =>
@@ -2865,12 +2898,25 @@ export default function SettingsDrawer({
   };
 
   const openInstalledLitert = (repoId: string) => {
+    Keyboard.dismiss();
     setInstalledModel({ id: repoId });
+    showLitertPage("installed");
     fetchModelDescription(repoId).then((description) =>
       setInstalledModel((prev) =>
         prev?.id === repoId ? { ...prev, description } : prev,
       ),
     );
+  };
+
+  const openLocalModel = (modelId: string) => {
+    Keyboard.dismiss();
+    setSelectedLocalModelId(modelId);
+    showLitertPage("local");
+  };
+
+  const openLitertDownload = () => {
+    Keyboard.dismiss();
+    showLitertPage("download");
   };
 
   const litertFamilyName = (family: ModelFamily) =>
@@ -2912,7 +2958,7 @@ export default function SettingsDrawer({
     if (service === "add") {
       openOpenAIAddSheet();
     } else if (service === "local" || service === "litert") {
-      setLitertSheetVisible(true);
+      openLitertSheet();
     } else if (service === "ollama") {
       const index = ollamaServers.findIndex((s) => s.url === url);
       if (index < 0) return;
@@ -2950,7 +2996,12 @@ export default function SettingsDrawer({
   //typing settles before a round trip
   useEffect(() => {
     const query = hfModelInput.trim();
-    if (!addModelSheetVisible || query.length < MIN_SEARCH_LENGTH) return;
+    if (
+      !litertSheetVisible ||
+      litertPage !== "search" ||
+      query.length < MIN_SEARCH_LENGTH
+    )
+      return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => runLitertSearch(query, controller.signal),
@@ -2960,7 +3011,7 @@ export default function SettingsDrawer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [hfModelInput, addModelSheetVisible, runLitertSearch]);
+  }, [hfModelInput, litertSheetVisible, litertPage, runLitertSearch]);
 
   //external downloads still drive this bar
   useEffect(() => {
@@ -2974,7 +3025,9 @@ export default function SettingsDrawer({
           current === modelId ? null : current,
         );
         setLitertDownloadProgress(null);
-        setLitertDownloadVisible(false);
+        setLitertPage((current) =>
+          current === "download" ? "provider" : current,
+        );
         refreshLitertModels();
       }
     });
@@ -3085,6 +3138,16 @@ export default function SettingsDrawer({
     Settings.set("modelFailover", v);
   };
 
+  const setUseAppContext = (v: boolean) => {
+    setUseAppContextState(v);
+    Settings.set("useAppContext", v);
+  };
+
+  const setAutoStartMic = (v: boolean) => {
+    setAutoStartMicState(v);
+    Settings.set("autoStartMic", v);
+  };
+
   //each change reaches the native shortcut at once
   const setOverlayConfig = (patch: {
     overlayEnabled?: boolean;
@@ -3105,6 +3168,34 @@ export default function SettingsDrawer({
     setOverlayScreenSelectionState(next.overlayScreenSelection);
     Settings.setMany(patch);
     pushDesktopOverlayConfig(next);
+  };
+
+  //macos blanks captures without permission
+  const setScreenSelection = async (v: boolean) => {
+    setOverlayConfig({ overlayScreenSelection: v });
+    if (!v) return;
+    const granted = await invoke<boolean>("stage_screen_access", {
+      request: true,
+    }).catch(() => true);
+    if (granted) return;
+    showAlert(
+      t("settings.overlay.screenAccessTitle"),
+      t("settings.overlay.screenAccessMessage"),
+      [
+        {
+          text: t("settings.overlay.screenAccessOpen"),
+          onPress: () => {
+            setAlertModalVisible(false);
+            invoke("stage_open_screen_settings").catch(() => {});
+          },
+        },
+        {
+          text: t("common.cancel"),
+          onPress: () => setAlertModalVisible(false),
+          style: "secondary",
+        },
+      ],
+    );
   };
 
   const setLaunchAtStartupValue = (v: boolean) => {
@@ -3674,7 +3765,10 @@ export default function SettingsDrawer({
       //reset once the close settles
       const reset = () => {
         setActiveSubPage("main");
+        setLitertSheetVisible(false);
+        setLitertPage("provider");
         setInstalledModel(null);
+        setSelectedLocalModelId(null);
         setOllamaDetailIndex(null);
         setHubDetailUrl(null);
         setHubModelKey(null);
@@ -3701,11 +3795,6 @@ export default function SettingsDrawer({
       </Text>
       <View style={[styles.headerSpacer, styles.headerRight]}>{right}</View>
     </View>
-  );
-
-  //shared card grid for list pages
-  const renderCardGrid = (cards: GridCard[]) => (
-    <CardGrid cards={cards} style={{ marginTop: Spacing.md }} />
   );
 
   //desktop nav keeps the open section highlighted
@@ -4024,19 +4113,10 @@ export default function SettingsDrawer({
       {renderSubPageHeader(t("settings.nav.info.title"))}
 
       <View style={styles.contentCard}>
-        <View style={styles.settingRowVertical}>
+        <Pressable style={styles.settingRowVertical} onPress={openChangelog}>
           <Text style={styles.settingLabel}>{t("settings.info.version")}</Text>
-          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-            Opera v{getBuildVersion().replace("-beta.", " beta ")}
-          </Text>
-          <Group>
-            <ActionButton
-              icon={infoIcon}
-              label={t("settings.info.changelog")}
-              onPress={openChangelog}
-            />
-          </Group>
-        </View>
+          <Text style={styles.helpText}>Opera Beta v{appVersion}</Text>
+        </Pressable>
 
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <Text style={styles.settingLabel}>{t("settings.info.links")}</Text>
@@ -4065,7 +4145,7 @@ export default function SettingsDrawer({
         </View>
       </View>
 
-      {isTauri && !isAppStore && (
+      {isTauri && (
         <View style={styles.contentCard}>
           <View
             style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
@@ -4290,14 +4370,22 @@ export default function SettingsDrawer({
         )}
       </View>
 
-      {/* standby is android dream service */}
-      {Platform.OS === "android" && (
+      {/* overlay and screen saver links */}
+      {(!isDesktop || isTauri || Platform.OS === "android") && (
         <Group style={styles.groupSpacing}>
-          {renderToolsNavRow(
-            "screensaver",
-            t("settings.nav.screenSaver.title"),
-            t("settings.nav.screenSaver.subtitle"),
-          )}
+          {(!isDesktop || isTauri || Platform.OS === "android") &&
+            renderToolsNavRow(
+              "assistantoverlay",
+              t("settings.nav.overlay.title"),
+              t("settings.nav.overlay.subtitle"),
+            )}
+          {/* standby is android dream service */}
+          {Platform.OS === "android" &&
+            renderToolsNavRow(
+              "screensaver",
+              t("settings.nav.screenSaver.title"),
+              t("settings.nav.screenSaver.subtitle"),
+            )}
         </Group>
       )}
     </View>
@@ -4713,6 +4801,160 @@ export default function SettingsDrawer({
     </View>
   );
 
+  // assistant overlay subpage
+  const renderAssistantOverlaySubPage = () => (
+    <View style={styles.subPageContainer}>
+      {renderSubPageHeader(t("settings.nav.overlay.title"))}
+
+      {/* default assistant card */}
+      {Platform.OS === "android" && assistantRoleAvailable && (
+        <View style={styles.contentCard}>
+          <ImageCard
+            source={assistantInfoImage}
+            width="100%"
+            style={{ marginBottom: Spacing.lg2 }}
+          />
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Text style={styles.settingLabel}>
+              {t("settings.overlay.default")}
+            </Text>
+            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+              {t("settings.overlay.defaultHelp")}
+            </Text>
+            <Group>
+              <ActionButton
+                icon={hyperlinkIcon}
+                label={t("settings.overlay.setDefault")}
+                onPress={openAssistantSettings}
+              />
+            </Group>
+          </View>
+        </View>
+      )}
+
+      {/* desktop shortcut card */}
+      {isTauri && (
+        <View style={styles.contentCard}>
+          <ImageCard
+            source={assistantInfoImage}
+            width="100%"
+            style={{ marginBottom: Spacing.lg2 }}
+          />
+          <View
+            style={[
+              styles.settingRowVertical,
+              !overlayEnabled && { marginBottom: 0 },
+            ]}
+          >
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.overlay.desktopEnabled")}
+                </Text>
+                <Text style={styles.helpText}>
+                  {t("settings.overlay.desktopEnabledHelp")}
+                </Text>
+              </View>
+              <Toggle
+                checked={overlayEnabled}
+                onToggle={(v) => setOverlayConfig({ overlayEnabled: v })}
+              />
+            </View>
+          </View>
+
+          {overlayEnabled && (
+            <View style={styles.settingRowVertical}>
+              <View style={styles.toggleGroupRow}>
+                <View style={styles.toggleGroupContent}>
+                  <Text style={styles.settingLabel}>
+                    {t("settings.overlay.screenSelection")}
+                  </Text>
+                  <Text style={styles.helpText}>
+                    {t("settings.overlay.screenSelectionHelp")}
+                  </Text>
+                </View>
+                <Toggle
+                  checked={overlayScreenSelection}
+                  onToggle={setScreenSelection}
+                />
+              </View>
+            </View>
+          )}
+
+          {overlayEnabled && (
+            <View
+              style={[
+                styles.settingRowVertical,
+                isWide && styles.toggleGroupRow,
+                { marginBottom: 0 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.settingLabel,
+                  isWide
+                    ? styles.toggleGroupContent
+                    : { marginBottom: Spacing.md },
+                ]}
+              >
+                {t("settings.overlay.shortcut")}
+              </Text>
+              <Group style={isWide && styles.sliderGroup}>
+                <Selector
+                  options={OVERLAY_SHORTCUTS}
+                  selectedValue={overlayShortcut}
+                  onSelect={(v) => setOverlayConfig({ overlayShortcut: v })}
+                  title={t("settings.overlay.selectShortcut")}
+                  fullWidth
+                />
+              </Group>
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* mobile overlay options card */}
+      {!isTauri && (
+        <View style={styles.contentCard}>
+          <View
+            style={[
+              styles.settingRowVertical,
+              Platform.OS !== "android" && { marginBottom: 0 },
+            ]}
+          >
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.overlay.autoMic")}
+                </Text>
+                <Text style={styles.helpText}>
+                  {t("settings.overlay.autoMicHelp")}
+                </Text>
+              </View>
+              <Toggle checked={autoStartMic} onToggle={setAutoStartMic} />
+            </View>
+          </View>
+
+          {Platform.OS === "android" && (
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <View style={styles.toggleGroupRow}>
+                <View style={styles.toggleGroupContent}>
+                  <Text style={styles.settingLabel}>
+                    {t("settings.overlay.appContext")}
+                  </Text>
+                  <Text style={styles.helpText}>
+                    {t("settings.overlay.appContextHelp")}
+                  </Text>
+                </View>
+                <Toggle checked={useAppContext} onToggle={setUseAppContext} />
+              </View>
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+
   // cloud subpage
   //sync choices subpage content
   const renderSyncChoicesSubPage = () => {
@@ -5044,9 +5286,7 @@ export default function SettingsDrawer({
             style={[
               styles.settingLabel,
               syncAccount !== "none" && styles.activeLabel,
-              isWide
-                ? styles.toggleGroupContent
-                : { marginBottom: Spacing.md },
+              isWide ? styles.toggleGroupContent : { marginBottom: Spacing.md },
             ]}
           >
             {t("settings.cloud.syncAccount")}
@@ -5227,12 +5467,7 @@ export default function SettingsDrawer({
                 ? [
                     {
                       key: "ondevice",
-                      icon:
-                        Platform.OS === "web"
-                          ? websiteIcon
-                          : isTauri
-                            ? laptopIcon
-                            : phoneIcon,
+                      icon: phoneIcon,
                       title: t("settings.service.litert"),
                       status: t(
                         onDeviceProviders.some((id) =>
@@ -5241,7 +5476,7 @@ export default function SettingsDrawer({
                           ? "settings.service.on"
                           : "settings.service.off",
                       ),
-                      onPress: () => setLitertSheetVisible(true),
+                      onPress: openLitertSheet,
                     },
                   ]
                 : []),
@@ -5469,37 +5704,145 @@ export default function SettingsDrawer({
     );
   };
 
-  //on-device provider, models the browser installed
-  const renderLitertContent = () => (
-    <>
-      {renderProviderToggle(
-        onDeviceProviders,
-        t("settings.service.litert"),
-        t(
-          litertSupported
-            ? "settings.service.litertHelp"
-            : "settings.service.localHelp",
-        ),
-        undefined,
-        styles.sheetCard,
-      )}
+  //on-device provider, models and options
+  const renderLitertContent = () => {
+    const localModels = localSheet?.models ?? [];
+    const allModelIds = [
+      ...localModels.map((m) => m.id),
+      ...installedLitertModels.map((m) => m.id),
+    ];
+    const disabledSet = new Set(onDeviceDisabledModels);
+    const enabledCount = allModelIds.filter(
+      (id) => !disabledSet.has(id),
+    ).length;
+    const allOn =
+      allModelIds.length > 0 && allModelIds.every((id) => !disabledSet.has(id));
+    const setAllOn = (enabled: boolean) => {
+      const idSet = new Set(allModelIds);
+      saveOnDeviceDisabledModels(
+        enabled
+          ? onDeviceDisabledModels.filter((id) => !idSet.has(id))
+          : [...new Set([...onDeviceDisabledModels, ...allModelIds])],
+      );
+    };
 
-      <View style={styles.sheetCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <Text style={styles.settingLabel}>
-            {t("settings.litert.modelTitle")}
-          </Text>
-          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-            {t(
-              litertSupported ? "settings.litert.help" : "settings.local.help",
+    return (
+      <>
+        {renderProviderToggle(
+          onDeviceProviders,
+          t("settings.service.litert"),
+          t(
+            litertSupported
+              ? "settings.service.litertHelp"
+              : "settings.service.localHelp",
+          ),
+          undefined,
+          styles.sheetCard,
+        )}
+
+        <View style={styles.sheetCard}>
+          <View style={[styles.toggleGroupRow, styles.modelListHeader]}>
+            <Text style={[styles.settingLabel, styles.toggleGroupContent]}>
+              {allModelIds.length > 0
+                ? t("settings.ollama.modelsCount", {
+                    count: `${enabledCount}/${allModelIds.length}`,
+                  })
+                : t("settings.litert.modelTitle")}
+            </Text>
+            {allModelIds.length > 0 && (
+              <Checkbox checked={allOn} onToggle={setAllOn} />
             )}
-          </Text>
+          </View>
+
+          {allModelIds.length === 0 && !downloadingLitert ? (
+            <Text style={styles.helpText}>
+              {t(
+                litertSupported
+                  ? "settings.litert.help"
+                  : "settings.local.help",
+              )}
+            </Text>
+          ) : (
+            <View>
+              {!!downloadingLitert && (
+                <Pressable
+                  onPress={openLitertDownload}
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={styles.modelRowName} numberOfLines={1}>
+                    {getLiteRTModelLabel(downloadingLitert)}
+                    <Text style={styles.modelRowTag}>
+                      {` · ${t("settings.litert.downloadingPercent", {
+                        percent: Math.round(
+                          (litertDownloadProgress?.progress ?? 0) * 100,
+                        ),
+                      })}`}
+                    </Text>
+                  </Text>
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              )}
+              {localModels.map((model) => (
+                <Pressable
+                  key={model.id}
+                  onPress={() => openLocalModel(model.id)}
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={styles.modelRowName} numberOfLines={1}>
+                    {model.label}
+                    {model.status && model.status !== "available" && (
+                      <Text style={styles.modelRowTag}>
+                        {` · ${t(`settings.local.status.${model.status}`)}`}
+                      </Text>
+                    )}
+                  </Text>
+                  <Checkbox
+                    checked={!disabledSet.has(model.id)}
+                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
+                  />
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              ))}
+              {installedLitertModels.map((model) => (
+                <Pressable
+                  key={model.id}
+                  onPress={() => openInstalledLitert(model.id)}
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={styles.modelRowName} numberOfLines={1}>
+                    {model.label}
+                    <Text style={styles.modelRowTag}>
+                      {` · ${model.sizeStr}`}
+                    </Text>
+                  </Text>
+                  <Checkbox
+                    checked={!disabledSet.has(model.id)}
+                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
+                  />
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* web has the built-in model only */}
           {litertSupported && (
             <Group
               style={[
                 styles.highlightGroup,
+                styles.modelListReconnect,
                 !!downloadingLitert && styles.highlightGroupDisabled,
               ]}
             >
@@ -5512,80 +5855,44 @@ export default function SettingsDrawer({
               />
             </Group>
           )}
-
-          {(!!localSheet?.models.length ||
-            installedLitertModels.length > 0 ||
-            !!downloadingLitert) &&
-            renderCardGrid([
-              ...(localSheet?.models ?? []).map((model) => ({
-                key: model.id,
-                title: model.label,
-                status: model.status
-                  ? t(`settings.local.status.${model.status}`)
-                  : "",
-                onPress: () => setSelectedLocalModelId(model.id),
-              })),
-              ...(downloadingLitert
-                ? [
-                    {
-                      key: downloadingLitert,
-                      title: getLiteRTModelLabel(downloadingLitert),
-                      status: t("settings.litert.downloadingPercent", {
-                        percent: Math.round(
-                          (litertDownloadProgress?.progress ?? 0) * 100,
-                        ),
-                      }),
-                      progress: litertDownloadProgress?.progress ?? 0,
-                      onPress: () => setLitertDownloadVisible(true),
-                    },
-                  ]
-                : []),
-              ...installedLitertModels.map((model) => ({
-                key: model.id,
-                title: model.label,
-                status: model.sizeStr,
-                disabled: !!downloadingLitert,
-                onPress: () => openInstalledLitert(model.id),
-              })),
-            ])}
         </View>
-      </View>
 
-      {litertSupported && (
-        <View style={styles.sheetCard}>
-          <View
-            style={[
-              styles.settingRowVertical,
-              { marginBottom: 0 },
-              isWide && styles.toggleGroupRow,
-            ]}
-          >
-            <View style={isWide && styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>
-                {t("settings.litert.contextTitle")}
-              </Text>
-              <Text
-                style={[
-                  styles.helpText,
-                  !isWide && { marginBottom: Spacing.md },
-                ]}
-              >
-                {t("settings.litert.contextHelp")}
-              </Text>
+        {litertSupported && (
+          <View style={styles.sheetCard}>
+            <View
+              style={[
+                styles.settingRowVertical,
+                { marginBottom: 0 },
+                isSheetWide && styles.toggleGroupRow,
+              ]}
+            >
+              <View style={isSheetWide && styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.litert.contextTitle")}
+                </Text>
+                <Text
+                  style={[
+                    styles.helpText,
+                    !isSheetWide && { marginBottom: Spacing.md },
+                  ]}
+                >
+                  {t("settings.litert.contextHelp")}
+                </Text>
+              </View>
+              <Group style={isSheetWide && styles.sliderGroup}>
+                <Slider
+                  icon={message2Icon}
+                  options={litertContextLengthOptions}
+                  selectedValue={litertContextLength}
+                  onSelect={setLitertContextLength}
+                />
+              </Group>
             </View>
-            <Group style={isWide && styles.sliderGroup}>
-              <Slider
-                icon={message2Icon}
-                options={litertContextLengthOptions}
-                selectedValue={litertContextLength}
-                onSelect={setLitertContextLength}
-              />
-            </Group>
           </View>
-        </View>
-      )}
-    </>
-  );
+        )}
+      </>
+    );
+  };
 
   //each page opens at the top
   const showOpenAIModelsPage = (page: CloudModelsPage, model?: string) => {
@@ -5938,6 +6245,8 @@ export default function SettingsDrawer({
         return renderMaestroSubPage();
       case "maestropreferences":
         return renderMaestroPreferencesSubPage();
+      case "assistantoverlay":
+        return renderAssistantOverlaySubPage();
       case "screensaver":
         return renderScreenSaverSubPage();
       case "service":
@@ -6017,14 +6326,12 @@ export default function SettingsDrawer({
         <KeyboardAwareScrollView
           ref={active ? scrollRef : undefined}
           bottomOffset={Spacing.xl2}
-          scrollEnabled={!sliderDragging}
           onScroll={active ? handleScroll : undefined}
           scrollEventThrottle={16}
           contentContainerStyle={{
             paddingTop: isDesktop ? Spacing.xxl2 : 60,
             paddingBottom:
               page === "main" ? 96 + (isDesktop ? 0 : insets.bottom) : 40,
-            ...(isDesktop ? null : { paddingHorizontal: Spacing.lg2 }),
             flexGrow: 1,
           }}
           showsVerticalScrollIndicator={false}
@@ -6039,7 +6346,7 @@ export default function SettingsDrawer({
               Colors.groupedBackgroundFade,
               Colors.groupedBackground,
             ]}
-            style={[styles.gradientBottom, { left: 0, right: 0 }]}
+            style={styles.gradientBottom}
             pointerEvents="none"
           />
         )}
@@ -6049,7 +6356,6 @@ export default function SettingsDrawer({
             style={[
               styles.addButtonWrapper,
               { bottom: Spacing.xl2 + (isDesktop ? 0 : insets.bottom) },
-              !isDesktop && { right: Spacing.lg2 },
             ]}
             pointerEvents="box-none"
           >
@@ -6063,7 +6369,7 @@ export default function SettingsDrawer({
   const innerContent = (
     <View style={styles.innerContainer}>
       <View
-        style={[styles.fixedBackWrapper, { top: 60, left: Spacing.lg2 }]}
+        style={[styles.fixedBackWrapper, { top: 60 }]}
         pointerEvents="box-none"
       >
         <DrawerBackButton
@@ -6091,7 +6397,7 @@ export default function SettingsDrawer({
           Colors.groupedBackgroundFade,
           Colors.groupedBackgroundClear,
         ]}
-        style={[styles.gradientTop, { left: 0, right: 0 }]}
+        style={styles.gradientTop}
         pointerEvents="none"
       />
     </View>
@@ -6179,8 +6485,12 @@ export default function SettingsDrawer({
   //the hub query waits for enough chars
   const isLitertQuerying = hfModelInput.trim().length >= MIN_SEARCH_LENGTH;
 
-  const litertPageParent = (page: LitertPage) =>
-    page === "model" ? litertModelFrom : page === "search" ? "browse" : null;
+  const litertPageParent = (page: LitertPage): LitertPage | null => {
+    if (page === "provider") return null;
+    if (page === "catalogModel") return litertModelFrom;
+    if (page === "search") return "browse";
+    return "provider";
+  };
 
   //android back steps up the pages before the sheet closes
   const handleLitertBackPress = () => {
@@ -6431,74 +6741,464 @@ export default function SettingsDrawer({
     </Group>
   );
 
-  //catalog, search and model push like settings pages
-  const renderLitertPage = (page: LitertPage, active: boolean) => (
-    <>
-      <SheetScrollView
-        ref={active ? addModelScrollRef : undefined}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-        onScroll={
-          active
-            ? (e) => setAddModelScrolled(e.nativeEvent.contentOffset.y > 4)
-            : undefined
-        }
-        scrollEventThrottle={16}
-      >
-        {page === "browse" ? (
-          <View style={styles.sheetCard}>
-            <View style={styles.settingRowVertical}>
-              {renderLitertSearchField(page)}
-            </View>
-            {litertList}
-          </View>
-        ) : (
-          <>
-            <View style={[styles.sheetCard, styles.litertSearchWithBack]}>
-              {renderLitertSearchField(page)}
-            </View>
-            {page === "model" ? renderLitertDetail() : litertSearchList}
-          </>
-        )}
-      </SheetScrollView>
+  //installed model detail adapted to the provider model sheet
+  const renderInstalledLitertDetail = () => {
+    if (!installedModel) return null;
+    const entry = getCatalogEntry(installedModel.id);
+    if (!entry) return null;
+    const publisher = familyPublisher(entry.family);
+    const enabled = !onDeviceDisabledModels.includes(entry.repoId);
+    const subtitle = publisher
+      ? `${publisher} · ${formatBytes(entry.sizeBytes)}`
+      : formatBytes(entry.sizeBytes);
 
-      {/* floats over the scroll like the settings back button */}
-      {page !== "browse" && (
-        <View style={styles.litertBackWrapper} pointerEvents="box-none">
-          <DrawerBackButton
-            kind="back"
-            onPress={handleLitertBackPress}
-            scrolled={addModelScrolled}
-            pulseKey={page === "model" ? litertDetail?.repoId : page}
+    return (
+      <>
+        {/* lit while the model is enabled */}
+        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={[styles.settingLabel, enabled && styles.litText]}>
+                {entry.label}
+              </Text>
+              <Text
+                style={[
+                  styles.litertDetailMeta,
+                  styles.modelServerLine,
+                  enabled && styles.litText,
+                ]}
+              >
+                {subtitle}
+              </Text>
+            </View>
+            <Toggle
+              checked={enabled}
+              onToggle={(on) => toggleOnDeviceModel(entry.repoId, on)}
+            />
+          </View>
+        </View>
+
+        <View style={styles.sheetCard}>
+          <View style={styles.litertDetailHeader}>
+            <View style={styles.litertDetailTile}>
+              <Image
+                source={{ uri: modelAvatarUrl(entry, entry.repoId) }}
+                style={styles.litertTileImage}
+              />
+            </View>
+            <View style={styles.litertDetailInfo}>
+              <Text style={styles.litertDetailName}>{entry.label}</Text>
+              {!!publisher && (
+                <Text style={styles.litertDetailMeta}>{publisher}</Text>
+              )}
+              <Text style={styles.litertDetailMeta}>
+                {formatBytes(entry.sizeBytes)}
+              </Text>
+              {entry.contextLength != null && (
+                <Text style={styles.litertDetailMeta}>
+                  {t("settings.local.sheet.tokens", {
+                    count: entry.contextLength.toLocaleString(),
+                  })}
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <Text style={[styles.settingLabel, styles.litertDetailSection]}>
+            {t("settings.litert.description")}
+          </Text>
+          <Text style={styles.helpText}>
+            {installedModel.description === undefined
+              ? t("settings.litert.loading")
+              : (installedModel.description ??
+                t("settings.litert.noDescription"))}
+          </Text>
+        </View>
+
+        <ModelCapabilityToggles
+          key={entry.repoId}
+          model={entry.repoId}
+          service="litert"
+          url=""
+          rows={LITERT_CAPABILITY_IDS}
+          onCapabilitiesChange={setOnDeviceCapabilities}
+          style={styles.cloudModelCapabilities}
+          labelStyle={styles.cloudModelCapabilityLabel}
+        />
+
+        <View style={styles.sheetCard}>
+          <PromptTierSelector
+            key={entry.repoId}
+            model={entry.repoId}
+            service="litert"
+            url=""
+            first
+            onPromptTierChange={setLitertPromptTier}
           />
         </View>
-      )}
-    </>
-  );
 
-  //on-device models and options
+        <View style={styles.sheetCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group style={styles.highlightGroup}>
+              <ActionButton
+                icon={deleteIcon}
+                label={t("settings.litert.deleteModel")}
+                variant="highlight"
+                onPress={() =>
+                  handleDeleteLitert({
+                    id: entry.repoId,
+                    label: entry.label,
+                    sizeStr: formatBytes(entry.sizeBytes),
+                  })
+                }
+              />
+            </Group>
+          </View>
+        </View>
+      </>
+    );
+  };
+
+  //built-in model detail adapted to the provider model sheet
+  const renderLocalModelDetail = () => {
+    if (!selectedLocalModel) return null;
+    const enabled = !onDeviceDisabledModels.includes(selectedLocalModel.id);
+    const statusText = selectedLocalModel.status
+      ? t(`settings.local.status.${selectedLocalModel.status}`)
+      : "";
+    const runtimeLabel = localSheet?.runtime || t("settings.service.local");
+    const subtitle = statusText
+      ? `${runtimeLabel} · ${statusText}`
+      : runtimeLabel;
+    const facts = (
+      [
+        ["family", localSheet?.family],
+        ["runtime", localSheet?.runtime],
+        ["browser", localSheet?.browser],
+        ["version", selectedLocalModel.version],
+        [
+          "context",
+          selectedLocalModel.contextTokens !== undefined
+            ? t("settings.local.sheet.tokens", {
+                count: selectedLocalModel.contextTokens.toLocaleString(),
+              })
+            : undefined,
+        ],
+        [
+          "thinking",
+          selectedLocalModel.thinking !== undefined
+            ? t(
+                selectedLocalModel.thinking
+                  ? "settings.local.sheet.yes"
+                  : "settings.local.sheet.no",
+              )
+            : undefined,
+        ],
+      ] as const
+    ).filter(([, value]) => !!value);
+    const canDownloadLocal =
+      !!localSheet?.canDownload &&
+      (selectedLocalModel.status === "downloadable" ||
+        selectedLocalModel.status === "downloading");
+
+    return (
+      <>
+        {/* lit while the model is enabled */}
+        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={[styles.settingLabel, enabled && styles.litText]}>
+                {selectedLocalModel.label}
+              </Text>
+              <Text
+                style={[
+                  styles.litertDetailMeta,
+                  styles.modelServerLine,
+                  enabled && styles.litText,
+                ]}
+              >
+                {subtitle}
+              </Text>
+            </View>
+            <Toggle
+              checked={enabled}
+              onToggle={(on) => toggleOnDeviceModel(selectedLocalModel.id, on)}
+            />
+          </View>
+        </View>
+
+        {(facts.length > 0 || canDownloadLocal || !!localDownload) && (
+          <View style={styles.sheetCard}>
+            {facts.length > 0 && (
+              <Group style={styles.infoGroup}>
+                {facts.map(([key, value]) => (
+                  <ActionButton
+                    key={key}
+                    label={t(`settings.local.sheet.${key}`)}
+                    rightElement={
+                      <Text
+                        style={styles.localModelFactValue}
+                        numberOfLines={1}
+                        ellipsizeMode="middle"
+                      >
+                        {value}
+                      </Text>
+                    }
+                  />
+                ))}
+              </Group>
+            )}
+
+            {canDownloadLocal && (
+              <Group
+                style={[
+                  styles.highlightGroup,
+                  facts.length > 0 && styles.litertDetailDownload,
+                  !!localDownload && styles.highlightGroupDisabled,
+                ]}
+              >
+                <ActionButton
+                  icon={download2Icon}
+                  label={t("settings.local.download")}
+                  variant="highlight"
+                  disabled={!!localDownload}
+                  onPress={() => handleDownloadLocal(selectedLocalModel.id)}
+                />
+              </Group>
+            )}
+
+            {!!localDownload && (
+              <DownloadProgress
+                title={t("settings.local.downloading")}
+                progress={localDownload.progress}
+                sizeStr={localDownload.sizeStr}
+              />
+            )}
+          </View>
+        )}
+
+        {Platform.OS === "android" && (
+          <ModelCapabilityToggles
+            key={selectedLocalModel.id}
+            model={selectedLocalModel.id}
+            service="local"
+            url=""
+            rows={LOCAL_CAPABILITY_IDS}
+            onCapabilitiesChange={setOnDeviceCapabilities}
+            style={styles.cloudModelCapabilities}
+            labelStyle={styles.cloudModelCapabilityLabel}
+          />
+        )}
+
+        <View style={styles.sheetCard}>
+          <PromptTierSelector
+            key={selectedLocalModel.id}
+            model={selectedLocalModel.id}
+            service="local"
+            url=""
+            first
+            onPromptTierChange={setLitertPromptTier}
+          />
+        </View>
+      </>
+    );
+  };
+
+  //active on-device download page
+  const renderLitertDownloadDetail = () => {
+    const target = downloadingLitert ?? shownDownloadingLitert;
+    if (!target) return null;
+    const entry = getCatalogEntry(target);
+    const publisher = entry ? familyPublisher(entry.family) : "";
+
+    return (
+      <>
+        {entry && (
+          <View style={styles.sheetCard}>
+            <View style={styles.litertDetailHeader}>
+              <View style={styles.litertDetailTile}>
+                <Image
+                  source={{ uri: modelAvatarUrl(entry, entry.repoId) }}
+                  style={styles.litertTileImage}
+                />
+              </View>
+              <View style={styles.litertDetailInfo}>
+                <Text style={styles.litertDetailName}>{entry.label}</Text>
+                {!!publisher && (
+                  <Text style={styles.litertDetailMeta}>{publisher}</Text>
+                )}
+                <Text style={styles.litertDetailMeta}>
+                  {formatBytes(entry.sizeBytes)}
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        <View style={styles.sheetCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+              {t("settings.litert.downloadingModel", {
+                name: getLiteRTModelLabel(target),
+              })}
+            </Text>
+
+            <Group style={styles.infoGroup}>
+              <ProgressBar
+                progress={litertDownloadProgress?.progress ?? 0}
+                icon={download2Icon}
+              />
+              <ActionButton
+                label={t("settings.litert.downloaded")}
+                rightElement={
+                  <Text style={styles.litertDownloadMeta}>
+                    {litertDownloadProgress?.sizeStr ?? t("download.starting")}
+                  </Text>
+                }
+              />
+              <ActionButton
+                label={t("settings.litert.speed")}
+                rightElement={
+                  <Text style={styles.litertDownloadMeta}>
+                    {litertDownloadProgress?.speedStr ?? t("download.starting")}
+                  </Text>
+                }
+              />
+              <ActionButton
+                label={t("settings.litert.timeLeft")}
+                rightElement={
+                  <Text style={styles.litertDownloadMeta}>
+                    {litertDownloadProgress?.etaSeconds
+                      ? `${Math.round(litertDownloadProgress.etaSeconds)}s`
+                      : t("download.starting")}
+                  </Text>
+                }
+              />
+            </Group>
+          </View>
+        </View>
+
+        <View style={styles.sheetCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group style={styles.highlightGroup}>
+              <ActionButton
+                icon={cancelIcon}
+                label={t("settings.litert.cancelDownload")}
+                variant="highlight"
+                onPress={handleCancelLitert}
+              />
+            </Group>
+          </View>
+        </View>
+      </>
+    );
+  };
+
+  //provider, catalog and model detail push inside one sheet
+  const renderLitertPage = (page: LitertPage, active: boolean) => {
+    const isCatalogPage =
+      page === "browse" || page === "search" || page === "catalogModel";
+    return (
+      <>
+        <SheetScrollView
+          ref={active && isCatalogPage ? addModelScrollRef : undefined}
+          contentContainerStyle={styles.addModelSheetContent}
+          keyboardShouldPersistTaps="handled"
+          onScroll={
+            active
+              ? (e) => setAddModelScrolled(e.nativeEvent.contentOffset.y > 4)
+              : undefined
+          }
+          scrollEventThrottle={16}
+        >
+          {page === "provider" ? (
+            renderLitertContent()
+          ) : isCatalogPage ? (
+            <>
+              <View style={[styles.sheetCard, styles.litertSearchWithBack]}>
+                {renderLitertSearchField(page)}
+              </View>
+              {page === "browse" ? (
+                <View style={styles.sheetCard}>{litertList}</View>
+              ) : page === "catalogModel" ? (
+                renderLitertDetail()
+              ) : (
+                litertSearchList
+              )}
+            </>
+          ) : (
+            <>
+              {/* band for the floating back button */}
+              <View style={styles.hubModelBackBand} />
+              {page === "installed"
+                ? renderInstalledLitertDetail()
+                : page === "local"
+                  ? renderLocalModelDetail()
+                  : renderLitertDownloadDetail()}
+            </>
+          )}
+        </SheetScrollView>
+
+        {/* floats over the scroll like the settings back button */}
+        {page !== "provider" && (
+          <View style={styles.litertBackWrapper} pointerEvents="box-none">
+            <DrawerBackButton
+              kind="back"
+              onPress={handleLitertBackPress}
+              scrolled={addModelScrolled}
+              pulseKey={
+                page === "catalogModel"
+                  ? litertDetail?.repoId
+                  : page === "installed"
+                    ? installedModel?.id
+                    : page === "local"
+                      ? (selectedLocalModelId ?? undefined)
+                      : page
+              }
+            />
+          </View>
+        )}
+      </>
+    );
+  };
+
+  //on-device provider sheet with catalog and model detail pages
   const litertSheet = (
     <DrawerSheet
       visible={litertSheetVisible}
       onClose={() => setLitertSheetVisible(false)}
+      onBackPress={handleLitertBackPress}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
       handleContainerStyle={styles.sheetHandleContainer}
+      avoidKeyboard
       sheetStyle={[
         styles.addModelSheet,
         {
-          maxHeight: sheetMaxHeight,
+          //stacked pages cannot size the sheet
+          height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      //fills the settings window, stacked pages cannot size it
+      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
     >
-      <SheetScrollView
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
+      <SheetBody
+        style={styles.litertSheetBody}
+        onLayout={(e) => {
+          const width = e.nativeEvent.layout.width;
+          setLitertBodyWidth((prev) => (prev !== width ? width : prev));
+        }}
       >
-        {renderLitertContent()}
-      </SheetScrollView>
+        <PageStack
+          page={litertPage}
+          visible={litertSheetVisible}
+          width={litertBodyWidth}
+          parentOf={litertPageParent}
+          onBack={handleLitertBackPress}
+          renderPage={renderLitertPage}
+        />
+      </SheetBody>
     </DrawerSheet>
   );
 
@@ -6606,45 +7306,6 @@ export default function SettingsDrawer({
       image={helpCards[helpTopic].image}
       cards={helpCards[helpTopic].cards}
     />
-  );
-
-  const addModelSheet = (
-    <DrawerSheet
-      visible={addModelSheetVisible}
-      onClose={() => setAddModelSheetVisible(false)}
-      onBackPress={handleLitertBackPress}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          //stacked pages cannot size the sheet
-          height: sheetMaxHeight,
-        },
-      ]}
-      //fills the settings window, stacked pages cannot size it
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
-    >
-      <SheetBody
-        style={styles.litertSheetBody}
-        onLayout={(e) => {
-          const width = e.nativeEvent.layout.width;
-          setLitertBodyWidth((prev) => (prev !== width ? width : prev));
-        }}
-      >
-        <PageStack
-          page={litertPage}
-          visible={addModelSheetVisible}
-          width={litertBodyWidth}
-          parentOf={litertPageParent}
-          onBack={handleLitertBackPress}
-          renderPage={renderLitertPage}
-        />
-      </SheetBody>
-    </DrawerSheet>
   );
 
   const liveOllamaServer =
@@ -6977,8 +7638,6 @@ export default function SettingsDrawer({
   const bugReportSheet = (
     <BugReportSheet
       visible={bugReportSheetVisible}
-      //unsent crash stays reportable here
-      crash={bugReportSheetVisible ? getPendingCrash() : null}
       onClose={() => setBugReportSheetVisible(false)}
       autoFocus
       isLargeScreen={isLargeScreen}
@@ -8042,215 +8701,6 @@ export default function SettingsDrawer({
     </DrawerSheet>
   );
 
-  //built-in model detail sheet
-  const localModelDetailSheet = (
-    <DrawerSheet
-      visible={selectedLocalModel !== null}
-      onClose={() => setSelectedLocalModelId(null)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      {selectedLocalModel && (
-        <SheetBody style={styles.addModelSheetBody}>
-          <SheetScrollView
-            contentContainerStyle={styles.addModelSheetContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.sheetCard}>
-              <Group style={styles.infoGroup}>
-                <ActionButton
-                  label={selectedLocalModel.label}
-                  rightElement={
-                    selectedLocalModel.status && (
-                      <Text
-                        style={styles.localModelFactValue}
-                        numberOfLines={1}
-                      >
-                        {t(
-                          `settings.local.status.${selectedLocalModel.status}`,
-                        )}
-                      </Text>
-                    )
-                  }
-                />
-                {(
-                  [
-                    ["family", localSheet?.family],
-                    ["runtime", localSheet?.runtime],
-                    ["browser", localSheet?.browser],
-                    ["version", selectedLocalModel.version],
-                    [
-                      "context",
-                      selectedLocalModel.contextTokens !== undefined
-                        ? t("settings.local.sheet.tokens", {
-                            count:
-                              selectedLocalModel.contextTokens.toLocaleString(),
-                          })
-                        : undefined,
-                    ],
-                    [
-                      "thinking",
-                      selectedLocalModel.thinking !== undefined
-                        ? t(
-                            selectedLocalModel.thinking
-                              ? "settings.local.sheet.yes"
-                              : "settings.local.sheet.no",
-                          )
-                        : undefined,
-                    ],
-                  ] as const
-                )
-                  .filter(([, value]) => !!value)
-                  .map(([key, value]) => (
-                    <ActionButton
-                      key={key}
-                      label={t(`settings.local.sheet.${key}`)}
-                      rightElement={
-                        <Text
-                          style={styles.localModelFactValue}
-                          numberOfLines={1}
-                          ellipsizeMode="middle"
-                        >
-                          {value}
-                        </Text>
-                      }
-                    />
-                  ))}
-              </Group>
-
-              {localSheet?.canDownload &&
-                (selectedLocalModel.status === "downloadable" ||
-                  selectedLocalModel.status === "downloading") && (
-                  <Group
-                    style={[
-                      styles.highlightGroup,
-                      styles.litertDetailDownload,
-                      !!localDownload && styles.highlightGroupDisabled,
-                    ]}
-                  >
-                    <ActionButton
-                      icon={download2Icon}
-                      label={t("settings.local.download")}
-                      variant="highlight"
-                      disabled={!!localDownload}
-                      onPress={() => {
-                        handleDownloadLocal(selectedLocalModel.id);
-                      }}
-                    />
-                  </Group>
-                )}
-
-              {!!localDownload && (
-                <DownloadProgress
-                  title={t("settings.local.downloading")}
-                  progress={localDownload.progress}
-                  sizeStr={localDownload.sizeStr}
-                />
-              )}
-            </View>
-
-            <ModelCapabilityToggles
-              key={selectedLocalModel.id}
-              model={selectedLocalModel.id}
-              service="local"
-              url=""
-              onCapabilitiesChange={setDeviceCapabilities}
-            />
-          </SheetScrollView>
-        </SheetBody>
-      )}
-    </DrawerSheet>
-  );
-
-  //on-device download detail sheet
-  const litertDownloadSheet = (
-    <DrawerSheet
-      visible={litertDownloadVisible}
-      onClose={() => setLitertDownloadVisible(false)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      {!!downloadingLitert && (
-        <SheetBody style={styles.addModelSheetBody}>
-          <SheetScrollView contentContainerStyle={styles.addModelSheetContent}>
-            <View style={styles.sheetCard}>
-              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Text
-                  style={[styles.settingLabel, { marginBottom: Spacing.md }]}
-                >
-                  {t("settings.litert.downloadingModel", {
-                    name: getLiteRTModelLabel(downloadingLitert),
-                  })}
-                </Text>
-
-                <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
-                  <ProgressBar
-                    progress={litertDownloadProgress?.progress ?? 0}
-                    icon={download2Icon}
-                  />
-                  <ActionButton
-                    label={t("settings.litert.downloaded")}
-                    rightElement={
-                      <Text style={styles.litertDownloadMeta}>
-                        {litertDownloadProgress?.sizeStr ??
-                          t("download.starting")}
-                      </Text>
-                    }
-                  />
-                  <ActionButton
-                    label={t("settings.litert.speed")}
-                    rightElement={
-                      <Text style={styles.litertDownloadMeta}>
-                        {litertDownloadProgress?.speedStr ??
-                          t("download.starting")}
-                      </Text>
-                    }
-                  />
-                  <ActionButton
-                    label={t("settings.litert.timeLeft")}
-                    rightElement={
-                      <Text style={styles.litertDownloadMeta}>
-                        {litertDownloadProgress?.etaSeconds
-                          ? `${Math.round(litertDownloadProgress.etaSeconds)}s`
-                          : t("download.starting")}
-                      </Text>
-                    }
-                  />
-                </Group>
-
-                <Group>
-                  <ActionButton
-                    icon={cancelIcon}
-                    label={t("settings.litert.cancelDownload")}
-                    onPress={handleCancelLitert}
-                  />
-                </Group>
-              </View>
-            </View>
-          </SheetScrollView>
-        </SheetBody>
-      )}
-    </DrawerSheet>
-  );
-
   //voice pack download detail sheet
   const voiceDownloadSheet = (
     <VoiceDownloadSheet
@@ -8259,139 +8709,6 @@ export default function SettingsDrawer({
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
     />
-  );
-
-  const installedEntry = installedModel
-    ? getCatalogEntry(installedModel.id)
-    : null;
-  const installedPublisher = installedEntry
-    ? familyPublisher(installedEntry.family)
-    : "";
-  const installedCapabilities = (installedEntry?.capabilities ?? [])
-    .filter((c): c is ModelCapabilityId =>
-      LITERT_CAPABILITY_IDS.includes(c as ModelCapabilityId),
-    )
-    .map((c) => ({
-      id: c,
-      label: t(MODEL_CAPABILITY_KEYS[c]),
-      icon: MODEL_CAPABILITY_ICONS[c],
-    }));
-
-  //installed model detail sheet
-  const litertModelDetailSheet = (
-    <DrawerSheet
-      visible={installedModel !== null}
-      onClose={() => setInstalledModel(null)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      {installedModel && installedEntry && (
-        <SheetBody style={styles.addModelSheetBody}>
-          <SheetScrollView
-            contentContainerStyle={styles.addModelSheetContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.sheetCard}>
-              <View style={styles.litertDetailHeader}>
-                <View style={styles.litertDetailTile}>
-                  <Image
-                    source={{
-                      uri: modelAvatarUrl(
-                        installedEntry,
-                        installedEntry.repoId,
-                      ),
-                    }}
-                    style={styles.litertTileImage}
-                  />
-                </View>
-                <View style={styles.litertDetailInfo}>
-                  <Text style={styles.litertDetailName}>
-                    {installedEntry.label}
-                  </Text>
-                  {!!installedPublisher && (
-                    <Text style={styles.litertDetailMeta}>
-                      {installedPublisher}
-                    </Text>
-                  )}
-                  <Text style={styles.litertDetailMeta}>
-                    {formatBytes(installedEntry.sizeBytes)}
-                  </Text>
-                  {installedCapabilities.map((capability) => (
-                    <View key={capability.id} style={styles.litertCapability}>
-                      <AppIcon
-                        source={capability.icon}
-                        style={styles.litertCapabilityIcon}
-                        tintColor={Colors.textSecondary}
-                      />
-                      <Text style={styles.litertDetailMeta}>
-                        {capability.label}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-
-              <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-                {t("settings.litert.description")}
-              </Text>
-              <Text style={styles.helpText}>
-                {installedModel.description === undefined
-                  ? t("settings.litert.loading")
-                  : (installedModel.description ??
-                    t("settings.litert.noDescription"))}
-              </Text>
-            </View>
-
-            <ModelCapabilityToggles
-              key={installedEntry.repoId}
-              model={installedEntry.repoId}
-              service="litert"
-              url=""
-              onCapabilitiesChange={setDeviceCapabilities}
-            />
-
-            <View style={styles.sheetCard}>
-              <PromptTierSelector
-                key={installedEntry.repoId}
-                model={installedEntry.repoId}
-                service="litert"
-                url=""
-                first
-                onPromptTierChange={setLitertPromptTier}
-              />
-            </View>
-
-            <View style={styles.sheetCard}>
-              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Group style={styles.highlightGroup}>
-                  <ActionButton
-                    icon={deleteIcon}
-                    label={t("settings.litert.deleteModel")}
-                    variant="highlight"
-                    onPress={() =>
-                      handleDeleteLitert({
-                        id: installedEntry.repoId,
-                        label: installedEntry.label,
-                        sizeStr: formatBytes(installedEntry.sizeBytes),
-                      })
-                    }
-                  />
-                </Group>
-              </View>
-            </View>
-          </SheetScrollView>
-        </SheetBody>
-      )}
-    </DrawerSheet>
   );
 
   const instructionChanged = instructionDraft.trim() !== instruction.trim();
@@ -8663,6 +8980,15 @@ export default function SettingsDrawer({
         t("settings.nav.general.title"),
         t("settings.nav.general.subtitle"),
       ),
+      ...(!isDesktop || isTauri || Platform.OS === "android"
+        ? [
+            nav(
+              "assistantoverlay",
+              t("settings.nav.overlay.title"),
+              t("settings.nav.overlay.subtitle"),
+            ),
+          ]
+        : []),
       ...(Platform.OS === "android"
         ? [
             nav(
@@ -9069,7 +9395,6 @@ export default function SettingsDrawer({
         <View style={styles.root} pointerEvents="box-none">
           {litertSheet}
           {helpSheet}
-          {addModelSheet}
           {ollamaServerSheet}
           {ollamaModelSheet}
           {hubServerSheet}
@@ -9080,10 +9405,7 @@ export default function SettingsDrawer({
           {mcpAddServerSheet}
           {mcpDetailSheet}
           {cloudSetupSheet}
-          {localModelDetailSheet}
-          {litertDownloadSheet}
           {voiceDownloadSheet}
-          {litertModelDetailSheet}
           {instructionsSheet}
           {profileEditSheet}
           {notificationModal}
@@ -9186,7 +9508,6 @@ export default function SettingsDrawer({
                   width={desktopPageWidth || DESKTOP_WINDOW_MAX_WIDTH}
                   parentOf={subPageParent}
                   gestureEnabled={!sheetOpen}
-                  edgeSwipeEnabled={false}
                   onBack={handleBack}
                   renderPage={renderScrollPage}
                 />
@@ -9195,7 +9516,6 @@ export default function SettingsDrawer({
 
             {litertSheet}
             {helpSheet}
-            {addModelSheet}
             {ollamaServerSheet}
             {ollamaModelSheet}
             {hubServerSheet}
@@ -9206,10 +9526,7 @@ export default function SettingsDrawer({
             {mcpAddServerSheet}
             {mcpDetailSheet}
             {cloudSetupSheet}
-            {localModelDetailSheet}
-            {litertDownloadSheet}
             {voiceDownloadSheet}
-            {litertModelDetailSheet}
             {instructionsSheet}
             {profileEditSheet}
             {settingsSearchSheet}
@@ -9258,7 +9575,6 @@ export default function SettingsDrawer({
       {notificationModal}
       {litertSheet}
       {helpSheet}
-      {addModelSheet}
       {ollamaServerSheet}
       {ollamaModelSheet}
       {hubServerSheet}
@@ -9269,10 +9585,7 @@ export default function SettingsDrawer({
       {mcpAddServerSheet}
       {mcpDetailSheet}
       {cloudSetupSheet}
-      {localModelDetailSheet}
-      {litertDownloadSheet}
       {voiceDownloadSheet}
-      {litertModelDetailSheet}
       {instructionsSheet}
       {profileEditSheet}
       {settingsSearchSheet}
@@ -9299,6 +9612,7 @@ const makeStyles = (Colors: ThemeColors) =>
       bottom: 0,
       right: 0,
       backgroundColor: Colors.groupedBackground,
+      paddingHorizontal: Spacing.lg2,
       overflow: "hidden",
     },
     desktopWindowWrapper: {
@@ -9717,10 +10031,6 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.mono,
       fontSize: FontSizes.body,
       color: Colors.textPrimary,
-    },
-    addModelSheetBody: {
-      flexShrink: 1,
-      position: "relative",
     },
     litertSheetBody: {
       flex: 1,

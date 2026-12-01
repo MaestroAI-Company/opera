@@ -701,6 +701,24 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const isRecordingRef = useRef(false);
 
+  //drop recording without filling the bar
+  const cancelRecording = () => {
+    if (Platform.OS === "web") {
+      stopSTTVolume();
+      if (webAudioProcessorRef.current)
+        webAudioProcessorRef.current.disconnect();
+      if (webAudioContextRef.current) webAudioContextRef.current.close();
+      if (webAudioStreamRef.current)
+        webAudioStreamRef.current.getTracks().forEach((t) => t.stop());
+    } else {
+      stopSTTVolume();
+      cancelNativeVadStop();
+      STT.abort();
+    }
+    setIsRecording(false);
+    pcmChunksRef.current = [];
+  };
+
   useEffect(() => {
     const handleBackButton = () => {
       if (isAttachmentSheetVisible) {
@@ -716,20 +734,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         return true;
       }
       if (isRecording) {
-        if (Platform.OS === "web") {
-          stopSTTVolume();
-          if (webAudioProcessorRef.current)
-            webAudioProcessorRef.current.disconnect();
-          if (webAudioContextRef.current) webAudioContextRef.current.close();
-          if (webAudioStreamRef.current)
-            webAudioStreamRef.current.getTracks().forEach((t) => t.stop());
-        } else {
-          stopSTTVolume();
-          cancelNativeVadStop();
-          STT.abort();
-        }
-        setIsRecording(false);
-        pcmChunksRef.current = [];
+        cancelRecording();
         return true;
       }
       return false;
@@ -741,6 +746,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     );
 
     return () => backHandler.remove();
+    //helper only uses refs and setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAttachmentSheetVisible, closeSheet, isRecording, isTranscribing]);
 
   //cleanup pending transcribe timer on unmount
@@ -1047,7 +1054,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const handleMicPress = async () => {
     if (isRecording) {
-      await finishRecording();
+      cancelRecording();
+      //partials already filled the bar
+      setText("");
     } else {
       await startSTT();
     }
@@ -1840,15 +1849,18 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         )}
 
                       {isRecording ? (
-                        //negative margin reaches the bar border
-                        <VoiceGrid
-                          getVolume={getAudioVolume}
-                          color={Colors.textOnPrimary}
-                          style={[
-                            styles.voiceIndicatorContainer,
-                            { marginVertical: -10 },
-                          ]}
-                        />
+                        //tap stops and keeps the text
+                        <Pressable
+                          onPress={finishRecording}
+                          onPressIn={handleButtonPressIn}
+                          style={styles.voiceIndicatorPress}
+                        >
+                          <VoiceGrid
+                            getVolume={getAudioVolume}
+                            color={Colors.textOnPrimary}
+                            style={styles.voiceIndicatorContainer}
+                          />
+                        </Pressable>
                       ) : (
                         <View
                           style={{
@@ -2251,6 +2263,12 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     inputUnderMirror: {
       color: "transparent",
+    },
+    voiceIndicatorPress: {
+      flex: 1,
+      alignSelf: "stretch",
+      //reaches the bar border
+      marginVertical: -10,
     },
     voiceIndicatorContainer: {
       flex: 1,

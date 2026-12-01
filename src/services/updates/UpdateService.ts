@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { formatBytes } from '../ai/providers/huggingFaceCatalog';
 import { universalFetch } from '../ai/utils/universalFetch';
 import { Settings } from '../settings/SettingsService';
 import { isAppStore, isTauri } from '../platform';
@@ -164,8 +165,24 @@ export async function getAvailableUpdate(force = false): Promise<AppRelease | nu
 }
 
 //false when nothing is newer
-export async function installDesktopUpdate(release: AppRelease): Promise<boolean> {
-  return invoke<boolean>('app_update_install', { tag: `v${release.version}` });
+export type UpdateProgress = { progress: number; etaSeconds: number; sizeStr: string };
+
+export async function installDesktopUpdate(
+  release: AppRelease,
+  onProgress?: (snapshot: UpdateProgress) => void,
+): Promise<boolean> {
+  const startedAt = Date.now();
+  const channel = new Channel<{ loaded: number; total: number }>();
+  channel.onmessage = ({ loaded, total }) => {
+    const elapsed = (Date.now() - startedAt) / 1000;
+    const speed = elapsed > 0 ? loaded / elapsed : 0;
+    //total is 0 when the server hides the size
+    const progress = total > 0 ? Math.min(loaded / total, 1) : 0;
+    const etaSeconds = speed > 0 && total > loaded ? (total - loaded) / speed : 0;
+    const sizeStr = total > 0 ? `${formatBytes(loaded)} / ${formatBytes(total)}` : formatBytes(loaded);
+    onProgress?.({ progress, etaSeconds, sizeStr });
+  };
+  return invoke<boolean>('app_update_install', { tag: `v${release.version}`, onProgress: channel });
 }
 
 async function fetchRelease(tag: string): Promise<any | null> {

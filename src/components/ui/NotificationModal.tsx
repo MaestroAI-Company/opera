@@ -10,7 +10,8 @@ import ImageCard from "./ImageCard";
 import TextInputField from "./TextInputField";
 import ThinkingIcon from "./ThinkingIcon";
 import { pressStyle } from "./pressStyle";
-import { useEffect } from "react";
+import { ComponentProps, useEffect } from "react";
+import DownloadProgress from "./DownloadProgress";
 import { forwardNoticeToMain, isOverlayWindow } from "../../services/overlay/desktopOverlay";
 
 export type ModalButton = {
@@ -48,6 +49,8 @@ export type NotificationModalProps = {
 
   //loader replaces the buttons
   loading?: boolean;
+  //progress bar with eta in place of the loader
+  download?: ComponentProps<typeof DownloadProgress>;
 
   onClose: () => void;
 };
@@ -68,6 +71,7 @@ export default function NotificationModal({
   buttons,
   options,
   loading,
+  download,
   onClose,
 }: NotificationModalProps) {
   const Colors = useColors();
@@ -144,11 +148,13 @@ export default function NotificationModal({
               </View>
             )}
 
-            {loading && (
+            {loading && !download && (
               <View style={styles.loader}>
                 <ThinkingIcon />
               </View>
             )}
+
+            {loading && download && <DownloadProgress {...download} />}
 
             <View style={styles.buttonContainer}>
               {[...activeButtons]

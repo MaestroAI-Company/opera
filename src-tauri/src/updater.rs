@@ -1,5 +1,12 @@
-use tauri::{AppHandle, Manager};
+use serde::Serialize;
+use tauri::{ipc::Channel, AppHandle, Manager};
 use tauri_plugin_updater::UpdaterExt;
+
+#[derive(Clone, Serialize)]
+pub struct Progress {
+    loaded: u64,
+    total: u64,
+}
 
 const RELEASES: &str = "https://github.com/MaestroAI-Company/opera/releases/download";
 
@@ -16,7 +23,7 @@ fn manifest_url(tag: &str) -> Result<String, String> {
 
 //false when nothing is newer
 #[tauri::command]
-pub async fn app_update_install(app: AppHandle, tag: String) -> Result<bool, String> {
+pub async fn app_update_install(app: AppHandle, tag: String, on_progress: Channel<Progress>) -> Result<bool, String> {
     let url = manifest_url(&tag)?;
     let updater = app
         .updater_builder()
@@ -28,7 +35,17 @@ pub async fn app_update_install(app: AppHandle, tag: String) -> Result<bool, Str
         return Ok(false);
     };
 
-    let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    let mut loaded = 0u64;
+    let bytes = update
+        .download(
+            |chunk, total| {
+                loaded += chunk as u64;
+                let _ = on_progress.send(Progress { loaded, total: total.unwrap_or(0) });
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
     //hub may lock installed files
     crate::hub::stop_hosted(&app.state::<crate::hub::HubState>()).await;
     update.install(bytes).map_err(|e| e.to_string())?;

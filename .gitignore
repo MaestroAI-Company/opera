@@ -17,6 +17,7 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+*.provisionprofile
 
 # Metro
 .metro-health-check*
@@ -45,6 +46,7 @@ example
 
 # sampler hub web client, built or downloaded
 /public/sampler-hub/
+/native/ios/vendor/
 /src-tauri/binaries/
 
 # Tauri

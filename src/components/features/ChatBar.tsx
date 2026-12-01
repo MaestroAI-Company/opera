@@ -27,7 +27,6 @@ import {
   TextInput,
   TextLayoutEventData,
   TextLayoutLine,
-  Vibration,
   View,
 } from "react-native";
 import Reanimated, {
@@ -101,12 +100,15 @@ import {
   type LiveModeConfig,
 } from "./LiveScreen";
 import VoiceGrid from "./VoiceGrid";
+import { vibrate } from "@/services/haptics";
 
 //buttons are 28px in a 56px bar, slop fills its height
 const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
 const PRESS_IN_SPRING = { damping: 24, stiffness: 420, mass: 0.7 };
 const PRESS_OUT_SPRING = { damping: 22, stiffness: 320, mass: 0.7 };
 const LIVE_LAYOUT_SPRING = { damping: 23, stiffness: 300, mass: 0.9 };
+//finger may drift while the bar scales, the press stays alive
+const PRESS_RETENTION = { top: 40, bottom: 40, left: 40, right: 40 };
 
 const IMAGE_MAX_WIDTH = 1280;
 const IMAGE_COMPRESS_QUALITY = 0.7;
@@ -857,9 +859,12 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   }));
 
   const handlePressIn = () => {
-    Vibration.vibrate(10);
+    vibrate(10);
     pressProgress.set(withSpring(1, PRESS_IN_SPRING));
   };
+
+  //buttons only vibrate, the bar scale would shift them under the finger and cancel the tap
+  const handleButtonPressIn = () => vibrate(10);
 
   const handlePressOut = () => {
     pressProgress.set(withSpring(0, PRESS_OUT_SPRING));
@@ -1800,9 +1805,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                               ? handlePickFiles
                               : toggleAttachmentSheet
                           }
-                          onPressIn={handlePressIn}
-                          onPressOut={handlePressOut}
+                          onPressIn={handleButtonPressIn}
                           hitSlop={HIT_SLOP}
+                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.plusButton, "fadeLight")}
                         >
                           <AppIcon
@@ -1820,9 +1825,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         !isGenerating && (
                           <Pressable
                             onPress={handleMicPress}
-                            onPressIn={handlePressIn}
-                            onPressOut={handlePressOut}
+                            onPressIn={handleButtonPressIn}
                             hitSlop={HIT_SLOP}
+                            pressRetentionOffset={PRESS_RETENTION}
                             style={pressStyle(styles.micButton, "fadeLight")}
                           >
                             <Reanimated.View style={micPulseStyle}>
@@ -2038,9 +2043,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                       {isGenerating ? (
                         <Pressable
                           onPress={onStop}
-                          onPressIn={handlePressIn}
-                          onPressOut={handlePressOut}
+                          onPressIn={handleButtonPressIn}
                           hitSlop={HIT_SLOP}
+                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.sendButton, "fadeLight")}
                         >
                           <AppIcon
@@ -2057,9 +2062,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         <Pressable
                           accessibilityLabel={t("chatbar.live")}
                           onPress={onOpenLive}
-                          onPressIn={handlePressIn}
-                          onPressOut={handlePressOut}
+                          onPressIn={handleButtonPressIn}
                           hitSlop={HIT_SLOP}
+                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.sendButton, "fadeLight")}
                         >
                           <AppIcon
@@ -2071,9 +2076,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                       ) : (
                         <Pressable
                           onPress={handleSend}
-                          onPressIn={handlePressIn}
-                          onPressOut={handlePressOut}
+                          onPressIn={handleButtonPressIn}
                           hitSlop={HIT_SLOP}
+                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.sendButton, "fadeLight")}
                         >
                           <AppIcon

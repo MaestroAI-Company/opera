@@ -86,6 +86,7 @@ import {
     HubProfile,
     HubSettings,
     HubStatus,
+    LlamaStatus,
     McpAction,
     McpServerSummary,
     NearbyHub,
@@ -109,6 +110,7 @@ import IconButton from "../ui/IconButton";
 import MetricChart, { CHART_POINTS } from "../ui/MetricChart";
 import NotificationModal, { type ModalButton } from "../ui/NotificationModal";
 import Slider from "../ui/Slider";
+import { useSliderDragging } from "../ui/lockTextSelection";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import { pressStyle } from "../ui/pressStyle";
@@ -284,6 +286,7 @@ export default function SamplerScreen({
   const [scrolled, setScrolled] = useState(false);
   //the home page scrolls itself while a section is dragged near an edge
   const homeScrollRef = useAnimatedRef<ScrollView>();
+  const sliderDragging = useSliderDragging();
   const [drawerScrolled, setDrawerScrolled] = useState(false);
   const [stackWidth, setStackWidth] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -780,6 +783,33 @@ export default function SamplerScreen({
     }
   };
 
+  //local side of an unpairing
+  const resetAfterUnpair = async (hub: PairedHub) => {
+    await HubSync.forgetHub();
+    await forgetHubOnboarding(hub.id);
+    //stale revoked would unpair again
+    setHubState("checking");
+    setPage("home");
+    setDetail(null);
+    setSelectedMcpServerId(null);
+    setMyMcpDetail(null);
+    setProfile(null);
+    setStatus(null);
+    setLastSeen(null);
+    setDevices(null);
+    setProfiles(null);
+    refresh();
+  };
+
+  //hub already forgot this device
+  useEffect(() => {
+    if (hubState !== "revoked" || !pairedHub) return;
+    SamplerHub.forget()
+      .then(() => resetAfterUnpair(pairedHub))
+      .catch((e) => console.warn("[Sampler] revoked pairing not cleared:", e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per revocation
+  }, [hubState, pairedHub]);
+
   const unpair = () => {
     //revoked device is cut already
     if (!pairedHub || (hostedHere && hubState !== "revoked")) return;
@@ -795,19 +825,8 @@ export default function SamplerScreen({
             //an unreachable hub takes a few seconds
             setModal((shown) => shown && { ...shown, loading: true });
             await SamplerHub.unpair(pairedHub);
-            await HubSync.forgetHub();
-            await forgetHubOnboarding(pairedHub.id);
             closeModal();
-            setPage("home");
-            setDetail(null);
-            setSelectedMcpServerId(null);
-            setMyMcpDetail(null);
-            setProfile(null);
-            setStatus(null);
-            setLastSeen(null);
-            setDevices(null);
-            setProfiles(null);
-            refresh();
+            await resetAfterUnpair(pairedHub);
           },
         },
       ],
@@ -1931,6 +1950,32 @@ export default function SamplerScreen({
   );
 
   //share, nightly build and llama.cpp options
+  //the app store build updates it with opera
+  const llamaBundled = !!modelsStatus?.bundled;
+  const explainBundled = () =>
+    setModal({
+      title: t("sampler.model.appStoreTitle"),
+      message: t("sampler.model.appStoreMessage"),
+      buttons: [
+        { text: t("common.ok"), style: "secondary", onPress: closeModal },
+      ],
+    });
+
+  const llamaStateText = (status: LlamaStatus) => {
+    const backend = status.backend ?? "cpu";
+    if (status.state === "installing") return t("hubModels.installing");
+    if (status.state === "failed")
+      return t("hubModels.startFailed", { error: status.message ?? "" });
+    if (status.state === "running")
+      return t(
+        status.channel === "nightly"
+          ? "hubModels.runningNightly"
+          : "hubModels.running",
+        { backend },
+      );
+    return t("hubModels.idle");
+  };
+
   const renderModelSettings = () => (
     <>
       {modelsOn && settings && (
@@ -1946,7 +1991,10 @@ export default function SamplerScreen({
             t("sampler.model.nightly"),
             t("sampler.model.nightlyHelp"),
             settings.modelsNightly,
-            (value) => changeSettings({ modelsNightly: value }),
+            (value) =>
+              llamaBundled
+                ? explainBundled()
+                : changeSettings({ modelsNightly: value }),
             !modelsStatus?.build,
           )}
           {modelsStatus?.build && (
@@ -1967,11 +2015,18 @@ export default function SamplerScreen({
                   label={t("sampler.model.updateBuild")}
                   disabled={isHubModelsBusy(modelsStatus)}
                   onPress={() =>
-                    runHubModels((api) => api.update()).catch(() => {})
+                    llamaBundled
+                      ? explainBundled()
+                      : runHubModels((api) => api.update()).catch(() => {})
                   }
                 />
               </Group>
             </View>
+          )}
+          {modelsStatus && (
+            <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+              {llamaStateText(modelsStatus)}
+            </Text>
           )}
         </View>
       )}
@@ -2273,6 +2328,7 @@ export default function SamplerScreen({
             ? (homeScrollRef as unknown as Ref<KeyboardAwareScrollViewRef>)
             : undefined
         }
+        scrollEnabled={!sliderDragging}
         bottomOffset={Spacing.xl2}
         contentContainerStyle={[
           styles.scroll,

@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  Vibration,
   View,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -50,6 +49,7 @@ import { FlashingText } from "./ChatView";
 import VoiceGrid from "./VoiceGrid";
 import AppIcon from "../ui/AppIcon";
 import { ModelSelectorDrawer } from "./ModelSelector";
+import { vibrate } from "@/services/haptics";
 import micIcon from "../../../assets/icons/microphone.svg";
 import stopIcon from "../../../assets/icons/stop.svg";
 import linkIcon from "../../../assets/icons/hyperlink2.svg";
@@ -528,7 +528,7 @@ function OperaDream() {
   };
 
   const handleMicPress = () => {
-    Vibration.vibrate(10);
+    vibrate(10);
     if (generatingConvId) GenerationService.stop(generatingConvId);
     else if (voice === "listening") stopListening();
     else if (voice === "idle") startListening();
@@ -547,7 +547,7 @@ function OperaDream() {
   const startListeningRef = useRef(startListening);
   useEffect(() => { startListeningRef.current = startListening; });
   useEffect(() => onWakeWord(() => {
-    Vibration.vibrate(10);
+    vibrate(10);
     setSleeping(false);
     setLastTouch(Date.now());
     startListeningRef.current();
@@ -675,7 +675,7 @@ function OperaDream() {
   const incognitoButton = (
     <Pressable
       onPress={() => {
-        Vibration.vibrate(10);
+        vibrate(10);
         setIncognito((v) => !v);
       }}
       style={pressStyle(

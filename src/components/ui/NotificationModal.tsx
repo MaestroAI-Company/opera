@@ -1,4 +1,5 @@
-import { ImageSourcePropType, Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import { ImageSourcePropType, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
@@ -176,7 +177,7 @@ export default function NotificationModal({
                       )}
                       onPress={() => {
                         if (btn.disabled) return;
-                        Vibration.vibrate(10);
+                        vibrate(10);
                         btn.onPress();
                       }}
                     >

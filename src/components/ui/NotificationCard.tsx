@@ -1,4 +1,5 @@
-import { Pressable, StyleProp, StyleSheet, Text, Vibration, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
@@ -32,7 +33,7 @@ export default function NotificationCard({
       <Pressable
         style={pressStyle(styles.row, !!onPress && styles.rowPressed)}
         onPress={() => {
-          Vibration.vibrate(10);
+          vibrate(10);
           onPress?.();
         }}
         disabled={!onPress}
@@ -47,7 +48,7 @@ export default function NotificationCard({
       {!!onDismiss && (
         <Pressable
           onPress={() => {
-            Vibration.vibrate(10);
+            vibrate(10);
             onDismiss();
           }}
           hitSlop={12}

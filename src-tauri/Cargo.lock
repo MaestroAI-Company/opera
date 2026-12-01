@@ -193,12 +193,14 @@ dependencies = [
  "image",
  "log",
  "machine-uid",
+ "objc2-service-management",
  "ort",
  "rustfft",
  "sampler-hub",
  "sampler-hub-client",
  "serde",
  "serde_json",
+ "swift-rs",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -5017,6 +5019,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-service-management"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b213642d6959cc6023ceb1217aa595eaaf09b8094ce95127c103cab611fe65e8"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-security",
+]
+
+[[package]]
 name = "objc2-system-configuration"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6304,8 +6318,8 @@ dependencies = [
 
 [[package]]
 name = "sampler-hub"
-version = "0.14.3"
-source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.14.3#e18686c510bfdcb461d49be27ee341af1b0a538d"
+version = "0.15.2"
+source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.15.2#00de959fdcf9c32e03284b7725bb1abac33b4bf9"
 dependencies = [
  "anyhow",
  "chacha20poly1305",
@@ -6345,8 +6359,8 @@ dependencies = [
 
 [[package]]
 name = "sampler-hub-client"
-version = "0.14.3"
-source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.14.3#e18686c510bfdcb461d49be27ee341af1b0a538d"
+version = "0.15.2"
+source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.15.2#00de959fdcf9c32e03284b7725bb1abac33b4bf9"
 dependencies = [
  "anyhow",
  "argon2",
@@ -6382,8 +6396,8 @@ dependencies = [
 
 [[package]]
 name = "sampler-hub-proto"
-version = "0.14.3"
-source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.14.3#e18686c510bfdcb461d49be27ee341af1b0a538d"
+version = "0.15.2"
+source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.15.2#00de959fdcf9c32e03284b7725bb1abac33b4bf9"
 dependencies = [
  "anyhow",
  "argon2",

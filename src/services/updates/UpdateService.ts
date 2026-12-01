@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { invoke } from '@tauri-apps/api/core';
 import { universalFetch } from '../ai/utils/universalFetch';
 import { Settings } from '../settings/SettingsService';
-import { isTauri } from '../platform';
+import { isAppStore, isTauri } from '../platform';
 
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases/latest';
 const RELEASE_TAG_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases/tags/';
@@ -79,7 +79,7 @@ function isBetaVersion(version: string): boolean {
 }
 
 //ci injects tag with beta suffix
-function getBuildVersion(): string {
+export function getBuildVersion(): string {
   const version = Constants.expoConfig?.version ?? '0.0.0';
   const tag = process.env.EXPO_PUBLIC_RELEASE_TAG?.trim().replace(/^v/i, '');
   return tag && tag.startsWith(`${version}-beta`) ? tag : version;
@@ -140,6 +140,8 @@ export async function setBetaChannel(enabled: boolean): Promise<void> {
 //latest release when newer than build
 //force skips setting and cache
 export async function getAvailableUpdate(force = false): Promise<AppRelease | null> {
+  //the app store ships updates itself
+  if (isAppStore) return null;
   const current = getBuildVersion();
   //no github call when turned off
   if (!force && !(await getUpdateChecks())) return null;
@@ -219,7 +221,9 @@ export async function takeReleaseNotes(firstRun: boolean): Promise<ReleaseNotes 
 //notes on demand, never marked seen
 export async function getCurrentReleaseNotes(version?: string): Promise<ReleaseNotes | null> {
   const current = version ?? Constants.expoConfig?.version ?? '0.0.0';
-  const data = (await fetchRelease(`v${current}`)) ?? (await fetchBetaRelease(current));
+  //a beta build reads its own release first
+  const exact = !version && getBuildVersion() !== current ? await fetchRelease(`v${getBuildVersion()}`) : null;
+  const data = exact ?? (await fetchRelease(`v${current}`)) ?? (await fetchBetaRelease(current));
   const notes = typeof data?.body === 'string' ? data.body.trim() : '';
   if (!notes) return null;
   return { version: current, url: data.html_url ?? LATEST_RELEASE_URL, notes, tag: data.tag_name };

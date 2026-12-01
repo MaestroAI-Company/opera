@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import * as Calendar from "expo-calendar";
 import Constants from "expo-constants";
 import * as Contacts from "expo-contacts";
@@ -114,6 +113,7 @@ import {
   PROMPT_TIERS,
   serializeProviders,
   serializeServers,
+  setDeviceCapabilities,
   setLitertPromptTier,
   setOpenAIApiKey,
   splitHubModelKey,
@@ -126,10 +126,6 @@ import {
 import { ITool } from "../../services/ai/tools/ITool";
 import { ToolManager } from "../../services/ai/tools/ToolManager";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
-import {
-  isDefaultAssistant,
-  openAssistantSettings,
-} from "../../services/assistant/DefaultAssistant";
 import { BackupService } from "../../services/BackupService";
 import { CloudUserInfo } from "../../services/cloud/CloudProvider";
 import {
@@ -168,6 +164,7 @@ import { AppSettings, Settings } from "../../services/settings/SettingsService";
 import { TTS_SPEEDS } from "../../services/speech/engines";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
+import { syncAppIcon } from "../../services/appIcon";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
 import CardGrid, { type GridCard } from "../ui/CardGrid";
@@ -183,9 +180,11 @@ import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
 import Selector, { SelectorOption } from "../ui/Selector";
 import Slider from "../ui/Slider";
+import { useSliderDragging } from "../ui/lockTextSelection";
 import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
+import { getPendingCrash } from "../../services/logging/CrashReporter";
 import BugReportSheet from "./BugReportSheet";
 import DrawerSheet, {
   SheetBody,
@@ -236,9 +235,11 @@ import {
   getLaunchAtStartup,
   setLaunchAtStartup,
 } from "../../services/desktop/launchAtStartup";
+import { isAppStore } from "../../services/platform";
 import {
   getAvailableUpdate,
   getBetaChannel,
+  getBuildVersion,
   getCurrentReleaseNotes,
   getUpdateChecks,
   setBetaChannel,
@@ -287,6 +288,7 @@ import download2Icon from "../../../assets/icons/import2.svg";
 import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
+import laptopIcon from "../../../assets/icons/laptop2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import live2Icon from "../../../assets/icons/live2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
@@ -335,7 +337,6 @@ const MODEL_CAPABILITY_ICONS = {
 } as const satisfies Record<ModelCapabilityId, IconSource>;
 const cloudInfoImage = require("../../../assets/images/ImageCard/CloudInfo.png");
 const toolInfoImage = require("../../../assets/images/ImageCard/ToolInfo.png");
-const assistantInfoImage = require("../../../assets/images/ImageCard/AssistantInfo.png");
 const standbyInfoImage = require("../../../assets/images/ImageCard/StandbyInfo.png");
 const errorImage = require("../../../assets/images/ImageCard/error.png");
 
@@ -437,7 +438,6 @@ export type SubPage =
   | "advanced"
   | "maestro"
   | "maestropreferences"
-  | "assistantoverlay"
   | "screensaver"
   | "service"
   | "confidentiality"
@@ -462,7 +462,6 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   advanced: "main",
   maestro: "main",
   maestropreferences: "maestro",
-  assistantoverlay: "general",
   screensaver: "general",
   service: "main",
   confidentiality: "main",
@@ -603,6 +602,8 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const [capabilities, setCapabilities] = useState<string[] | null>(null);
+  const [nativeTools, setNativeTools] = useState(true);
+  const [promptToolsNotice, setPromptToolsNotice] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -610,6 +611,11 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
       .catch(() => [] as string[])
       .then((caps) => {
         if (!cancelled) setCapabilities(caps);
+      });
+    AIModule.getNativeCapabilitiesFor(service, url, model)
+      .catch(() => [] as string[])
+      .then((caps) => {
+        if (!cancelled) setNativeTools(caps.includes("tools"));
       });
     return () => {
       cancelled = true;
@@ -623,6 +629,8 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
     );
     setCapabilities(next);
     onCapabilitiesChange(model, next);
+    //forced tools go through the prompt
+    if (id === "tools" && on && !nativeTools) setPromptToolsNotice(true);
   };
 
   if (!capabilities) return null;
@@ -651,6 +659,12 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
           </View>
         ))}
       </View>
+      <NotificationModal
+        visible={promptToolsNotice}
+        title={t("settings.model.promptToolsTitle")}
+        message={t("settings.model.promptToolsMessage")}
+        onClose={() => setPromptToolsNotice(false)}
+      />
     </View>
   );
 });
@@ -953,10 +967,33 @@ export default function SettingsDrawer({
   const { width } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
   const progress = settingsProgress;
+  const [activeSubPage, setActiveSubPage] = useState<SubPage>(
+    initialSubPage ?? "main",
+  );
+
+  //entry page swaps in before paint, never while sliding out
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const [prevInitialSubPage, setPrevInitialSubPage] = useState(initialSubPage);
+  if (visible !== prevVisible || initialSubPage !== prevInitialSubPage) {
+    setPrevVisible(visible);
+    setPrevInitialSubPage(initialSubPage);
+    if (visible) setActiveSubPage(initialSubPage ?? "main");
+  }
+
+  const sliderDragging = useSliderDragging();
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, gestureState) => {
+          //yield left edge back swipes
+          if (
+            Platform.OS === "ios" &&
+            activeSubPage !== "main" &&
+            gestureState.x0 - (width - drawerWidth) < 40
+          ) {
+            return false;
+          }
           return (
             gestureState.dx > 10 &&
             Math.abs(gestureState.dx) > Math.abs(gestureState.dy)
@@ -981,27 +1018,15 @@ export default function SettingsDrawer({
           settleDrawer(progress, true);
         },
       }),
-    [onClose, drawerWidth, progress],
+    [onClose, drawerWidth, progress, activeSubPage, width],
   );
-
-  const [activeSubPage, setActiveSubPage] = useState<SubPage>(
-    initialSubPage ?? "main",
-  );
-
-  //entry page swaps in before paint, never while sliding out
-  const [prevVisible, setPrevVisible] = useState(visible);
-  const [prevInitialSubPage, setPrevInitialSubPage] = useState(initialSubPage);
-  if (visible !== prevVisible || initialSubPage !== prevInitialSubPage) {
-    setPrevVisible(visible);
-    setPrevInitialSubPage(initialSubPage);
-    if (visible) setActiveSubPage(initialSubPage ?? "main");
-  }
 
   const wasVisibleRef = useRef(visible);
   useEffect(() => {
     //page stays mounted while closing, its input would keep the keyboard
     if (!visible && wasVisibleRef.current) {
       Keyboard.dismiss();
+      syncAppIcon();
       //keep chat message playback
       if (!TTS.getSpeakingId()) TTS.stop();
     }
@@ -1010,7 +1035,10 @@ export default function SettingsDrawer({
 
   //stop voice test leaving maestro
   useEffect(() => {
-    if (activeSubPage !== "maestro" && !TTS.getSpeakingId()) TTS.stop();
+    if (activeSubPage !== "maestro") {
+      syncAppIcon();
+      if (!TTS.getSpeakingId()) TTS.stop();
+    }
   }, [activeSubPage]);
 
   useEffect(
@@ -1449,8 +1477,6 @@ export default function SettingsDrawer({
   const [editAiMessages, setEditAiMessagesState] = useState(false);
   const [showDetectionBoxes, setShowDetectionBoxesState] = useState(false);
   const [advancedMode, setAdvancedModeState] = useState(false);
-  const [useAppContext, setUseAppContextState] = useState(true);
-  const [autoStartMic, setAutoStartMicState] = useState(true);
   const [overlayEnabled, setOverlayEnabledState] = useState(true);
   const [overlayShortcut, setOverlayShortcutState] = useState(
     OVERLAY_SHORTCUTS[0].id,
@@ -1641,14 +1667,6 @@ export default function SettingsDrawer({
     });
     return () => sub.remove();
   }, [visible, activeSubPage, refreshPermissionStatuses]);
-
-  //hide card without assistant role
-  const [assistantRoleAvailable, setAssistantRoleAvailable] = useState(true);
-  useEffect(() => {
-    isDefaultAssistant().then((held) =>
-      setAssistantRoleAvailable(held !== null),
-    );
-  }, []);
 
   //hides the open settings card once opera is the screen saver
   const [screenSaverActive, setScreenSaverActive] = useState(false);
@@ -1883,8 +1901,6 @@ export default function SettingsDrawer({
       setEditAiMessagesState(s.editAiMessages);
       setShowDetectionBoxesState(s.showDetectionBoxes);
       setAdvancedModeState(s.advancedMode);
-      setUseAppContextState(s.useAppContext);
-      setAutoStartMicState(s.autoStartMic);
       setOverlayEnabledState(s.overlayEnabled);
       setOverlayShortcutState(s.overlayShortcut);
       setCloseToTrayState(s.closeToTray);
@@ -3069,16 +3085,6 @@ export default function SettingsDrawer({
     Settings.set("modelFailover", v);
   };
 
-  const setUseAppContext = (v: boolean) => {
-    setUseAppContextState(v);
-    Settings.set("useAppContext", v);
-  };
-
-  const setAutoStartMic = (v: boolean) => {
-    setAutoStartMicState(v);
-    Settings.set("autoStartMic", v);
-  };
-
   //each change reaches the native shortcut at once
   const setOverlayConfig = (patch: {
     overlayEnabled?: boolean;
@@ -3099,34 +3105,6 @@ export default function SettingsDrawer({
     setOverlayScreenSelectionState(next.overlayScreenSelection);
     Settings.setMany(patch);
     pushDesktopOverlayConfig(next);
-  };
-
-  //macos blanks captures without permission
-  const setScreenSelection = async (v: boolean) => {
-    setOverlayConfig({ overlayScreenSelection: v });
-    if (!v) return;
-    const granted = await invoke<boolean>("stage_screen_access", {
-      request: true,
-    }).catch(() => true);
-    if (granted) return;
-    showAlert(
-      t("settings.overlay.screenAccessTitle"),
-      t("settings.overlay.screenAccessMessage"),
-      [
-        {
-          text: t("settings.overlay.screenAccessOpen"),
-          onPress: () => {
-            setAlertModalVisible(false);
-            invoke("stage_open_screen_settings").catch(() => {});
-          },
-        },
-        {
-          text: t("common.cancel"),
-          onPress: () => setAlertModalVisible(false),
-          style: "secondary",
-        },
-      ],
-    );
   };
 
   const setLaunchAtStartupValue = (v: boolean) => {
@@ -4046,10 +4024,19 @@ export default function SettingsDrawer({
       {renderSubPageHeader(t("settings.nav.info.title"))}
 
       <View style={styles.contentCard}>
-        <Pressable style={styles.settingRowVertical} onPress={openChangelog}>
+        <View style={styles.settingRowVertical}>
           <Text style={styles.settingLabel}>{t("settings.info.version")}</Text>
-          <Text style={styles.helpText}>Opera Beta v{appVersion}</Text>
-        </Pressable>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            Opera v{getBuildVersion().replace("-beta.", " beta ")}
+          </Text>
+          <Group>
+            <ActionButton
+              icon={infoIcon}
+              label={t("settings.info.changelog")}
+              onPress={openChangelog}
+            />
+          </Group>
+        </View>
 
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <Text style={styles.settingLabel}>{t("settings.info.links")}</Text>
@@ -4078,7 +4065,7 @@ export default function SettingsDrawer({
         </View>
       </View>
 
-      {isTauri && (
+      {isTauri && !isAppStore && (
         <View style={styles.contentCard}>
           <View
             style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
@@ -4303,22 +4290,14 @@ export default function SettingsDrawer({
         )}
       </View>
 
-      {/* overlay and screen saver links */}
-      {(!isDesktop || isTauri || Platform.OS === "android") && (
+      {/* standby is android dream service */}
+      {Platform.OS === "android" && (
         <Group style={styles.groupSpacing}>
-          {(!isDesktop || isTauri || Platform.OS === "android") &&
-            renderToolsNavRow(
-              "assistantoverlay",
-              t("settings.nav.overlay.title"),
-              t("settings.nav.overlay.subtitle"),
-            )}
-          {/* standby is android dream service */}
-          {Platform.OS === "android" &&
-            renderToolsNavRow(
-              "screensaver",
-              t("settings.nav.screenSaver.title"),
-              t("settings.nav.screenSaver.subtitle"),
-            )}
+          {renderToolsNavRow(
+            "screensaver",
+            t("settings.nav.screenSaver.title"),
+            t("settings.nav.screenSaver.subtitle"),
+          )}
         </Group>
       )}
     </View>
@@ -4731,160 +4710,6 @@ export default function SettingsDrawer({
           </View>
         </View>
       </View>
-    </View>
-  );
-
-  // assistant overlay subpage
-  const renderAssistantOverlaySubPage = () => (
-    <View style={styles.subPageContainer}>
-      {renderSubPageHeader(t("settings.nav.overlay.title"))}
-
-      {/* default assistant card */}
-      {Platform.OS === "android" && assistantRoleAvailable && (
-        <View style={styles.contentCard}>
-          <ImageCard
-            source={assistantInfoImage}
-            width="100%"
-            style={{ marginBottom: Spacing.lg2 }}
-          />
-          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Text style={styles.settingLabel}>
-              {t("settings.overlay.default")}
-            </Text>
-            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-              {t("settings.overlay.defaultHelp")}
-            </Text>
-            <Group>
-              <ActionButton
-                icon={hyperlinkIcon}
-                label={t("settings.overlay.setDefault")}
-                onPress={openAssistantSettings}
-              />
-            </Group>
-          </View>
-        </View>
-      )}
-
-      {/* desktop shortcut card */}
-      {isTauri && (
-        <View style={styles.contentCard}>
-          <ImageCard
-            source={assistantInfoImage}
-            width="100%"
-            style={{ marginBottom: Spacing.lg2 }}
-          />
-          <View
-            style={[
-              styles.settingRowVertical,
-              !overlayEnabled && { marginBottom: 0 },
-            ]}
-          >
-            <View style={styles.toggleGroupRow}>
-              <View style={styles.toggleGroupContent}>
-                <Text style={styles.settingLabel}>
-                  {t("settings.overlay.desktopEnabled")}
-                </Text>
-                <Text style={styles.helpText}>
-                  {t("settings.overlay.desktopEnabledHelp")}
-                </Text>
-              </View>
-              <Toggle
-                checked={overlayEnabled}
-                onToggle={(v) => setOverlayConfig({ overlayEnabled: v })}
-              />
-            </View>
-          </View>
-
-          {overlayEnabled && (
-            <View style={styles.settingRowVertical}>
-              <View style={styles.toggleGroupRow}>
-                <View style={styles.toggleGroupContent}>
-                  <Text style={styles.settingLabel}>
-                    {t("settings.overlay.screenSelection")}
-                  </Text>
-                  <Text style={styles.helpText}>
-                    {t("settings.overlay.screenSelectionHelp")}
-                  </Text>
-                </View>
-                <Toggle
-                  checked={overlayScreenSelection}
-                  onToggle={setScreenSelection}
-                />
-              </View>
-            </View>
-          )}
-
-          {overlayEnabled && (
-            <View
-              style={[
-                styles.settingRowVertical,
-                isWide && styles.toggleGroupRow,
-                { marginBottom: 0 },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.settingLabel,
-                  isWide
-                    ? styles.toggleGroupContent
-                    : { marginBottom: Spacing.md },
-                ]}
-              >
-                {t("settings.overlay.shortcut")}
-              </Text>
-              <Group style={isWide && styles.sliderGroup}>
-                <Selector
-                  options={OVERLAY_SHORTCUTS}
-                  selectedValue={overlayShortcut}
-                  onSelect={(v) => setOverlayConfig({ overlayShortcut: v })}
-                  title={t("settings.overlay.selectShortcut")}
-                  fullWidth
-                />
-              </Group>
-            </View>
-          )}
-        </View>
-      )}
-
-      {/* mobile overlay options card */}
-      {!isTauri && (
-        <View style={styles.contentCard}>
-          <View
-            style={[
-              styles.settingRowVertical,
-              Platform.OS !== "android" && { marginBottom: 0 },
-            ]}
-          >
-            <View style={styles.toggleGroupRow}>
-              <View style={styles.toggleGroupContent}>
-                <Text style={styles.settingLabel}>
-                  {t("settings.overlay.autoMic")}
-                </Text>
-                <Text style={styles.helpText}>
-                  {t("settings.overlay.autoMicHelp")}
-                </Text>
-              </View>
-              <Toggle checked={autoStartMic} onToggle={setAutoStartMic} />
-            </View>
-          </View>
-
-          {Platform.OS === "android" && (
-            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <View style={styles.toggleGroupRow}>
-                <View style={styles.toggleGroupContent}>
-                  <Text style={styles.settingLabel}>
-                    {t("settings.overlay.appContext")}
-                  </Text>
-                  <Text style={styles.helpText}>
-                    {t("settings.overlay.appContextHelp")}
-                  </Text>
-                </View>
-                <Toggle checked={useAppContext} onToggle={setUseAppContext} />
-              </View>
-            </View>
-          )}
-        </View>
-      )}
     </View>
   );
 
@@ -5402,7 +5227,12 @@ export default function SettingsDrawer({
                 ? [
                     {
                       key: "ondevice",
-                      icon: phoneIcon,
+                      icon:
+                        Platform.OS === "web"
+                          ? websiteIcon
+                          : isTauri
+                            ? laptopIcon
+                            : phoneIcon,
                       title: t("settings.service.litert"),
                       status: t(
                         onDeviceProviders.some((id) =>
@@ -6108,8 +5938,6 @@ export default function SettingsDrawer({
         return renderMaestroSubPage();
       case "maestropreferences":
         return renderMaestroPreferencesSubPage();
-      case "assistantoverlay":
-        return renderAssistantOverlaySubPage();
       case "screensaver":
         return renderScreenSaverSubPage();
       case "service":
@@ -6189,12 +6017,14 @@ export default function SettingsDrawer({
         <KeyboardAwareScrollView
           ref={active ? scrollRef : undefined}
           bottomOffset={Spacing.xl2}
+          scrollEnabled={!sliderDragging}
           onScroll={active ? handleScroll : undefined}
           scrollEventThrottle={16}
           contentContainerStyle={{
             paddingTop: isDesktop ? Spacing.xxl2 : 60,
             paddingBottom:
               page === "main" ? 96 + (isDesktop ? 0 : insets.bottom) : 40,
+            ...(isDesktop ? null : { paddingHorizontal: Spacing.lg2 }),
             flexGrow: 1,
           }}
           showsVerticalScrollIndicator={false}
@@ -6209,7 +6039,7 @@ export default function SettingsDrawer({
               Colors.groupedBackgroundFade,
               Colors.groupedBackground,
             ]}
-            style={styles.gradientBottom}
+            style={[styles.gradientBottom, { left: 0, right: 0 }]}
             pointerEvents="none"
           />
         )}
@@ -6219,6 +6049,7 @@ export default function SettingsDrawer({
             style={[
               styles.addButtonWrapper,
               { bottom: Spacing.xl2 + (isDesktop ? 0 : insets.bottom) },
+              !isDesktop && { right: Spacing.lg2 },
             ]}
             pointerEvents="box-none"
           >
@@ -6232,7 +6063,7 @@ export default function SettingsDrawer({
   const innerContent = (
     <View style={styles.innerContainer}>
       <View
-        style={[styles.fixedBackWrapper, { top: 60 }]}
+        style={[styles.fixedBackWrapper, { top: 60, left: Spacing.lg2 }]}
         pointerEvents="box-none"
       >
         <DrawerBackButton
@@ -6260,7 +6091,7 @@ export default function SettingsDrawer({
           Colors.groupedBackgroundFade,
           Colors.groupedBackgroundClear,
         ]}
-        style={styles.gradientTop}
+        style={[styles.gradientTop, { left: 0, right: 0 }]}
         pointerEvents="none"
       />
     </View>
@@ -7146,6 +6977,8 @@ export default function SettingsDrawer({
   const bugReportSheet = (
     <BugReportSheet
       visible={bugReportSheetVisible}
+      //unsent crash stays reportable here
+      crash={bugReportSheetVisible ? getPendingCrash() : null}
       onClose={() => setBugReportSheetVisible(false)}
       autoFocus
       isLargeScreen={isLargeScreen}
@@ -8324,6 +8157,14 @@ export default function SettingsDrawer({
                 />
               )}
             </View>
+
+            <ModelCapabilityToggles
+              key={selectedLocalModel.id}
+              model={selectedLocalModel.id}
+              service="local"
+              url=""
+              onCapabilitiesChange={setDeviceCapabilities}
+            />
           </SheetScrollView>
         </SheetBody>
       )}
@@ -8509,6 +8350,14 @@ export default function SettingsDrawer({
                     t("settings.litert.noDescription"))}
               </Text>
             </View>
+
+            <ModelCapabilityToggles
+              key={installedEntry.repoId}
+              model={installedEntry.repoId}
+              service="litert"
+              url=""
+              onCapabilitiesChange={setDeviceCapabilities}
+            />
 
             <View style={styles.sheetCard}>
               <PromptTierSelector
@@ -8814,15 +8663,6 @@ export default function SettingsDrawer({
         t("settings.nav.general.title"),
         t("settings.nav.general.subtitle"),
       ),
-      ...(!isDesktop || isTauri || Platform.OS === "android"
-        ? [
-            nav(
-              "assistantoverlay",
-              t("settings.nav.overlay.title"),
-              t("settings.nav.overlay.subtitle"),
-            ),
-          ]
-        : []),
       ...(Platform.OS === "android"
         ? [
             nav(
@@ -9346,6 +9186,7 @@ export default function SettingsDrawer({
                   width={desktopPageWidth || DESKTOP_WINDOW_MAX_WIDTH}
                   parentOf={subPageParent}
                   gestureEnabled={!sheetOpen}
+                  edgeSwipeEnabled={false}
                   onBack={handleBack}
                   renderPage={renderScrollPage}
                 />
@@ -9458,7 +9299,6 @@ const makeStyles = (Colors: ThemeColors) =>
       bottom: 0,
       right: 0,
       backgroundColor: Colors.groupedBackground,
-      paddingHorizontal: Spacing.lg2,
       overflow: "hidden",
     },
     desktopWindowWrapper: {

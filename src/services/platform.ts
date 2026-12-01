@@ -2,6 +2,8 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+//mac app store build flag
+export const isAppStore = process.env.EXPO_PUBLIC_APP_STORE === '1';
 
 let platformFeatures: Set<string> | null = null;
 

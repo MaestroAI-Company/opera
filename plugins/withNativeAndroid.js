@@ -398,8 +398,11 @@ function withNativeAndroid(config) {
       );
     }
     const mlkit = [
-      'com.google.mlkit:genai-prompt:1.0.0-beta4',
-      'com.google.mlkit:genai-speech-recognition:1.0.0-alpha1',
+      'com.google.mlkit:genai-prompt:1.0.0-beta5',
+      //function declarations for native tool calls
+      'com.google.mlkit:genai-schema:1.0.0-alpha2',
+      //same genai-common as the prompt api
+      'com.google.mlkit:genai-speech-recognition:1.0.0-alpha2',
       //play services models reduce apk size
       'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1',
       'com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1',

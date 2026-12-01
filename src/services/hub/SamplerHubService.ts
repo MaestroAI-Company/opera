@@ -85,6 +85,8 @@ export type LlamaStatus = {
   build?: string | null;
   latest?: string | null;
   channel?: 'stable' | 'nightly' | null;
+  //shipped with the app, updates with it
+  bundled?: boolean;
   message?: string | null;
   installed: InstalledModel[];
   downloads: ModelDownload[];
@@ -606,7 +608,7 @@ async function bodyBytes(body: BodyInit | null | undefined): Promise<Uint8Array>
 
 //absent without the rust client
 const native: NativeHub | undefined =
-  Platform.OS === 'android' ? NativeModules.SamplerHubModule : isTauri ? tauriHub : isBrowser ? webHub : undefined;
+  Platform.OS === 'android' || Platform.OS === 'ios' ? NativeModules.SamplerHubModule : isTauri ? tauriHub : isBrowser ? webHub : undefined;
 const host: HubHost | undefined = isTauri ? tauriHost : undefined;
 
 //per device so never cloud synced
@@ -847,10 +849,10 @@ class SamplerHubServiceImpl {
     return nearby ? nearby(await this.deviceKey(), waitMs) : [];
   }
 
-  //false on android without wifi
+  //false on mobile without wifi
   async localNetworkAvailable(): Promise<boolean> {
     const check = native?.localNetworkAvailable;
-    return check && Platform.OS === 'android' ? check() : true;
+    return check ? check() : true;
   }
 
   canSignIn(): boolean {

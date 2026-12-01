@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Pressable, StyleProp, Vibration, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, View, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { Radius } from "../../../constants/theme";
 import { useIconLabel } from "./IconLabel";
 import AppIcon, { IconSource } from "./AppIcon";
@@ -81,7 +82,7 @@ export default function IconButton({
     <Pressable
       ref={buttonRef}
       onPress={onPress && (() => {
-        Vibration.vibrate(10);
+        vibrate(10);
         onPress();
       })}
       onLongPress={onLongPress}

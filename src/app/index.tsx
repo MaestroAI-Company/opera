@@ -24,7 +24,6 @@ import {
   Share,
   StyleSheet,
   Text,
-  Vibration,
   View,
 } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
@@ -159,8 +158,9 @@ import {
   subscribeToNotificationPress,
   takePendingNotificationConvId,
 } from "../services/notifications/NotificationService";
+import { pushDesktopOverlayConfig } from "../services/overlay/desktopOverlay";
 import { OverlayPresence } from "../services/overlay/overlayPresence";
-import { hasPlatformFeature, loadPlatformFeatures } from "../services/platform";
+import { hasPlatformFeature, isAppStore, loadPlatformFeatures } from "../services/platform";
 import { PluginRegistry } from "../services/plugins/PluginRegistry";
 import { NEW_CHAT_ACTION_ID } from "../services/quickActions/QuickActionsService";
 import { Settings } from "../services/settings/SettingsService";
@@ -185,6 +185,7 @@ import {
   ReleaseNotes,
   takeReleaseNotes,
 } from "../services/updates/UpdateService";
+import { vibrate } from "@/services/haptics";
 
 const texture2 = require("../../assets/images/texture/texture2.png");
 
@@ -1014,7 +1015,7 @@ export default function Index() {
     //shakes ignored while sheet is open
     if (bugReportVisibleRef.current) return;
     if (!Settings.getCached().shakeToReport) return;
-    Vibration.vibrate(30);
+    vibrate(30);
     //capture first or sheet shoots itself
     setScreenshot(await captureScreen(rootRef));
     openDrawerSafely(() => setBugReportVisible(true));
@@ -1406,6 +1407,8 @@ export default function Index() {
           .then(setReleaseNotes)
           .catch((e) => console.warn("Could not load release notes:", e));
         if (isTauri) {
+          //no overlay window pushes it
+          if (isAppStore) pushDesktopOverlayConfig(s);
           applyLaunchAtStartupDefault().catch((e) =>
             console.warn("Could not set launch at startup:", e),
           );
@@ -2873,7 +2876,7 @@ export default function Index() {
                       <IncognitoToggle
                         incognito={incognitoMode}
                         onPress={() => {
-                          Vibration.vibrate(10);
+                          vibrate(10);
                           setIncognitoMode((prev) => !prev);
                         }}
                       />
@@ -3122,7 +3125,7 @@ export default function Index() {
               }
               incognito={incognitoMode}
               onIncognitoPress={() => {
-                Vibration.vibrate(10);
+                vibrate(10);
                 setIncognitoMode((prev) => !prev);
               }}
             />

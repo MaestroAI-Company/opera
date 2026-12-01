@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Opera does not work as expected
+body:
+  - type: markdown
+    attributes:
+      value: The fastest way is from the app itself, shake your phone or open Settings, then Report a bug. It adds the logs and the version for you.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Opera?
+      options:
+        - Voice
+        - Models
+        - Chat
+        - Search
+        - Images
+        - Sampler
+        - Sync
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What were you trying to do?
+      placeholder: "Ex: dictate a message in French with the mic"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened instead?
+      placeholder: "Ex: the mic turns off at once and nothing is written"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Opera version and device
+      placeholder: "Ex: Opera 1.1.0 beta 14 on iOS 27.3, iPhone 17"
+    validations:
+      required: true

@@ -4,7 +4,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Vibration,
   View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -19,6 +18,7 @@ import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
 import { pressStyle } from "./pressStyle";
+import { vibrate } from "@/services/haptics";
 
 type FloatingButtonProps = {
   icon: IconSource;
@@ -180,7 +180,7 @@ export default function FloatingButton({ icon, onPress }: FloatingButtonProps) {
             }}
             onPress={() => {
               resetMagnet();
-              Vibration.vibrate(10);
+              vibrate(10);
               onPress();
             }}
             style={pressStyle(styles.button, "primary")}>

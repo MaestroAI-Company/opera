@@ -29,7 +29,7 @@ const PROVIDER_PLATFORMS: Record<ProviderId, readonly ProviderPlatform[]> = {
   ollama: ['android', 'ios', 'web', 'desktop'],
   openai: ['android', 'ios', 'web', 'desktop'],
   //platforms that ship the hub client
-  samplerhub: ['android', 'desktop', 'web'],
+  samplerhub: ['android', 'ios', 'desktop', 'web'],
 };
 
 export function currentPlatform(): ProviderPlatform {
@@ -257,8 +257,22 @@ export function getDisabledModels(service: string, url: string): string[] {
   return findServer(service, url)?.disabledModels ?? [];
 }
 
+function deviceCapabilities(): Record<string, string[]> {
+  try {
+    return JSON.parse(Settings.getCached().deviceCapabilities) || {};
+  } catch {
+    return {};
+  }
+}
+
 export function getCapabilityOverride(service: string, url: string, model: string): string[] | undefined {
+  //built-in and litert models have no server entry
+  if (service === 'local' || service === 'litert') return deviceCapabilities()[model];
   return findServer(service, url)?.capabilities?.[model];
+}
+
+export function setDeviceCapabilities(model: string, capabilities: string[]): void {
+  Settings.set('deviceCapabilities', JSON.stringify({ ...deviceCapabilities(), [model]: capabilities }));
 }
 
 function litertPromptTiers(): Record<string, PromptTier> {

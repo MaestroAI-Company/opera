@@ -1,0 +1,34 @@
+name: Label issues
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const AREAS = ['Voice', 'Models', 'Chat', 'Search', 'Images', 'Sampler', 'Sync', 'Other'];
+            const { title = '', body = '' } = context.payload.issue;
+            //app prefixes titles forms use dropdown
+            const fromTitle = title.match(/^\[(\w+)\]/)?.[1];
+            const fromForm = body.match(/### Which part of Opera\?\s+(\w+)/)?.[1];
+            const area = [fromTitle, fromForm].find((a) => AREAS.includes(a));
+            const labels = [];
+            if (area) labels.push(`area: ${area.toLowerCase()}`);
+            if (body.includes('<!-- opera-report -->') || fromForm) labels.push('bug report');
+            if (body.includes('**Crashed at**')) labels.push('crash');
+            if (!labels.length) return;
+            for (const name of labels) {
+              //labels created on first use
+              await github.rest.issues.getLabel({ ...context.repo, name }).catch(() =>
+                github.rest.issues.createLabel({ ...context.repo, name, color: name === 'crash' ? 'b60205' : 'ededed' })
+              );
+            }
+            await github.rest.issues.addLabels({ ...context.repo, issue_number: context.issue.number, labels });

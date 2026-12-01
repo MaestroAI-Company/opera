@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   useWindowDimensions,
-  Vibration,
   View,
 } from "react-native";
 import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
@@ -20,6 +19,7 @@ import operaIcon from "../../../assets/icons/operaicon.svg";
 import phoneDeviceIcon from "../../../assets/icons/phone2.svg";
 import webDeviceIcon from "../../../assets/icons/website2.svg";
 import { pressStyle } from "../ui/pressStyle";
+import { vibrate } from "@/services/haptics";
 import { useHomeEditing } from "./homeEditing";
 
 //side of one square of the path
@@ -607,7 +607,7 @@ export default function HubOrbit({ hubIcon, nodes, onHubPress, active = true, ba
             const node = pressedNode.current;
             pressedNode.current = undefined;
             if (!node) return;
-            Vibration.vibrate(8);
+            vibrate(8);
             node.onPress?.();
           }}
         />
@@ -618,7 +618,7 @@ export default function HubOrbit({ hubIcon, nodes, onHubPress, active = true, ba
             disabled={!onHubPress}
             style={pressStyle([styles.circle, styles.hub, { width: hubSize, height: hubSize, borderRadius: hubSize / 2 }], "primary")}
             onPress={() => {
-              Vibration.vibrate(8);
+              vibrate(8);
               onHubPress?.();
             }}
           >

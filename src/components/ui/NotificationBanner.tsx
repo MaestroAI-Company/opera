@@ -1,4 +1,5 @@
-import { Pressable, StyleProp, StyleSheet, Text, Vibration, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
@@ -19,7 +20,7 @@ export default function NotificationBanner({ icon, label, onPress, style }: Noti
     <Pressable
       style={({ pressed, hovered }) => [styles.banner, (pressed || hovered) && !!onPress && styles.bannerPressed, style]}
       onPress={() => {
-        Vibration.vibrate(10);
+        vibrate(10);
         onPress?.();
       }}
       disabled={!onPress}

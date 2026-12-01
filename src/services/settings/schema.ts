@@ -55,6 +55,7 @@ export type AppSettings = {
   litertForceLoad: boolean;
   litertContextLength: number;
   litertPromptTiers: string;
+  deviceCapabilities: string;
   showRemoteImages: boolean;
   overlayEnabled: boolean;
   overlayShortcut: string;
@@ -129,6 +130,8 @@ export const BASE_DEFAULTS: AppSettings = {
   litertContextLength: 8192,
   //model id to prompt tier json
   litertPromptTiers: '{}',
+  //model id to forced capabilities json, for serverless models
+  deviceCapabilities: '{}',
   showRemoteImages: false,
   overlayEnabled: true,
   overlayShortcut: 'CommandOrControl+Shift+Space',

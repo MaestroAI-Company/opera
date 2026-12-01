@@ -39,6 +39,7 @@ import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useKeyboardLift } from "../../hooks/useKeyboardLift";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { useSliderDragging } from "../ui/lockTextSelection";
 import DrawerBackButton from "./DrawerBackButton";
 import {
     dragDrawer,
@@ -175,6 +176,7 @@ export function SheetBody({ style, ...props }: ViewProps) {
   );
 }
 
+//no ios rubber band, it exposes the sheet edge
 //drop-in ScrollView for a sheet body
 export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
   function SheetScrollView(props, ref) {
@@ -183,13 +185,16 @@ export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
       props.contentContainerStyle,
     );
     const { bled } = useContext(SheetInsetsContext);
+    const sliderDragging = useSliderDragging();
     return (
       <>
         <View style={wrapStyle}>
           <ScrollView
+            bounces={false}
             showsVerticalScrollIndicator={false}
             showsHorizontalScrollIndicator={false}
             {...props}
+            scrollEnabled={!sliderDragging && props.scrollEnabled !== false}
             ref={ref}
             style={scrollFill}
             contentContainerStyle={contentContainerStyle}
@@ -210,13 +215,16 @@ export const SheetKeyboardAwareScrollView = forwardRef<
     props.contentContainerStyle,
   );
   const { bled } = useContext(SheetInsetsContext);
+  const sliderDragging = useSliderDragging();
   return (
     <>
       <View style={wrapStyle}>
         <KeyboardAwareScrollView
+          bounces={false}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
           {...props}
+          scrollEnabled={!sliderDragging && props.scrollEnabled !== false}
           ref={ref}
           style={scrollFill}
           contentContainerStyle={contentContainerStyle}
@@ -342,6 +350,8 @@ export default function DrawerSheet({
     [settle, onClose],
   );
 
+  //ios scrolls like any page, only the handle drags the sheet down
+  const handleOnly = Platform.OS === "ios";
   //pull down moves the sheet with the finger
   const panResponder = useMemo(
     () =>
@@ -410,7 +420,10 @@ export default function DrawerSheet({
   }, [isLift, visible]);
 
   const handle = (
-    <View style={[styles.handleContainer, handleContainerStyle]}>
+    <View
+      style={[styles.handleContainer, handleContainerStyle]}
+      {...(handleOnly ? panResponder.panHandlers : undefined)}
+    >
       <View style={[styles.handle, handleStyle]} />
     </View>
   );
@@ -445,7 +458,7 @@ export default function DrawerSheet({
       >
         <View
           style={sheetBox}
-          {...panResponder.panHandlers}
+          {...(handleOnly ? undefined : panResponder.panHandlers)}
           {...(Platform.OS === "web" &&
             ({ dataSet: { drawerSheet: true } } as any))}
         >
@@ -519,7 +532,7 @@ export default function DrawerSheet({
             { transform: [{ translateY: translateYMobile }] },
             !measured && styles.hidden,
           ]}
-          {...panResponder.panHandlers}
+          {...(handleOnly ? undefined : panResponder.panHandlers)}
         >
           {handle}
           <SheetInsetsContext.Provider value={insets}>

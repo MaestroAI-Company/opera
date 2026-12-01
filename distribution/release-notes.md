@@ -1,19 +1,14 @@
-![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.1.0-beta.5/distribution/updatebanner.png)
+![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.1.0-beta.15/distribution/updatebanner.png)
+Everything from the previous betas still applies, see [v1.1.0-beta.14](https://github.com/MaestroAI-Company/opera/releases/tag/v1.1.0-beta.14).
 
-## Talk with Maestro live
+## New
 
-Live mode lets you have a voice conversation with Maestro, right inside your chat. It works with Gemini Live, OpenAI Realtime, or llama.cpp through your Sampler Hub, with optional transcription.
+- **Gemini Nano gets tools**: on Android, the built-in model can now call Opera's tools natively, remembers the conversation and downloads its model from Opera.
+- **Apple Foundation Models get tools too**: on iPhone and Mac, the built-in Apple model calls tools natively.
+- **Built-in models in the on-device tab**: Gemini Nano and the Apple model now show next to your other on-device models.
+- **Tools on any model**: Opera uses native tool calling by default, and you can force tools on a model that lacks them. Opera then explains them in its prompt, which works everywhere but is less reliable.
 
-- Maestro's voice color can now tint the whole app and its launcher icon.
-- Download voice packs with their speed, time left and a cancel button.
-- New home screen widgets: start a discussion or open the camera in one tap, or show your Maestro butterfly.
-- Choose and reorder the cards on the Sampler home. Your layout follows you on every device paired with your hub.
-- Smoother chat scrolling and card reordering, and suggestions stack on phones.
-- Opera on a computer now finds your Sampler Hub on Wi-Fi networks that hid it before.
-- Opera now fits Chromebooks, Android laptops and a phone in desktop mode: a docked sidebar, a roomy layout, and controls hidden when a camera or microphone is missing.
-- Download an image Maestro sends you, or copy its link, from the image preview.
-- Search your settings, with shortcuts to pages and your recent cards, and a floating search bar in conversations.
-- The update banner in settings now opens the release notes, with a button to see the release on GitHub.
-- Polished settings and sheets, with clearer provider model details and roomier text fields.
+## Fixes
 
-This version also hardens tools and widgets: Opera asks before each MCP tool runs, and HTML, Mermaid and math widgets run apart from the app.
+- Gemini Nano no longer shows its raw function call tokens, and its text flows smoothly between chunks.
+- The model download is named generically, and Nano variants your device can't run are hidden.

@@ -19,6 +19,9 @@ type ChatMessage = { role: string; content: string; images?: string[]; tool_call
 const rejectedFields = new Set<string>();
 const rejectsTools = new Set<string>();
 
+//image generators are not supported yet
+const IMAGE_MODEL = /image|imagen|dall-?e|nano-?banana|flux|stable-?diffusion|sdxl/i;
+
 //bare host gets default version path
 function normalizeBaseUrl(url: string): string {
   const trimmed = url.trim().replace(/\/+$/, '');
@@ -196,7 +199,7 @@ export class OpenAIProvider implements IAIProvider {
     try {
       const models = await this.listModels(MODELS_TIMEOUT_MS);
       console.log(`[OpenAI] ${this.baseUrl} listed ${models.length} models`);
-      return models;
+      return models.filter((id) => !IMAGE_MODEL.test(id));
     } catch (error) {
       console.warn(`[OpenAI] could not list models from ${this.baseUrl}:`, error);
       return [];

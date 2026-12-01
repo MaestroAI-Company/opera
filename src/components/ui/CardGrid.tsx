@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Pressable, StyleProp, StyleSheet, Text, Vibration, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
 import { pressStyle } from "./pressStyle";
+import { vibrate } from "@/services/haptics";
 
 export type GridCard = {
   key: string;
@@ -64,7 +65,7 @@ export default function CardGrid({ cards, minCardWidth, singleLineTitle, iconSiz
               card.selected ? "primary" : "surface",
             )}
             onPress={() => {
-              Vibration.vibrate(8);
+              vibrate(8);
               card.onPress?.();
             }}
           >

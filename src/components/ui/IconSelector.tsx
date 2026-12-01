@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Vibration, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
 import { pressStyle } from "./pressStyle";
+import { vibrate } from "@/services/haptics";
 import dotIcon from "../../../assets/icons/dotcolor.svg";
 
 export type IconSelectorOption = {
@@ -30,7 +31,7 @@ export default function IconSelector({ options, selectedValue, onSelect }: IconS
           <Pressable
             key={option.id}
             onPress={() => {
-              Vibration.vibrate(10);
+              vibrate(10);
               onSelect(option.id);
             }}
             style={pressStyle(

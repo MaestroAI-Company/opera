@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { ImageStyle, Pressable, StyleProp, StyleSheet, Text, TextStyle, Vibration, View, ViewStyle } from "react-native";
+import { ImageStyle, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
@@ -47,7 +48,7 @@ export default function ActionButton({
         style,
       ]}
       onPress={() => {
-        if (haptic) Vibration.vibrate(10);
+        if (haptic) vibrate(10);
         onPress?.();
       }}
       disabled={disabled || !onPress}

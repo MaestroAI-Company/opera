@@ -1,10 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Reanimated, {
+  Easing,
   type SharedValue,
   useAnimatedStyle,
   useFrameCallback,
   useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
 } from "react-native-reanimated";
 
 import { Radius } from "../../../constants/theme";
@@ -26,13 +30,22 @@ const ORBIT_TAIL = 12;
 const ORBIT_AHEAD = 3;
 //rings of lights spreading from the centre, one per column pair
 const RINGS = COLS / 2;
-const RING_FALLOFF = 0.85;
-const RING_LAG_MS = 110;
+const RING_FALLOFF = 0.92;
+const RING_LAG_MS = 75;
 //centre light dips softly once per cycle, rings carry the dip outward
 const VOICE_PULSE_S = 1.5;
-const VOICE_PULSE_DEPTH = 0.45;
+const VOICE_PULSE_DEPTH = 0.25;
 //radians per second of the reply see-saw, about 3s per cycle
 const REPLY_SWING = 2.1;
+//home entry wave sweeping from center outward
+const WAVE_WIDTH = 3.6;
+const WAVE_DELAY_MS = 180;
+const WAVE_DURATION_MS = 1850;
+const WAVE_PEAK = 0.55;
+//live entry sweep traveling right to left
+const LIVE_SWEEP_WIDTH = 5.5;
+const LIVE_SWEEP_DURATION_MS = 1400;
+const LIVE_SWEEP_PEAK = 0.6;
 
 type ChatBarGlowProps = {
   isRecording: boolean;
@@ -40,10 +53,12 @@ type ChatBarGlowProps = {
   isThinking: boolean;
   incognito: boolean;
   getVolume: () => number;
+  isHome?: boolean;
+  isLive?: boolean;
 };
 
 //reactive light behind the bar: thinking light orbits, voice spreads from the centre, reply glows
-export default function ChatBarGlow({ isRecording, isGenerating, isThinking, incognito, getVolume }: ChatBarGlowProps) {
+export default function ChatBarGlow({ isRecording, isGenerating, isThinking, incognito, getVolume, isHome = false, isLive = false }: ChatBarGlowProps) {
   const Colors = useColors();
   //idle, recording, thinking, replying
   const mode = isRecording ? 1 : isGenerating ? (isThinking ? 2 : 3) : 0;
@@ -56,13 +71,17 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
   const micEnergy = useSharedValue(0);
   const phase = useSharedValue(0);
   const head = useSharedValue(0);
+  const wavePos = useSharedValue(-WAVE_WIDTH);
+  const wasHomeRef = useRef(false);
+  const liveSweepPos = useSharedValue(-LIVE_SWEEP_WIDTH);
+  const wasLiveRef = useRef(isLive);
 
   const frameCallback = useFrameCallback((frame) => {
     const dt = Math.min(frame.timeSincePreviousFrame ?? 16, 50);
 
     //fast attack and slow release for voice level
     const level = micTarget.value;
-    const tau = level > micEnergy.value ? 120 : 380;
+    const tau = level > micEnergy.value ? 55 : 210;
     micEnergy.value += (level - micEnergy.value) * (1 - Math.exp(-dt / tau));
 
     //layers fade in and out so modes never pop
@@ -81,7 +100,7 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
     //smooth dip of the centre so each wave stands out
     const dip = 0.5 + 0.5 * Math.cos((2 * Math.PI * phase.value) / VOICE_PULSE_S);
     const gate = 1 - VOICE_PULSE_DEPTH * dip;
-    const next = [prev[0] + (micEnergy.value * gate - prev[0]) * (1 - Math.exp(-dt / 80)), 0, 0, 0, 0];
+    const next = [prev[0] + (micEnergy.value * gate - prev[0]) * (1 - Math.exp(-dt / 45)), 0, 0, 0, 0];
     for (let i = 1; i < RINGS; i++) next[i] = prev[i] + (next[i - 1] * RING_FALLOFF - prev[i]) * kr;
     levels.value = next;
 
@@ -105,20 +124,57 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
       micTarget.set(0);
       return;
     }
-    const gain = Platform.OS === "web" ? 14 : 1.4;
+    const gain = Platform.OS === "web" ? 22 : 2.2;
     const timer = setInterval(() => {
-      micTarget.set(Math.min(1, Math.max(0, getVolume() * gain)));
+      const raw = Math.min(1, Math.max(0, getVolume() * gain));
+      micTarget.set(Math.pow(raw, 0.75));
     }, GLOW_POLL_MS);
     return () => clearInterval(timer);
   }, [isRecording, getVolume, micTarget]);
+
+  useEffect(() => {
+    if (!isHome) {
+      wasHomeRef.current = false;
+      return;
+    }
+    if (wasHomeRef.current) return;
+    wasHomeRef.current = true;
+    wavePos.set(
+      withSequence(
+        withTiming(-WAVE_WIDTH, { duration: 0 }),
+        withDelay(
+          WAVE_DELAY_MS,
+          withTiming(RINGS - 1 + WAVE_WIDTH, {
+            duration: WAVE_DURATION_MS,
+            easing: Easing.inOut(Easing.sin),
+          }),
+        ),
+      ),
+    );
+  }, [isHome, wavePos]);
+
+  useEffect(() => {
+    const entered = isLive && !wasLiveRef.current;
+    wasLiveRef.current = isLive;
+    if (!entered) return;
+    liveSweepPos.set(
+      withSequence(
+        withTiming(COLS - 1 + LIVE_SWEEP_WIDTH, { duration: 0 }),
+        withTiming(-LIVE_SWEEP_WIDTH, {
+          duration: LIVE_SWEEP_DURATION_MS,
+          easing: Easing.out(Easing.quad),
+        }),
+      ),
+    );
+  }, [isLive, liveSweepPos]);
 
   const color = incognito ? Colors.incognito : Colors.primary;
   const brightColor = incognito ? Colors.incognitoBright : Colors.primaryBright;
 
   return (
     <View pointerEvents="none" style={styles.backdrop}>
-      <ReplyLobe color={color} weights={weights} phase={phase} />
-      <ReplyLobe color={brightColor} tint weights={weights} phase={phase} />
+      <ReplyLobe color={color} weights={weights} phase={phase} micEnergy={micEnergy} />
+      <ReplyLobe color={brightColor} tint weights={weights} phase={phase} micEnergy={micEnergy} />
       <View style={styles.grid}>
         {Array.from({ length: CELLS }, (_, i) => (
           <GlowCell
@@ -130,6 +186,8 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
             levels={levels}
             head={head}
             phase={phase}
+            wavePos={wavePos}
+            liveSweepPos={liveSweepPos}
           />
         ))}
       </View>
@@ -146,6 +204,8 @@ function GlowCell({
   levels,
   head,
   phase,
+  wavePos,
+  liveSweepPos,
 }: {
   row: 0 | 1;
   col: number;
@@ -154,6 +214,8 @@ function GlowCell({
   levels: SharedValue<number[]>;
   head: SharedValue<number>;
   phase: SharedValue<number>;
+  wavePos: SharedValue<number>;
+  liveSweepPos: SharedValue<number>;
 }) {
   //position on the loop: top row goes right, bottom row comes back
   const index = row === 0 ? col : CELLS - 1 - col;
@@ -167,13 +229,22 @@ function GlowCell({
     const t = behind < 0 ? 1 + behind / ORBIT_AHEAD : Math.max(0, 1 - behind / ORBIT_TAIL);
     const think = 0.1 + 0.9 * t * t * (3 - 2 * t);
 
-    const voice = 0.2 + 0.8 * levels.value[ring];
+    const voice = 0.06 + 0.94 * levels.value[ring];
 
     //slow see-saw, top and bottom rows in opposite phase with a slight lean along the bar
     const swing = 0.5 + 0.5 * Math.sin(phase.value * REPLY_SWING - col * 0.12);
     const reply = 0.12 + 0.73 * (row === 0 ? swing : 1 - swing);
 
-    return { opacity: wVoice * voice + wThink * think + wReply * reply };
+    //raised cosine crest traveling across rings
+    const dist = Math.abs(wavePos.value - ring);
+    const wave = dist < WAVE_WIDTH ? 0.5 * (1 + Math.cos((Math.PI * dist) / WAVE_WIDTH)) : 0;
+
+    //raised cosine crest sweeping right to left
+    const liveDist = Math.abs(liveSweepPos.value - col);
+    const liveWave = liveDist < LIVE_SWEEP_WIDTH ? 0.5 * (1 + Math.cos((Math.PI * liveDist) / LIVE_SWEEP_WIDTH)) : 0;
+
+    const active = wVoice * voice + wThink * think + wReply * reply;
+    return { opacity: Math.max(active, wave * WAVE_PEAK, liveWave * LIVE_SWEEP_PEAK) };
   });
 
   return (
@@ -194,16 +265,20 @@ function ReplyLobe({
   tint = false,
   weights,
   phase,
+  micEnergy,
 }: {
   color: string;
   tint?: boolean;
   weights: SharedValue<number[]>;
   phase: SharedValue<number>;
+  micEnergy: SharedValue<number>;
 }) {
   const animatedStyle = useAnimatedStyle(() => {
-    const wReply = weights.value[2];
+    const [wVoice, , wReply] = weights.value;
     const drift = 0.5 + 0.5 * Math.sin(phase.value * (tint ? 0.8 : 1.1));
-    return { opacity: wReply * (tint ? 0.4 * drift : 0.2 + 0.05 * drift) };
+    const replyOpacity = wReply * (tint ? 0.4 * drift : 0.2 + 0.05 * drift);
+    const voiceOpacity = wVoice * micEnergy.value * (tint ? 0.65 : 0.5);
+    return { opacity: Math.min(1, replyOpacity + voiceOpacity) };
   });
 
   return (

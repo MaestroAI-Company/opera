@@ -25,7 +25,7 @@ import {
   listCatalogEntries,
 } from './huggingFaceCatalog';
 import { IAIProvider } from './IAIProvider';
-import { isProviderSupported } from './sources';
+import { getCapabilityOverride, isProviderSupported } from './sources';
 
 const DEFAULT_CONTEXT_TOKENS = 8192;
 const FALLBACK_CONTEXT_TOKENS = [8192, 4096, 2048, 1024];
@@ -380,7 +380,8 @@ export class LiteRTProvider implements IAIProvider {
     if (signal?.aborted) throw abortError();
     const latest = messages[messages.length - 1];
     //text only history, carry last image
-    const carried = latest && !latest.images?.length && getCatalogEntry(modelName)?.capabilities?.includes('vision')
+    const modelCaps = getCapabilityOverride('litert', '', modelName) ?? getCatalogEntry(modelName)?.capabilities ?? [];
+    const carried = latest && !latest.images?.length && modelCaps.includes('vision')
       ? [...messages].reverse().find((m) => m.images?.length)?.images
       : undefined;
     const lastMessage = carried ? { ...latest, images: carried } : latest;

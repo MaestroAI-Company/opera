@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
@@ -49,13 +50,15 @@ const RING_COUNT = 2;
 //static blur scales visually with transform from ~5px at hub to 15px at edge
 const RING_BLUR = 15;
 //room around the ring so blur never clips
-const RING_BLUR_PAD = Spacing.xxxl;
+const RING_BLUR_PAD = Math.ceil(RING_BLUR * 2.5);
 //node entrance bounce and one-shot arrival light
 const ENTER_MS = 160;
 const FLASH_MS = 750;
 const FLASH_STROKE = 6;
 const FLASH_BLUR = 10;
-const FLASH_PAD = Spacing.xl2;
+const FLASH_PAD = Math.ceil(FLASH_BLUR * 2.5);
+//gaussian sample points in sigma units
+const BLUR_STOPS = [-2.5, -1.8, -1.2, -0.6, 0, 0.6, 1.2, 1.8, 2.5];
 
 //devices already shown, a remount does not welcome them again
 const seenNodes = new Set<string>();
@@ -127,9 +130,44 @@ type RipplesProps = {
   inward: boolean;
 };
 
+type BlurredRingProps = {
+  size: number;
+  stroke: number;
+  blur: number;
+  pad: number;
+  color: string;
+};
+
+//svg radial gradient ring so blur works on ios too
+function BlurredRing({ size, stroke, blur, pad, color }: BlurredRingProps) {
+  const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const frame = size + pad * 2;
+  const rMax = frame / 2;
+  const rMid = size / 2 - stroke / 2;
+  //effective sigma and peak of a stroke convolved with gaussian blur
+  const sigma = Math.hypot(blur, stroke / Math.sqrt(12));
+  const peak = Math.min(1, stroke / (Math.sqrt(2 * Math.PI) * sigma));
+
+  return (
+    <Svg width={frame} height={frame} viewBox={`0 0 ${frame} ${frame}`}>
+      <Defs>
+        <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
+          {BLUR_STOPS.map((z, i) => {
+            const offset = Math.max(0, Math.min(1, (rMid + z * sigma) / rMax));
+            const opacity = i === 0 || i === BLUR_STOPS.length - 1 ? 0 : peak * Math.exp(-(z * z) / 2);
+            return <Stop key={i} offset={`${(offset * 100).toFixed(2)}%`} stopColor={color} stopOpacity={opacity} />;
+          })}
+        </RadialGradient>
+      </Defs>
+      <Circle cx={rMax} cy={rMax} r={rMax} fill={`url(#${gradId})`} />
+    </Svg>
+  );
+}
+
 //blurred outline waves pulsing around the hub
 function Ripples({ from, maxSize, active, inward }: RipplesProps) {
   const styles = useThemedStyles(makeStyles);
+  const Colors = useColors();
   const clock = useAnimatedValue(0);
 
   useEffect(() => {
@@ -194,12 +232,7 @@ function Ripples({ from, maxSize, active, inward }: RipplesProps) {
     >
       {rings.map((animStyle, k) => (
         <Animated.View key={k} style={[styles.rippleFrame, animStyle]}>
-          <View
-            style={[
-              styles.rippleRing,
-              { width: maxSize, height: maxSize, borderRadius: maxSize / 2 },
-            ]}
-          />
+          <BlurredRing size={maxSize} stroke={RING_STROKE} blur={RING_BLUR} pad={RING_BLUR_PAD} color={Colors.primary} />
         </Animated.View>
       ))}
     </View>
@@ -387,12 +420,7 @@ function OrbitItem({
               },
             ]}
           >
-            <View
-              style={[
-                styles.nodeFlash,
-                { width: flashSize, height: flashSize, borderRadius: flashSize / 2 },
-              ]}
-            />
+            <BlurredRing size={flashSize} stroke={FLASH_STROKE} blur={FLASH_BLUR} pad={FLASH_PAD} color={Colors.primary} />
           </Animated.View>
         )}
         <Animated.View style={{ opacity: enterOpacity, transform: [{ scale: enterScale }] }}>
@@ -669,12 +697,6 @@ const makeStyles = (Colors: ThemeColors) =>
       bottom: 0,
       alignItems: "center",
       justifyContent: "center",
-      filter: `blur(${RING_BLUR}px)`,
-    },
-    rippleRing: {
-      borderWidth: RING_STROKE,
-      borderColor: Colors.primary,
-      backgroundColor: "transparent",
     },
     pixel: {
       position: "absolute",
@@ -704,12 +726,6 @@ const makeStyles = (Colors: ThemeColors) =>
       position: "absolute",
       alignItems: "center",
       justifyContent: "center",
-      filter: `blur(${FLASH_BLUR}px)`,
-    },
-    nodeFlash: {
-      borderWidth: FLASH_STROKE,
-      borderColor: Colors.primary,
-      backgroundColor: "transparent",
     },
     nodeCircle: {
       width: NODE_SIZE,

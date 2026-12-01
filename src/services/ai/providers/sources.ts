@@ -29,7 +29,7 @@ const PROVIDER_PLATFORMS: Record<ProviderId, readonly ProviderPlatform[]> = {
   ollama: ['android', 'ios', 'web', 'desktop'],
   openai: ['android', 'ios', 'web', 'desktop'],
   //platforms that ship the hub client
-  samplerhub: ['android', 'ios', 'desktop', 'web'],
+  samplerhub: ['android', 'desktop', 'web'],
 };
 
 export function currentPlatform(): ProviderPlatform {
@@ -253,26 +253,44 @@ function findServer(service: string, url: string): OllamaServer | undefined {
   return servers.find((s) => s.url === url.trim());
 }
 
-export function getDisabledModels(service: string, url: string): string[] {
-  return findServer(service, url)?.disabledModels ?? [];
+export function getOnDeviceDisabledModels(): string[] {
+  try {
+    const parsed = JSON.parse(Settings.getCached().onDeviceDisabledModels || '[]');
+    return Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
-function deviceCapabilities(): Record<string, string[]> {
+export function setOnDeviceDisabledModels(models: string[]): void {
+  Settings.set('onDeviceDisabledModels', JSON.stringify(models));
+}
+
+function onDeviceCapabilities(): Record<string, string[]> {
   try {
-    return JSON.parse(Settings.getCached().deviceCapabilities) || {};
+    const parsed = JSON.parse(Settings.getCached().onDeviceCapabilities || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
   }
 }
 
-export function getCapabilityOverride(service: string, url: string, model: string): string[] | undefined {
-  //built-in and litert models have no server entry
-  if (service === 'local' || service === 'litert') return deviceCapabilities()[model];
-  return findServer(service, url)?.capabilities?.[model];
+export function setOnDeviceCapabilities(model: string, capabilities: string[]): void {
+  const next = { ...onDeviceCapabilities(), [model]: capabilities };
+  Settings.set('onDeviceCapabilities', JSON.stringify(next));
 }
 
-export function setDeviceCapabilities(model: string, capabilities: string[]): void {
-  Settings.set('deviceCapabilities', JSON.stringify({ ...deviceCapabilities(), [model]: capabilities }));
+export function getDisabledModels(service: string, url: string): string[] {
+  if (isDeviceOnlyProvider(service)) return getOnDeviceDisabledModels();
+  return findServer(service, url)?.disabledModels ?? [];
+}
+
+export function getCapabilityOverride(service: string, url: string, model: string): string[] | undefined {
+  if (isDeviceOnlyProvider(service)) {
+    const caps = onDeviceCapabilities()[model];
+    return Array.isArray(caps) ? caps : undefined;
+  }
+  return findServer(service, url)?.capabilities?.[model];
 }
 
 function litertPromptTiers(): Record<string, PromptTier> {
@@ -285,7 +303,7 @@ function litertPromptTiers(): Record<string, PromptTier> {
 
 export function getPromptTierOverride(service: string, url: string, model: string): PromptTier | undefined {
   //on-device models have no server entry
-  if (service === 'litert') {
+  if (isDeviceOnlyProvider(service)) {
     const tier = litertPromptTiers()[model];
     return PROMPT_TIERS.includes(tier) ? tier : undefined;
   }

@@ -1,4 +1,3 @@
-import { useAudioPlayer } from "expo-audio";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { TextInputWrapper } from "expo-paste-input";
@@ -27,6 +26,7 @@ import {
   TextInput,
   TextLayoutEventData,
   TextLayoutLine,
+  Vibration,
   View,
 } from "react-native";
 import Reanimated, {
@@ -77,6 +77,7 @@ import {
 import { isOverlayWindow } from "../../services/overlay/desktopOverlay";
 import { hasPlatformFeature } from "../../services/platform";
 import { Settings } from "../../services/settings/SettingsService";
+import { playCue, preloadCues } from "../../services/speech/CuePlayer";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { buildWavBuffer } from "../../services/speech/wav";
@@ -95,13 +96,10 @@ import ChatBarGlow from "./ChatBarGlow";
 import {
   LiveControls,
   LiveExtras,
-  playCue,
-  PRESS_RETENTION,
   useLiveMode,
   type LiveModeConfig,
 } from "./LiveScreen";
 import VoiceGrid from "./VoiceGrid";
-import { vibrate } from "@/services/haptics";
 
 //buttons are 28px in a 56px bar, slop fills its height
 const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
@@ -111,9 +109,6 @@ const LIVE_LAYOUT_SPRING = { damping: 23, stiffness: 300, mass: 0.9 };
 
 const IMAGE_MAX_WIDTH = 1280;
 const IMAGE_COMPRESS_QUALITY = 0.7;
-
-const micOnSound = require("../../../assets/sounds/mic_on.m4a");
-const micOffSound = require("../../../assets/sounds/mic_off.m4a");
 
 //@query typed at the text end
 const MENTION_QUERY_RE = /(^|\s)@([\w-]*)$/;
@@ -701,24 +696,6 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const isRecordingRef = useRef(false);
 
-  //drop recording without filling the bar
-  const cancelRecording = () => {
-    if (Platform.OS === "web") {
-      stopSTTVolume();
-      if (webAudioProcessorRef.current)
-        webAudioProcessorRef.current.disconnect();
-      if (webAudioContextRef.current) webAudioContextRef.current.close();
-      if (webAudioStreamRef.current)
-        webAudioStreamRef.current.getTracks().forEach((t) => t.stop());
-    } else {
-      stopSTTVolume();
-      cancelNativeVadStop();
-      STT.abort();
-    }
-    setIsRecording(false);
-    pcmChunksRef.current = [];
-  };
-
   useEffect(() => {
     const handleBackButton = () => {
       if (isAttachmentSheetVisible) {
@@ -734,7 +711,20 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         return true;
       }
       if (isRecording) {
-        cancelRecording();
+        if (Platform.OS === "web") {
+          stopSTTVolume();
+          if (webAudioProcessorRef.current)
+            webAudioProcessorRef.current.disconnect();
+          if (webAudioContextRef.current) webAudioContextRef.current.close();
+          if (webAudioStreamRef.current)
+            webAudioStreamRef.current.getTracks().forEach((t) => t.stop());
+        } else {
+          stopSTTVolume();
+          cancelNativeVadStop();
+          STT.abort();
+        }
+        setIsRecording(false);
+        pcmChunksRef.current = [];
         return true;
       }
       return false;
@@ -746,8 +736,6 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     );
 
     return () => backHandler.remove();
-    //helper only uses refs and setters
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAttachmentSheetVisible, closeSheet, isRecording, isTranscribing]);
 
   //cleanup pending transcribe timer on unmount
@@ -780,15 +768,17 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     checkWhisper();
   }, []);
 
+  useEffect(() => {
+    preloadCues();
+  }, []);
+
   //cue on dictation toggle, not mount
-  const micOnPlayer = useAudioPlayer(micOnSound);
-  const micOffPlayer = useAudioPlayer(micOffSound);
   const wasRecordingRef = useRef(isRecording);
   useEffect(() => {
     if (wasRecordingRef.current === isRecording) return;
     wasRecordingRef.current = isRecording;
-    playCue(isRecording ? micOnPlayer : micOffPlayer);
-  }, [isRecording, micOnPlayer, micOffPlayer]);
+    playCue(isRecording ? "micOn" : "micOff");
+  }, [isRecording]);
 
   useEffect(() => {
     isRecordingRef.current = isRecording;
@@ -865,12 +855,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   }));
 
   const handlePressIn = () => {
-    vibrate(10);
+    Vibration.vibrate(10);
     pressProgress.set(withSpring(1, PRESS_IN_SPRING));
   };
-
-  //buttons only vibrate, the bar scale would shift them under the finger and cancel the tap
-  const handleButtonPressIn = () => vibrate(10);
 
   const handlePressOut = () => {
     pressProgress.set(withSpring(0, PRESS_OUT_SPRING));
@@ -1054,9 +1041,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const handleMicPress = async () => {
     if (isRecording) {
-      cancelRecording();
-      //partials already filled the bar
-      setText("");
+      await finishRecording();
     } else {
       await startSTT();
     }
@@ -1813,9 +1798,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                               ? handlePickFiles
                               : toggleAttachmentSheet
                           }
-                          onPressIn={handleButtonPressIn}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
                           hitSlop={HIT_SLOP}
-                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.plusButton, "fadeLight")}
                         >
                           <AppIcon
@@ -1833,9 +1818,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         !isGenerating && (
                           <Pressable
                             onPress={handleMicPress}
-                            onPressIn={handleButtonPressIn}
+                            onPressIn={handlePressIn}
+                            onPressOut={handlePressOut}
                             hitSlop={HIT_SLOP}
-                            pressRetentionOffset={PRESS_RETENTION}
                             style={pressStyle(styles.micButton, "fadeLight")}
                           >
                             <Reanimated.View style={micPulseStyle}>
@@ -1849,18 +1834,15 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         )}
 
                       {isRecording ? (
-                        //tap stops and keeps the text
-                        <Pressable
-                          onPress={finishRecording}
-                          onPressIn={handleButtonPressIn}
-                          style={styles.voiceIndicatorPress}
-                        >
-                          <VoiceGrid
-                            getVolume={getAudioVolume}
-                            color={Colors.textOnPrimary}
-                            style={styles.voiceIndicatorContainer}
-                          />
-                        </Pressable>
+                        //negative margin reaches the bar border
+                        <VoiceGrid
+                          getVolume={getAudioVolume}
+                          color={Colors.textOnPrimary}
+                          style={[
+                            styles.voiceIndicatorContainer,
+                            { marginVertical: -10 },
+                          ]}
+                        />
                       ) : (
                         <View
                           style={{
@@ -2054,9 +2036,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                       {isGenerating ? (
                         <Pressable
                           onPress={onStop}
-                          onPressIn={handleButtonPressIn}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
                           hitSlop={HIT_SLOP}
-                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.sendButton, "fadeLight")}
                         >
                           <AppIcon
@@ -2073,9 +2055,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         <Pressable
                           accessibilityLabel={t("chatbar.live")}
                           onPress={onOpenLive}
-                          onPressIn={handleButtonPressIn}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
                           hitSlop={HIT_SLOP}
-                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.sendButton, "fadeLight")}
                         >
                           <AppIcon
@@ -2087,9 +2069,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                       ) : (
                         <Pressable
                           onPress={handleSend}
-                          onPressIn={handleButtonPressIn}
+                          onPressIn={handlePressIn}
+                          onPressOut={handlePressOut}
                           hitSlop={HIT_SLOP}
-                          pressRetentionOffset={PRESS_RETENTION}
                           style={pressStyle(styles.sendButton, "fadeLight")}
                         >
                           <AppIcon
@@ -2112,7 +2094,6 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                           isDesktop={isDesktop}
                           onPressIn={handlePressIn}
                           onPressOut={handlePressOut}
-                          onButtonPressIn={handleButtonPressIn}
                           onClose={live.onClose}
                         />
                       </Reanimated.View>
@@ -2263,12 +2244,6 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     inputUnderMirror: {
       color: "transparent",
-    },
-    voiceIndicatorPress: {
-      flex: 1,
-      alignSelf: "stretch",
-      //reaches the bar border
-      marginVertical: -10,
     },
     voiceIndicatorContainer: {
       flex: 1,

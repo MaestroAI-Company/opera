@@ -161,7 +161,7 @@ import {
     OVERLAY_SHORTCUTS,
     pushDesktopOverlayConfig,
 } from "../../services/overlay/desktopOverlay";
-import { hasPlatformFeature } from "../../services/platform";
+import { hasPlatformFeature, isAppStore } from "../../services/platform";
 import { PluginRegistry } from "../../services/plugins/PluginRegistry";
 import {
     isScreenSaverActive,
@@ -4371,7 +4371,7 @@ export default function SettingsDrawer({
       </View>
 
       {/* overlay and screen saver links */}
-      {(!isDesktop || isTauri || Platform.OS === "android") && (
+      {Platform.OS !== "ios" && (!isDesktop || isTauri || Platform.OS === "android") && (
         <Group style={styles.groupSpacing}>
           {(!isDesktop || isTauri || Platform.OS === "android") &&
             renderToolsNavRow(
@@ -4832,8 +4832,19 @@ export default function SettingsDrawer({
         </View>
       )}
 
+      {/* app store build has no overlay */}
+      {isAppStore && (
+        <View style={styles.contentCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Text style={styles.helpText}>
+              {t("settings.overlay.appStoreUnavailable")}
+            </Text>
+          </View>
+        </View>
+      )}
+
       {/* desktop shortcut card */}
-      {isTauri && (
+      {isTauri && !isAppStore && (
         <View style={styles.contentCard}>
           <ImageCard
             source={assistantInfoImage}
@@ -8980,7 +8991,8 @@ export default function SettingsDrawer({
         t("settings.nav.general.title"),
         t("settings.nav.general.subtitle"),
       ),
-      ...(!isDesktop || isTauri || Platform.OS === "android"
+      ...(Platform.OS !== "ios" &&
+      (!isDesktop || isTauri || Platform.OS === "android")
         ? [
             nav(
               "assistantoverlay",

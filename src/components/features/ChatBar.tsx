@@ -96,6 +96,7 @@ import {
   LiveControls,
   LiveExtras,
   playCue,
+  PRESS_RETENTION,
   useLiveMode,
   type LiveModeConfig,
 } from "./LiveScreen";
@@ -107,8 +108,6 @@ const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
 const PRESS_IN_SPRING = { damping: 24, stiffness: 420, mass: 0.7 };
 const PRESS_OUT_SPRING = { damping: 22, stiffness: 320, mass: 0.7 };
 const LIVE_LAYOUT_SPRING = { damping: 23, stiffness: 300, mass: 0.9 };
-//finger may drift while the bar scales, the press stays alive
-const PRESS_RETENTION = { top: 40, bottom: 40, left: 40, right: 40 };
 
 const IMAGE_MAX_WIDTH = 1280;
 const IMAGE_COMPRESS_QUALITY = 0.7;
@@ -2101,6 +2100,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                           isDesktop={isDesktop}
                           onPressIn={handlePressIn}
                           onPressOut={handlePressOut}
+                          onButtonPressIn={handleButtonPressIn}
                           onClose={live.onClose}
                         />
                       </Reanimated.View>

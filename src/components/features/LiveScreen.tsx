@@ -62,6 +62,8 @@ import VoiceGrid from "./VoiceGrid";
 
 //buttons are 28px in a 56px bar, slop fills its height
 const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
+//finger may drift while the bar scales, the press stays alive
+export const PRESS_RETENTION = { top: 40, bottom: 40, left: 40, right: 40 };
 
 const FRAME_INTERVAL_MS = 1000;
 const FRAME_QUALITY = 0.4;
@@ -445,6 +447,7 @@ export function LiveControls({
   isDesktop,
   onPressIn,
   onPressOut,
+  onButtonPressIn,
   onClose,
 }: {
   ctrl: LiveModeController;
@@ -453,6 +456,8 @@ export function LiveControls({
   isDesktop: boolean;
   onPressIn: () => void;
   onPressOut: () => void;
+  //buttons only vibrate, the bar scale would cancel the tap
+  onButtonPressIn: () => void;
   onClose: () => void;
 }) {
   const Colors = useColors();
@@ -464,9 +469,9 @@ export function LiveControls({
       <Pressable
         accessibilityLabel={t(ctrl.muted ? "live.unmute" : "live.mute")}
         onPress={ctrl.toggleMute}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
+        onPressIn={onButtonPressIn}
         hitSlop={HIT_SLOP}
+        pressRetentionOffset={PRESS_RETENTION}
         style={pressStyle(styles.iconButton, "fadeLight")}
       >
         <AppIcon
@@ -480,9 +485,9 @@ export function LiveControls({
         <Pressable
           accessibilityLabel={t("live.camera")}
           onPress={ctrl.toggleCamera}
-          onPressIn={onPressIn}
-          onPressOut={onPressOut}
+          onPressIn={onButtonPressIn}
           hitSlop={HIT_SLOP}
+          pressRetentionOffset={PRESS_RETENTION}
           style={pressStyle(
             [styles.iconButton, ctrl.cameraOn && styles.iconButtonActive],
             "fadeLight",
@@ -519,9 +524,9 @@ export function LiveControls({
       <Pressable
         accessibilityLabel={t("live.hangUp")}
         onPress={onClose}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
+        onPressIn={onButtonPressIn}
         hitSlop={HIT_SLOP}
+        pressRetentionOffset={PRESS_RETENTION}
         style={pressStyle(styles.iconButton, "fadeLight")}
       >
         <AppIcon

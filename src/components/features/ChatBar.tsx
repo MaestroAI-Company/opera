@@ -172,6 +172,8 @@ type ChatInputBarProps = {
   onOpenLive?: () => void;
   //live call mode rendered inside the same pill
   live?: LiveModeConfig | null;
+  //triggers entry glow wave on home
+  isHome?: boolean;
 };
 
 export type ChatBarHandle = {
@@ -325,6 +327,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     flush = false,
     onOpenLive,
     live = null,
+    isHome = false,
   },
   ref,
 ) {
@@ -1432,7 +1435,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const liveLayoutProgress = useSharedValue(liveOpen ? 1 : 0);
   const liveCtrl = useLiveMode(live, incognito);
   //live states reuse chat glow layers
-  const liveThinking = liveCtrl.state === "connecting" || liveCtrl.waiting;
+  const liveThinking = liveCtrl.waiting;
   const liveSpeaking = liveCtrl.state === "speaking";
   const liveListening = liveCtrl.state === "listening" && !liveCtrl.muted;
   //normalize raw mic level for glow
@@ -1769,6 +1772,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                   isThinking={liveOpen ? liveThinking : isThinking}
                   incognito={incognito}
                   getVolume={liveOpen ? getLiveGlowVolume : getAudioVolume}
+                  isHome={isHome}
+                  isLive={liveOpen}
                 />
                 <Reanimated.View
                   style={[

@@ -5,10 +5,10 @@ import type { CueId } from './CuePlayer';
 export type { CueId };
 
 const CUE_ASSETS: Record<CueId, unknown> = {
-  liveOn: require('../../../assets/sounds/live_on.m4a'),
-  liveOff: require('../../../assets/sounds/live_off.m4a'),
-  micOn: require('../../../assets/sounds/mic_on.m4a'),
-  micOff: require('../../../assets/sounds/mic_off.m4a'),
+  liveOn: require('../../../assets/sounds/live_on.wav'),
+  liveOff: require('../../../assets/sounds/live_off.wav'),
+  micOn: require('../../../assets/sounds/mic_on.wav'),
+  micOff: require('../../../assets/sounds/mic_off.wav'),
 };
 
 const CUE_IDS = Object.keys(CUE_ASSETS) as CueId[];
@@ -79,7 +79,8 @@ function loadCue(id: CueId): Promise<AudioBuffer | null> {
       loading.delete(id);
       return buffer;
     })
-    .catch(() => {
+    .catch((err) => {
+      console.warn('[CuePlayer] failed to decode cue:', id, err);
       loading.delete(id);
       return null;
     });

@@ -2990,6 +2990,7 @@ export default function Index() {
                     }
                     isGenerating={isChatGenerating}
                     isThinking={isChatThinking}
+                    isHome={!activeConversation && !inSampler}
                     onStop={handleStop}
                     onTranscribe={handleTranscribe}
                     canTranscribeRemotely={

@@ -1,60 +1,64 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    Animated,
-      Image,
-    Keyboard,
-    NativeScrollEvent,
-    NativeSyntheticEvent,
-    PanResponder,
-    Pressable,
-    SectionList,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View
+  Animated,
+  Keyboard,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  PanResponder,
+  Pressable,
+  SectionList,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-    FontSizes,
-    Fonts,
-    Radius,
-    Spacing,
-    ThemeColors,
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import { useResponsive } from "../../hooks/useResponsive";
+import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT, type TranslationFn } from "../../i18n";
 import { CloudSync } from "../../services/CloudSyncService";
 import { Conversation, DB } from "../../services/db/DatabaseService";
 import ActionButton from "../ui/ActionButton";
+import AppIcon from "../ui/AppIcon";
 import Group from "../ui/Group";
 import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
 import {
-    conversationsProgress,
-    dragDrawer,
-    drawerWidthFor,
-    gestureVelocity,
-    releaseOpens,
-    settleDrawer,
-    useDockedWidth,
+  conversationsProgress,
+  dragDrawer,
+  drawerWidthFor,
+  gestureVelocity,
+  releaseOpens,
+  settleDrawer,
+  useDockedWidth,
 } from "./drawerAnimation";
 import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
-const searchIcon = require("../../../assets/icons/search.png");
-const newIcon = require("../../../assets/icons/add.png");
-const deleteIcon = require("../../../assets/icons/delete.png");
-const shareIcon = require("../../../assets/icons/share.png");
-const pinIcon = require("../../../assets/icons/pin.png");
-const unpinIcon = require("../../../assets/icons/unpin.png");
+import search2Icon from "../../../assets/icons/search2.svg";
+import newIcon from "../../../assets/icons/add.svg";
+import arrowIcon from "../../../assets/icons/arrow2.svg";
+import deleteIcon from "../../../assets/icons/delete2.svg";
+import shareIcon from "../../../assets/icons/share2.svg";
+import pinIcon from "../../../assets/icons/pin2.svg";
+import unpinIcon from "../../../assets/icons/unpin2.svg";
+import { buzzPress } from "../ui/buzzPress";
 
 const DRAWER_SYNC_DELAY_MS = 1500;
 const DESKTOP_SEARCH_WIDTH = 720;
 const DESKTOP_SEARCH_HEIGHT = 560;
+const SEARCH_PAGE_SIZE = 10;
 
 type ConversationsDrawerProps = {
   visible: boolean;
@@ -119,6 +123,8 @@ export default function ConversationsDrawer({
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
+  const insets = useSafeAreaInsets();
+  const shadowShift = useShadowShift();
   const { width } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
 
@@ -136,26 +142,25 @@ export default function ConversationsDrawer({
   //detect scroll to morph close button
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const scrolled = e.nativeEvent.contentOffset.y > 10;
-    setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev));
+      const scrolled = e.nativeEvent.contentOffset.y > 10;
+      setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev));
     },
     [],
   );
 
-
   const panResponder = useMemo(
     () =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gestureState) => {
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) => {
           return (
             gestureState.dx < -10 &&
             Math.abs(gestureState.dx) > Math.abs(gestureState.dy)
           );
-      },
-      onPanResponderMove: (_, gestureState) => {
-        dragDrawer(progress, 1 + gestureState.dx / drawerWidth);
-      },
-      onPanResponderRelease: (_, gestureState) => {
+        },
+        onPanResponderMove: (_, gestureState) => {
+          dragDrawer(progress, 1 + gestureState.dx / drawerWidth);
+        },
+        onPanResponderRelease: (_, gestureState) => {
           const open = releaseOpens(
             1 + gestureState.dx / drawerWidth,
             gestureState.vx,
@@ -165,11 +170,11 @@ export default function ConversationsDrawer({
             open,
             gestureVelocity(gestureState.vx, drawerWidth),
           );
-        if (!open) onClose();
-      },
-      onPanResponderTerminate: () => {
-        settleDrawer(progress, true);
-      },
+          if (!open) onClose();
+        },
+        onPanResponderTerminate: () => {
+          settleDrawer(progress, true);
+        },
       }),
     [onClose, drawerWidth, progress],
   );
@@ -243,38 +248,38 @@ export default function ConversationsDrawer({
                 icon={shareIcon}
                 label={t("common.share")}
                 onPress={() => onShareConversation?.(conv)}
-                size={22}
+                size={18}
                 tintColor={Colors.textOnPrimary}
-                containerSize={32}
+                containerSize={28}
                 pressedColor={Colors.overlayHover}
               />
               <IconButton
                 icon={conv.pinned ? unpinIcon : pinIcon}
                 label={conv.pinned ? t("common.unpin") : t("common.pin")}
                 onPress={() => onTogglePinConversation?.(conv.id, !conv.pinned)}
-                size={22}
+                size={18}
                 tintColor={Colors.textOnPrimary}
-                containerSize={32}
+                containerSize={28}
                 pressedColor={Colors.overlayHover}
               />
               <IconButton
                 icon={deleteIcon}
                 label={t("common.delete")}
                 onPress={() => setDeleteConfirmId(conv.id)}
-                size={22}
+                size={18}
                 tintColor={Colors.textOnPrimary}
-                containerSize={32}
+                containerSize={28}
                 pressedColor={Colors.overlayHover}
               />
             </>
           ) : conv.pinned ? (
-              <View style={styles.pinnedIndicator}>
-              <Image
+            <View style={styles.pinnedIndicator}>
+              <AppIcon
                 source={pinIcon}
                 style={styles.pinnedIcon}
                 tintColor={Colors.textMuted}
               />
-              </View>
+            </View>
           ) : null}
         </View>
       </View>
@@ -334,13 +339,6 @@ export default function ConversationsDrawer({
                   if (!isDesktop) onClose();
                 }}
               />
-              <ActionButton
-                icon={searchIcon}
-                iconBadge
-                label={t("conversations.search.action")}
-                style={isDesktop && styles.desktopButton}
-                onPress={onOpenSearch}
-              />
             </Group>
 
             {conversations.length === 0 && (
@@ -358,7 +356,7 @@ export default function ConversationsDrawer({
         //desktop title level with the top bar buttons
         contentContainerStyle={{
           paddingTop: isDesktop ? Spacing.lg : 60,
-          paddingBottom: 40,
+          paddingBottom: 96 + (isDesktop ? 0 : insets.bottom),
         }}
       />
       {!isDesktop && (
@@ -382,6 +380,41 @@ export default function ConversationsDrawer({
             pointerEvents="none"
           />
         </>
+      )}
+      {onOpenSearch && (
+        <View
+          style={[
+            styles.floatingSearchWrapper,
+            { bottom: Spacing.xl2 + (isDesktop ? 0 : insets.bottom) },
+          ]}
+          pointerEvents="box-none"
+        >
+          <View style={styles.floatingSearchShadowLayer}>
+            <Animated.View
+              style={[
+                styles.floatingSearchShadow,
+                { transform: shadowShift.getTranslateTransform() },
+              ]}
+              pointerEvents="none"
+            />
+            <Pressable
+              style={pressStyle(
+                styles.floatingSearchBar,
+                styles.floatingSearchBarPressed,
+              )}
+              onPress={buzzPress(onOpenSearch)}
+            >
+              <AppIcon
+                source={search2Icon}
+                style={styles.floatingSearchIcon}
+                tintColor={Colors.textPrimary}
+              />
+              <Text style={styles.floatingSearchLabel} numberOfLines={1}>
+                {t("conversations.search.action")}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       )}
     </View>
   );
@@ -447,7 +480,9 @@ export default function ConversationsDrawer({
         ]}
       >
         <View style={[styles.dockedPanel, { width: dockedWidth }]}>
-          <View style={styles.dockedContent}>{innerContent}</View>
+          <View style={[styles.dockedContent, { marginTop: insets.top }]}>
+            {innerContent}
+          </View>
         </View>
         <View
           //rn types only know pointer, the web takes any css cursor
@@ -525,6 +560,7 @@ export function ConversationSearchSheet({
   const t = useT();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Conversation[]>([]);
+  const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -535,8 +571,14 @@ export function ConversationSearchSheet({
     if (visible) {
       setSearchQuery("");
       setSearchResults([]);
+      setVisibleCount(SEARCH_PAGE_SIZE);
     }
   }
+
+  const handleSearchChange = (text: string) => {
+    setSearchQuery(text);
+    setVisibleCount(SEARCH_PAGE_SIZE);
+  };
 
   useEffect(() => {
     if (!visible) return;
@@ -553,7 +595,9 @@ export function ConversationSearchSheet({
   }, [searchQuery, visible]);
 
   const hasQuery = searchQuery.trim().length > 0;
-  const displayed = hasQuery ? searchResults : conversations;
+  const allResults = hasQuery ? searchResults : conversations;
+  const displayed = allResults.slice(0, visibleCount);
+  const hasMore = allResults.length > visibleCount;
 
   return (
     <DrawerSheet
@@ -580,114 +624,136 @@ export function ConversationSearchSheet({
         <View style={styles.contentCard}>
           <Group>
             <TextInputField
-              icon={searchIcon}
+              variant="search"
               placeholder={t("conversations.search.placeholder")}
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              onChangeText={handleSearchChange}
               autoFocus
             />
           </Group>
         </View>
 
-        <View style={styles.contentCard}>
-          <Text style={styles.sectionTitle}>
-            {t("conversations.search.results")}
+        {displayed.length === 0 ? (
+          <Text style={[styles.emptyText, styles.searchEmptyText]}>
+            {hasQuery
+              ? t("conversations.search.empty")
+              : t("conversations.empty")}
           </Text>
-          {displayed.length === 0 ? (
-            <Text style={styles.emptyText}>
-              {hasQuery
-                ? t("conversations.search.empty")
-                : t("conversations.empty")}
-            </Text>
-          ) : (
-            displayed.map((conv) => {
-              const isSelected = conv.id === selectedConversationId;
-              const formattedDate = new Intl.DateTimeFormat("en-GB", {
-                day: "2-digit",
-                month: "2-digit",
-                year: "numeric",
-              }).format(new Date(conv.updatedAt));
+        ) : (
+          <>
+            <View style={styles.searchResultsHeader}>
+              <Text style={styles.searchResultsTitle}>
+                {t("conversations.search.results")}
+              </Text>
+            </View>
 
-              return (
-                <View
-                  key={conv.id}
-                  style={[
-                    styles.discussionRow,
-                    isSelected && styles.discussionRowSelected,
-                  ]}
-                >
-                  <Pressable
-                    style={pressStyle(styles.discussionTextContainer, "fade")}
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      onSelectConversation(
-                        conv,
-                        hasQuery ? searchQuery : undefined,
-                      );
-                      onClose();
-                    }}
+            <View style={styles.contentCard}>
+              {displayed.map((conv) => {
+                const isSelected = conv.id === selectedConversationId;
+                const formattedDate = new Intl.DateTimeFormat("en-GB", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                }).format(new Date(conv.updatedAt));
+
+                return (
+                  <View
+                    key={conv.id}
+                    style={[
+                      styles.discussionRow,
+                      isSelected && styles.discussionRowSelected,
+                    ]}
                   >
-                    <Text
-                      style={[
-                        styles.discussionText,
-                        isSelected && styles.discussionTextSelected,
-                      ]}
-                      numberOfLines={1}
+                    <Pressable
+                      style={pressStyle(styles.discussionTextContainer, "fade")}
+                      onPress={buzzPress(() => {
+                        Keyboard.dismiss();
+                        onSelectConversation(
+                          conv,
+                          hasQuery ? searchQuery : undefined,
+                        );
+                        onClose();
+                      })}
                     >
-                      {conv.name}
-                    </Text>
-                  </Pressable>
+                      <Text
+                        style={[
+                          styles.discussionText,
+                          isSelected && styles.discussionTextSelected,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {conv.name}
+                      </Text>
+                    </Pressable>
 
-                  <View style={styles.rowActions}>
-                    <Text
-                      style={[
-                        styles.searchDateText,
-                        isSelected && { color: Colors.textOnPrimary },
-                      ]}
-                    >
-                      {formattedDate}
-                    </Text>
-                    {isSelected && (
-                      <>
-                        <IconButton
-                          icon={shareIcon}
-                          label={t("common.share")}
-                          onPress={() => onShareConversation?.(conv)}
-                          size={22}
-                          tintColor={Colors.textOnPrimary}
-                          containerSize={32}
-                          pressedColor={Colors.overlayHover}
-                        />
-                        <IconButton
-                          icon={conv.pinned ? unpinIcon : pinIcon}
-                          label={
-                            conv.pinned ? t("common.unpin") : t("common.pin")
-                          }
-                          onPress={() =>
-                            onTogglePinConversation?.(conv.id, !conv.pinned)
-                          }
-                          size={22}
-                          tintColor={Colors.textOnPrimary}
-                          containerSize={32}
-                          pressedColor={Colors.overlayHover}
-                        />
-                        <IconButton
-                          icon={deleteIcon}
-                          label={t("common.delete")}
-                          onPress={() => setDeleteConfirmId(conv.id)}
-                          size={22}
-                          tintColor={Colors.textOnPrimary}
-                          containerSize={32}
-                          pressedColor={Colors.overlayHover}
-                        />
-                      </>
-                    )}
+                    <View style={styles.rowActions}>
+                      <Text
+                        style={[
+                          styles.searchDateText,
+                          isSelected && { color: Colors.textOnPrimary },
+                        ]}
+                      >
+                        {formattedDate}
+                      </Text>
+                      {isSelected && (
+                        <>
+                          <IconButton
+                            icon={shareIcon}
+                            label={t("common.share")}
+                            onPress={() => onShareConversation?.(conv)}
+                            size={18}
+                            tintColor={Colors.textOnPrimary}
+                            containerSize={28}
+                            pressedColor={Colors.overlayHover}
+                          />
+                          <IconButton
+                            icon={conv.pinned ? unpinIcon : pinIcon}
+                            label={
+                              conv.pinned ? t("common.unpin") : t("common.pin")
+                            }
+                            onPress={() =>
+                              onTogglePinConversation?.(conv.id, !conv.pinned)
+                            }
+                            size={18}
+                            tintColor={Colors.textOnPrimary}
+                            containerSize={28}
+                            pressedColor={Colors.overlayHover}
+                          />
+                          <IconButton
+                            icon={deleteIcon}
+                            label={t("common.delete")}
+                            onPress={() => setDeleteConfirmId(conv.id)}
+                            size={18}
+                            tintColor={Colors.textOnPrimary}
+                            containerSize={28}
+                            pressedColor={Colors.overlayHover}
+                          />
+                        </>
+                      )}
+                    </View>
                   </View>
-                </View>
-              );
-            })
-          )}
-        </View>
+                );
+              })}
+              {hasMore && (
+                <Pressable
+                  onPress={buzzPress(() => setVisibleCount((c) => c + SEARCH_PAGE_SIZE))}
+                  style={pressStyle(styles.showMoreRow, "surface")}
+                >
+                  <Text style={styles.showMoreText}>
+                    {t("conversations.search.showMore", {
+                      count: allResults.length - visibleCount,
+                    })}
+                  </Text>
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.showMoreIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              )}
+            </View>
+          </>
+        )}
       </SheetScrollView>
 
       <NotificationModal
@@ -719,210 +785,294 @@ export function ConversationSearchSheet({
 
 const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
-  root: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1000,
-    elevation: 1000,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.scrimDrawer,
-  },
-  content: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: Colors.groupedBackground,
-    paddingHorizontal: Spacing.lg2,
-    //pushed pages stay inside the panel
-    overflow: "hidden",
-  },
-  largeScreenContainer: {
-    backgroundColor: Colors.surface,
-    zIndex: 10,
-    overflow: "hidden",
-  },
-  //border rides the inner panel so a closed drawer takes no width
-  dockedPanel: {
-    flex: 1,
-    borderRightWidth: 2,
-    borderRightColor: Colors.border,
-  },
-  //sits over the border
-  resizeHandle: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: 0,
-    width: 8,
-  },
-  //desktop buttons round their own hover fill
-  desktopButton: {
-    borderRadius: Radius.pill,
-  },
-  dockedContent: {
-    //clears the tauri title bar
+    root: {
+      ...StyleSheet.absoluteFill,
+      zIndex: 1000,
+      elevation: 1000,
+    },
+    overlay: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: Colors.scrimDrawer,
+    },
+    content: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: Colors.groupedBackground,
+      paddingHorizontal: Spacing.lg2,
+      //pushed pages stay inside the panel
+      overflow: "hidden",
+    },
+    largeScreenContainer: {
+      backgroundColor: Colors.surface,
+      zIndex: 10,
+      overflow: "hidden",
+    },
+    //border rides the inner panel so a closed drawer takes no width
+    dockedPanel: {
+      flex: 1,
+      borderRightWidth: 2,
+      borderRightColor: Colors.border,
+    },
+    //sits over the border
+    resizeHandle: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      right: 0,
+      width: 8,
+    },
+    //desktop buttons round their own hover fill
+    desktopButton: {
+      borderRadius: Radius.pill,
+    },
+    dockedContent: {
+      //clears the tauri title bar
       paddingTop:
         typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
           ? 32
           : 0,
-    paddingHorizontal: Spacing.lg2,
-    flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: Spacing.xxxl,
-    minHeight: 40,
-  },
-  headerSpacer: {
-    width: 40,
-    height: 40,
-  },
-  title: {
-    flex: 1,
-    fontSize: FontSizes.xxxl,
-    color: Colors.textPrimary,
-    fontFamily: Fonts.display,
-    textAlign: "center",
-    includeFontPadding: false,
-    lineHeight: 40,
-  },
-  contentCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xxl + Spacing.md,
-    borderWidth: 0,
-    padding: Spacing.md,
-  },
-  quickActionsSpacing: {
-    marginBottom: Spacing.xxl,
-    borderRadius: Radius.xxl + Spacing.md,
-    borderWidth: 0,
-  },
-  scrollListContainer: {
-    flex: 1,
-    position: "relative",
-  },
-  screenGradientTop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 60,
-    zIndex: 10,
-  },
-  screenGradientBottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 60,
-    zIndex: 10,
-  },
-  fixedCloseWrapper: {
-    position: "absolute",
-    right: 0,
-    zIndex: 100,
-    elevation: 10,
-    width: 40,
-    height: 40,
-  },
-  section: {
-    marginBottom: Spacing.xl2,
-  },
-  sectionTitle: {
-    fontSize: FontSizes.label,
-    color: Colors.textMuted,
-    fontFamily: Fonts.mono,
-    textTransform: "uppercase",
-    marginBottom: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  emptyText: {
-    fontSize: FontSizes.bodyMd,
-    color: Colors.textMuted,
-    fontFamily: Fonts.body,
-    textAlign: "center",
-    marginTop: Spacing.xxl,
-  },
-  discussionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.xxl,
-    marginBottom: Spacing.xs2,
-    borderWidth: 2,
-    borderColor: "transparent",
-  },
-  discussionRowSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.borderOnPrimary,
-    paddingVertical: Spacing.xs,
-  },
-  discussionTextContainer: {
-    flex: 1,
-    marginRight: Spacing.md,
-  },
-  discussionText: {
-    fontSize: FontSizes.body,
-    color: Colors.textPrimary,
-    fontFamily: Fonts.body,
-  },
-  discussionTextSelected: {
-    color: Colors.textOnPrimary,
-  },
-  rowActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-  },
-  pinnedIndicator: {
-    paddingHorizontal: Spacing.xs,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  pinnedIcon: {
-    width: 22,
-    height: 22,
-    opacity: 0.5,
-  },
-  sheet: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: Colors.groupedBackground,
-    borderTopLeftRadius: Radius.huge2,
-    borderTopRightRadius: Radius.huge2,
-    paddingTop: Spacing.xxl,
-    overflow: "hidden",
-  },
-  sheetHandleContainer: {
-    //floats so top edge matches sides
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    paddingVertical: Spacing.md,
-  },
-  searchSheetDesktop: {
-    width: DESKTOP_SEARCH_WIDTH,
-    height: DESKTOP_SEARCH_HEIGHT,
-  },
-  searchSheetContent: {
-    paddingHorizontal: Spacing.lg2,
-    paddingBottom: Spacing.lg,
-    gap: Spacing.xxl2,
-  },
-  searchDateText: {
-    fontSize: FontSizes.label,
-    color: Colors.textMuted,
-    fontFamily: Fonts.mono,
-    marginRight: Spacing.xs,
-  },
-});
+      paddingHorizontal: Spacing.lg2,
+      flex: 1,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: Spacing.xxxl,
+      minHeight: 40,
+    },
+    headerSpacer: {
+      width: 40,
+      height: 40,
+    },
+    title: {
+      flex: 1,
+      fontSize: FontSizes.xxxl,
+      color: Colors.textPrimary,
+      fontFamily: Fonts.display,
+      textAlign: "center",
+      includeFontPadding: false,
+      lineHeight: 40,
+    },
+    contentCard: {
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.xxl + Spacing.md,
+      borderWidth: 0,
+      padding: Spacing.md,
+    },
+    quickActionsSpacing: {
+      marginBottom: Spacing.xxl,
+      borderRadius: Radius.xxl + Spacing.md,
+      borderWidth: 0,
+    },
+    scrollListContainer: {
+      flex: 1,
+      position: "relative",
+    },
+    screenGradientTop: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 60,
+      zIndex: 10,
+    },
+    screenGradientBottom: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 60,
+      zIndex: 10,
+    },
+    fixedCloseWrapper: {
+      position: "absolute",
+      right: 0,
+      zIndex: 100,
+      elevation: 10,
+      width: 40,
+      height: 40,
+    },
+    floatingSearchWrapper: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      alignItems: "center",
+      zIndex: 100,
+      elevation: 10,
+    },
+    floatingSearchShadowLayer: {
+      position: "relative",
+      width: "70%",
+      maxWidth: 230,
+    },
+    floatingSearchShadow: {
+      position: "absolute",
+      top: 4,
+      left: -4,
+      right: 4,
+      bottom: -4,
+      backgroundColor: Colors.shadowInk,
+      borderRadius: Radius.window,
+    },
+    floatingSearchBar: {
+      height: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: Spacing.xl,
+      gap: Spacing.md,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.window,
+      position: "relative",
+      zIndex: 1,
+    },
+    floatingSearchBarPressed: {
+      backgroundColor: Colors.surfacePressed,
+    },
+    floatingSearchIcon: {
+      width: 18,
+      height: 18,
+    },
+    floatingSearchLabel: {
+      flex: 1,
+      fontSize: FontSizes.bodyMd,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+    },
+    section: {
+      marginBottom: Spacing.xl2,
+    },
+    sectionTitle: {
+      fontSize: FontSizes.label,
+      color: Colors.textMuted,
+      fontFamily: Fonts.mono,
+      textTransform: "uppercase",
+      marginBottom: Spacing.md,
+      paddingHorizontal: Spacing.lg,
+    },
+    emptyText: {
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textMuted,
+      fontFamily: Fonts.body,
+      textAlign: "center",
+      marginTop: Spacing.xxl,
+    },
+    discussionRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.md,
+      borderRadius: Radius.xxl,
+      marginBottom: Spacing.xs2,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    discussionRowSelected: {
+      backgroundColor: Colors.primary,
+      borderColor: Colors.borderOnPrimary,
+      paddingVertical: Spacing.xs,
+    },
+    discussionTextContainer: {
+      flex: 1,
+      marginRight: Spacing.md,
+    },
+    discussionText: {
+      fontSize: FontSizes.body,
+      color: Colors.textPrimary,
+      fontFamily: Fonts.body,
+    },
+    discussionTextSelected: {
+      color: Colors.textOnPrimary,
+    },
+    rowActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xs,
+    },
+    pinnedIndicator: {
+      paddingHorizontal: Spacing.xs,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    pinnedIcon: {
+      width: 18,
+      height: 18,
+      opacity: 0.5,
+    },
+    sheet: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: Colors.groupedBackground,
+      borderTopLeftRadius: Radius.huge2,
+      borderTopRightRadius: Radius.huge2,
+      paddingTop: Spacing.xxl,
+      overflow: "hidden",
+    },
+    sheetHandleContainer: {
+      //floats so top edge matches sides
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      alignItems: "center",
+      paddingVertical: Spacing.md,
+    },
+    searchSheetDesktop: {
+      width: DESKTOP_SEARCH_WIDTH,
+      height: DESKTOP_SEARCH_HEIGHT,
+    },
+    searchSheetContent: {
+      paddingHorizontal: Spacing.lg2,
+      gap: Spacing.xxl2,
+    },
+    searchDateText: {
+      fontSize: FontSizes.label,
+      color: Colors.textMuted,
+      fontFamily: Fonts.mono,
+      marginRight: Spacing.xs,
+    },
+    //same as the providers show more row
+    showMoreRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      paddingVertical: Spacing.lg,
+      paddingHorizontal: Spacing.md,
+      borderRadius: Radius.xxl,
+    },
+    showMoreText: {
+      flex: 1,
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.body,
+      color: Colors.textMuted,
+    },
+    showMoreIcon: {
+      width: 18,
+      height: 18,
+      //points down since the list grows below
+      transform: [{ rotate: "90deg" }],
+    },
+    searchResultsHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingLeft: Spacing.md,
+    },
+    searchResultsTitle: {
+      fontSize: FontSizes.label,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+      textTransform: "uppercase",
+    },
+    //same as the settings search empty text
+    searchEmptyText: {
+      marginTop: Spacing.xs,
+      lineHeight: 20,
+      paddingHorizontal: Spacing.md,
+    },
+  });

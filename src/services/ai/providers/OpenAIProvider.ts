@@ -4,6 +4,7 @@ import { MessageMetrics } from '../../db/DatabaseService';
 import { universalFetch } from '../utils/universalFetch';
 import { sendMessageWithToolPrompt } from '../tools/fallbackToolCall';
 import { getOpenAIApiKey } from './sources';
+import { isLiveModel } from '../../live/liveBackend';
 
 //unreachable ip blocks the socket
 const PROBE_TIMEOUT_MS = 6000;
@@ -17,6 +18,9 @@ type ChatMessage = { role: string; content: string; images?: string[]; tool_call
 //refusals learned per server and model
 const rejectedFields = new Set<string>();
 const rejectsTools = new Set<string>();
+
+//image generators are not supported yet
+const IMAGE_MODEL = /image|imagen|dall-?e|nano-?banana|flux|stable-?diffusion|sdxl/i;
 
 //bare host gets default version path
 function normalizeBaseUrl(url: string): string {
@@ -195,7 +199,7 @@ export class OpenAIProvider implements IAIProvider {
     try {
       const models = await this.listModels(MODELS_TIMEOUT_MS);
       console.log(`[OpenAI] ${this.baseUrl} listed ${models.length} models`);
-      return models;
+      return models.filter((id) => !IMAGE_MODEL.test(id));
     } catch (error) {
       console.warn(`[OpenAI] could not list models from ${this.baseUrl}:`, error);
       return [];
@@ -205,9 +209,10 @@ export class OpenAIProvider implements IAIProvider {
   //only server refusals remove a capability
   async getModelCapabilities(modelName: string): Promise<string[]> {
     const key = `${this.baseUrl}|${modelName}`;
-    return ALL_CAPABILITIES.filter((c) =>
+    const caps = ALL_CAPABILITIES.filter((c) =>
       !(c === 'tools' && rejectsTools.has(key)) &&
       !(c === 'thinking' && rejectedFields.has(`${key}|reasoning_effort`)));
+    return isLiveModel(this.rawUrl, modelName) ? [...caps, 'live'] : caps;
   }
 
   //no warm-up endpoint in the protocol

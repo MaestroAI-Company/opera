@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet } from "react-native";
 
 // iframe shim for react-native-webview (no web build in v13)
@@ -58,6 +58,7 @@ function WebView({ source, onMessage, style }: WebViewProps) {
       ref={iframeRef}
       srcDoc={html}
       title="webview"
+      sandbox="allow-scripts"
       style={{ border: "none", display: "block", ...toCssStyle(style) }}
     />
   );

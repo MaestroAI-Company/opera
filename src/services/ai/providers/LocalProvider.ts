@@ -1,8 +1,10 @@
 import { Platform } from 'react-native';
 import { IAIProvider } from './IAIProvider';
 import { AICoreProvider, getAICoreModelLabel } from './AICoreProvider';
+import { AppleFMProvider, getAppleFMModelLabel, isMacDesktop } from './AppleFMProvider';
 import { BrowserAIProvider, getBrowserModelLabel, isBrowserModel } from './BrowserAIProvider';
 import { currentPlatform } from './sources';
+import { t } from '../../../i18n';
 import { MessageMetrics } from '../../db/DatabaseService';
 import { ToolCall, ToolDefinition } from "../tools/ITool";
 
@@ -34,10 +36,11 @@ export interface LocalBackend extends IAIProvider {
 }
 
 export function isLocalModel(modelName: string): boolean {
-  return modelName.startsWith("aicore-") || isBrowserModel(modelName);
+  return modelName.startsWith("aicore-") || modelName.startsWith("apple-fm-") || isBrowserModel(modelName);
 }
 
 export function getLocalModelLabel(modelName: string, short = false): string {
+  if (modelName.startsWith("apple-fm-")) return getAppleFMModelLabel(modelName, short);
   return isBrowserModel(modelName) ? getBrowserModelLabel() : getAICoreModelLabel(modelName, short);
 }
 
@@ -47,9 +50,8 @@ export function getLocalModelLabel(modelName: string, short = false): string {
 function resolveBackend(): LocalBackend | null {
   if (Platform.OS === "android") return new AICoreProvider();
   if (currentPlatform() === "web") return new BrowserAIProvider();
-  //todo: ios -> apple foundation models
+  if (Platform.OS === "ios" || isMacDesktop()) return new AppleFMProvider();
   //todo: tauri windows -> phi silica
-  //todo: tauri macos -> apple foundation models
   return null;
 }
 
@@ -99,7 +101,7 @@ export class LocalProvider implements IAIProvider {
     options?: { think?: boolean | string; tools?: ToolDefinition[] },
     onMetrics?: (metrics: MessageMetrics) => void
   ): Promise<{ toolCalls?: ToolCall[], content?: string }> {
-    if (!this.backend) throw new Error("No on-device AI backend on this platform");
+    if (!this.backend) throw new Error(t('settings.local.noBackend'));
     return this.backend.sendMessage(modelName, systemPrompt, messages, onChunk, signal, options, onMetrics);
   }
 }

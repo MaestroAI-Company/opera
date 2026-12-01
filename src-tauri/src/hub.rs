@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use sampler_hub::{config, hub, service};
+use sampler_hub::{config, hub, llama, service};
 use sampler_hub_client::{
     CatalogModel, HubClient, HubDevice, HubError, HubInvite, HubProfile, HubProvider, HubSettings,
     HubStatus, LinkJoining, LinkProgress, LlamaStatus, McpServerSummary, ModelFile, ModelRepo,
@@ -202,6 +202,12 @@ pub async fn hub_check_update(
 pub async fn hub_install_update(version: String) -> Result<bool, String> {
     if !cfg!(windows) {
         return Ok(false);
+    }
+    //the version ends up in the url
+    let numbers = version.strip_prefix('v').unwrap_or(&version);
+    let parts: Vec<_> = numbers.split('.').collect();
+    if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
+        return Err("invalid version, expected x.y.z".into());
     }
     let http = sampler_hub::secrets::http_client().map_err(host_error)?;
     let installer = sampler_hub::update::download_installer(&http, &version)
@@ -751,9 +757,13 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
                 Ok(runtime) => runtime,
                 Err(e) => return log::error!("hub not started: {e}"),
             };
-            let result = runtime.block_on(hub::run(&data_dir, async {
-                let _ = stop_rx.await;
-            }));
+            let result = runtime.block_on(hub::run_with_llama(
+                &data_dir,
+                async {
+                    let _ = stop_rx.await;
+                },
+                bundled_llama(),
+            ));
             if let Err(e) = result {
                 log::error!("hub stopped: {e:#}");
             }
@@ -766,6 +776,27 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
     } else {
         Err("the hub did not start".into())
     }
+}
+
+//sandbox refuses downloaded executables
+#[cfg(all(target_os = "macos", not(feature = "direct")))]
+fn bundled_llama() -> Option<llama::Bundled> {
+    let exe = std::env::current_exe().ok()?.with_file_name("llama-server");
+    if !exe.exists() {
+        log::warn!("no bundled llama-server at {}", exe.display());
+        return None;
+    }
+    let pin: serde_json::Value =
+        serde_json::from_str(include_str!("../llama-server.json")).ok()?;
+    Some(llama::Bundled {
+        exe,
+        build: pin["build"].as_str()?.into(),
+    })
+}
+
+#[cfg(not(all(target_os = "macos", not(feature = "direct"))))]
+fn bundled_llama() -> Option<llama::Bundled> {
+    None
 }
 
 #[tauri::command]

@@ -4,7 +4,6 @@ import {
   BackHandler,
   DeviceEventEmitter,
   Easing,
-  Image,
   Keyboard,
   Pressable,
   ScrollView,
@@ -31,7 +30,7 @@ import {
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
-import { HubSettings, HubStatus, PairedHub, SamplerHub, hubErrorText } from "../../services/hub/SamplerHubService";
+import { HubDevice, HubSettings, HubStatus, PairedHub, SamplerHub, hubErrorText } from "../../services/hub/SamplerHubService";
 import { LLAMA_SERVER_URL } from "../../services/hub/modelOptions";
 import { McpService } from "../../services/mcp/McpService";
 import { Settings } from "../../services/settings/SettingsService";
@@ -43,14 +42,17 @@ import Reveal from "../ui/Reveal";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import { pressStyle } from "../ui/pressStyle";
-import ButterflyCluster from "./ButterflyCluster";
+import HubOrbit, { HUB_DEVICE_ICONS, hubDeviceNodes } from "./HubOrbit";
 import HubQrSheet, { HubQrContent } from "./HubQrSheet";
-
-const arrowIcon = require("../../../assets/icons/arrow.png");
-const hubIcon = require("../../../assets/icons/server.png");
-const profilIcon = require("../../../assets/icons/profil.png");
+import AppIcon from "../ui/AppIcon";
+import arrowIcon from "../../../assets/icons/arrow.svg";
+import hubIcon from "../../../assets/icons/server2.svg";
+import profilIcon from "../../../assets/icons/person_add2.svg";
+import { buzzPress } from "../ui/buzzPress";
 
 const BACK_BUTTON_SIZE = 56;
+//keep ready orbit live
+const DEVICES_POLL_MS = 10000;
 //kept local so new devices onboard
 const DONE_KEY = "hubOnboardingDone";
 
@@ -90,6 +92,8 @@ type Step = {
 type HubOnboardingProps = {
   mode: "admin" | "member";
   hub: PairedHub;
+  //pauses orbit animations when hidden
+  active?: boolean;
   //member only, greeted on ready step
   profileName?: string;
   //admin only, hub status and settings
@@ -105,6 +109,7 @@ type HubOnboardingProps = {
 export default function HubOnboarding({
   mode,
   hub,
+  active = true,
   profileName,
   status,
   settings,
@@ -137,6 +142,9 @@ export default function HubOnboarding({
   const [prefs, setPrefs] = useState<SyncPrefs>(() => SyncPrefsStore.get());
   const [offersTick, setOffersTick] = useState(0);
   const [modelNames, setModelNames] = useState<string[]>([]);
+  const [devices, setDevices] = useState<HubDevice[] | null>(null);
+  const [devicesAt, setDevicesAt] = useState(0);
+  const [thisDeviceId, setThisDeviceId] = useState<string | null>(null);
 
   const isAdmin = mode === "admin";
   //module lists recomputed each refresh
@@ -177,16 +185,37 @@ export default function HubOnboarding({
       .catch((e) => console.warn("[HubOnboarding] hub providers not loaded:", e))
       .finally(() => setOffersTick((tick) => tick + 1));
 
+  const refreshDevices = useCallback(() => {
+    SamplerHub.devices(hub)
+      .then((next) => {
+        setDevices(next);
+        setDevicesAt(Date.now() / 1000);
+      })
+      .catch(() => {});
+  }, [hub]);
+
   //member needs sync choices and hub offers
   useEffect(() => {
     if (isAdmin) return;
     SyncPrefsStore.load().then(setPrefs);
     loadProviders();
+    SamplerHub.deviceId()
+      .then(setThisDeviceId)
+      .catch(() => setThisDeviceId(null));
+    refreshDevices();
     const subs = [AppEvents.settingsChanged, AppEvents.mcpServersChanged].map((event) =>
       DeviceEventEmitter.addListener(event, () => setOffersTick((tick) => tick + 1)),
     );
     return () => subs.forEach((sub) => sub.remove());
-  }, [isAdmin]);
+  }, [isAdmin, refreshDevices]);
+
+  //keep ready orbit devices fresh
+  useEffect(() => {
+    if (isAdmin || !active || current !== "ready") return;
+    refreshDevices();
+    const timer = setInterval(refreshDevices, DEVICES_POLL_MS);
+    return () => clearInterval(timer);
+  }, [isAdmin, active, current, refreshDevices]);
 
   const hasLlama = !!hubLlama;
   useEffect(() => {
@@ -297,24 +326,24 @@ export default function HubOnboarding({
 
   const renderShare = () => (
     <>
-      {renderHead(t("hubOnboarding.share.title"), t("hubOnboarding.share.lead"))}
+      {renderHead(t("hubOnboarding.share.title", { hub: savedName }), t("hubOnboarding.share.lead"))}
       <Reveal delay={100}>
         <View style={styles.contentCard}>
           {renderToggleRow(
             t("hubOnboarding.share.models"),
-            t("hubOnboarding.share.modelsHelp"),
+            t("hubOnboarding.share.modelsHelp", { hub: savedName }),
             !!settings?.models,
             (value) => onChangeSettings?.({ models: value }),
           )}
           {renderToggleRow(
             t("hubOnboarding.share.mcp"),
-            t("hubOnboarding.share.mcpHelp"),
+            t("hubOnboarding.share.mcpHelp", { hub: savedName }),
             !!settings?.mcpServers,
             (value) => onChangeSettings?.({ mcpServers: value }),
           )}
           {renderToggleRow(
             t("hubOnboarding.share.providers"),
-            t("hubOnboarding.share.providersHelp"),
+            t("hubOnboarding.share.providersHelp", { hub: savedName }),
             !!settings?.shareProviders,
             (value) => onChangeSettings?.({ shareProviders: value }),
             true,
@@ -326,7 +355,7 @@ export default function HubOnboarding({
 
   const renderModel = () => (
     <>
-      {renderHead(t("hubOnboarding.model.title"), t("hubOnboarding.model.lead"))}
+      {renderHead(t("hubOnboarding.model.title"), t("hubOnboarding.model.lead", { hub: savedName }))}
       <Reveal delay={100}>
         <View style={styles.contentCard}>
           {modelError && <Text style={styles.helpText}>{modelError}</Text>}
@@ -357,7 +386,7 @@ export default function HubOnboarding({
         <View style={styles.contentCard}>
           {renderToggleRow(
             t("hubOnboarding.reach.lan"),
-            t("hubOnboarding.reach.lanHelp"),
+            t("hubOnboarding.reach.lanHelp", { hub: savedName }),
             !!settings?.lanDiscovery,
             (value) => onChangeSettings?.({ lanDiscovery: value }),
           )}
@@ -421,7 +450,7 @@ export default function HubOnboarding({
 
   const renderOffers = () => (
     <>
-      {renderHead(t("hubOnboarding.offers.title"), t("hubOnboarding.offers.lead", { hub: hubName }))}
+      {renderHead(t("hubOnboarding.offers.title", { hub: hubName }), t("hubOnboarding.offers.lead", { hub: hubName }))}
       <Reveal delay={100}>
         <View style={styles.contentCard}>
           {hubLlama && (
@@ -465,11 +494,22 @@ export default function HubOnboarding({
     </>
   );
 
+  const readyNodes = useMemo(
+    () => hubDeviceNodes(devices, thisDeviceId, devicesAt),
+    [devices, thisDeviceId, devicesAt],
+  );
+
   const renderReady = () => {
     const name = profileName?.trim();
     return (
       <View style={styles.readyContent}>
-        <ButterflyCluster style={styles.readyButterfly} />
+        <HubOrbit
+          hubIcon={HUB_DEVICE_ICONS.desktop}
+          nodes={readyNodes}
+          active={active && current === "ready"}
+          ripple="in"
+          bareHub
+        />
         <Reveal delay={120}>
           <Text style={[styles.title, styles.centered]}>
             {name ? t("hubOnboarding.ready.title", { name }) : t("hubOnboarding.ready.titleNoName")}
@@ -583,7 +623,7 @@ export default function HubOnboarding({
             <View style={styles.linkWrap}>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => (currentStep.link?.kind === "later" ? goTo(index + 1) : setQrSheet("link"))}
+                onPress={buzzPress(() => (currentStep.link?.kind === "later" ? goTo(index + 1) : setQrSheet("link")))}
                 style={({ pressed }) => [styles.linkButton, pressed && styles.linkButtonPressed]}
               >
                 <Text style={styles.linkText}>{currentStep.link.label}</Text>
@@ -606,18 +646,18 @@ export default function HubOnboarding({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("onboarding.back")}
-                onPress={() => goTo(index - 1)}
+                onPress={buzzPress(() => goTo(index - 1))}
                 style={pressStyle(styles.backButton, styles.backButtonPressed)}
               >
-                <Image source={arrowIcon} style={styles.backIcon} tintColor={Colors.textPrimary} />
+                <AppIcon source={arrowIcon} style={styles.backIcon} tintColor={Colors.textPrimary} />
               </Pressable>
             </Animated.View>
             <View style={styles.ctaWrap}>
-              <Pressable onPress={next} style={pressStyle(styles.cta, styles.ctaPressed)}>
+              <Pressable onPress={buzzPress(next)} style={pressStyle(styles.cta, styles.ctaPressed)}>
                 <Text style={styles.ctaText}>
                   {currentStep.cta ?? (isLast ? t("hubOnboarding.finish") : t("onboarding.next"))}
                 </Text>
-                <Image source={arrowIcon} style={styles.ctaIcon} tintColor={Colors.textOnPrimary} />
+                <AppIcon source={arrowIcon} style={styles.ctaIcon} tintColor={Colors.textOnPrimary} />
               </Pressable>
             </View>
           </View>
@@ -626,7 +666,10 @@ export default function HubOnboarding({
 
       <HubQrSheet
         visible={qrSheet !== null}
-        onClose={() => setQrSheet(null)}
+        onClose={() => {
+          setQrSheet(null);
+          if (!isAdmin) refreshDevices();
+        }}
         hub={hub}
         mode={qrSheet ?? "link"}
         isLargeScreen={isLargeScreen}
@@ -790,16 +833,12 @@ const makeStyles = (Colors: ThemeColors) =>
       maxWidth: "60%",
       textAlign: "right",
       color: Colors.textMuted,
-      fontFamily: Fonts.mono,
+      fontFamily: Fonts.body,
       fontSize: FontSizes.label,
     },
     readyContent: {
       alignItems: "center",
       gap: Spacing.xxl,
-    },
-    readyButterfly: {
-      width: 220,
-      height: 220,
     },
     ctaWrap: {
       flex: 1,

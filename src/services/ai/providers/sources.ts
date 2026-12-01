@@ -1,3 +1,4 @@
+import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { t } from '../../../i18n';
 import { AppSettings, Settings } from '../../settings/SettingsService';
@@ -40,6 +41,8 @@ export function currentPlatform(): ProviderPlatform {
 //unsupported providers stay out of ui
 export function isProviderSupported(id: string): boolean {
   const platforms = PROVIDER_PLATFORMS[id as ProviderId];
+  //litert ships arm64 native code only
+  if (id === 'litert' && Platform.OS === 'android' && Device.supportedCpuArchitectures?.[0] !== 'arm64-v8a') return false;
   return !!platforms && platforms.includes(currentPlatform());
 }
 
@@ -91,14 +94,25 @@ export function getHubName(): string {
   return hubName;
 }
 
+//product name until the hub is known
+//sampler device label, falls back to the generic name
+export function getSamplerLabel(): string {
+  return hubName ? `Sampler ${hubName}` : 'Sampler Hub';
+}
+
+export function getHubLabel(): string {
+  return hubName || 'Sampler Hub';
+}
+
 export function getHubServers(): (OllamaServer & { kind: HubProvider['kind']; provider: string })[] {
   //hub name avoids clashing with local ollama
   return hubProviders.map((p) => {
-    const providerName = p.id === 'llamacpp' ? 'Sampler Hub' : p.name;
+    const isSampler = p.id === 'llamacpp';
+    const providerName = isSampler ? getSamplerLabel() : p.name;
     return {
       ...hubServerPrefs[`${HUB_URL_SCHEME}${p.id}`],
       url: `${HUB_URL_SCHEME}${p.id}`,
-      name: hubName ? `${providerName} · ${hubName}` : providerName,
+      name: hubName && !isSampler ? `${providerName} · ${hubName}` : providerName,
       provider: providerName,
       id: `hub_${p.id}`,
       kind: p.kind,
@@ -239,16 +253,66 @@ function findServer(service: string, url: string): OllamaServer | undefined {
   return servers.find((s) => s.url === url.trim());
 }
 
+export function getOnDeviceDisabledModels(): string[] {
+  try {
+    const parsed = JSON.parse(Settings.getCached().onDeviceDisabledModels || '[]');
+    return Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setOnDeviceDisabledModels(models: string[]): void {
+  Settings.set('onDeviceDisabledModels', JSON.stringify(models));
+}
+
+function onDeviceCapabilities(): Record<string, string[]> {
+  try {
+    const parsed = JSON.parse(Settings.getCached().onDeviceCapabilities || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function setOnDeviceCapabilities(model: string, capabilities: string[]): void {
+  const next = { ...onDeviceCapabilities(), [model]: capabilities };
+  Settings.set('onDeviceCapabilities', JSON.stringify(next));
+}
+
 export function getDisabledModels(service: string, url: string): string[] {
+  if (isDeviceOnlyProvider(service)) return getOnDeviceDisabledModels();
   return findServer(service, url)?.disabledModels ?? [];
 }
 
 export function getCapabilityOverride(service: string, url: string, model: string): string[] | undefined {
+  if (isDeviceOnlyProvider(service)) {
+    const caps = onDeviceCapabilities()[model];
+    return Array.isArray(caps) ? caps : undefined;
+  }
   return findServer(service, url)?.capabilities?.[model];
 }
 
+function litertPromptTiers(): Record<string, PromptTier> {
+  try {
+    return JSON.parse(Settings.getCached().litertPromptTiers) || {};
+  } catch {
+    return {};
+  }
+}
+
 export function getPromptTierOverride(service: string, url: string, model: string): PromptTier | undefined {
+  //on-device models have no server entry
+  if (isDeviceOnlyProvider(service)) {
+    const tier = litertPromptTiers()[model];
+    return PROMPT_TIERS.includes(tier) ? tier : undefined;
+  }
   return findServer(service, url)?.promptTiers?.[model];
+}
+
+export function setLitertPromptTier(model: string, tier: PromptTier | undefined): void {
+  const { [model]: _removed, ...rest } = litertPromptTiers();
+  Settings.set('litertPromptTiers', JSON.stringify(tier ? { ...rest, [model]: tier } : rest));
 }
 
 //undefined falls back to global
@@ -345,7 +409,7 @@ export function buildSources(localAvailable: boolean): ModelSource[] {
     sources.push(...serverSources(OPENAI_PROVIDER_ID, getOpenAIServers(), t('settings.service.cloudapi')));
   }
   if (isProviderSupported(HUB_PROVIDER_ID) && enabled.includes(HUB_PROVIDER_ID)) {
-    sources.push(...serverSources(HUB_PROVIDER_ID, getHubServers(), 'Sampler Hub'));
+    sources.push(...serverSources(HUB_PROVIDER_ID, getHubServers(), getSamplerLabel()));
   }
   return sources;
 }

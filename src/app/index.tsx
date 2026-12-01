@@ -17,7 +17,6 @@ import {
   BackHandler,
   DeviceEventEmitter,
   Easing,
-  Image,
   ImageBackground,
   PanResponder,
   Platform,
@@ -25,15 +24,16 @@ import {
   Share,
   StyleSheet,
   Text,
-  Vibration,
   View,
 } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
-import Reanimated, {
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import addIcon from "../../assets/icons/add2.svg";
+import nextIcon from "../../assets/icons/arrow2.svg";
+import chatIcon from "../../assets/icons/message.svg";
+import samplerIcon from "../../assets/icons/sampler.svg";
+import settingsIcon from "../../assets/icons/settings.svg";
 import HeadlessWebView from "../../components/HeadlessWebView";
 import { SYSTEM_PROMPTS } from "../../constants/prompts";
 import {
@@ -86,22 +86,27 @@ import SettingsDrawer, { SubPage } from "../components/features/SettingsDrawer";
 import TopBar from "../components/features/TopBar";
 import WhatsNewSheet from "../components/features/WhatsNewSheet";
 import ActionButton from "../components/ui/ActionButton";
+import AppIcon from "../components/ui/AppIcon";
+import { buzzPress } from "../components/ui/buzzPress";
 import Group from "../components/ui/Group";
+import { isReplyThinking } from "../components/ui/MarkdownText";
 import NotificationModal from "../components/ui/NotificationModal";
 import { pressStyle } from "../components/ui/pressStyle";
 import SliderToggle from "../components/ui/SliderToggle";
 import { isWidgetTouchActive } from "../components/widgets/WidgetTouchArea";
 import { useAnimatedValue } from "../hooks/useAnimatedValue";
-import { useShadowShift } from "../hooks/useShadowShift";
 import { useBugReportTrigger } from "../hooks/useBugReportTrigger";
 import { useDesktopUpdate } from "../hooks/useDesktopUpdate";
 import { useKeyboardLift } from "../hooks/useKeyboardLift";
 import { useResponsive } from "../hooks/useResponsive";
+import { useShadowShift } from "../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../hooks/useTheme";
 import { t, useT, type TranslationFn } from "../i18n";
 import { AIModule } from "../services/ai/AIModule";
 import {
   buildSystemPrompt,
+  LIVE_PROMPT_SEGMENT,
+  livePromptLabel,
   screenContextSegment,
 } from "../services/ai/generation/chatGeneration";
 import { GenerationService } from "../services/ai/generation/GenerationService";
@@ -121,7 +126,12 @@ import {
   shouldOfferAssistantRole,
 } from "../services/assistant/DefaultAssistant";
 import { CloudSync } from "../services/CloudSyncService";
-import { Conversation, DB, Message } from "../services/db/DatabaseService";
+import {
+  Conversation,
+  DB,
+  Message,
+  type MessageMetrics,
+} from "../services/db/DatabaseService";
 import {
   getInitialDeepLink,
   subscribeToDeepLinks,
@@ -132,6 +142,11 @@ import { splitDocumentBlocks } from "../services/documents/DocumentService";
 import { AppEvents } from "../services/events";
 import { HubSync } from "../services/hub/HubSync";
 import { PairedHub, SamplerHub } from "../services/hub/SamplerHubService";
+import { liveBackend } from "../services/live/liveBackend";
+import {
+  hasLiveCallPermission,
+  requestLiveCallPermission,
+} from "../services/live/LiveCall";
 import { LocationService } from "../services/location/LocationService";
 import {
   takePendingCrash,
@@ -143,7 +158,9 @@ import {
   subscribeToNotificationPress,
   takePendingNotificationConvId,
 } from "../services/notifications/NotificationService";
+import { pushDesktopOverlayConfig } from "../services/overlay/desktopOverlay";
 import { OverlayPresence } from "../services/overlay/overlayPresence";
+import { hasPlatformFeature, isAppStore, loadPlatformFeatures } from "../services/platform";
 import { PluginRegistry } from "../services/plugins/PluginRegistry";
 import { NEW_CHAT_ACTION_ID } from "../services/quickActions/QuickActionsService";
 import { Settings } from "../services/settings/SettingsService";
@@ -161,20 +178,16 @@ import {
   usesDefaultPasteHost,
 } from "../services/share/ShareService";
 import { speakReplyLive } from "../services/speech/liveReply";
-import { TTS } from "../services/speech/TTSService";
 import { STT, WhisperSTT } from "../services/speech/STTService";
+import { TTS } from "../services/speech/TTSService";
 import {
   getAvailableUpdate,
   ReleaseNotes,
   takeReleaseNotes,
 } from "../services/updates/UpdateService";
+import { vibrate } from "@/services/haptics";
 
 const texture2 = require("../../assets/images/texture/texture2.png");
-const settingsIcon = require("../../assets/icons/settings.png");
-const addIcon = require("../../assets/icons/add.png");
-const chatIcon = require("../../assets/icons/message.png");
-const nextIcon = require("../../assets/icons/right.png");
-const samplerIcon = require("../../assets/icons/sampler.png");
 
 function shareConsentMessage(): string {
   const host = resolvePasteHost()
@@ -222,11 +235,11 @@ function WelcomeText({
 
   useEffect(() => {
     progress.setValue(0);
-    //let the butterfly intro land first
+    //fade in while the butterfly lands
     const anim = Animated.timing(progress, {
       toValue: 1,
       duration: 420,
-      delay: 1500,
+      delay: 700,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
@@ -582,9 +595,6 @@ export default function Index() {
   useEffect(() => {
     editSessionRef.current = editSession;
   }, [editSession]);
-  //home butterfly flies to the chat header
-  const homeButterflyRef = useRef<View>(null);
-  const [butterflyFrom, setButterflyFrom] = useState<DOMRect | null>(null);
   //per conversation, tied to their reply
   const [suggestionsByConv, setSuggestionsByConv] = useState<
     Record<string, { msgId: string; items: Suggestion[] }>
@@ -675,6 +685,198 @@ export default function Index() {
     activeConversationRef.current = activeConversation;
   }, [activeConversation]);
 
+  //live mode for models that speak
+  const [liveOpen, setLiveOpen] = useState(false);
+  const liveConvRef = useRef<Conversation | null>(null);
+  //turns saved in order so one conversation is created
+  const liveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  //reply slot a spoken question opened, waiting for its answer
+  const livePendingRef = useRef<{ convId: string; id: string } | null>(null);
+  const [livePending, setLivePending] = useState<{
+    convId: string;
+    id: string;
+  } | null>(null);
+  const setLivePendingSlot = useCallback(
+    (next: { convId: string; id: string } | null) => {
+      livePendingRef.current = next;
+      setLivePending(next);
+    },
+    [],
+  );
+  //a slot still empty belongs to an answer that never came
+  const dropLiveSlot = useCallback(async () => {
+    const pending = livePendingRef.current;
+    if (!pending) return;
+    setLivePendingSlot(null);
+    if (!pending.convId.startsWith("incognito_"))
+      await DB.deleteMessage(pending.id);
+    setMessages((prev) => prev.filter((m) => m.id !== pending.id));
+  }, [setLivePendingSlot]);
+  const closeLive = useCallback(() => {
+    setLiveOpen(false);
+    //hanging up leaves no empty reply behind
+    liveQueueRef.current = liveQueueRef.current.then(dropLiveSlot);
+  }, [dropLiveSlot]);
+
+  const currentLiveBackend = useMemo(
+    () => liveBackend(aiService, ollamaUrl, selectedModel, modelCapabilities),
+    [aiService, ollamaUrl, selectedModel, modelCapabilities],
+  );
+  const liveInstructions = useMemo(
+    () =>
+      buildSystemPrompt(selectedModel, userInstruction, LIVE_PROMPT_SEGMENT),
+    [selectedModel, userInstruction],
+  );
+
+  const [liveAskVisible, setLiveAskVisible] = useState(false);
+  const [liveTranscribe, setLiveTranscribe] = useState(false);
+  const [liveNotifVisible, setLiveNotifVisible] = useState(false);
+  const [liveLockedVisible, setLiveLockedVisible] = useState(false);
+  //read by callbacks that must not change identity
+  const liveOpenRef = useRef(false);
+  useEffect(() => {
+    liveOpenRef.current = liveOpen;
+  }, [liveOpen]);
+  const openLive = useCallback(async () => {
+    //no call card without notifications
+    if (!(await hasLiveCallPermission())) {
+      setLiveNotifVisible(true);
+      return;
+    }
+    liveConvRef.current = activeConversationRef.current;
+    const choice = Settings.getCached().liveTranscription;
+    //transcription costs extra
+    if (
+      currentLiveBackend &&
+      currentLiveBackend.kind !== "gemini" &&
+      choice === "ask"
+    ) {
+      setLiveAskVisible(true);
+      return;
+    }
+    setLiveTranscribe(choice === "on");
+    setLiveOpen(true);
+  }, [currentLiveBackend]);
+  const allowLiveNotif = useCallback(async () => {
+    setLiveNotifVisible(false);
+    if (await requestLiveCallPermission()) openLive();
+  }, [openLive]);
+  const answerLiveAsk = useCallback((transcribe: boolean) => {
+    Settings.set("liveTranscription", transcribe ? "on" : "off");
+    setLiveAskVisible(false);
+    setLiveTranscribe(transcribe);
+    setLiveOpen(true);
+  }, []);
+
+  //each live message joins the conversation
+  const handleLiveTurn = useCallback(
+    (role: "user" | "assistant", content: string, metrics?: MessageMetrics) => {
+      liveQueueRef.current = liveQueueRef.current
+        .then(async () => {
+          let conv = liveConvRef.current;
+          const isNew = !conv;
+          const isIncognitoTask = conv
+            ? conv.id.startsWith("incognito_")
+            : incognitoMode;
+          if (!dbReady && !isIncognitoTask) return;
+          if (!conv) {
+            const name = (role === "user" ? content : t("chatbar.live")).slice(
+              0,
+              30,
+            );
+            if (isIncognitoTask) {
+              conv = {
+                id: "incognito_" + Date.now(),
+                name,
+                model: selectedModel || "unknown",
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+              };
+            } else {
+              conv = await DB.createConversation(
+                selectedModel || "unknown",
+                name,
+              );
+              setConversations((prev) => [conv!, ...prev]);
+            }
+            liveConvRef.current = conv;
+            setActiveConversation(conv);
+          }
+          const convId = conv.id;
+          const save = async (
+            role: "user" | "assistant",
+            content: string,
+          ): Promise<Message> =>
+            isIncognitoTask
+              ? {
+                  id:
+                    "msg_" +
+                    Date.now() +
+                    "_" +
+                    Math.random().toString(36).slice(2, 7),
+                  conversationId: convId,
+                  role,
+                  content,
+                  createdAt: Date.now(),
+                }
+              : DB.addMessage(convId, role, content);
+          const shown = isNew || activeConversationRef.current?.id === convId;
+          const replyMetrics = {
+            ...metrics,
+            systemPrompt: livePromptLabel(selectedModel),
+          };
+
+          //an answer fills the slot its question opened
+          const pending = livePendingRef.current;
+          if (role === "assistant" && pending?.convId === convId) {
+            setLivePendingSlot(null);
+            if (!isIncognitoTask) {
+              await DB.updateMessageContent(pending.id, content);
+              await DB.updateMessageMetrics(pending.id, replyMetrics);
+            }
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === pending.id
+                  ? { ...m, content, metrics: replyMetrics }
+                  : m,
+              ),
+            );
+            return;
+          }
+
+          const msg = await save(role, content);
+          if (role === "assistant") {
+            msg.metrics = replyMetrics;
+            if (!isIncognitoTask)
+              await DB.updateMessageMetrics(msg.id, msg.metrics);
+            if (shown) setMessages((prev) => [...prev, msg]);
+            return;
+          }
+
+          //the slot opens with the question, so the view moves once
+          await dropLiveSlot();
+          const slot = await save("assistant", "…");
+          setLivePendingSlot({ convId, id: slot.id });
+          if (shown) setMessages((prev) => [...prev, msg, slot]);
+        })
+        .catch((e) => console.error("Failed to save live turn:", e));
+    },
+    [
+      dbReady,
+      incognitoMode,
+      selectedModel,
+      t,
+      dropLiveSlot,
+      setLivePendingSlot,
+    ],
+  );
+
+  //the slot streams like a typed reply, so the chat pins it the same way
+  const liveSlotId =
+    livePending && livePending.convId === activeConversation?.id
+      ? livePending.id
+      : null;
+
   //every close path must pick up what changed in settings
   const closeSettings = useCallback(() => {
     setSettingsDrawerVisible(false);
@@ -710,7 +912,7 @@ export default function Index() {
         setDrawerVisible(false);
         return true;
       }
-      if (!isDesktop && inSamplerRef.current) {
+      if (inSamplerRef.current) {
         setSamplerMode(false);
         return true;
       }
@@ -722,7 +924,7 @@ export default function Index() {
       handleBackButton,
     );
     return () => backHandler.remove();
-  }, [closeSettings, isDesktop]);
+  }, [closeSettings]);
 
   const openDrawerSafely = useCallback((openFn: () => void) => {
     //skip pointless native round trip
@@ -808,22 +1010,12 @@ export default function Index() {
     //bar's safe area spacer sits under the keyboard
     paddingBottom: Math.max(keyboardLift.value - insets.bottom, 0),
   }));
-  //lift at send, -1 when not sending
-  const sendLift = useSharedValue(-1);
-  const homeFreezeStyle = useAnimatedStyle(() => ({
-    //home keeps its height while keyboard closes
-    marginBottom:
-      sendLift.value < 0
-        ? 0
-        : Math.max(sendLift.value - insets.bottom, 0) -
-          Math.max(keyboardLift.value - insets.bottom, 0),
-  }));
 
   const openBugReport = useCallback(async () => {
     //shakes ignored while sheet is open
     if (bugReportVisibleRef.current) return;
     if (!Settings.getCached().shakeToReport) return;
-    Vibration.vibrate(30);
+    vibrate(30);
     //capture first or sheet shoots itself
     setScreenshot(await captureScreen(rootRef));
     openDrawerSafely(() => setBugReportVisible(true));
@@ -1180,6 +1372,7 @@ export default function Index() {
       //load and apply settings
       try {
         await Settings.init();
+        await loadPlatformFeatures();
         const s = migrateModelSources(await Settings.load());
         //defer heavy integrity scan after startup
         if (!s.dataWarningDismissed) {
@@ -1214,6 +1407,8 @@ export default function Index() {
           .then(setReleaseNotes)
           .catch((e) => console.warn("Could not load release notes:", e));
         if (isTauri) {
+          //no overlay window pushes it
+          if (isAppStore) pushDesktopOverlayConfig(s);
           applyLaunchAtStartupDefault().catch((e) =>
             console.warn("Could not set launch at startup:", e),
           );
@@ -1404,12 +1599,21 @@ export default function Index() {
 
   //load messages when a conversation is selected
   const selectConversation = useCallback(async (conv: Conversation) => {
+    if (liveOpenRef.current) {
+      setLiveLockedVisible(true);
+      return;
+    }
     setActiveConversation(conv);
     const msgs = await DB.getMessages(conv.id);
 
     //back to the level of the last reply
-    const lastThinking = [...msgs].reverse().find((m) => m.metrics?.thinking)?.metrics?.thinking;
-    if (lastThinking === "none" || lastThinking === "low" || lastThinking === "high") {
+    const lastThinking = [...msgs].reverse().find((m) => m.metrics?.thinking)
+      ?.metrics?.thinking;
+    if (
+      lastThinking === "none" ||
+      lastThinking === "low" ||
+      lastThinking === "high"
+    ) {
       setSelectedReflection(lastThinking);
     }
 
@@ -1427,11 +1631,10 @@ export default function Index() {
 
   //start new empty conversation
   const startNewConversation = useCallback(() => {
+    if (liveOpenRef.current) closeLive();
     setActiveConversation(null);
     setMessages([]);
-    setButterflyFrom(null);
-    sendLift.set(-1);
-  }, [sendLift]);
+  }, [closeLive]);
 
   //desktop shells open settings in their own os window instead of the drawer
   const settingsWindowOpenRef = useRef(false);
@@ -1560,6 +1763,10 @@ export default function Index() {
       }
       if (route.type === "new-chat") {
         startNewConversation();
+      } else if (route.type === "camera") {
+        //photo goes to the new chat
+        startNewConversation();
+        attachmentsRef.current.openCamera();
       } else if (route.type === "shared") {
         openSharedConversation(route.pasteId, route.secret);
       } else if (route.type === "conversation") {
@@ -1776,11 +1983,6 @@ export default function Index() {
       //create conversation if this is the first message
       if (!conv) {
         isFirstMessage = true;
-        //chatbar dismisses the keyboard right after
-        sendLift.set(keyboardLift.get());
-        //read before the home screen unmounts
-        const homeButterfly =
-          homeButterflyRef.current?.getBoundingClientRect() ?? null;
         const name = text.length > 30 ? text.slice(0, 30) + "…" : text;
         if (isIncognitoTask) {
           conv = {
@@ -1792,10 +1994,7 @@ export default function Index() {
           };
         } else {
           conv = await DB.createConversation(selectedModel || "unknown", name);
-          setConversations((prev) => [conv!, ...prev]);
         }
-        setButterflyFrom(homeButterfly);
-        setActiveConversation(conv);
       }
 
       //save user message immediately
@@ -1816,10 +2015,6 @@ export default function Index() {
       //attach images to incognito message as well if needed
       if (images && images.length > 0) {
         userMsg.images = images;
-      }
-
-      if (isFirstMessage || activeConversationRef.current?.id === conv.id) {
-        setMessages((prev) => [...prev, userMsg]);
       }
 
       //build history for this task
@@ -1852,8 +2047,15 @@ export default function Index() {
         assistantMsg = await DB.addMessage(conv.id, "assistant", "…");
       }
 
+      //the chat opens with its question already in
+      if (isFirstMessage) {
+        if (!isIncognitoTask) setConversations((prev) => [taskConv, ...prev]);
+        setActiveConversation(taskConv);
+      }
+
+      //both land together, so the view moves once on send
       if (isFirstMessage || activeConversationRef.current?.id === conv.id) {
-        setMessages((prev) => [...prev, assistantMsg]);
+        setMessages((prev) => [...prev, userMsg, assistantMsg]);
       }
 
       const task = async () => {
@@ -1944,8 +2146,6 @@ export default function Index() {
       userInstruction,
       aiService,
       ollamaUrl,
-      sendLift,
-      keyboardLift,
     ],
   );
 
@@ -2269,7 +2469,6 @@ export default function Index() {
           original.screenContext,
         );
       }
-      setMessages((prev) => [...prev, userMsg]);
       taskHistory.push({ role: "user", content: text, images: newImages });
 
       let assistantMsg: Message;
@@ -2285,7 +2484,8 @@ export default function Index() {
       } else {
         assistantMsg = await DB.addMessage(conv.id, "assistant", "…");
       }
-      setMessages((prev) => [...prev, assistantMsg]);
+      //both land together, so the view moves once on send
+      setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setEditSession(null);
 
       const taskSelectedModel = selectedModel;
@@ -2497,7 +2697,7 @@ export default function Index() {
           ],
           "surface",
         )}
-        onPress={() => {
+        onPress={buzzPress(() => {
           if (!isDesktop && (drawerVisible || samplerDrawerVisible)) return;
           openDrawerSafely(() => {
             if (settingsDrawerVisible) {
@@ -2506,9 +2706,9 @@ export default function Index() {
               setSettingsDrawerVisible(true);
             }
           });
-        }}
+        })}
       >
-        <Image
+        <AppIcon
           source={settingsIcon}
           style={[styles.settingsIcon, !isDesktop && { marginRight: 0 }]}
         />
@@ -2537,22 +2737,37 @@ export default function Index() {
     />
   );
 
-  const settingsDrawer = settingsInWindow ? null : (
-    <SettingsDrawer
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      visible={settingsDrawerVisible}
-      initialSubPage={settingsInitialSubPage}
-      initialSheet={settingsInitialSheet}
-      hubPairLink={hubPairLink}
-      onHubPairLinkHandled={() => setHubPairLink(null)}
-      onClose={closeSettings}
-      onDataChanged={async () => {
-        await loadConversations();
-        startNewConversation();
-      }}
-    />
-  );
+  //the sheet host stays out of the way until a provider is picked
+  const settingsDrawer =
+    settingsInWindow && !settingsInitialSheet ? null : (
+      <SettingsDrawer
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        visible={settingsDrawerVisible}
+        initialSubPage={settingsInitialSubPage}
+        initialSheet={settingsInitialSheet}
+        sheetOnly={!settingsDrawerVisible && !!settingsInitialSheet}
+        hubPairLink={hubPairLink}
+        onHubPairLinkHandled={() => setHubPairLink(null)}
+        onClose={closeSettings}
+        onDataChanged={async () => {
+          await loadConversations();
+          startNewConversation();
+        }}
+      />
+    );
+
+  const isChatGenerating = activeConversation
+    ? generatingConvId === activeConversation.id ||
+      pendingConvIds.includes(activeConversation.id)
+    : false;
+  const activeReply = isChatGenerating
+    ? generatingConvId === activeConversation?.id
+      ? messages.find((m) => m.id === streamingMsgId)
+      : messages.find((m) => pendingMsgIds.includes(m.id))
+    : undefined;
+  const isChatThinking =
+    isChatGenerating && (!activeReply || isReplyThinking(activeReply.content));
 
   return (
     <View style={styles.container} ref={rootRef} collapsable={false}>
@@ -2622,12 +2837,12 @@ export default function Index() {
                         Spacing.lg2,
                     },
                   ]}
-                  onPress={() => {
+                  onPress={buzzPress(() => {
                     if (drawerVisible || settingsDrawerVisible) return;
                     openDrawerSafely(() =>
                       setModelSelectorVisible((prev) => !prev),
                     );
-                  }}
+                  })}
                 >
                   <Text style={styles.modelInfoText} numberOfLines={1}>
                     {truncateModel(
@@ -2636,7 +2851,7 @@ export default function Index() {
                         : t("modelSelector.none"),
                     )}
                   </Text>
-                  <Image
+                  <AppIcon
                     source={nextIcon}
                     style={styles.modelInfoArrow}
                     resizeMode="contain"
@@ -2645,11 +2860,9 @@ export default function Index() {
                 </Pressable>
               )}
               {!activeConversation && (
-                <Reanimated.View
-                  style={[styles.centerContent, homeFreezeStyle]}
-                >
+                <Reanimated.View style={styles.centerContent}>
                   <ButterflyCluster
-                    ref={homeButterflyRef}
+                    flap
                     incognito={incognitoMode}
                     style={styles.butterfly}
                   />
@@ -2663,7 +2876,7 @@ export default function Index() {
                       <IncognitoToggle
                         incognito={incognitoMode}
                         onPress={() => {
-                          Vibration.vibrate(10);
+                          vibrate(10);
                           setIncognitoMode((prev) => !prev);
                         }}
                       />
@@ -2705,11 +2918,10 @@ export default function Index() {
                   onEditMessage={handleEditStart}
                   editAiEnabled={editAiEnabled}
                   speakerEnabled={speakerEnabled}
-                  showMetrics={showTechnicalDetails}
                   generatingMessageId={
                     generatingConvId === activeConversation.id
                       ? streamingMsgId
-                      : null
+                      : liveSlotId
                   }
                   queuedMessageIds={pendingMsgIds}
                   hideGradients={isDesktop}
@@ -2725,7 +2937,6 @@ export default function Index() {
                   }
                   onImagePress={setPreviewImage}
                   onDetailsPress={setPreviewDetails}
-                  butterflyFrom={butterflyFrom}
                 />
               )}
 
@@ -2777,12 +2988,9 @@ export default function Index() {
                         ? activeConversation.id.startsWith("incognito_")
                         : incognitoMode
                     }
-                    isGenerating={
-                      activeConversation
-                        ? generatingConvId === activeConversation.id ||
-                          pendingConvIds.includes(activeConversation.id)
-                        : false
-                    }
+                    isGenerating={isChatGenerating}
+                    isThinking={isChatThinking}
+                    isHome={!activeConversation && !inSampler}
                     onStop={handleStop}
                     onTranscribe={handleTranscribe}
                     canTranscribeRemotely={
@@ -2799,11 +3007,75 @@ export default function Index() {
                     }}
                     picker={attachments}
                     leadingElement={isDesktop ? modelTrigger : undefined}
+                    onOpenLive={
+                      currentLiveBackend &&
+                      !editSession &&
+                      hasPlatformFeature("android.hardware.microphone")
+                        ? openLive
+                        : undefined
+                    }
+                    live={
+                      currentLiveBackend
+                        ? {
+                            open: liveOpen,
+                            backend: currentLiveBackend,
+                            instructions: liveInstructions,
+                            transcribe: liveTranscribe,
+                            onTurn: handleLiveTurn,
+                            onClose: closeLive,
+                          }
+                        : null
+                    }
                   />
                 )}
               </View>
             </Animated.View>
           </View>
+
+          <NotificationModal
+            visible={liveNotifVisible}
+            title={t("live.notifPerm.title")}
+            message={t("live.notifPerm.message")}
+            buttons={[
+              {
+                text: t("live.notifPerm.cancel"),
+                style: "secondary",
+                onPress: () => setLiveNotifVisible(false),
+              },
+              {
+                text: t("live.notifPerm.allow"),
+                style: "primary",
+                onPress: allowLiveNotif,
+              },
+            ]}
+            onClose={() => setLiveNotifVisible(false)}
+          />
+
+          <NotificationModal
+            visible={liveLockedVisible}
+            title={t("live.locked.title")}
+            message={t("live.locked.message")}
+            onClose={() => setLiveLockedVisible(false)}
+          />
+
+          <NotificationModal
+            visible={liveAskVisible}
+            title={t("live.transcribe.title")}
+            message={t("live.transcribe.message")}
+            buttons={[
+              {
+                text: t("live.transcribe.skip"),
+                style: "secondary",
+                onPress: () => answerLiveAsk(false),
+              },
+              {
+                text: t("live.transcribe.enable"),
+                style: "primary",
+                onPress: () => answerLiveAsk(true),
+              },
+            ]}
+            onClose={() => setLiveAskVisible(false)}
+          />
 
           {(showSamplerSwitch || !isDesktop) && (
             <SamplerScreen
@@ -2847,11 +3119,14 @@ export default function Index() {
               showNewButton={!inSampler && !!activeConversation}
               isDesktop={isDesktop}
               middleElement={samplerSwitch}
+              middleOnly={inSampler && !isDesktop && !samplerReady}
               rightElement={settingsButton}
-              showIncognitoButton={!isDesktop && !inSampler && !activeConversation}
+              showIncognitoButton={
+                !isDesktop && !inSampler && !activeConversation
+              }
               incognito={incognitoMode}
               onIncognitoPress={() => {
-                Vibration.vibrate(10);
+                vibrate(10);
                 setIncognitoMode((prev) => !prev);
               }}
             />
@@ -2942,6 +3217,7 @@ export default function Index() {
       <MessageDetailsSheet
         details={previewDetails}
         onClose={() => setPreviewDetails(null)}
+        showAdvanced={showTechnicalDetails}
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
       />
@@ -2976,11 +3252,20 @@ export default function Index() {
         messages={messages}
         onOpenProviderSettings={(source) => {
           setModelSelectorVisible(false);
-          openDrawerSafely(() => {
-            setSettingsInitialSubPage("service");
-            setSettingsInitialSheet({ service: source.service, url: source.url });
-            setSettingsDrawerVisible(true);
-          });
+          //provider sheet opens over home, settings stay closed
+          openDrawerSafely(() =>
+            setSettingsInitialSheet({
+              service: source.service,
+              url: source.url,
+            }),
+          );
+        }}
+        onAddProvider={() => {
+          setModelSelectorVisible(false);
+          //"add" opens the new provider sheet directly
+          openDrawerSafely(() =>
+            setSettingsInitialSheet({ service: "add", url: "" }),
+          );
         }}
       />
 
@@ -3019,6 +3304,7 @@ export default function Index() {
           hubUpdate
             ? t("hubUpdate.message", {
                 version: hubUpdate.version,
+                hub: hubUpdate.hub.name,
                 current: hubUpdate.current,
               })
             : undefined
@@ -3116,9 +3402,11 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     bottomBarOverlay: {
       position: "absolute",
+      top: 0,
       bottom: 0,
       left: 0,
       right: 0,
+      justifyContent: "flex-end",
       zIndex: 100,
     },
     modelInfoRow: {

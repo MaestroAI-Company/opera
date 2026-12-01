@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, LayoutRectangle, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View } from "react-native";
+import { LayoutChangeEvent, LayoutRectangle, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { pressStyle } from "./pressStyle";
-import { lockTextSelection } from "./lockTextSelection";
+import { lockTextSelection, useSliderDragging } from "./lockTextSelection";
+import { vibrate } from "@/services/haptics";
+import AppIcon, { IconSource } from "./AppIcon";
+import arrowIcon from "../../../assets/icons/arrow2.svg";
+import downloadIcon from "../../../assets/icons/import2.svg";
+import { buzzPress } from "./buzzPress";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const arrowDownIcon = require("../../../assets/icons/down_arrow.png");
-const downloadIcon = require("../../../assets/icons/download.png");
 
 const LONG_PRESS_DELAY = 180;
 const BREAK_RATIO = 0.85;
@@ -25,7 +28,7 @@ const rubberBand = (d: number, dim: number) => {
 export type SelectorOption = {
   id: string;
   label: string;
-  rightIcon?: any;
+  rightIcon?: IconSource;
   rightIconTintColor?: string;
   onRightIconPress?: () => void;
   isDownload?: boolean;
@@ -54,6 +57,7 @@ export default function Selector({
   const [visible, setVisible] = useState(false);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const progress = useSharedValue(0);
+  const sliderDragging = useSliderDragging();
   const triggerRef = useRef<View>(null);
   const [triggerLayout, setTriggerLayout] = useState<LayoutRectangle | null>(null);
 
@@ -170,7 +174,7 @@ export default function Selector({
         if (anchor !== previewIndexRef.current) {
           previewIndexRef.current = anchor;
           setPreviewIndex(anchor);
-          Vibration.vibrate(10);
+          vibrate(10);
         }
 
         pillY.value = layouts[anchor]!.y + rubberBand(d, slot);
@@ -229,7 +233,7 @@ export default function Selector({
 
   const iconStyle = useAnimatedStyle(() => {
     return {
-      transform: [{ rotate: `${progress.value * 180}deg` }],
+      transform: [{ rotate: `${90 + progress.value * 180}deg` }],
     };
   });
 
@@ -311,11 +315,13 @@ export default function Selector({
   return (
     <View style={[styles.container, fullWidth && styles.containerFullWidth]}>
       <Pressable
-        onPress={handleOpen}
+        onPress={buzzPress(handleOpen)}
         style={pressStyle([styles.trigger, fullWidth && styles.triggerFullWidth], "surface")}
         ref={triggerRef}
       >
-        <Animated.Image source={arrowDownIcon} style={[styles.icon, iconStyle]} />
+        <Animated.View style={iconStyle}>
+          <AppIcon source={arrowIcon} style={styles.icon} />
+        </Animated.View>
         <Text style={styles.label} numberOfLines={1} ellipsizeMode="tail">
           {selectedOption ? selectedOption.label : placeholder ?? t("selector.placeholder")}
         </Text>
@@ -337,7 +343,7 @@ export default function Selector({
               menuAnimatedStyle,
             ]}
           >
-            <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled={true} contentContainerStyle={{ paddingBottom: 4, paddingHorizontal: 8 }}>
+            <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled={true} scrollEnabled={!sliderDragging} contentContainerStyle={{ paddingBottom: 4, paddingHorizontal: 8 }}>
               {title && <Text style={styles.sectionTitle}>{title}</Text>}
               <View style={styles.optionsList}>
                 {options.map((option, index) => {
@@ -348,7 +354,7 @@ export default function Selector({
                       key={option.id}
                       onLayout={handleRowLayout(index)}
                       onPress={() => {
-                        Vibration.vibrate(10);
+                        vibrate(10);
                         handleClose(() => onSelect(option.id));
                       }}
                       style={pressStyle(
@@ -357,13 +363,13 @@ export default function Selector({
                       )}
                     >
                       {option.isDownload && (
-                        <Animated.Image source={downloadIcon} style={[styles.downloadIcon, { tintColor: Colors.primary }]} />
+                        <AppIcon source={downloadIcon} style={styles.downloadIcon} tintColor={Colors.primary} />
                       )}
                       <Text
                         style={[
                           option.isDownload ? styles.downloadText : styles.optionText,
                           isSpecialActive && styles.optionTextSelected,
-                          !option.isDownload && option.rightIcon && { flex: 1 },
+                          !option.isDownload && !!option.rightIcon && { flex: 1 },
                         ]}
                       >
                         {option.label}
@@ -373,21 +379,23 @@ export default function Selector({
                           <Pressable
                             onPress={(e) => {
                               e.stopPropagation();
-                              Vibration.vibrate(10);
+                              vibrate(10);
                               handleClose(() => option.onRightIconPress?.());
                             }}
                             hitSlop={8}
                             style={pressStyle(styles.rightIconPressable, "subtle")}
                           >
-                            <Animated.Image
+                            <AppIcon
                               source={option.rightIcon}
-                              style={[styles.rightIcon, option.rightIconTintColor ? { tintColor: option.rightIconTintColor } : null]}
+                              style={styles.rightIcon}
+                              tintColor={option.rightIconTintColor}
                             />
                           </Pressable>
                         ) : (
-                          <Animated.Image
+                          <AppIcon
                             source={option.rightIcon}
-                            style={[styles.rightIcon, option.rightIconTintColor ? { tintColor: option.rightIconTintColor } : null]}
+                            style={styles.rightIcon}
+                            tintColor={option.rightIconTintColor}
                           />
                         )
                       )}
@@ -454,9 +462,7 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   menu: {
     position: "absolute",
     backgroundColor: Colors.surface,
-    borderRadius: Radius.xxl,
-    borderWidth: 2,
-    borderColor: Colors.border,
+    borderRadius: Radius.huge,
     padding: 0,
     width: 220,
     boxShadow: `0px 4px 12px ${Colors.overlay}`,
@@ -482,7 +488,7 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
-    borderRadius: Radius.md,
+    borderRadius: Radius.xl,
     borderWidth: 2,
     borderColor: Colors.borderOnPrimary,
   },
@@ -491,7 +497,7 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: Radius.md,
+    borderRadius: Radius.xl,
     marginBottom: 4,
     borderWidth: 2,
     borderColor: "transparent",

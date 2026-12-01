@@ -1,10 +1,13 @@
 import { ReactNode } from "react";
-import { Image, ImageSourcePropType, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from "react-native";
+import { ImageStyle, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import AppIcon, { IconSource } from "./AppIcon";
 
 export type ActionButtonProps = {
-  icon?: ImageSourcePropType;
+  icon?: IconSource;
+  iconStyle?: StyleProp<ImageStyle>;
   label: string;
   labelStyle?: StyleProp<TextStyle>;
   rightElement?: ReactNode;
@@ -15,11 +18,14 @@ export type ActionButtonProps = {
   variant?: "default" | "highlight";
   //badge: icon in brand red on a tinted square, like the settings home rows
   iconBadge?: boolean;
+  //off for plain navigation rows
+  haptic?: boolean;
 };
 
 //action button for settings actions and lists, wrap in <Group> to get a shared frame
 export default function ActionButton({
   icon,
+  iconStyle,
   label,
   labelStyle,
   rightElement,
@@ -28,6 +34,7 @@ export default function ActionButton({
   style,
   variant = "default",
   iconBadge = false,
+  haptic = true,
 }: ActionButtonProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -40,15 +47,18 @@ export default function ActionButton({
         (pressed || hovered) && !disabled && (isHighlight ? { backgroundColor: Colors.primaryBright } : styles.navItemPressed),
         style,
       ]}
-      onPress={onPress}
+      onPress={() => {
+        if (haptic) vibrate(10);
+        onPress?.();
+      }}
       disabled={disabled || !onPress}
     >
       {icon && (iconBadge ? (
         <View style={styles.menuIconWrap}>
-          <Image source={icon} style={styles.menuIcon} tintColor={Colors.textOnPrimary} />
+          <AppIcon source={icon} style={[styles.menuIcon, iconStyle]} tintColor={Colors.textOnPrimary} />
         </View>
       ) : (
-        <Image source={icon} style={styles.menuIcon} tintColor={isHighlight ? Colors.textOnPrimary : Colors.textPrimary} />
+        <AppIcon source={icon} style={[styles.menuIcon, iconStyle]} tintColor={isHighlight ? Colors.textOnPrimary : Colors.textPrimary} />
       ))}
       <Text style={[styles.navLabel, isHighlight && { color: Colors.textOnPrimary }, labelStyle]} numberOfLines={1} ellipsizeMode="tail">{label}</Text>
       {rightElement}

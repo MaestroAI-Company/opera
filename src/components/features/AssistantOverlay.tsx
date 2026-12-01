@@ -5,7 +5,6 @@ import {
   AppState,
   BackHandler,
   DeviceEventEmitter,
-  Image,
   ImageSourcePropType,
   Keyboard,
   Linking,
@@ -13,16 +12,20 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  Vibration,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView, KeyboardProvider, useGenericKeyboardHandler } from 'react-native-keyboard-controller';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_PROMPTS } from '../../../constants/prompts';
-import { Colors, DarkColors, Fonts, FontSizes, Radius, Spacing } from '../../../constants/theme';
+import { DarkColors, Fonts, FontSizes, Radius, Spacing } from '../../../constants/theme';
 import { useColors } from '../../hooks/useTheme';
+import { isReplyThinking } from '../ui/MarkdownText';
 import { pressStyle } from '../ui/pressStyle';
+import AppIconComponent from '../ui/AppIcon';
+import nextIcon from '../../../assets/icons/arrow2.svg';
+import closeIcon from '../../../assets/icons/cancel.svg';
+import chatIcon from '../../../assets/icons/message.svg';
 import { AIModule } from '../../services/ai/AIModule';
 import { getOllamaTuning, migrateModelSources } from '../../services/ai/providers/sources';
 import { buildSystemPrompt, screenContextSegment } from '../../services/ai/generation/chatGeneration';
@@ -62,13 +65,13 @@ import { PluginRegistry } from '../../services/plugins/PluginRegistry';
 import { McpService } from '../../services/mcp/McpService';
 import { BackgroundGeneration } from '../../services/notifications/BackgroundGeneration';
 import '../../services/widgets/registerWidgets';
+import { buzzPress } from "../ui/buzzPress";
+import { vibrate } from "@/services/haptics";
 
 //how far bars start offscreen
 const BAR_ENTRY = 120;
 //thickness of the activation rim
 const HALO_SIZE = 88;
-const nextIcon = require('../../../assets/icons/right.png');
-const chatIcon = require('../../../assets/icons/message.png');
 const assistantInfoImage = require('../../../assets/images/ImageCard/AssistantInfo.png');
 
 //the router layout never mounts here
@@ -857,7 +860,7 @@ function AssistantOverlay() {
                 <SelectionLayer
                   selection={selection}
                   onChange={select}
-                  onVibrate={() => Vibration.vibrate(10)}
+                  onVibrate={() => vibrate(10)}
                   onDrawingChange={setIsDrawingSelection}
                   onDismiss={closeOverlay}
                   detections={detections}
@@ -865,7 +868,7 @@ function AssistantOverlay() {
                 />
                 <TextLayer
                   codes={screenText.codes}
-                  onVibrate={() => Vibration.vibrate(10)}
+                  onVibrate={() => vibrate(10)}
                 />
               </>
             ) : (
@@ -896,15 +899,24 @@ function AssistantOverlay() {
                   onSuggestionPress={handleSend}
                 />
               </LinearGradient>
+              <Pressable
+                onPress={buzzPress(closeOverlay)}
+                style={pressStyle([styles.floatingButton, styles.floatingButtonLeft, {
+                  top: insets.top + 16,
+                  backgroundColor: themeColors.surface,
+                  boxShadow: `-4px 4px 0px ${themeColors.shadowInk}, 0px 8px 20px rgba(0,0,0,0.35)`,
+                }], 'surface')}>
+                <AppIconComponent source={closeIcon} style={styles.floatingIcon} tintColor={themeColors.textPrimary} />
+              </Pressable>
               {lastMsg && (
                 <Pressable
-                  onPress={() => openConversationInApp(lastMsg.conversationId)}
-                  style={pressStyle([styles.floatingButton, {
+                  onPress={buzzPress(() => openConversationInApp(lastMsg.conversationId))}
+                  style={pressStyle([styles.floatingButton, styles.floatingButtonRight, {
                     top: insets.top + 16,
                     backgroundColor: themeColors.surface,
                     boxShadow: `-4px 4px 0px ${themeColors.shadowInk}, 0px 8px 20px rgba(0,0,0,0.35)`,
                   }], 'surface')}>
-                  <Image source={chatIcon} style={styles.floatingIcon} tintColor={themeColors.textPrimary} />
+                  <AppIconComponent source={chatIcon} style={styles.floatingIcon} tintColor={themeColors.textPrimary} />
                 </Pressable>
               )}
             </Animated.View>
@@ -917,14 +929,14 @@ function AssistantOverlay() {
           >
             <Pressable
               style={styles.modelInfoRow}
-              onPress={() => {
+              onPress={buzzPress(() => {
                 Keyboard.dismiss();
                 setModelSelectorVisible(v => !v);
-              }}>
+              })}>
               <Text style={styles.modelInfoText} numberOfLines={1}>
                 {truncateModel(selectedModel ? displayName(selectedModel) : t('modelSelector.none'))}
               </Text>
-              <Image source={nextIcon} style={styles.modelInfoArrow} resizeMode="contain" tintColor={DarkColors.textSecondary} />
+              <AppIconComponent source={nextIcon} style={styles.modelInfoArrow} resizeMode="contain" tintColor={DarkColors.textSecondary} />
             </Pressable>
           </Animated.View>
 
@@ -937,6 +949,7 @@ function AssistantOverlay() {
               onSend={handleSend}
               incognito={false}
               isGenerating={!!generatingConvId}
+              isThinking={!!generatingConvId && (!lastMsg || isReplyThinking(lastMsg.content))}
               onStop={handleStop}
               onTranscribe={handleTranscribe}
               canTranscribeRemotely={!alwaysWhisper && modelCapabilities.includes('audio') && !!selectedModel}
@@ -953,10 +966,10 @@ function AssistantOverlay() {
         </Animated.View>
 
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: haloOpacity }]} pointerEvents="none">
-          <LinearGradient colors={[Colors.overlayHalo, Colors.overlayHaloClear]} style={styles.haloTop} />
-          <LinearGradient colors={[Colors.overlayHaloClear, Colors.overlayHalo]} style={styles.haloBottom} />
-          <LinearGradient colors={[Colors.overlayHalo, Colors.overlayHaloClear]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.haloLeft} />
-          <LinearGradient colors={[Colors.overlayHaloClear, Colors.overlayHalo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.haloRight} />
+          <LinearGradient colors={[themeColors.overlayHalo, themeColors.overlayHaloClear]} style={styles.haloTop} />
+          <LinearGradient colors={[themeColors.overlayHaloClear, themeColors.overlayHalo]} style={styles.haloBottom} />
+          <LinearGradient colors={[themeColors.overlayHalo, themeColors.overlayHaloClear]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.haloLeft} />
+          <LinearGradient colors={[themeColors.overlayHaloClear, themeColors.overlayHalo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.haloRight} />
         </Animated.View>
 
         <NotificationModal
@@ -1105,7 +1118,6 @@ const styles = StyleSheet.create({
   },
   floatingButton: {
     position: 'absolute',
-    right: Spacing.lg2,
     zIndex: 10,
     width: 44,
     height: 44,
@@ -1113,6 +1125,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   } as any,
+  floatingButtonLeft: {
+    left: Spacing.lg2,
+  },
+  floatingButtonRight: {
+    right: Spacing.lg2,
+  },
   floatingIcon: {
     width: 18,
     height: 18,

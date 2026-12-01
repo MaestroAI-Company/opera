@@ -2,7 +2,7 @@
   "expo": {
     "name": "Opera",
     "slug": "opera",
-    "version": "1.0.4",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/icons/opera.png",
     "scheme": [
@@ -12,10 +12,15 @@
     ],
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/icons/opera.png",
+      "icon": "./assets/images/app-icons/ios-red.png",
       "supportsTablet": true,
       "bundleIdentifier": "ai.maestro.opera",
       "deploymentTarget": "17.0",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Opera connects to your Sampler on this network.",
+        "NSBonjourServices": ["_sampler-hub._udp"],
+        "CADisableMinimumFrameDurationOnPhone": true
+      },
       "entitlements": {
         "com.apple.developer.kernel.extended-virtual-addressing": true
       }
@@ -34,6 +39,7 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.CAMERA",
@@ -53,7 +59,7 @@
       ]
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/icon_nobg.png"
     },
     "plugins": [
@@ -113,15 +119,16 @@
       [
         "expo-build-properties",
         {
-          "ios": {
-            "deploymentTarget": "17.0"
-          },
           "android": {
             "minSdkVersion": 26,
             "usesCleartextTraffic": true,
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "extraProguardRules": "# nitro codegen classes are looked up by name from c++\n-keep class com.margelo.nitro.** { *; }\n\n# litert-lm jni looks up config getters by name\n-keep class com.google.ai.edge.litertlm.** { *; }\n\n# sampler hub client, jna binds uniffi classes by name\n-keep class com.sun.jna.** { *; }\n-keep class * implements com.sun.jna.** { *; }\n-keep class uniffi.** { *; }\n-dontwarn java.awt.**\n\n# onnxruntime jni looks up classes by name\n-keep class ai.onnxruntime.** { *; }\n\n# executorch jni bindings\n-keep class com.swmansion.rnexecutorch.** { *; }\n-keep class org.pytorch.executorch.** { *; }\n\n# kotlin metadata still names these supertypes\n-keep interface expo.modules.kotlin.records.Record\n-keep interface expo.modules.kotlin.types.Enumerable\n\n# optional resource classes referenced but not always present\n-dontwarn com.airbnb.lottie.R$*\n-dontwarn com.canhub.cropper.R$*\n-dontwarn com.google.android.gms.base.R$*\n-dontwarn com.google.android.gms.common.R$*\n-dontwarn com.google.android.material.R$*\n-dontwarn com.reactnativekeyboardcontroller.R$*\n-dontwarn com.swmansion.rnscreens.R$*\n-dontwarn expo.modules.imagepicker.R$*\n-dontwarn expo.modules.medialibrary.R$*\n-dontwarn expo.modules.statusbar.R$*\n-dontwarn expo.modules.systemui.R$*\n\n# room generated impl is loaded by reflection\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.** { *; }\n"
+          },
+          "ios": {
+            "deploymentTarget": "17.0",
+            "usePrecompiledModules": false
           }
         }
       ],
@@ -144,6 +151,7 @@
             "NSExtensionActivationSupportsFileWithMaxCount": 10,
             "NSExtensionActivationSupportsText": true
           },
+          "iosAppGroupIdentifier": "group.ai.maestro.opera.app",
           "androidIntentFilters": ["text/*", "image/*", "*/*"],
           "androidMultiIntentFilters": ["image/*", "*/*"]
         }
@@ -166,7 +174,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Opera needs access to your camera to scan the Sampler pairing code.",
+          "cameraPermission": "Opera needs access to your camera to scan the Sampler pairing code and to show what you see to Maestro in live mode.",
           "recordAudioAndroid": false
         }
       ],
@@ -189,18 +197,51 @@
           "locationWhenInUsePermission": "Opera uses your location to give the assistant local context for better answers."
         }
       ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Pink",
+            "ios": "./assets/images/app-icons/ios-pink.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/android-foreground-pink.png",
+              "backgroundColor": "#EE8695",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Amber",
+            "ios": "./assets/images/app-icons/ios-amber.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/android-foreground-amber.png",
+              "backgroundColor": "#E49D22",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Blue",
+            "ios": "./assets/images/app-icons/ios-blue.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/android-foreground-blue.png",
+              "backgroundColor": "#1A6DD2",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          }
+        ]
+      ],
       "./plugins/withNotifeeRepo.js",
       "./plugins/withNativeAndroid",
       "./plugins/withDebugVariant",
+      "./plugins/withNativeIOS",
       "expo-speech-recognition",
       [
         "expo-quick-actions",
         {
           "androidIcons": {
-            "new_chat": "./assets/icons/add.png"
+            "new_chat": "./assets/images/widgets/add.png"
           },
           "iosIcons": {
-            "new_chat": "./assets/icons/add.png"
+            "new_chat": "./assets/images/widgets/add.png"
           },
           "iosActions": [
             {
@@ -229,7 +270,64 @@
       "expo-image",
       "expo-secure-store",
       "expo-web-browser",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "groupIdentifier": "group.ai.maestro.opera.app",
+          "widgets": [
+            {
+              "name": "QuickActions",
+              "displayName": "Quick actions",
+              "description": "Start a discussion or open the camera",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"],
+                "initialLayout": "./src/widgets/QuickActions.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "minWidth": 110,
+                "minHeight": 110,
+                "resizeMode": "none",
+                "initialLayout": "./src/widgets/QuickActions.android.tsx"
+              }
+            },
+            {
+              "name": "QuickActionsWide",
+              "displayName": "Quick actions (wide)",
+              "description": "Start a discussion or open the camera",
+              "ios": null,
+              "android": {
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "minWidth": 250,
+                "minHeight": 110,
+                "resizeMode": "none",
+                "initialLayout": "./src/widgets/QuickActions.android.tsx"
+              }
+            },
+            {
+              "name": "Butterfly",
+              "displayName": "Butterfly",
+              "description": "Your Maestro butterfly",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemLarge"],
+                "initialLayout": "./src/widgets/Butterfly.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "minWidth": 110,
+                "minHeight": 110,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/Butterfly.android.tsx"
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -18,13 +18,14 @@ import { ToolCall, ToolDefinition } from '../tools/ITool';
 import {
   backendForFile,
   CatalogEntry,
+  fetchCatalogEntry,
   formatBytes,
   getCatalogEntry,
   hydrateLiteRTCatalog,
   listCatalogEntries,
 } from './huggingFaceCatalog';
 import { IAIProvider } from './IAIProvider';
-import { isProviderSupported } from './sources';
+import { getCapabilityOverride, isProviderSupported } from './sources';
 
 const DEFAULT_CONTEXT_TOKENS = 8192;
 const FALLBACK_CONTEXT_TOKENS = [8192, 4096, 2048, 1024];
@@ -37,8 +38,14 @@ function modelsDirectory(): Directory {
   return new Directory(Paths.document, MODELS_DIR);
 }
 
-//repo id keeps filenames unique
 function localFile(entry: CatalogEntry): File {
+  //remote names must stay in models dir
+  const segments = entry.file.split('/');
+  if (!entry.file || entry.file.includes('\\') || entry.file.startsWith('/')
+    || segments.some((s) => s === '' || s === '.' || s === '..')) {
+    throw new Error(`Invalid model file name: ${entry.file}`);
+  }
+  //repo id keeps filenames unique
   const name = `${entry.repoId.replace(/\//g, '__')}__${entry.file}`;
   return new File(modelsDirectory(), name);
 }
@@ -241,7 +248,8 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
     broadcastLiteRTDownload(modelName, { progress, etaSeconds, speedStr, sizeStr });
   });
 
-  const options = { onProgress: (p: { bytesWritten: number }) => reporter.report(p.bytesWritten) };
+  //ios hands int64 back as bigint
+  const options = { onProgress: (p: { bytesWritten: number }) => reporter.report(Number(p.bytesWritten)) };
   const task = resumeState
     ? DownloadTask.fromSavable(resumeState, options)
     : new DownloadTask(model.url, file, options);
@@ -372,7 +380,8 @@ export class LiteRTProvider implements IAIProvider {
     if (signal?.aborted) throw abortError();
     const latest = messages[messages.length - 1];
     //text only history, carry last image
-    const carried = latest && !latest.images?.length && getCatalogEntry(modelName)?.capabilities?.includes('vision')
+    const modelCaps = getCapabilityOverride('litert', '', modelName) ?? getCatalogEntry(modelName)?.capabilities ?? [];
+    const carried = latest && !latest.images?.length && modelCaps.includes('vision')
       ? [...messages].reverse().find((m) => m.images?.length)?.images
       : undefined;
     const lastMessage = carried ? { ...latest, images: carried } : latest;
@@ -445,7 +454,11 @@ export class LiteRTProvider implements IAIProvider {
 
   private async load(modelName: string, multimodal: boolean, onProgress?: ProgressCallback): Promise<LiteRTLMInstance> {
     if (!isProviderSupported('litert')) throw new Error('LiteRT-LM is not available on this platform');
-    const model = getCatalogEntry(modelName);
+    let model = getCatalogEntry(modelName);
+    //backfill the cache size of old entries
+    if (model?.url && model.contextLength === undefined) {
+      model = (await fetchCatalogEntry(modelName).catch(() => null)) ?? model;
+    }
     if (!model?.url) throw new Error(`Unknown LiteRT model: ${modelName}`);
 
     if (!this.llm) this.llm = createLLM();
@@ -467,7 +480,11 @@ export class LiteRTProvider implements IAIProvider {
     await downloadLiteRTModel(modelName, onProgress);
 
     const forceLoad = settings.litertForceLoad;
-    const configuredContext = settings.litertContextLength || DEFAULT_CONTEXT_TOKENS;
+    //compiled cache cannot grow
+    const configuredContext = Math.min(
+      settings.litertContextLength || DEFAULT_CONTEXT_TOKENS,
+      model.contextLength || Infinity,
+    );
     const backend: Backend = backendForFile(model.file);
 
     console.log(`[LiteRT] backend: ${backend}`);

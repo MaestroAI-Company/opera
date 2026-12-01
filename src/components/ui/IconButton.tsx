@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
-import { Image, ImageSourcePropType, Pressable, StyleProp, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, View, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { Radius } from "../../../constants/theme";
 import { useIconLabel } from "./IconLabel";
+import AppIcon, { IconSource } from "./AppIcon";
 
 export type IconButtonProps = {
-  icon: ImageSourcePropType;
+  icon: IconSource;
   label?: string;
   name?: string;
   onPress?: () => void;
@@ -13,6 +15,7 @@ export type IconButtonProps = {
   disabled?: boolean;
   size?: number;
   tintColor?: string;
+  iconOpacity?: number;
   hitSlop?: number;
   //fixed touch target with a circular pressed/hover background, eg. chat toolbar buttons
   containerSize?: number;
@@ -30,6 +33,7 @@ export default function IconButton({
   disabled,
   size = 22,
   tintColor,
+  iconOpacity,
   hitSlop = 8,
   containerSize,
   pressedColor,
@@ -77,7 +81,10 @@ export default function IconButton({
   return (
     <Pressable
       ref={buttonRef}
-      onPress={onPress}
+      onPress={onPress && (() => {
+        vibrate(10);
+        onPress();
+      })}
       onLongPress={onLongPress}
       delayLongPress={delayLongPress}
       onPressIn={handlePressIn}
@@ -94,12 +101,17 @@ export default function IconButton({
           alignItems: "center",
           borderRadius: Radius.huge,
         },
+        style,
         pressedColor && (pressed || hovered) && !disabled && { backgroundColor: pressedColor },
         disabled && { opacity: 0.3 },
-        style,
       ]}
     >
-      <Image source={icon} style={{ width: size, height: size, tintColor }} />
+      <AppIcon
+        source={icon}
+        size={size}
+        tintColor={tintColor}
+        style={iconOpacity != null ? { opacity: iconOpacity } : undefined}
+      />
     </Pressable>
   );
 }

@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, ImageSourcePropType, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Vibration, View } from "react-native";
+import { LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import AppIcon, { IconSource } from "./AppIcon";
 import { pressStyle } from "./pressStyle";
 import { lockTextSelection } from "./lockTextSelection";
+import { vibrate } from "@/services/haptics";
 
 export type SliderOption = {
   id: string;
   label: string;
-  icon?: ImageSourcePropType;
+  icon?: IconSource;
 };
 
 type SliderProps = {
   selectedValue: string;
   onSelect: (value: string) => void;
   options: SliderOption[];
-  icon?: ImageSourcePropType;
+  icon?: IconSource;
 };
 
 const GAP = 4;
@@ -144,7 +146,7 @@ export default function Slider({
         if (anchor !== previewIndexRef.current) {
           previewIndexRef.current = anchor;
           setPreviewIndex(anchor);
-          Vibration.vibrate(10);
+          vibrate(10);
         }
         const currentAnchorX = getPillX(anchor, bw, pw, tw, currentOptions.length);
         pillX.value = currentAnchorX + rubberBand(d, slot);
@@ -215,13 +217,13 @@ export default function Slider({
 
   return (
     <View style={[styles.container, !iconSource && styles.containerNoIcon]}>
-      {iconSource && <Image source={iconSource} style={styles.icon} />}
+      {iconSource && <AppIcon source={iconSource} style={styles.icon} />}
       <View style={styles.optionsContainer} onLayout={handleLayout}>
         {options.map((option, index) => (
           <Pressable
             key={option.id}
             onPress={() => {
-              if (option.id !== selectedValue) Vibration.vibrate(10);
+              if (option.id !== selectedValue) vibrate(10);
               onSelect(option.id);
             }}
             style={pressStyle(styles.slot, "surface")}

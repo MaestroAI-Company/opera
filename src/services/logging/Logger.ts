@@ -65,21 +65,67 @@ function redactUrls(line: string): string {
   });
 }
 
+//warnings printed on every launch
+const NOISE = [
+  /Linking found multiple possible URI schemes/,
+  /ImageBackground is deprecated/,
+];
+
+//huge lines would eat the report
+const MAX_LINE = 400;
+
+//public reports must hide private data
+export function redact(text: string): string {
+  return redactUrls(text)
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+    .replace(/\b(sk|pk|rk|hf|ghp|gho|xox[bp])[-_][\w-]{8,}/gi, "$1-[masked]")
+    .replace(/\b(bearer)\s+[\w.~+/=-]{8,}/gi, "$1 [masked]")
+    .replace(/(\/Users\/|\/home\/|[A-Z]:\\Users\\)[^/\\\s]+/g, "$1[user]");
+}
+
+//build paths repeat on every frame
+export function shortenPaths(text: string): string {
+  return text.replace(/([\s(])[^\s()]*[/\\]([^\s()/\\]+:\d+:\d+)/g, "$1$2");
+}
+
+function clean(line: string): string {
+  const text = shortenPaths(redact(line));
+  return text.length > MAX_LINE ? `${text.slice(0, MAX_LINE)}…` : text;
+}
+
+//repeated lines collapse with a count
+function dedupe(lines: string[]): string[] {
+  const out: string[] = [];
+  let count = 1;
+  for (let i = 0; i < lines.length; i++) {
+    //timestamps differ between repeats
+    const body = lines[i].replace(/^\S+ /, "");
+    if (body === lines[i + 1]?.replace(/^\S+ /, "")) {
+      count++;
+      continue;
+    }
+    out.push(count > 1 ? `${lines[i]} ×${count}` : lines[i]);
+    count = 1;
+  }
+  return out;
+}
+
 //post error share of window
 const TAIL_RATIO = 4;
 
 //context lines around last error
 export function getRelevantLogs(limit: number): string[] {
+  const lines = buffer.filter((line) => !NOISE.some((re) => re.test(line))).map(clean);
   let errorAt = -1;
-  for (let i = buffer.length - 1; i >= 0; i--) {
-    if (buffer[i].includes("[error]")) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].includes("[error]")) {
       errorAt = i;
       break;
     }
   }
-  if (errorAt === -1) return buffer.slice(-limit).map(redactUrls);
+  if (errorAt === -1) return dedupe(lines.slice(-limit));
 
-  const tail = Math.min(buffer.length - errorAt - 1, Math.floor(limit / TAIL_RATIO));
+  const tail = Math.min(lines.length - errorAt - 1, Math.floor(limit / TAIL_RATIO));
   const end = errorAt + 1 + tail;
-  return buffer.slice(Math.max(0, end - limit), end).map(redactUrls);
+  return dedupe(lines.slice(Math.max(0, end - limit), end));
 }

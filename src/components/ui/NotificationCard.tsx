@@ -1,11 +1,13 @@
-import { Image, ImageSourcePropType, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { vibrate } from "@/services/haptics";
 import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
+import AppIcon, { IconSource } from "./AppIcon";
 import Group from "./Group";
 import { pressStyle } from "./pressStyle";
 
 export type NotificationCardProps = {
-  image: ImageSourcePropType;
+  image: IconSource;
   tintColor?: string;
   title: string;
   description?: string;
@@ -30,10 +32,13 @@ export default function NotificationCard({
     <Group style={style}>
       <Pressable
         style={pressStyle(styles.row, !!onPress && styles.rowPressed)}
-        onPress={onPress}
+        onPress={() => {
+          vibrate(10);
+          onPress?.();
+        }}
         disabled={!onPress}
       >
-        <Image source={image} style={styles.image} tintColor={tintColor} resizeMode="contain" />
+        <AppIcon source={image} style={styles.image} tintColor={tintColor} resizeMode="contain" />
         <View style={styles.textContainer}>
           <Text style={styles.title} numberOfLines={2}>{title}</Text>
           {!!description && <Text style={styles.description} numberOfLines={3}>{description}</Text>}
@@ -42,7 +47,10 @@ export default function NotificationCard({
 
       {!!onDismiss && (
         <Pressable
-          onPress={onDismiss}
+          onPress={() => {
+            vibrate(10);
+            onDismiss();
+          }}
           hitSlop={12}
           style={pressStyle(styles.close, styles.closePressed)}
         >

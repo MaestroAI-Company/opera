@@ -8,146 +8,164 @@ import * as Location from "expo-location";
 import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
-import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
-  AppState,
-  BackHandler,
-  DeviceEventEmitter,
-  Image,
-  ImageSourcePropType,
-  Keyboard,
-  Linking,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  ViewStyle,
+    memo,
+    ReactNode,
+    useCallback,
+    useDeferredValue,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
+import {
+    Animated,
+    AppState,
+    BackHandler,
+    DeviceEventEmitter,
+    Image,
+    ImageSourcePropType,
+    Keyboard,
+    Linking,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    PanResponder,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleProp,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+    ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import {
-  MODEL_CAPABILITY_KEYS,
-  type ModelCapabilityId,
+    MODEL_CAPABILITY_KEYS,
+    type ModelCapabilityId,
 } from "../../../constants/modelCapabilities";
 import {
-  Fonts,
-  FontSizes,
-  Radius,
-  Spacing,
-  ThemeColors,
+    Fonts,
+    FontSizes,
+    Radius,
+    Spacing,
+    ThemeColors,
 } from "../../../constants/theme";
 import { AIModule } from "../../services/ai/AIModule";
 import {
-  autoPromptTier,
-  contextFloorTokens,
+    autoPromptTier,
+    contextFloorTokens,
 } from "../../services/ai/generation/chatGeneration";
 import {
-  CatalogEntry,
-  familyPublisher,
-  fetchCatalogEntry,
-  fetchFamilies,
-  fetchModelDescription,
-  formatBytes,
-  getCachedFamilies,
-  getCatalogEntry,
-  hydrateLiteRTCatalog,
-  MIN_SEARCH_LENGTH,
-  modelAvatarUrl,
-  ModelFamily,
-  OTHER_FAMILY_ID,
-  sameFamilyModels,
-  searchModels,
-  similarModels,
+    CatalogEntry,
+    familyPublisher,
+    fetchCatalogEntry,
+    fetchFamilies,
+    fetchModelDescription,
+    formatBytes,
+    getCachedFamilies,
+    getCatalogEntry,
+    hydrateLiteRTCatalog,
+    MIN_SEARCH_LENGTH,
+    modelAvatarUrl,
+    ModelFamily,
+    OTHER_FAMILY_ID,
+    sameFamilyModels,
+    searchModels,
+    similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-  cancelLiteRTDownload,
-  deleteLiteRTModel,
-  downloadLiteRTModel,
-  getInstalledLiteRTModels,
-  getLiteRTModelLabel,
-  getPendingLiteRTDownload,
-  isLiteRTModelDownloaded,
-  LiteRTDownloadCancelled,
-  LiteRTDownloadSnapshot,
-  LiteRTModelInfo,
-  subscribeLiteRTDownload,
+    cancelLiteRTDownload,
+    deleteLiteRTModel,
+    downloadLiteRTModel,
+    getInstalledLiteRTModels,
+    getLiteRTModelLabel,
+    getPendingLiteRTDownload,
+    isLiteRTModelDownloaded,
+    LiteRTDownloadCancelled,
+    LiteRTDownloadSnapshot,
+    LiteRTModelInfo,
+    subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
 import { LocalModelSheet } from "../../services/ai/providers/LocalProvider";
 import { OpenAIProvider } from "../../services/ai/providers/OpenAIProvider";
 import {
-  buildSources,
-  getEnabledProviders,
-  getHubServers,
-  hubModelKeyOf,
-  hubProviderKind,
-  getOllamaServers,
-  getOllamaTuning,
-  getOpenAIApiKeyById,
-  getOpenAIServers,
-  getPromptTierOverride,
-  HUB_PROVIDER_ID,
-  isLocalUrl,
-  isProviderSupported,
-  newOpenAIServerId,
-  OllamaServer,
-  OPENAI_PROVIDER_ID,
-  openAIServerNames,
-  patchHubServer,
-  PROMPT_TIERS,
-  serializeProviders,
-  splitHubModelKey,
-  serializeServers,
-  setOpenAIApiKey,
-  type PromptTier,
+    buildSources,
+    getEnabledProviders,
+    getHubLabel,
+    getHubServers,
+    getOllamaServers,
+    getOllamaTuning,
+    getOnDeviceDisabledModels,
+    getOpenAIApiKeyById,
+    getOpenAIServers,
+    getPromptTierOverride,
+    HUB_PROVIDER_ID,
+    hubModelKeyOf,
+    hubProviderKind,
+    isLocalUrl,
+    isProviderSupported,
+    newOpenAIServerId,
+    OllamaServer,
+    OPENAI_PROVIDER_ID,
+    openAIServerNames,
+    patchHubServer,
+    PROMPT_TIERS,
+    serializeProviders,
+    serializeServers,
+    setLitertPromptTier,
+    setOnDeviceCapabilities,
+    setOnDeviceDisabledModels,
+    setOpenAIApiKey,
+    splitHubModelKey,
+    type PromptTier,
 } from "../../services/ai/providers/sources";
 import {
-  parseQuickFlowOptionId,
-  quickFlowOptionId,
+    parseQuickFlowOptionId,
+    quickFlowOptionId,
 } from "../../services/ai/quickFlow";
 import { ITool } from "../../services/ai/tools/ITool";
 import { ToolManager } from "../../services/ai/tools/ToolManager";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
-import { openAssistantSettings } from "../../services/assistant/DefaultAssistant";
+import {
+    isDefaultAssistant,
+    openAssistantSettings,
+} from "../../services/assistant/DefaultAssistant";
 import { BackupService } from "../../services/BackupService";
 import { CloudUserInfo } from "../../services/cloud/CloudProvider";
 import {
-  CLOUD_PROVIDERS,
-  getCloudProviderDefinition,
+    CLOUD_PROVIDERS,
+    getCloudProviderDefinition,
 } from "../../services/cloud/registry";
 import { CloudSync } from "../../services/CloudSyncService";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
 import {
-  CTX_SIZE_OPTIONS,
-  KEEP_ALIVE_OPTIONS,
-  LLAMA_SERVER_URL,
-  optionLabel,
-  PARALLEL_OPTIONS,
+    CTX_SIZE_OPTIONS,
+    KEEP_ALIVE_OPTIONS,
+    LLAMA_SERVER_URL,
+    optionLabel,
+    PARALLEL_OPTIONS,
 } from "../../services/hub/modelOptions";
 import {
-  HubProfile,
-  HubStatus,
-  PairedHub,
-  SamplerHub,
+    HubProfile,
+    HubStatus,
+    PairedHub,
+    SamplerHub,
 } from "../../services/hub/SamplerHubService";
 import { McpService } from "../../services/mcp/McpService";
 import { McpServerConfig } from "../../services/mcp/types";
 import {
-  OVERLAY_SHORTCUTS,
-  pushDesktopOverlayConfig,
+    OVERLAY_SHORTCUTS,
+    pushDesktopOverlayConfig,
 } from "../../services/overlay/desktopOverlay";
+import { hasPlatformFeature, isAppStore } from "../../services/platform";
 import { PluginRegistry } from "../../services/plugins/PluginRegistry";
 import {
-  isScreenSaverActive,
-  openScreenSaverSettings,
+    isScreenSaverActive,
+    openScreenSaverSettings,
 } from "../../services/screensaver/ScreenSaver";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
 import { TTS_SPEEDS } from "../../services/speech/engines";
@@ -155,13 +173,14 @@ import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
-import CardGrid, { type GridCard } from "../ui/CardGrid";
+import CardGrid from "../ui/CardGrid";
 import Checkbox from "../ui/Checkbox";
 import DownloadProgress, { throttleProgress } from "../ui/DownloadProgress";
 import FloatingButton from "../ui/FloatingButton";
 import Group from "../ui/Group";
 import IconButton from "../ui/IconButton";
 import IconSelector from "../ui/IconSelector";
+import ImageCard from "../ui/ImageCard";
 import NotificationBanner from "../ui/NotificationBanner";
 import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
@@ -170,73 +189,137 @@ import Slider from "../ui/Slider";
 import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
+import BugReportSheet from "./BugReportSheet";
 import DrawerSheet, {
-  SheetBody,
-  SheetKeyboardAwareScrollView,
-  SheetScrollView,
+    SheetBody,
+    SheetKeyboardAwareScrollView,
+    SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
-import {
-  VOICE_OPTIONS,
-  selectVoice,
-  useVoice,
-} from "./maestroButterfly";
+import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
 import PersonalitySheet, {
-  personalityParts,
-  readPersonality,
-  slotWord,
+    personalityParts,
+    readPersonality,
+    slotWord,
 } from "./PersonalitySheet";
 import ProfileCard from "./ProfileCard";
+import VoiceDownloadSheet from "./VoiceDownloadSheet";
 import VoiceEngineCard from "./VoiceEngineCard";
+import WhatsNewSheet from "./WhatsNewSheet";
 
 const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+//ignore accents and case
+const normalizeSearch = (text: string) =>
+  text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+const SEARCH_RECENTS_KEY = "settingsSearchRecents";
+const MAX_SEARCH_RECENTS = 5;
+
+type SettingsSearchEntry = {
+  id: string;
+  label: string;
+  help?: string;
+  body: ReactNode;
+  onPress?: () => void;
+};
+
 import {
-  KeyboardAwareScrollView,
-  type KeyboardAwareScrollViewRef,
+    KeyboardAwareScrollView,
+    type KeyboardAwareScrollViewRef,
 } from "react-native-keyboard-controller";
 import { useDesktopUpdate } from "../../hooks/useDesktopUpdate";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useSettingsNotices } from "../../hooks/useSettingsNotices";
+import { useShadowShift } from "../../hooks/useShadowShift";
 import { useVoicePackInstalled } from "../../hooks/useVoicePackInstalled";
 import {
-  getLaunchAtStartup,
-  setLaunchAtStartup,
+    getLaunchAtStartup,
+    setLaunchAtStartup,
 } from "../../services/desktop/launchAtStartup";
 import {
-  getBetaChannel,
-  setBetaChannel,
-  getUpdateChecks,
-  setUpdateChecks,
-  getAvailableUpdate,
+    getAvailableUpdate,
+    getBetaChannel,
+    getCurrentReleaseNotes,
+    getUpdateChecks,
+    setBetaChannel,
+    setUpdateChecks,
+    type AppRelease,
+    type ReleaseNotes,
 } from "../../services/updates/UpdateService";
 
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
-import { useBugReport } from "../../hooks/useBugReport";
 import { setThemeMode, useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT, type TranslationKey } from "../../i18n";
 import { pressStyle } from "../ui/pressStyle";
 import {
-  dragDrawer,
-  drawerWidthFor,
-  gestureVelocity,
-  releaseOpens,
-  settingsProgress,
-  settleDrawer,
-  settleLayoutDrawer,
+    dragDrawer,
+    drawerWidthFor,
+    gestureVelocity,
+    releaseOpens,
+    settingsProgress,
+    settleDrawer,
+    settleLayoutDrawer,
 } from "./drawerAnimation";
 import DrawerBackButton from "./DrawerBackButton";
 import PageStack from "./PageStack";
 
-const linkIcon = require("../../../assets/icons/link.png");
-const addIcon = require("../../../assets/icons/add.png");
-const questionIcon = require("../../../assets/icons/question.png");
-const downloadIcon = require("../../../assets/icons/download.png");
-const deleteIcon = require("../../../assets/icons/delete.png");
-const penPlaceholderIcon = require("../../../assets/icons/pencil.png");
-const keyIcon = require("../../../assets/icons/key.png");
+import addIcon from "../../../assets/icons/add.svg";
+import add2Icon from "../../../assets/icons/add2.svg";
+import arrowIcon from "../../../assets/icons/arrow2.svg";
+import brainIcon from "../../../assets/icons/brain2.svg";
+import reportsIcon from "../../../assets/icons/bug.svg";
+import calendarIcon from "../../../assets/icons/calendar2.svg";
+import cameraIcon from "../../../assets/icons/camera2.svg";
+import cancelIcon from "../../../assets/icons/cancel2.svg";
+import activateIcon from "../../../assets/icons/check2.svg";
+import cloudIcon from "../../../assets/icons/cloud.svg";
+import providerCloudIcon from "../../../assets/icons/cloud2.svg";
+import codepinIcon from "../../../assets/icons/codepin2.svg";
+import confidentialityIcon from "../../../assets/icons/confidentiality.svg";
+import deleteIcon from "../../../assets/icons/delete2.svg";
+import edit2Icon from "../../../assets/icons/edit2.svg";
+import errorIcon from "../../../assets/icons/error2.svg";
+import exportIcon from "../../../assets/icons/export2.svg";
+import generalIcon from "../../../assets/icons/general.svg";
+import githubIcon from "../../../assets/icons/github.svg";
+import hyperlinkIcon from "../../../assets/icons/hyperlink2.svg";
+import download2Icon from "../../../assets/icons/import2.svg";
+import informationIcon from "../../../assets/icons/info.svg";
+import infoIcon from "../../../assets/icons/info2.svg";
+import keyIcon from "../../../assets/icons/key2.svg";
+import linkIcon from "../../../assets/icons/link2.svg";
+import live2Icon from "../../../assets/icons/live2.svg";
+import locationIcon from "../../../assets/icons/location2.svg";
+import message2Icon from "../../../assets/icons/message2.svg";
+import micIcon from "../../../assets/icons/microphone2.svg";
+import ollamaIcon from "../../../assets/icons/ollama.svg";
+import operaIcon from "../../../assets/icons/operaicon.svg";
+import personIcon from "../../../assets/icons/person2.svg";
+import phoneIcon from "../../../assets/icons/phone2.svg";
+import photoIcon from "../../../assets/icons/photo2.svg";
+import profilIcon from "../../../assets/icons/profile.svg";
+import reconnectIcon from "../../../assets/icons/reload2.svg";
+import reportIcon from "../../../assets/icons/report2.svg";
+import samplerNavIcon from "../../../assets/icons/sampler.svg";
+import sampler2Icon from "../../../assets/icons/sampler2.svg";
+import search2Icon from "../../../assets/icons/search2.svg";
+import server2Icon from "../../../assets/icons/server2.svg";
+import advancedIcon from "../../../assets/icons/settings.svg";
+import supportIcon from "../../../assets/icons/support2.svg";
+import time2Icon from "../../../assets/icons/time2.svg";
+import toolIcon from "../../../assets/icons/tool.svg";
+import tool2Icon from "../../../assets/icons/tool2.svg";
+import disconnectIcon from "../../../assets/icons/unlink2.svg";
+import videocamIcon from "../../../assets/icons/video2.svg";
+import visionIcon from "../../../assets/icons/visibility2.svg";
+import websiteIcon from "../../../assets/icons/website2.svg";
+import AppIcon, { type IconSource } from "../ui/AppIcon";
+import { buzzPress } from "../ui/buzzPress";
+
+const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
 
 //tools and video stay hidden here
 const LITERT_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
@@ -244,64 +327,79 @@ const LITERT_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
   "audio",
   "thinking",
 ];
-const searchIcon = require("../../../assets/icons/search.png");
-const profilIcon = require("../../../assets/icons/profil.png");
-const cloudIcon = require("../../../assets/icons/cloud.png");
-const providerCloudIcon = require("../../../assets/icons/cloud2.png");
-const ollamaIcon = require("../../../assets/icons/ollama.png");
-const phoneIcon = require("../../../assets/icons/phone.png");
-const sampler2Icon = require("../../../assets/icons/sampler2.png");
-const samplerNavIcon = require("../../../assets/icons/sampler.png");
-const cloudUploadIcon = require("../../../assets/icons/cloudupload.png");
-const cloudDownloadIcon = require("../../../assets/icons/clouddownload.png");
-const arrowIcon = require("../../../assets/icons/arrow.png");
-const rightArrowIcon = require("../../../assets/icons/right.png");
-const cancelIcon = require("../../../assets/icons/cancel.png");
-const activateIcon = require("../../../assets/icons/activate.png");
-const generalIcon = require("../../../assets/icons/general.png");
-const advancedIcon = require("../../../assets/icons/settings.png");
-const serverIcon = require("../../../assets/icons/server.png");
-const toolIcon = require("../../../assets/icons/tool.png");
-const tool2Icon = require("../../../assets/icons/tool2.png");
-const confidentialityIcon = require("../../../assets/icons/confidentiality.png");
-const reportsIcon = require("../../../assets/icons/bug.png");
-const supportIcon = require("../../../assets/icons/support.png");
-const informationIcon = require("../../../assets/icons/information.png");
-const githubIcon = require("../../../assets/icons/github.png");
-const operaIcon = require("../../../assets/icons/operaicon.png");
-const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
-const instagramIcon = require("../../../assets/icons/instagram.png");
-const tiktokIcon = require("../../../assets/icons/tiktok.png");
-const micIcon = require("../../../assets/icons/microphone.png");
-const cameraIcon = require("../../../assets/icons/camera.png");
-const videocamIcon = require("../../../assets/icons/videocam.png");
-const visionIcon = require("../../../assets/icons/vision.png");
-const microIcon = require("../../../assets/icons/micro.png");
-const brainIcon = require("../../../assets/icons/brain.png");
+//aicore exposes text vision tools thinking
+const LOCAL_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
+  "tools",
+  "vision",
+  "thinking",
+];
 //icon set differs from the sheet
 const MODEL_CAPABILITY_ICONS = {
   tools: tool2Icon,
   vision: visionIcon,
   thinking: brainIcon,
-  audio: microIcon,
+  audio: micIcon,
   video: videocamIcon,
-} as const satisfies Record<ModelCapabilityId, ImageSourcePropType>;
-const photoIcon = require("../../../assets/icons/photo.png");
-const locationIcon = require("../../../assets/icons/location.png");
-const calendarIcon = require("../../../assets/icons/calendar.png");
-const binIcon = require("../../../assets/icons/bin.png");
-const exportIcon = require("../../../assets/icons/export.png");
-const messageIcon = require("../../../assets/icons/message.png");
-const timeIcon = require("../../../assets/icons/time.png");
-const errorIcon = require("../../../assets/icons/error.png");
+  live: live2Icon,
+} as const satisfies Record<ModelCapabilityId, IconSource>;
+const cloudInfoImage = require("../../../assets/images/ImageCard/CloudInfo.png");
+const toolInfoImage = require("../../../assets/images/ImageCard/ToolInfo.png");
+const assistantInfoImage = require("../../../assets/images/ImageCard/AssistantInfo.png");
+const standbyInfoImage = require("../../../assets/images/ImageCard/StandbyInfo.png");
 const errorImage = require("../../../assets/images/ImageCard/error.png");
-const infoIcon = require("../../../assets/icons/info.png");
-const reconnectIcon = require("../../../assets/icons/reconnect.png");
-const hyperlinkIcon = require("../../../assets/icons/hyperlink2.png");
 
 const DRAWER_SYNC_DELAY_MS = 1500;
 //hub entry in the account list
 const HUB_SYNC_ID = "hub";
+
+type PermissionKey =
+  | "microphone"
+  | "camera"
+  | "location"
+  | "photos"
+  | "contacts"
+  | "calendar";
+
+const PERMISSION_HANDLERS: Record<
+  PermissionKey,
+  {
+    get: () => Promise<{
+      status: string;
+      granted: boolean;
+      canAskAgain?: boolean;
+    }>;
+    request: () => Promise<{
+      status: string;
+      granted: boolean;
+      canAskAgain?: boolean;
+    }>;
+  }
+> = {
+  microphone: {
+    get: () => ExpoSpeechRecognitionModule.getPermissionsAsync(),
+    request: () => ExpoSpeechRecognitionModule.requestPermissionsAsync(),
+  },
+  camera: {
+    get: () => ImagePicker.getCameraPermissionsAsync(),
+    request: () => ImagePicker.requestCameraPermissionsAsync(),
+  },
+  location: {
+    get: () => Location.getForegroundPermissionsAsync(),
+    request: () => Location.requestForegroundPermissionsAsync(),
+  },
+  photos: {
+    get: () => MediaLibrary.getPermissionsAsync(),
+    request: () => MediaLibrary.requestPermissionsAsync(),
+  },
+  contacts: {
+    get: () => Contacts.getPermissionsAsync(),
+    request: () => Contacts.requestPermissionsAsync(),
+  },
+  calendar: {
+    get: () => Calendar.getCalendarPermissions(),
+    request: () => Calendar.requestCalendarPermissions(),
+  },
+};
 
 //plugin help shows the first sentence only
 function shortDescription(text: string) {
@@ -335,6 +433,8 @@ type SettingsDrawerProps = {
   initialSubPage?: SubPage;
   //provider whose sheet opens on show
   initialSheet?: { service: string; url: string } | null;
+  //opens the sheet alone, the drawer stays closed
+  sheetOnly?: boolean;
   //an opera://hub/pair link to confirm
   hubPairLink?: string | null;
   onHubPairLinkHandled?: () => void;
@@ -354,6 +454,7 @@ export type SubPage =
   | "tools"
   | "profile"
   | "cloud"
+  | "cloudbackup"
   | "syncchoices"
   | "datamanagement"
   | "mcpservers"
@@ -378,6 +479,7 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   tools: "main",
   profile: "main",
   cloud: "main",
+  cloudbackup: "cloud",
   syncchoices: "cloud",
   datamanagement: "cloud",
   sociallinks: "main",
@@ -405,15 +507,23 @@ const SLIDER_WIDTH = 320;
 //switch to vertical when narrow
 const WIDE_SETTINGS_WIDTH = 580;
 
-type LitertPage = "browse" | "search" | "model";
+type LitertPage =
+  | "provider"
+  | "browse"
+  | "search"
+  | "catalogModel"
+  | "installed"
+  | "local"
+  | "download";
 type CloudModelsPage = "server" | "list" | "model";
+type HubModelsPage = "server" | "model";
 
 const MODEL_PAGE_SIZE = 50;
 //cloud page previews before the full sheet
 const MODEL_PREVIEW_SIZE = 10;
+//short lists need no search
+const MODEL_SEARCH_MIN = 8;
 const NO_DISABLED_MODELS: string[] = [];
-const NO_CAPABILITY_OVERRIDES: Record<string, string[]> = {};
-const NO_PROMPT_TIERS: Record<string, PromptTier> = {};
 const PROMPT_TIER_KEYS = {
   small: "settings.model.promptSmall",
   medium: "settings.model.promptMedium",
@@ -425,32 +535,26 @@ const MODEL_CAPABILITY_ROWS = [
   "thinking",
   "audio",
   "video",
+  "live",
 ] as const satisfies readonly ModelCapabilityId[];
 
-//override wins over server caps
-const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
+//prompt size row of model details
+const PromptTierSelector = memo(function PromptTierSelector({
   model,
   service,
   url,
-  onCapabilitiesChange,
   onPromptTierChange,
-  style,
-  labelStyle,
-  checkboxes = false,
+  first,
 }: {
   model: string;
   service: string;
   url: string;
-  onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
-  style?: StyleProp<ViewStyle>;
-  labelStyle?: StyleProp<ViewStyle>;
-  checkboxes?: boolean;
+  //drops the gap above
+  first?: boolean;
 }) {
-  const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
-  const [capabilities, setCapabilities] = useState<string[] | null>(null);
   const [promptTier, setPromptTier] = useState<string>(
     () => getPromptTierOverride(service, url, model) ?? "auto",
   );
@@ -465,56 +569,15 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
     })),
   ];
 
-  useEffect(() => {
-    let cancelled = false;
-    AIModule.getModelCapabilitiesFor(service, url, model)
-      .catch(() => [] as string[])
-      .then((caps) => {
-        if (!cancelled) setCapabilities(caps);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [service, url, model]);
-
-  const toggleCapability = (id: string, on: boolean) => {
-    const current = capabilities ?? [];
-    const next = MODEL_CAPABILITY_ROWS.filter((c) =>
-      c === id ? on : current.includes(c),
-    );
-    setCapabilities(next);
-    onCapabilitiesChange(model, next);
-  };
-
-  if (!capabilities) return null;
   return (
-    <View style={style}>
-      {MODEL_CAPABILITY_ROWS.map((c) => (
-        <View key={c} style={styles.toggleGroupRow}>
-          <View style={[styles.litertCapability, labelStyle]}>
-            <Image
-              source={MODEL_CAPABILITY_ICONS[c]}
-              style={styles.litertCapabilityIcon}
-              tintColor={Colors.textSecondary}
-            />
-            <Text style={styles.litertDetailMeta}>
-              {t(MODEL_CAPABILITY_KEYS[c])}
-            </Text>
-          </View>
-          {checkboxes ? (
-            <Checkbox
-              checked={capabilities.includes(c)}
-              onToggle={(v) => toggleCapability(c, v)}
-            />
-          ) : (
-            <Toggle
-              checked={capabilities.includes(c)}
-              onToggle={(v) => toggleCapability(c, v)}
-            />
-          )}
-        </View>
-      ))}
-      <Text style={[styles.settingLabel, styles.litertDetailSection]}>
+    <>
+      <Text
+        style={[
+          styles.settingLabel,
+          !first && styles.litertDetailSection,
+          { marginBottom: Spacing.md },
+        ]}
+      >
         {t("settings.model.promptSize")}
       </Text>
       <Group>
@@ -532,6 +595,78 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
           fullWidth
         />
       </Group>
+    </>
+  );
+});
+
+//override wins over server caps
+const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
+  model,
+  service,
+  url,
+  rows = MODEL_CAPABILITY_ROWS,
+  onCapabilitiesChange,
+  style,
+  labelStyle,
+}: {
+  model: string;
+  service: string;
+  url: string;
+  rows?: readonly ModelCapabilityId[];
+  onCapabilitiesChange: (model: string, capabilities: string[]) => void;
+  style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<ViewStyle>;
+}) {
+  const Colors = useColors();
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  const [capabilities, setCapabilities] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    AIModule.getModelCapabilitiesFor(service, url, model)
+      .catch(() => [] as string[])
+      .then((caps) => {
+        if (!cancelled) setCapabilities(caps);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, url, model]);
+
+  const toggleCapability = (id: string, on: boolean) => {
+    const current = capabilities ?? [];
+    const next = rows.filter((c) => (c === id ? on : current.includes(c)));
+    setCapabilities(next);
+    onCapabilitiesChange(model, next);
+  };
+
+  if (!capabilities) return null;
+  return (
+    <View style={styles.sheetCard}>
+      <Text style={styles.settingLabel}>
+        {t("settings.ollama.capabilities")}
+      </Text>
+      <View style={style}>
+        {rows.map((c) => (
+          <View key={c} style={styles.toggleGroupRow}>
+            <View style={[styles.litertCapability, labelStyle]}>
+              <AppIcon
+                source={MODEL_CAPABILITY_ICONS[c]}
+                style={styles.litertCapabilityIcon}
+                tintColor={Colors.textSecondary}
+              />
+              <Text style={styles.litertDetailMeta}>
+                {t(MODEL_CAPABILITY_KEYS[c])}
+              </Text>
+            </View>
+            <Checkbox
+              checked={capabilities.includes(c)}
+              onToggle={(v) => toggleCapability(c, v)}
+            />
+          </View>
+        ))}
+      </View>
     </View>
   );
 });
@@ -544,79 +679,70 @@ const hubModelIcon = (key: string) => {
   return hubProviderKind(url) === "openai" ? providerCloudIcon : ollamaIcon;
 };
 
-const ModelToggleRow = memo(function ModelToggleRow({
+//shared detail card for server models
+const ProviderModelDetail = memo(function ProviderModelDetail({
   model,
-  enabled,
-  last,
-  expanded,
+  serverLabel,
   service,
   url,
+  enabled,
   onToggle,
-  onExpand,
   onCapabilitiesChange,
   onPromptTierChange,
-  label,
-  icon,
 }: {
   model: string;
-  label?: string;
-  //server the model comes from
-  icon?: ImageSourcePropType;
-  enabled: boolean;
-  last: boolean;
-  expanded: boolean;
+  serverLabel: string;
   service: string;
   url: string;
-  onToggle: (model: string, enabled: boolean) => void;
-  onExpand: (model: string) => void;
+  enabled: boolean;
+  onToggle: (enabled: boolean) => void;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
 }) {
-  const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
 
   return (
-    <View style={!last && { marginBottom: Spacing.lg }}>
-      <View style={styles.toggleGroupRow}>
-        <Pressable
-          style={pressStyle(styles.modelToggleName, "fadeLight")}
-          onPress={() => onExpand(model)}
-        >
-          {icon && (
-            <Image
-              source={icon}
-              style={[styles.litertCapabilityIcon, styles.modelToggleIcon]}
-              tintColor={Colors.textSecondary}
-            />
-          )}
-          <Text
-            style={[styles.settingLabel, styles.modelToggleLabel]}
-            numberOfLines={1}
-          >
-            {label ?? model}
-          </Text>
-          <Image
-            source={rightArrowIcon}
-            style={[
-              styles.litertCapabilityIcon,
-              expanded && styles.modelToggleArrowOpen,
-            ]}
-            tintColor={Colors.textMuted}
-          />
-        </Pressable>
-        <Checkbox checked={enabled} onToggle={(v) => onToggle(model, v)} />
+    <>
+      {/* lit while the model is enabled */}
+      <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+        <View style={styles.toggleGroupRow}>
+          <View style={styles.toggleGroupContent}>
+            <Text style={[styles.settingLabel, enabled && styles.litText]}>
+              {model}
+            </Text>
+            <Text
+              style={[
+                styles.litertDetailMeta,
+                styles.modelServerLine,
+                enabled && styles.litText,
+              ]}
+            >
+              {serverLabel}
+            </Text>
+          </View>
+          <Toggle checked={enabled} onToggle={onToggle} />
+        </View>
       </View>
-      {expanded && (
-        <ModelCapabilityToggles
+      <ModelCapabilityToggles
+        key={`${url}|${model}`}
+        model={model}
+        service={service}
+        url={url}
+        onCapabilitiesChange={onCapabilitiesChange}
+        style={styles.cloudModelCapabilities}
+        labelStyle={styles.cloudModelCapabilityLabel}
+      />
+      <View style={styles.sheetCard}>
+        <PromptTierSelector
+          key={`${url}|${model}`}
           model={model}
           service={service}
           url={url}
-          onCapabilitiesChange={onCapabilitiesChange}
           onPromptTierChange={onPromptTierChange}
-          style={styles.modelCapabilities}
+          first
         />
-      )}
-    </View>
+      </View>
+    </>
   );
 });
 
@@ -624,14 +750,8 @@ const ModelToggleRow = memo(function ModelToggleRow({
 const ModelToggleList = memo(function ModelToggleList({
   models,
   loading,
-  service,
-  url,
   disabled = NO_DISABLED_MODELS,
-  capabilities = NO_CAPABILITY_OVERRIDES,
   onChange,
-  onCapabilitiesChange,
-  promptTiers = NO_PROMPT_TIERS,
-  onPromptTiersChange,
   onShowAll,
   onOpenModel,
   onOpenSearch,
@@ -643,25 +763,20 @@ const ModelToggleList = memo(function ModelToggleList({
   style,
   labelOf,
   iconOf,
+  reconnect,
 }: {
   models: string[];
+  //action shown under the list
+  reconnect?: { label: string; disabled?: boolean; onPress: () => void };
   //models are keys here, these show them
   labelOf?: (model: string) => string;
-  iconOf?: (model: string) => ImageSourcePropType | undefined;
+  iconOf?: (model: string) => IconSource | undefined;
   loading: boolean;
-  service: string;
-  url: string;
   disabled?: string[];
-  capabilities?: Record<string, string[]>;
   onChange: (next: string[]) => void;
-  //only the inline expand edits capabilities
-  onCapabilitiesChange?: (next: Record<string, string[]>) => void;
-  promptTiers?: Record<string, PromptTier>;
-  onPromptTiersChange?: (next: Record<string, PromptTier>) => void;
   //show more opens the full list instead of paging
   onShowAll?: (search: string) => void;
-  //rows open a model page instead of expanding
-  onOpenModel?: (model: string) => void;
+  onOpenModel: (model: string) => void;
   //search opens full models sheet
   onOpenSearch?: () => void;
   showAll?: boolean;
@@ -672,6 +787,7 @@ const ModelToggleList = memo(function ModelToggleList({
   searchQuery?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const pageSize = showAll
@@ -687,55 +803,10 @@ const ModelToggleList = memo(function ModelToggleList({
   const shown = useMemo(() => {
     const query = search.trim().toLowerCase();
     return query
-      ? models.filter((m) =>
-          (labelOf?.(m) ?? m).toLowerCase().includes(query),
-        )
+      ? models.filter((m) => (labelOf?.(m) ?? m).toLowerCase().includes(query))
       : models;
   }, [models, search, labelOf]);
   const enabledCount = models.filter((m) => !disabledSet.has(m)).length;
-
-  //stable handler keeps memo rows still
-  const latest = useRef({
-    disabled,
-    onChange,
-    capabilities,
-    onCapabilitiesChange,
-    promptTiers,
-    onPromptTiersChange,
-  });
-  useEffect(() => {
-    latest.current = {
-      disabled,
-      onChange,
-      capabilities,
-      onCapabilitiesChange,
-      promptTiers,
-      onPromptTiersChange,
-    };
-  });
-  const toggleModel = useCallback((model: string, enabled: boolean) => {
-    const { disabled: current, onChange: save } = latest.current;
-    save(enabled ? current.filter((m) => m !== model) : [...current, model]);
-  }, []);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const toggleExpanded = useCallback((model: string) => {
-    setExpanded((current) => (current === model ? null : model));
-  }, []);
-  const setModelCapabilities = useCallback((model: string, caps: string[]) => {
-    const { capabilities: current, onCapabilitiesChange: save } =
-      latest.current;
-    save?.({ ...current, [model]: caps });
-  }, []);
-  const setModelPromptTier = useCallback(
-    (model: string, tier: PromptTier | undefined) => {
-      const { promptTiers: current, onPromptTiersChange: save } =
-        latest.current;
-      //auto removes the override
-      const { [model]: _removed, ...rest } = current;
-      save?.(tier ? { ...rest, [model]: tier } : rest);
-    },
-    [],
-  );
 
   //bulk buttons act on the filtered rows
   const setShown = (enabled: boolean) => {
@@ -748,105 +819,133 @@ const ModelToggleList = memo(function ModelToggleList({
   };
 
   const visible = shown.slice(0, limit);
+  const allShownOn = shown.every((m) => !disabledSet.has(m));
+
+  const renderModelRow = (model: string) => {
+    const on = !disabledSet.has(model);
+    const label = labelOf?.(model) ?? model;
+    //ollama tags read as a muted suffix
+    const tagAt = label.lastIndexOf(":");
+    const name = tagAt > 0 ? label.slice(0, tagAt) : label;
+    const tag = tagAt > 0 ? label.slice(tagAt) : "";
+    const badge = iconOf?.(model);
+    return (
+      <Pressable
+        key={model}
+        onPress={() => onOpenModel(model)}
+        style={pressStyle(styles.modelRow, "surface")}
+      >
+        {badge && (
+          <AppIcon
+            source={badge}
+            style={styles.litertCapabilityIcon}
+            tintColor={Colors.textSecondary}
+          />
+        )}
+        <Text style={styles.modelRowName} numberOfLines={1}>
+          {name}
+          {tag !== "" && <Text style={styles.modelRowTag}>{tag}</Text>}
+        </Text>
+        <Checkbox
+          checked={on}
+          onToggle={(v) =>
+            onChange(
+              v ? disabled.filter((m) => m !== model) : [...disabled, model],
+            )
+          }
+        />
+        <AppIcon
+          source={arrowIcon}
+          style={styles.menuIcon}
+          tintColor={Colors.textMuted}
+        />
+      </Pressable>
+    );
+  };
 
   return (
     <View style={[styles.sheetCard, style]}>
-      <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-        <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+      <View style={[styles.toggleGroupRow, styles.modelListHeader]}>
+        <Text style={[styles.settingLabel, styles.toggleGroupContent]}>
           {models.length > 0
             ? t("settings.ollama.modelsCount", {
                 count: `${enabledCount}/${models.length}`,
               })
             : t("settings.ollama.models")}
         </Text>
-        {models.length === 0 ? (
-          <Text style={styles.helpText}>
-            {loading
-              ? t("settings.ollama.modelsLoading")
-              : t("settings.ollama.noModels")}
-          </Text>
-        ) : (
-          <>
-            {!hideSearch && (
-              <Group style={styles.groupSpacingTight}>
-                {onOpenSearch ? (
-                  <ActionButton
-                    icon={searchIcon}
-                    label={t("settings.ollama.searchModels")}
-                    onPress={onOpenSearch}
-                  />
-                ) : (
-                  <TextInputField
-                    icon={searchIcon}
-                    placeholder={t("settings.ollama.searchModels")}
-                    value={search}
-                    onChangeText={(v) => {
-                      setLocalSearch(v);
-                      setLimit(pageSize);
-                    }}
-                    autoFocus={autoFocusSearch}
-                    onFocus={onSearchFocus}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                )}
-              </Group>
-            )}
-            <Group style={{ marginBottom: Spacing.xxl }}>
-              <ActionButton
-                icon={activateIcon}
-                label={t("settings.ollama.enableAll")}
-                disabled={shown.every((m) => !disabledSet.has(m))}
-                onPress={() => setShown(true)}
-              />
-              <ActionButton
-                icon={cancelIcon}
-                label={t("settings.ollama.disableAll")}
-                disabled={shown.every((m) => disabledSet.has(m))}
-                onPress={() => setShown(false)}
+        {/* one box replaces enable all and disable all */}
+        {shown.length > 0 && (
+          <Checkbox checked={allShownOn} onToggle={setShown} />
+        )}
+      </View>
+      {models.length === 0 ? (
+        <Text style={styles.helpText}>
+          {loading
+            ? t("settings.ollama.modelsLoading")
+            : t("settings.ollama.noModels")}
+        </Text>
+      ) : (
+        <>
+          {!hideSearch && models.length > MODEL_SEARCH_MIN && (
+            <Group style={styles.modelListSearch}>
+              <TextInputField
+                variant="search"
+                placeholder={t("settings.ollama.searchModels")}
+                //the full list owns the search
+                value={onOpenSearch ? "" : search}
+                onChangeText={(v) => {
+                  setLocalSearch(v);
+                  setLimit(pageSize);
+                }}
+                autoFocus={autoFocusSearch}
+                onFocus={onOpenSearch ?? onSearchFocus}
               />
             </Group>
-            {shown.length === 0 ? (
-              <Text style={styles.helpText}>
-                {t("settings.ollama.noMatch")}
-              </Text>
-            ) : (
-              visible.map((model, index) => (
-                <ModelToggleRow
-                  key={model}
-                  model={model}
-                  label={labelOf?.(model)}
-                  icon={iconOf?.(model)}
-                  enabled={!disabledSet.has(model)}
-                  last={index === visible.length - 1}
-                  expanded={expanded === model}
-                  service={service}
-                  url={url}
-                  onToggle={toggleModel}
-                  onExpand={onOpenModel ?? toggleExpanded}
-                  onCapabilitiesChange={setModelCapabilities}
-                  onPromptTierChange={setModelPromptTier}
-                />
-              ))
-            )}
-            {shown.length > limit && (
-              <Group style={{ marginTop: Spacing.xxl }}>
-                <ActionButton
-                  icon={addIcon}
-                  label={t("settings.ollama.showMore", {
-                    count: shown.length - limit,
-                  })}
+          )}
+          {shown.length === 0 ? (
+            <Text style={[styles.helpText, { textAlign: "center" }]}>
+              {t("settings.ollama.noMatch")}
+            </Text>
+          ) : (
+            <View>
+              {visible.map(renderModelRow)}
+              {shown.length > limit && (
+                <Pressable
                   onPress={
                     onShowAll
                       ? () => onShowAll(search)
                       : () => setLimit((l) => l + pageSize)
                   }
-                />
-              </Group>
-            )}
-          </>
-        )}
-      </View>
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={[styles.modelRowName, styles.modelRowNameOff]}>
+                    {t("settings.ollama.showMore", {
+                      count: shown.length - limit,
+                    })}
+                  </Text>
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              )}
+            </View>
+          )}
+        </>
+      )}
+      {reconnect && (
+        <Group
+          style={models.length > 0 ? styles.modelListReconnect : undefined}
+        >
+          <ActionButton
+            icon={reconnectIcon}
+            label={reconnect.label}
+            disabled={reconnect.disabled}
+            onPress={reconnect.onPress}
+          />
+        </Group>
+      )}
     </View>
   );
 });
@@ -860,6 +959,7 @@ export default function SettingsDrawer({
   windowed = false,
   initialSubPage,
   initialSheet,
+  sheetOnly = false,
   hubPairLink = null,
   onHubPairLinkHandled,
 }: SettingsDrawerProps) {
@@ -999,6 +1099,12 @@ export default function SettingsDrawer({
   const [ollamaDetailIndex, setOllamaDetailIndex] = useState<number | null>(
     null,
   );
+  //ollama model opened in its info sheet
+  const [ollamaModel, setOllamaModel] = useState<string | null>(null);
+  const [shownOllamaModel, setShownOllamaModel] = useState<string | null>(null);
+  if (ollamaModel !== null && ollamaModel !== shownOllamaModel) {
+    setShownOllamaModel(ollamaModel);
+  }
   const [sheetWidth, setSheetWidth] = useState(0);
   const isSheetWide = isDesktop && sheetWidth >= WIDE_SETTINGS_WIDTH;
   //raw text of the tuning fields
@@ -1012,14 +1118,14 @@ export default function SettingsDrawer({
   if (hubDetailUrl !== null && hubDetailUrl !== shownHubUrl) {
     setShownHubUrl(hubDetailUrl);
   }
-  //hub model opened in its info sheet
+  //hub model shown in server sheet
   const [hubModelKey, setHubModelKey] = useState<string | null>(null);
-  const [shownHubModelKey, setShownHubModelKey] = useState<string | null>(
-    null,
-  );
+  const [shownHubModelKey, setShownHubModelKey] = useState<string | null>(null);
   if (hubModelKey !== null && hubModelKey !== shownHubModelKey) {
     setShownHubModelKey(hubModelKey);
   }
+  const [hubModelsScrolled, setHubModelsScrolled] = useState(false);
+  const [hubModelsWidth, setHubModelsWidth] = useState(320);
   //hub server prefs live outside react state
   const [, setHubPrefsTick] = useState(0);
   //ignore stale server answers
@@ -1033,11 +1139,16 @@ export default function SettingsDrawer({
   const openaiModelsRequest = useRef(0);
   //key text saved on blur
   const [openaiKeyDraft, setOpenAIKeyDraft] = useState("");
+  const [openaiKeyOpen, setOpenAIKeyOpen] = useState(false);
+  const [mcpHeaderOpen, setMcpHeaderOpen] = useState(false);
+  const [mcpClientIdOpen, setMcpClientIdOpen] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
   const [lastSyncSize, setLastSyncSize] = useState<number | null>(null);
 
-  const [addModelSheetVisible, setAddModelSheetVisible] = useState(false);
   const [litertSheetVisible, setLitertSheetVisible] = useState(false);
+  const [onDeviceDisabledModels, setOnDeviceDisabledModelsState] = useState<
+    string[]
+  >([]);
   const [openaiAddVisible, setOpenAIAddVisible] = useState(false);
   const [openaiModelsPage, setOpenAIModelsPage] =
     useState<CloudModelsPage>("server");
@@ -1057,12 +1168,43 @@ export default function SettingsDrawer({
   //query typed in the inline list before show more
   const [mcpAddVisible, setMcpAddVisible] = useState(false);
   const [profileEditVisible, setProfileEditVisible] = useState(false);
-  const [litertDownloadVisible, setLitertDownloadVisible] = useState(false);
+  const [searchSheetVisible, setSearchSheetVisible] = useState(false);
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState("");
+  //keeps typing instant
+  const deferredSearchQuery = useDeferredValue(settingsSearchQuery);
+  //recently touched card ids
+  const searchRecentsRef = useRef<string[]>([]);
+  const [recentSearchIds, setRecentSearchIds] = useState<string[]>([]);
+  useEffect(() => {
+    Settings.getLocal(SEARCH_RECENTS_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const ids = JSON.parse(raw);
+        if (Array.isArray(ids)) searchRecentsRef.current = ids.map(String);
+      })
+      .catch(() => {});
+  }, []);
+  const clearSearchRecents = () => {
+    searchRecentsRef.current = [];
+    setRecentSearchIds([]);
+    Settings.setLocal(SEARCH_RECENTS_KEY, "[]").catch(() => {});
+  };
+  //ref avoids reordering under finger
+  const touchSearchEntry = (id: string) => {
+    const next = [
+      id,
+      ...searchRecentsRef.current.filter((r) => r !== id),
+    ].slice(0, MAX_SEARCH_RECENTS);
+    searchRecentsRef.current = next;
+    Settings.setLocal(SEARCH_RECENTS_KEY, JSON.stringify(next)).catch(() => {});
+  };
+  const [nameDraft, setNameDraft] = useState("");
+  const [voiceDownloadVisible, setVoiceDownloadVisible] = useState(false);
   //id outlives the close so the sheet keeps its content
   const [cloudSetupVisible, setCloudSetupVisible] = useState(false);
   const [cloudSetupId, setCloudSetupId] = useState("");
   const [addModelScrolled, setAddModelScrolled] = useState(false);
-  const [litertPage, setLitertPage] = useState<LitertPage>("browse");
+  const [litertPage, setLitertPage] = useState<LitertPage>("provider");
   //model steps back to the list it came from
   const [litertModelFrom, setLitertModelFrom] = useState<"browse" | "search">(
     "browse",
@@ -1087,6 +1229,7 @@ export default function SettingsDrawer({
   const hubSupported = SamplerHub.isSupported();
   const [pairedHub, setPairedHub] = useState<PairedHub | null>(null);
   const [hubStatus, setHubStatus] = useState<HubStatus | null>(null);
+  const hubName = hubStatus?.name || pairedHub?.name || getHubLabel();
   //null until this device unlocks a profile
   const [hubProfile, setHubProfile] = useState<HubProfile | null>(null);
   const [syncPrefs, setSyncPrefs] = useState<SyncPrefs | null>(null);
@@ -1124,8 +1267,10 @@ export default function SettingsDrawer({
   }, [windowed, refreshHub]);
 
   const [personality, setPersonality] = useState(readPersonality);
-  const [personalitySheetVisible, setPersonalitySheetVisible] =
+  const [personalitySheetVisible, setPersonalitySheetVisible] = useState(false);
+  const [instructionsSheetVisible, setInstructionsSheetVisible] =
     useState(false);
+  const [instructionDraft, setInstructionDraft] = useState("");
   //open sheets keep the back press for themselves
   const [helpVisible, setHelpVisible] = useState(false);
   //topic stays through the close animation
@@ -1137,28 +1282,31 @@ export default function SettingsDrawer({
   //question button for a page header
   const renderHelpButton = (topic: HelpTopic) => (
     <IconButton
-      icon={questionIcon}
+      icon={infoIcon}
       label={t("settings.help.open")}
       onPress={() => openHelp(topic)}
+      containerSize={40}
+      iconOpacity={0.6}
       tintColor={Colors.textPrimary}
     />
   );
   const sheetOpen =
     helpVisible ||
     personalitySheetVisible ||
+    instructionsSheetVisible ||
     profileEditVisible ||
-    addModelSheetVisible ||
+    searchSheetVisible ||
     litertSheetVisible ||
     ollamaDetailIndex !== null ||
+    ollamaModel !== null ||
     hubDetailUrl !== null ||
     hubModelKey !== null ||
     openaiAddVisible ||
     openaiDetailIndex !== null ||
     mcpAddVisible ||
-    litertDownloadVisible ||
+    voiceDownloadVisible ||
     cloudSetupVisible ||
-    selectedLocalModel !== null ||
-    installedModel !== null;
+    cloudBackupPicking;
 
   const [hfModelInput, setHfModelInput] = useState("");
   //entry fields hand their focus to the search page
@@ -1171,6 +1319,16 @@ export default function SettingsDrawer({
   const [downloadingLitert, setDownloadingLitert] = useState<string | null>(
     null,
   );
+  //slide out keeps the finished model label
+  const [shownDownloadingLitert, setShownDownloadingLitert] = useState<
+    string | null
+  >(null);
+  if (
+    downloadingLitert !== null &&
+    downloadingLitert !== shownDownloadingLitert
+  ) {
+    setShownDownloadingLitert(downloadingLitert);
+  }
   const [litertDownloadProgress, setLitertDownloadProgress] =
     useState<LiteRTDownloadSnapshot | null>(null);
   //families browse as carousels
@@ -1185,6 +1343,7 @@ export default function SettingsDrawer({
   const [litertSearchFailed, setLitertSearchFailed] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const shadowShift = useShadowShift();
   //sheet may grow up to just under the status bar
   const sheetMaxHeight = windowHeight - insets.top - Spacing.xl2;
   const [alertModalVisible, setAlertModalVisible] = useState(false);
@@ -1196,7 +1355,7 @@ export default function SettingsDrawer({
   const [alertConfig, setAlertConfig] = useState<{
     title: string;
     message: string;
-    icon?: ImageSourcePropType;
+    icon?: IconSource;
     image?: ImageSourcePropType;
     messageAlign?: "left" | "center";
     buttons?: ModalButton[];
@@ -1208,6 +1367,35 @@ export default function SettingsDrawer({
     inputKeyboardType?: any;
     loading?: boolean;
   }>({ title: "", message: "" });
+
+  const [changelog, setChangelog] = useState<ReleaseNotes | null>(null);
+  const openChangelog = async () => {
+    try {
+      const notes = await getCurrentReleaseNotes();
+      if (notes) {
+        setChangelogFromUpdate(false);
+        setChangelog(notes);
+      } else
+        showAlert(t("common.error"), t("settings.info.changelogUnavailable"));
+    } catch {
+      showAlert(t("common.error"), t("settings.info.changelogUnavailable"));
+    }
+  };
+
+  //true when opened from banner
+  const [changelogFromUpdate, setChangelogFromUpdate] = useState(false);
+  const openUpdateNotes = async (update: AppRelease) => {
+    try {
+      const notes = await getCurrentReleaseNotes(update.version);
+      if (notes) {
+        setChangelogFromUpdate(true);
+        setChangelog(notes);
+        return;
+      }
+    } catch {}
+    //fallback to release page
+    notices.openUpdate();
+  };
 
   const showAlert = (
     title: string,
@@ -1268,13 +1456,15 @@ export default function SettingsDrawer({
       .then(setUpdateChecksState)
       .catch(() => {});
   }, [visible]);
-  const report = useBugReport(showAlert);
+  const [bugReportSheetVisible, setBugReportSheetVisible] = useState(false);
   const [instruction, setInstructionState] = useState("");
   const [name, setNameState] = useState("");
   //only feeds the card's look, so it doesn't redesign on every keystroke
   const [confirmedName, setConfirmedName] = useState("");
   const [alwaysWhisper, setAlwaysWhisperState] = useState(false);
   const [autoSpeak, setAutoSpeakState] = useState(true);
+  const [applyMaestroColor, setApplyMaestroColorState] = useState(false);
+  const [liveTranscription, setLiveTranscriptionState] = useState(false);
   const [dreamIncognitoButton, setDreamIncognitoButtonState] = useState(true);
   const [dreamAntiBurnIn, setDreamAntiBurnInState] = useState(true);
   const [dreamWakeWord, setDreamWakeWordState] = useState(true);
@@ -1339,17 +1529,25 @@ export default function SettingsDrawer({
   const languageOptions = [
     { id: "en", label: "English" },
     { id: "fr", label: "Français" },
-    { id: "es", label: "Español" },
     { id: "de", label: "Deutsch" },
     { id: "it", label: "Italiano" },
     { id: "pt", label: "Português" },
+    { id: "es", label: "Español" },
   ];
 
   const cloudStorageOptions = [
     { id: "none", label: t("settings.cloud.none") },
     ...CLOUD_PROVIDERS.map((def) => ({ id: def.id, label: def.label })),
     ...(hubSupported && pairedHub
-      ? [{ id: HUB_SYNC_ID, label: t("settings.nav.hub.title") }]
+      ? [
+          {
+            id: HUB_SYNC_ID,
+            label:
+              hubStatus?.name || pairedHub?.name
+                ? `Sampler ${hubName}`
+                : "Sampler Hub",
+          },
+        ]
       : []),
   ];
   //active cloud wins over the hub, a backup cloud does not
@@ -1403,10 +1601,7 @@ export default function SettingsDrawer({
 
   type PermissionState = "granted" | "denied" | "undetermined";
   const [permissionStatuses, setPermissionStatuses] = useState<
-    Record<
-      "microphone" | "camera" | "location" | "photos" | "contacts" | "calendar",
-      PermissionState
-    >
+    Record<PermissionKey, PermissionState>
   >({
     microphone: "undetermined",
     camera: "undetermined",
@@ -1436,6 +1631,25 @@ export default function SettingsDrawer({
     });
   }, []);
 
+  //ask os before opening settings
+  const requestAppPermission = useCallback(async (key: PermissionKey) => {
+    const handler = PERMISSION_HANDLERS[key];
+    try {
+      const current = await handler.get();
+      if (current.granted || current.canAskAgain === false) {
+        Linking.openSettings();
+        return;
+      }
+      const next = await handler.request();
+      setPermissionStatuses((prev) => ({
+        ...prev,
+        [key]: (next.status as PermissionState) ?? "undetermined",
+      }));
+    } catch {
+      Linking.openSettings();
+    }
+  }, []);
+
   //keep badges in sync after the user flips a permission in system settings
   useEffect(() => {
     if (
@@ -1450,6 +1664,14 @@ export default function SettingsDrawer({
     });
     return () => sub.remove();
   }, [visible, activeSubPage, refreshPermissionStatuses]);
+
+  //hide card without assistant role
+  const [assistantRoleAvailable, setAssistantRoleAvailable] = useState(true);
+  useEffect(() => {
+    isDefaultAssistant().then((held) =>
+      setAssistantRoleAvailable(held !== null),
+    );
+  }, []);
 
   //hides the open settings card once opera is the screen saver
   const [screenSaverActive, setScreenSaverActive] = useState(false);
@@ -1675,6 +1897,8 @@ export default function SettingsDrawer({
       setConfirmedName(s.name || "");
       setAlwaysWhisperState(s.alwaysWhisper);
       setAutoSpeakState(s.autoSpeak);
+      setApplyMaestroColorState(s.applyMaestroColor);
+      setLiveTranscriptionState(s.liveTranscription === "on");
       setDreamIncognitoButtonState(s.dreamIncognitoButton);
       setDreamAntiBurnInState(s.dreamAntiBurnIn);
       setDreamWakeWordState(s.dreamWakeWord);
@@ -1693,6 +1917,7 @@ export default function SettingsDrawer({
       setShowRemoteImagesState(s.showRemoteImages);
       setLitertForceLoadState(s.litertForceLoad);
       setLitertContextLengthState(String(s.litertContextLength));
+      setOnDeviceDisabledModelsState(getOnDeviceDisabledModels());
     };
     //other devices change settings through sync
     const sub = DeviceEventEmitter.addListener(AppEvents.settingsSynced, () =>
@@ -1968,6 +2193,8 @@ export default function SettingsDrawer({
       headerValue: "",
       clientId: "",
     });
+    setMcpHeaderOpen(false);
+    setMcpClientIdOpen(false);
     setServerDraftBusy(false);
     setMcpAddVisible(true);
   };
@@ -2005,6 +2232,7 @@ export default function SettingsDrawer({
       clientId: "",
     });
     setOpenAIKeyDraft("");
+    setOpenAIKeyOpen(false);
     setServerDraftBusy(false);
     setOpenAIAddVisible(true);
   };
@@ -2012,7 +2240,9 @@ export default function SettingsDrawer({
   //answering protocol picks the provider
   const submitServerDraft = async () => {
     const url = serverDraft.url.trim();
-    if ([...ollamaServers, ...openaiServers].some((s) => s.url.trim() === url)) {
+    if (
+      [...ollamaServers, ...openaiServers].some((s) => s.url.trim() === url)
+    ) {
       showAlert(t("settings.server.addFailed"), t("settings.server.duplicate"));
       return;
     }
@@ -2225,6 +2455,7 @@ export default function SettingsDrawer({
 
   const openOllamaServer = (index: number) => {
     const server = ollamaServers[index];
+    setOllamaModel(null);
     setOllamaDetailIndex(index);
     setOllamaContextDraft(
       server?.contextLength != null ? String(server.contextLength) : "",
@@ -2301,6 +2532,7 @@ export default function SettingsDrawer({
           onPress: () => {
             setAlertModalVisible(false);
             saveOllamaServers(ollamaServers.filter((_, i) => i !== index));
+            setOllamaModel(null);
             setOllamaDetailIndex(null);
           },
         },
@@ -2313,6 +2545,7 @@ export default function SettingsDrawer({
     const url = ollamaServers[index]?.url.trim() ?? "";
     if (!url) {
       saveOllamaServers(ollamaServers.filter((_, i) => i !== index));
+      setOllamaModel(null);
       setOllamaDetailIndex(null);
       return;
     }
@@ -2456,8 +2689,27 @@ export default function SettingsDrawer({
     if (!isNaN(parsed)) Settings.set("litertContextLength", parsed);
   };
 
+  const saveOnDeviceDisabledModels = (next: string[]) => {
+    setOnDeviceDisabledModelsState(next);
+    setOnDeviceDisabledModels(next);
+  };
+
+  const toggleOnDeviceModel = (modelId: string, enabled: boolean) => {
+    saveOnDeviceDisabledModels(
+      enabled
+        ? onDeviceDisabledModels.filter((m) => m !== modelId)
+        : [...new Set([...onDeviceDisabledModels, modelId])],
+    );
+  };
+
+  //each page opens at the top
+  const showLitertPage = (page: LitertPage) => {
+    setAddModelScrolled(false);
+    setLitertPage(page);
+  };
+
   const handleDownloadLitert = async (entry: CatalogEntry) => {
-    setAddModelSheetVisible(false);
+    showLitertPage("provider");
     setDownloadingLitert(entry.repoId);
     setLitertDownloadProgress(null);
     try {
@@ -2474,13 +2726,37 @@ export default function SettingsDrawer({
     } finally {
       setDownloadingLitert(null);
       setLitertDownloadProgress(null);
-      setLitertDownloadVisible(false);
+      setLitertPage((current) =>
+        current === "download" ? "provider" : current,
+      );
       refreshLitertModels();
     }
   };
 
   const handleCancelLitert = () => {
-    if (downloadingLitert) cancelLiteRTDownload(downloadingLitert);
+    if (!downloadingLitert) return;
+    const target = downloadingLitert;
+    showAlert(
+      t("settings.litert.cancelTitle", {
+        name: getLiteRTModelLabel(target),
+      }),
+      t("settings.litert.cancelMessage"),
+      [
+        {
+          text: t("common.stop"),
+          style: "danger",
+          onPress: () => {
+            setAlertModalVisible(false);
+            cancelLiteRTDownload(target);
+          },
+        },
+        {
+          text: t("common.cancel"),
+          style: "secondary",
+          onPress: () => setAlertModalVisible(false),
+        },
+      ],
+    );
   };
 
   const confirmDownloadLitert = (entry: CatalogEntry) => {
@@ -2524,7 +2800,12 @@ export default function SettingsDrawer({
               console.warn("Could not delete the model:", e);
             }
             refreshLitertModels();
-            setInstalledModel(null);
+            if (onDeviceDisabledModels.includes(model.id)) {
+              saveOnDeviceDisabledModels(
+                onDeviceDisabledModels.filter((m) => m !== model.id),
+              );
+            }
+            showLitertPage("provider");
           },
         },
         {
@@ -2536,13 +2817,18 @@ export default function SettingsDrawer({
     );
   };
 
+  const openLitertSheet = () => {
+    setLitertSearchHandoff(false);
+    showLitertPage("provider");
+    setLitertSheetVisible(true);
+  };
+
   const openAddModelSheet = async () => {
-    setLitertPage("browse");
     setLitertDetail(null);
     setHfModelInput("");
     setLitertSearchHandoff(false);
     setLitertSearchResults([]);
-    setAddModelSheetVisible(true);
+    showLitertPage("browse");
     //cache paints, hub refreshes behind
     const cached = getCachedFamilies();
     setLitertFamilies(cached);
@@ -2576,15 +2862,9 @@ export default function SettingsDrawer({
     [],
   );
 
-  //each page opens at the top
-  const showLitertPage = (page: LitertPage) => {
-    setAddModelScrolled(false);
-    setLitertPage(page);
-  };
-
   //a model found by search steps back to its results
   const openLitertSearch = () => {
-    if (litertPage !== "model" || litertModelFrom !== "search") {
+    if (litertPage !== "catalogModel" || litertModelFrom !== "search") {
       setHfModelInput("");
       setLitertSearchResults([]);
       setLitertSearchLoading(false);
@@ -2598,13 +2878,13 @@ export default function SettingsDrawer({
   const openLitertDetail = async (repoId: string) => {
     //keyboard slides away with the push
     Keyboard.dismiss();
-    if (litertPage === "model") {
+    if (litertPage === "catalogModel") {
       //similar model swaps in place
       addModelScrollRef.current?.scrollTo({ y: 0, animated: false });
-    } else {
+    } else if (litertPage === "browse" || litertPage === "search") {
       setLitertModelFrom(litertPage);
     }
-    showLitertPage("model");
+    showLitertPage("catalogModel");
     setLitertDetail({ repoId, entry: null, loading: true });
     fetchModelDescription(repoId).then((description) =>
       setLitertDetail((prev) =>
@@ -2618,12 +2898,25 @@ export default function SettingsDrawer({
   };
 
   const openInstalledLitert = (repoId: string) => {
+    Keyboard.dismiss();
     setInstalledModel({ id: repoId });
+    showLitertPage("installed");
     fetchModelDescription(repoId).then((description) =>
       setInstalledModel((prev) =>
         prev?.id === repoId ? { ...prev, description } : prev,
       ),
     );
+  };
+
+  const openLocalModel = (modelId: string) => {
+    Keyboard.dismiss();
+    setSelectedLocalModelId(modelId);
+    showLitertPage("local");
+  };
+
+  const openLitertDownload = () => {
+    Keyboard.dismiss();
+    showLitertPage("download");
   };
 
   const litertFamilyName = (family: ModelFamily) =>
@@ -2653,16 +2946,19 @@ export default function SettingsDrawer({
   ];
 
   //opens the picked provider sheet once its servers load
-  const initialSheetDone = useRef(false);
+  const initialSheetDone = useRef<typeof initialSheet>(null);
   useEffect(() => {
-    if (!visible || !initialSheet) {
-      initialSheetDone.current = false;
+    if (!(visible || sheetOnly) || !initialSheet) {
+      initialSheetDone.current = null;
       return;
     }
-    if (initialSheetDone.current) return;
+    //each request is a new object, so the same provider can reopen
+    if (initialSheetDone.current === initialSheet) return;
     const { service, url } = initialSheet;
-    if (service === "local" || service === "litert") {
-      setLitertSheetVisible(true);
+    if (service === "add") {
+      openOpenAIAddSheet();
+    } else if (service === "local" || service === "litert") {
+      openLitertSheet();
     } else if (service === "ollama") {
       const index = ollamaServers.findIndex((s) => s.url === url);
       if (index < 0) return;
@@ -2678,9 +2974,9 @@ export default function SettingsDrawer({
       if (!server) return;
       openHubServer(server);
     }
-    initialSheetDone.current = true;
+    initialSheetDone.current = initialSheet;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- openers are plain functions over these lists
-  }, [visible, initialSheet, ollamaServers, openaiServers]);
+  }, [visible, sheetOnly, initialSheet, ollamaServers, openaiServers]);
 
   //dead downloads resume from disk
   useEffect(() => {
@@ -2700,7 +2996,12 @@ export default function SettingsDrawer({
   //typing settles before a round trip
   useEffect(() => {
     const query = hfModelInput.trim();
-    if (!addModelSheetVisible || query.length < MIN_SEARCH_LENGTH) return;
+    if (
+      !litertSheetVisible ||
+      litertPage !== "search" ||
+      query.length < MIN_SEARCH_LENGTH
+    )
+      return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => runLitertSearch(query, controller.signal),
@@ -2710,7 +3011,7 @@ export default function SettingsDrawer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [hfModelInput, addModelSheetVisible, runLitertSearch]);
+  }, [hfModelInput, litertSheetVisible, litertPage, runLitertSearch]);
 
   //external downloads still drive this bar
   useEffect(() => {
@@ -2724,7 +3025,9 @@ export default function SettingsDrawer({
           current === modelId ? null : current,
         );
         setLitertDownloadProgress(null);
-        setLitertDownloadVisible(false);
+        setLitertPage((current) =>
+          current === "download" ? "provider" : current,
+        );
         refreshLitertModels();
       }
     });
@@ -2778,6 +3081,16 @@ export default function SettingsDrawer({
   const setAutoSpeak = (v: boolean) => {
     setAutoSpeakState(v);
     Settings.set("autoSpeak", v);
+  };
+
+  const setApplyMaestroColor = (v: boolean) => {
+    setApplyMaestroColorState(v);
+    Settings.set("applyMaestroColor", v);
+  };
+
+  const setLiveTranscription = (v: boolean) => {
+    setLiveTranscriptionState(v);
+    Settings.set("liveTranscription", v ? "on" : "off");
   };
 
   const setDreamIncognitoButton = (v: boolean) => {
@@ -2898,12 +3211,24 @@ export default function SettingsDrawer({
         promptUpdate(release);
         return;
       }
-      showAlert(t("update.title"), t("update.upToDate"), [
-        { text: t("common.ok"), onPress: () => setAlertModalVisible(false), style: "secondary" },
-      ]);
+      showAlert(
+        t("update.checkTitle"),
+        t("update.upToDate", { version: appVersion }),
+        [
+          {
+            text: t("common.ok"),
+            onPress: () => setAlertModalVisible(false),
+            style: "secondary",
+          },
+        ],
+      );
     } catch (e) {
-      showAlert(t("update.title"), t("update.checkFailed"), [
-        { text: t("common.ok"), onPress: () => setAlertModalVisible(false), style: "secondary" },
+      showAlert(t("update.checkTitle"), t("update.checkFailed"), [
+        {
+          text: t("common.ok"),
+          onPress: () => setAlertModalVisible(false),
+          style: "secondary",
+        },
       ]);
     }
   };
@@ -3003,6 +3328,10 @@ export default function SettingsDrawer({
     } else {
       setCloudProvider("none");
       setCloudUserInfo(null);
+      if (CloudSync.isBackupMode()) {
+        await CloudSync.setBackupMode(false);
+        setCloudBackupMode(false);
+      }
       showAlert(
         t("settings.cloud.connectionError"),
         t("settings.cloud.connectFailed", {
@@ -3030,9 +3359,12 @@ export default function SettingsDrawer({
 
   const handleSetCloudProvider = async (v: string) => {
     //a cloud sync account replaces the backup
-    if (v !== HUB_SYNC_ID && CloudSync.isBackupMode()) {
-      await CloudSync.setBackupMode(false);
-      setCloudBackupMode(false);
+    if (v !== HUB_SYNC_ID) {
+      setCloudBackupPicking(false);
+      if (CloudSync.isBackupMode()) {
+        await CloudSync.setBackupMode(false);
+        setCloudBackupMode(false);
+      }
     }
     if (v === HUB_SYNC_ID) {
       if (pairedHub) {
@@ -3070,6 +3402,7 @@ export default function SettingsDrawer({
       return;
     }
     setCloudBackupPicking(false);
+    if (cloudProvider === "none" && !cloudBackupMode) return;
     setCloudProvider("none");
     await CloudSync.setProvider("none");
     await CloudSync.setBackupMode(false);
@@ -3107,6 +3440,8 @@ export default function SettingsDrawer({
             //full unlink, the selector only pauses
             await CloudSync.disconnect();
             setCloudProvider("none");
+            setCloudBackupMode(false);
+            setCloudBackupPicking(false);
             await completeCloudConnect("none");
             await refreshLastSync();
           },
@@ -3400,6 +3735,9 @@ export default function SettingsDrawer({
   //closed overlay leaves the tree, a live page layer would still catch clicks on the web
   const [desktopMounted, setDesktopMounted] = useState(visible);
   if (visible && !desktopMounted) setDesktopMounted(true);
+  //sheets outlive their request so they can slide out
+  const [sheetHostMounted, setSheetHostMounted] = useState(sheetOnly);
+  if (sheetOnly && !sheetHostMounted) setSheetHostMounted(true);
   const [navScrolled, setNavScrolled] = useState(false);
   const [desktopPageWidth, setDesktopPageWidth] = useState(0);
   //initial page width before layout
@@ -3427,7 +3765,10 @@ export default function SettingsDrawer({
       //reset once the close settles
       const reset = () => {
         setActiveSubPage("main");
+        setLitertSheetVisible(false);
+        setLitertPage("provider");
         setInstalledModel(null);
+        setSelectedLocalModelId(null);
         setOllamaDetailIndex(null);
         setHubDetailUrl(null);
         setHubModelKey(null);
@@ -3454,11 +3795,6 @@ export default function SettingsDrawer({
       </Text>
       <View style={[styles.headerSpacer, styles.headerRight]}>{right}</View>
     </View>
-  );
-
-  //shared card grid for list pages
-  const renderCardGrid = (cards: GridCard[]) => (
-    <CardGrid cards={cards} style={{ marginTop: Spacing.md }} />
   );
 
   //desktop nav keeps the open section highlighted
@@ -3533,7 +3869,7 @@ export default function SettingsDrawer({
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: Spacing.lg, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingTop: Spacing.lg, paddingBottom: 96 }}
       >
         {groups.map((items, index) => (
           <Group key={index} style={styles.sidebarActions}>
@@ -3544,6 +3880,7 @@ export default function SettingsDrawer({
                   key={item.page}
                   icon={item.icon}
                   iconBadge
+                  haptic={false}
                   label={item.label}
                   style={[
                     styles.sidebarButton,
@@ -3576,13 +3913,11 @@ export default function SettingsDrawer({
 
       {!!notices.update && (
         <NotificationBanner
-          icon={downloadIcon}
+          icon={download2Icon}
           label={t("settings.notice.update", {
             version: notices.update.version,
           })}
-          onPress={() =>
-            isTauri ? promptUpdate(notices.update!) : notices.openUpdate()
-          }
+          onPress={() => openUpdateNotes(notices.update!)}
           style={[styles.groupSpacing, styles.mainPageGroup]}
         />
       )}
@@ -3594,7 +3929,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("profile")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={profilIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3612,7 +3947,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("cloud")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={cloudIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3628,7 +3963,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("maestro")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={operaIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3648,7 +3983,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("general")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={generalIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3666,7 +4001,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("service")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={samplerNavIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3684,7 +4019,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("tools")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={toolIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3701,7 +4036,7 @@ export default function SettingsDrawer({
             onPress={() => setActiveSubPage("advanced")}
           >
             <View style={styles.menuIconWrap}>
-              <Image
+              <AppIcon
                 source={advancedIcon}
                 style={styles.menuIcon}
                 tintColor={Colors.textOnPrimary}
@@ -3722,7 +4057,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("confidentiality")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={confidentialityIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3740,7 +4075,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("reports")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={reportsIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3758,7 +4093,7 @@ export default function SettingsDrawer({
           onPress={() => setActiveSubPage("sociallinks")}
         >
           <View style={styles.menuIconWrap}>
-            <Image
+            <AppIcon
               source={informationIcon}
               style={styles.menuIcon}
               tintColor={Colors.textOnPrimary}
@@ -3778,10 +4113,10 @@ export default function SettingsDrawer({
       {renderSubPageHeader(t("settings.nav.info.title"))}
 
       <View style={styles.contentCard}>
-        <View style={styles.settingRowVertical}>
+        <Pressable style={styles.settingRowVertical} onPress={openChangelog}>
           <Text style={styles.settingLabel}>{t("settings.info.version")}</Text>
           <Text style={styles.helpText}>Opera Beta v{appVersion}</Text>
-        </View>
+        </Pressable>
 
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <Text style={styles.settingLabel}>{t("settings.info.links")}</Text>
@@ -3791,7 +4126,7 @@ export default function SettingsDrawer({
 
           <Group>
             <ActionButton
-              icon={operaIcon}
+              icon={websiteIcon}
               label={t("settings.info.website")}
               onPress={() =>
                 openExternalUrl("https://maestroai.company").catch(() => {})
@@ -3806,31 +4141,15 @@ export default function SettingsDrawer({
                 ).catch(() => {})
               }
             />
-            <ActionButton
-              icon={instagramIcon}
-              label="Instagram"
-              onPress={() =>
-                openExternalUrl(
-                  "https://www.instagram.com/maestroai.company?igsh=MWF4dmZvMXl1ZmdzeA==",
-                ).catch(() => {})
-              }
-            />
-            <ActionButton
-              icon={tiktokIcon}
-              label="TikTok"
-              onPress={() =>
-                openExternalUrl(
-                  "https://www.tiktok.com/@maestroai.company?_r=1&_t=ZG-99DGujxTPEn",
-                ).catch(() => {})
-              }
-            />
           </Group>
         </View>
       </View>
 
       {isTauri && (
         <View style={styles.contentCard}>
-          <View style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}>
+          <View
+            style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
+          >
             <View style={styles.toggleGroupRow}>
               <View style={styles.toggleGroupContent}>
                 <Text style={styles.settingLabel}>
@@ -3843,7 +4162,9 @@ export default function SettingsDrawer({
               <Toggle checked={betaChannel} onToggle={setBetaChannelValue} />
             </View>
           </View>
-          <View style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}>
+          <View
+            style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
+          >
             <View style={styles.toggleGroupRow}>
               <View style={styles.toggleGroupContent}>
                 <Text style={styles.settingLabel}>
@@ -3858,7 +4179,7 @@ export default function SettingsDrawer({
           </View>
           <Group>
             <ActionButton
-              icon={downloadIcon}
+              icon={reconnectIcon}
               label={t("settings.update.checkNow")}
               onPress={checkUpdateNow}
             />
@@ -3913,12 +4234,15 @@ export default function SettingsDrawer({
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <Group>
             <ActionButton
-              icon={penPlaceholderIcon}
+              icon={edit2Icon}
               label={t("settings.profile.personalize")}
-              onPress={() => setProfileEditVisible(true)}
+              onPress={() => {
+                setNameDraft(name);
+                setProfileEditVisible(true);
+              }}
             />
             {/* export ends in the mobile share sheet */}
-            {!isDesktop && (
+            {(!isDesktop || Platform.OS === "android") && (
               <ActionButton
                 icon={exportIcon}
                 label={t("settings.profile.exportCard")}
@@ -4047,9 +4371,9 @@ export default function SettingsDrawer({
       </View>
 
       {/* overlay and screen saver links */}
-      {(!isDesktop || isTauri || Platform.OS === "android") && (
+      {Platform.OS !== "ios" && (!isDesktop || isTauri || Platform.OS === "android") && (
         <Group style={styles.groupSpacing}>
-          {(!isDesktop || isTauri) &&
+          {(!isDesktop || isTauri || Platform.OS === "android") &&
             renderToolsNavRow(
               "assistantoverlay",
               t("settings.nav.overlay.title"),
@@ -4075,6 +4399,11 @@ export default function SettingsDrawer({
       {/* screen saver settings card */}
       {Platform.OS === "android" && !screenSaverActive && (
         <View style={styles.contentCard}>
+          <ImageCard
+            source={standbyInfoImage}
+            width="100%"
+            style={{ marginBottom: Spacing.lg2 }}
+          />
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
             <Text style={styles.settingLabel}>
               {t("settings.nav.screenSaver.title")}
@@ -4096,6 +4425,13 @@ export default function SettingsDrawer({
       {/* anti burn-in and incognito card */}
       {Platform.OS === "android" && (
         <View style={styles.contentCard}>
+          {screenSaverActive && (
+            <ImageCard
+              source={standbyInfoImage}
+              width="100%"
+              style={{ marginBottom: Spacing.lg2 }}
+            />
+          )}
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
             <View style={styles.toggleGroupRow}>
               <View style={styles.toggleGroupContent}>
@@ -4122,17 +4458,19 @@ export default function SettingsDrawer({
                 onToggle={setDreamIncognitoButton}
               />
             </View>
-            <View style={[styles.toggleGroupRow, { marginTop: Spacing.lg }]}>
-              <View style={styles.toggleGroupContent}>
-                <Text style={styles.settingLabel}>
-                  {t("settings.screenSaver.wakeWord")}
-                </Text>
-                <Text style={styles.helpText}>
-                  {t("settings.screenSaver.wakeWordHelp")}
-                </Text>
+            {hasPlatformFeature("android.hardware.microphone") && (
+              <View style={[styles.toggleGroupRow, { marginTop: Spacing.lg }]}>
+                <View style={styles.toggleGroupContent}>
+                  <Text style={styles.settingLabel}>
+                    {t("settings.screenSaver.wakeWord")}
+                  </Text>
+                  <Text style={styles.helpText}>
+                    {t("settings.screenSaver.wakeWordHelp")}
+                  </Text>
+                </View>
+                <Toggle checked={dreamWakeWord} onToggle={setDreamWakeWord} />
               </View>
-              <Toggle checked={dreamWakeWord} onToggle={setDreamWakeWord} />
-            </View>
+            )}
           </View>
         </View>
       )}
@@ -4239,7 +4577,7 @@ export default function SettingsDrawer({
 
           <Group>
             <TextInputField
-              icon={serverIcon}
+              icon={server2Icon}
               placeholder="https://privatebin.net/"
               value={shareInstanceUrl}
               onChangeText={setShareInstanceUrl}
@@ -4316,7 +4654,7 @@ export default function SettingsDrawer({
           </Text>
           <Group>
             <ActionButton
-              icon={penPlaceholderIcon}
+              icon={edit2Icon}
               label={t("settings.personality.edit")}
               onPress={() => setPersonalitySheetVisible(true)}
             />
@@ -4355,7 +4693,7 @@ export default function SettingsDrawer({
               </Text>
               <Group style={isWide && styles.sliderGroup}>
                 <Slider
-                  icon={timeIcon}
+                  icon={time2Icon}
                   options={TTS_SPEEDS.map((id) => ({ id, label: `${id}×` }))}
                   selectedValue={ttsSpeed}
                   onSelect={(v) => {
@@ -4370,7 +4708,7 @@ export default function SettingsDrawer({
       )}
 
       {/* voice engine card */}
-      <VoiceEngineCard />
+      <VoiceEngineCard onOpenDownload={() => setVoiceDownloadVisible(true)} />
 
       {/* navigation to maestro subpages */}
       <Group style={styles.groupSpacing}>
@@ -4394,20 +4732,25 @@ export default function SettingsDrawer({
           <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
             {t("settings.profile.instructions")}
           </Text>
+          {instruction.trim() ? (
+            <Text style={styles.personalitySentence}>{instruction.trim()}</Text>
+          ) : null}
           <Group>
-            <TextInputField
-              icon={penPlaceholderIcon}
-              placeholder={t("settings.profile.instructionsPlaceholder")}
-              value={instruction}
-              onChangeText={setInstruction}
+            <ActionButton
+              icon={edit2Icon}
+              label={t("settings.personality.edit")}
+              onPress={() => {
+                setInstructionDraft(instruction);
+                setInstructionsSheetVisible(true);
+              }}
             />
           </Group>
         </View>
       </View>
 
-      {/* auto read card */}
+      {/* voice and appearance preferences card */}
       <View style={styles.contentCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+        <View style={styles.settingRowVertical}>
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
               <Text style={styles.settingLabel}>
@@ -4420,6 +4763,40 @@ export default function SettingsDrawer({
             <Toggle checked={autoSpeak} onToggle={setAutoSpeak} />
           </View>
         </View>
+
+        <View style={styles.settingRowVertical}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={styles.settingLabel}>
+                {t("settings.general.liveTranscription")}
+              </Text>
+              <Text style={styles.helpText}>
+                {t("settings.general.liveTranscriptionHelp")}
+              </Text>
+            </View>
+            <Toggle
+              checked={liveTranscription}
+              onToggle={setLiveTranscription}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={styles.settingLabel}>
+                {t("settings.maestro.applyColor")}
+              </Text>
+              <Text style={styles.helpText}>
+                {t("settings.maestro.applyColorHelp")}
+              </Text>
+            </View>
+            <Toggle
+              checked={applyMaestroColor}
+              onToggle={setApplyMaestroColor}
+            />
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -4430,8 +4807,13 @@ export default function SettingsDrawer({
       {renderSubPageHeader(t("settings.nav.overlay.title"))}
 
       {/* default assistant card */}
-      {Platform.OS === "android" && (
+      {Platform.OS === "android" && assistantRoleAvailable && (
         <View style={styles.contentCard}>
+          <ImageCard
+            source={assistantInfoImage}
+            width="100%"
+            style={{ marginBottom: Spacing.lg2 }}
+          />
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
             <Text style={styles.settingLabel}>
               {t("settings.overlay.default")}
@@ -4450,9 +4832,25 @@ export default function SettingsDrawer({
         </View>
       )}
 
-      {/* desktop shortcut card */}
-      {isTauri && (
+      {/* app store build has no overlay */}
+      {isAppStore && (
         <View style={styles.contentCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Text style={styles.helpText}>
+              {t("settings.overlay.appStoreUnavailable")}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* desktop shortcut card */}
+      {isTauri && !isAppStore && (
+        <View style={styles.contentCard}>
+          <ImageCard
+            source={assistantInfoImage}
+            width="100%"
+            style={{ marginBottom: Spacing.lg2 }}
+          />
           <View
             style={[
               styles.settingRowVertical,
@@ -4592,7 +4990,7 @@ export default function SettingsDrawer({
         key: "providers",
         label: t("settings.hub.syncProviders"),
         help: viaHub
-          ? t("settings.hub.syncProvidersHelp")
+          ? t("settings.hub.syncProvidersHelp", { hub: hubName })
           : t("settings.hub.syncHubOnly"),
         hubOnly: true,
       },
@@ -4600,7 +4998,10 @@ export default function SettingsDrawer({
 
     return (
       <View style={styles.subPageContainer}>
-        {renderSubPageHeader(t("settings.nav.syncChoices.title"), renderHelpButton("syncchoices"))}
+        {renderSubPageHeader(
+          t("settings.nav.syncChoices.title"),
+          renderHelpButton("syncchoices"),
+        )}
 
         {/* sync choices card */}
         {syncAccount !== "none" && syncPrefs && (
@@ -4644,14 +5045,18 @@ export default function SettingsDrawer({
               onPress={handleExportData}
             />
             <ActionButton
-              icon={downloadIcon}
+              icon={download2Icon}
               label={t("settings.data.importAction")}
               onPress={handleImportData}
             />
+          </Group>
+
+          <Group style={[styles.highlightGroup, { marginTop: Spacing.md }]}>
             <ActionButton
-              icon={binIcon}
+              icon={deleteIcon}
               label={t("settings.data.deleteAllAction")}
               onPress={handleDeleteAllConversations}
+              variant="highlight"
             />
           </Group>
         </View>
@@ -4659,8 +5064,9 @@ export default function SettingsDrawer({
     </View>
   );
 
-  const renderCloudSubPage = () => {
+  const renderCloudAccountCard = () => {
     const cloudDef = getCloudProviderDefinition(cloudProvider);
+    if (!cloudDef || !cloudUserInfo) return null;
     //details only once a backup went up
     const cloudRows =
       hasSyncPin && lastSyncTime
@@ -4681,8 +5087,7 @@ export default function SettingsDrawer({
               : []),
           ]
         : [];
-    //the linked cloud, for sync or backup
-    const accountCard = cloudDef && cloudUserInfo && (
+    return (
       <View style={styles.contentCard}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <View style={styles.cloudAccount}>
@@ -4693,7 +5098,7 @@ export default function SettingsDrawer({
               />
             ) : (
               <View style={styles.cloudAvatar}>
-                <Image
+                <AppIcon
                   source={profilIcon}
                   style={styles.cloudAvatarIcon}
                   tintColor={Colors.textMuted}
@@ -4747,7 +5152,7 @@ export default function SettingsDrawer({
               ]}
             >
               <ActionButton
-                icon={hasCloudBackup ? cloudDownloadIcon : cloudUploadIcon}
+                icon={codepinIcon}
                 label={
                   hasCloudBackup
                     ? t("cloudSync.enterPin")
@@ -4781,7 +5186,7 @@ export default function SettingsDrawer({
               />
             )}
             <ActionButton
-              icon={cancelIcon}
+              icon={disconnectIcon}
               label={t("cloudSync.disconnect")}
               onPress={handleDisconnectCloud}
             />
@@ -4789,104 +5194,182 @@ export default function SettingsDrawer({
         </View>
       </View>
     );
+  };
+
+  const cloudBackupEnabled =
+    cloudBackupPicking ||
+    (cloudBackupMode && (cloudProvider !== "none" || cloudSetupVisible));
+
+  //account and daily backup subpage
+  const renderCloudBackupSubPage = () => {
+    const accountCard = renderCloudAccountCard();
+    const cloudDef = getCloudProviderDefinition(cloudProvider);
 
     return (
       <View style={styles.subPageContainer}>
-        {renderSubPageHeader(t("settings.nav.cloud.title"), renderHelpButton("cloud"))}
+        {renderSubPageHeader(t("settings.cloud.backup"))}
 
-        {/* sync account card, red while a sync account is active */}
+        {/* toggle card, lit while cloud backup is enabled */}
         <View
           style={[
             styles.contentCard,
-            syncAccount !== "none" && styles.activeCard,
+            cloudBackupEnabled && styles.contentCardLit,
           ]}
         >
-          <View
-            style={[
-              styles.settingRowVertical,
-              { marginBottom: 0 },
-              isWide && styles.toggleGroupRow,
-            ]}
-          >
-            <Text
-              style={[
-                styles.settingLabel,
-                syncAccount !== "none" && styles.activeLabel,
-                isWide
-                  ? styles.toggleGroupContent
-                  : { marginBottom: Spacing.md },
-              ]}
-            >
-              {t("settings.cloud.syncAccount")}
-            </Text>
-            <Group style={isWide && styles.sliderGroup}>
-              <Selector
-                options={cloudStorageOptions}
-                selectedValue={syncAccount}
-                onSelect={handleSetCloudProvider}
-                title={t("settings.cloud.selectSyncAccount")}
-                fullWidth
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    cloudBackupEnabled && styles.litText,
+                  ]}
+                >
+                  {t("settings.cloud.backup")}
+                </Text>
+                <Text
+                  style={[
+                    styles.helpText,
+                    cloudBackupEnabled && styles.litText,
+                  ]}
+                >
+                  {hubProfile
+                    ? t("settings.cloud.backupDetailHelp")
+                    : t("settings.cloud.backupNeedsProfile")}
+                </Text>
+              </View>
+              <Toggle
+                checked={cloudBackupEnabled}
+                onToggle={setCloudBackup}
+                disabled={!hubProfile}
               />
-            </Group>
+            </View>
           </View>
         </View>
 
-        {!cloudBackupMode && accountCard}
-
-        {/* daily profile backup while sampler syncs */}
-        {syncAccount === HUB_SYNC_ID && (
-          <View style={styles.contentCard}>
-            {renderHubToggle(
-              t("settings.cloud.backup"),
-              hubProfile
-                ? t("settings.cloud.backupHelp")
-                : t("settings.cloud.backupNeedsProfile"),
-              cloudBackupMode && cloudProvider !== "none",
-              setCloudBackup,
-              !cloudBackupPicking,
-              !hubProfile,
-            )}
-            {cloudBackupPicking && (
+        {hubProfile &&
+          cloudBackupMode &&
+          cloudProvider !== "none" &&
+          (accountCard ?? (
+            <View style={styles.contentCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
                 <Text
                   style={[styles.settingLabel, { marginBottom: Spacing.md }]}
                 >
-                  {t("settings.cloud.backupAccount")}
+                  {cloudDef?.label ?? t("settings.cloud.backupAccount")}
                 </Text>
                 <Group>
-                  {CLOUD_PROVIDERS.map((def) => (
-                    <ActionButton
-                      key={def.id}
-                      icon={cloudIcon}
-                      label={def.label}
-                      onPress={() => pickBackupCloud(def.id)}
-                    />
-                  ))}
+                  <ActionButton
+                    icon={disconnectIcon}
+                    label={t("cloudSync.disconnect")}
+                    onPress={handleDisconnectCloud}
+                  />
                 </Group>
               </View>
-            )}
-          </View>
-        )}
-        {cloudBackupMode && accountCard}
-
-        {/* navigation to sync choices and data management */}
-        <Group style={styles.groupSpacing}>
-          {syncAccount !== "none" &&
-            syncPrefs &&
-            renderToolsNavRow(
-              "syncchoices",
-              t("settings.nav.syncChoices.title"),
-              t("settings.nav.syncChoices.subtitle"),
-            )}
-          {renderToolsNavRow(
-            "datamanagement",
-            t("settings.data.management"),
-            t("settings.nav.dataManagement.subtitle"),
-          )}
-        </Group>
+            </View>
+          ))}
       </View>
     );
   };
+
+  const renderCloudSubPage = () => (
+    <View style={styles.subPageContainer}>
+      {renderSubPageHeader(
+        t("settings.nav.cloud.title"),
+        renderHelpButton("cloud"),
+      )}
+
+      {/* sync account card, red while a sync account is active */}
+      <View
+        style={[
+          styles.contentCard,
+          syncAccount !== "none" && styles.activeCard,
+        ]}
+      >
+        <View
+          style={[
+            styles.settingRowVertical,
+            { marginBottom: 0 },
+            isWide && styles.toggleGroupRow,
+          ]}
+        >
+          <Text
+            style={[
+              styles.settingLabel,
+              syncAccount !== "none" && styles.activeLabel,
+              isWide ? styles.toggleGroupContent : { marginBottom: Spacing.md },
+            ]}
+          >
+            {t("settings.cloud.syncAccount")}
+          </Text>
+          <Group style={isWide && styles.sliderGroup}>
+            <Selector
+              options={cloudStorageOptions}
+              selectedValue={syncAccount}
+              onSelect={handleSetCloudProvider}
+              title={t("settings.cloud.selectSyncAccount")}
+              fullWidth
+            />
+          </Group>
+        </View>
+      </View>
+
+      {!cloudBackupMode && renderCloudAccountCard()}
+
+      {/* daily profile backup while sampler syncs */}
+      {syncAccount === HUB_SYNC_ID && (
+        <Group style={styles.groupSpacing}>
+          <Pressable
+            style={
+              hubProfile
+                ? pressStyle(
+                    styles.toggleGroupRowItem,
+                    styles.toggleGroupCardPressed,
+                  )
+                : styles.toggleGroupRowItem
+            }
+            disabled={!hubProfile}
+            onPress={() => setActiveSubPage("cloudbackup")}
+          >
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.cloud.backup")}
+                </Text>
+                <Text style={styles.helpText}>
+                  {hubProfile
+                    ? t("settings.cloud.backupHelp")
+                    : t("settings.cloud.backupNeedsProfile")}
+                </Text>
+              </View>
+              <View style={styles.toggleDivider} />
+              <Toggle
+                checked={cloudBackupEnabled}
+                onToggle={setCloudBackup}
+                disabled={!hubProfile}
+              />
+            </View>
+          </Pressable>
+        </Group>
+      )}
+
+      {/* navigation to sync choices and data management */}
+      <Group style={styles.groupSpacing}>
+        {syncAccount !== "none" &&
+          syncPrefs &&
+          renderToolsNavRow(
+            "syncchoices",
+            t("settings.nav.syncChoices.title"),
+            t("settings.nav.syncChoices.subtitle"),
+          )}
+        {renderToolsNavRow(
+          "datamanagement",
+          t("settings.data.management"),
+          t("settings.nav.dataManagement.subtitle"),
+        )}
+      </Group>
+    </View>
+  );
 
   //one toggle row of the hub page
   const renderHubToggle = (
@@ -4950,19 +5433,22 @@ export default function SettingsDrawer({
     card: StyleProp<ViewStyle> = styles.contentCard,
   ) => {
     const list = typeof ids === "string" ? [ids] : ids;
+    const on =
+      server?.checked ?? list.some((id) => enabledProviders.includes(id));
     return (
-      <View style={card}>
+      <View style={[card, on && styles.contentCardLit]}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>{label}</Text>
-              <Text style={styles.helpText}>{help}</Text>
+              <Text style={[styles.settingLabel, on && styles.litText]}>
+                {label}
+              </Text>
+              <Text style={[styles.helpText, on && styles.litText]}>
+                {help}
+              </Text>
             </View>
             <Toggle
-              checked={
-                server?.checked ??
-                list.some((id) => enabledProviders.includes(id))
-              }
+              checked={on}
               onToggle={(v) =>
                 server ? server.onToggle(v) : setProviderEnabled(ids, v)
               }
@@ -5001,7 +5487,7 @@ export default function SettingsDrawer({
                           ? "settings.service.on"
                           : "settings.service.off",
                       ),
-                      onPress: () => setLitertSheetVisible(true),
+                      onPress: openLitertSheet,
                     },
                   ]
                 : []),
@@ -5106,6 +5592,27 @@ export default function SettingsDrawer({
     </View>
   );
 
+  const hubModelsPage: HubModelsPage =
+    hubModelKey !== null ? "model" : "server";
+
+  const hubModelsPageParent = (page: HubModelsPage) =>
+    page === "model" ? "server" : null;
+
+  const openHubModel = (key: string) => {
+    Keyboard.dismiss();
+    setHubModelsScrolled(false);
+    setHubModelKey(key);
+  };
+
+  //back returns to server page first
+  const handleHubModelsBack = () => {
+    if (hubModelKey === null) return false;
+    Keyboard.dismiss();
+    setHubModelsScrolled(false);
+    setHubModelKey(null);
+    return true;
+  };
+
   //hub server drawer content like the ollama one
   const renderHubServerContent = (
     server: ReturnType<typeof getHubServers>[number],
@@ -5133,38 +5640,40 @@ export default function SettingsDrawer({
           key={url}
           models={ollamaModels}
           loading={ollamaModelsLoading}
-          service={HUB_PROVIDER_ID}
-          url={url}
           disabled={disabledKeys}
           labelOf={hubModelLabel}
           iconOf={hubModelIcon}
           onChange={setHubDisabledKeys}
-          onOpenModel={setHubModelKey}
+          onOpenModel={openHubModel}
+          reconnect={
+            !ollamaModelsLoading && ollamaModels.length === 0
+              ? {
+                  label: t("settings.ollama.reconnect"),
+                  onPress: loadHubModels,
+                }
+              : undefined
+          }
         />
-
-        {/* actions section */}
-        {!ollamaModelsLoading && ollamaModels.length === 0 && (
-          <View style={styles.sheetCard}>
-            <Group>
-              <ActionButton
-                icon={reconnectIcon}
-                label={t("settings.ollama.reconnect")}
-                onPress={loadHubModels}
-              />
-            </Group>
-          </View>
-        )}
 
         {/* llama.cpp options, set in the sampler screen */}
         {url === LLAMA_SERVER_URL && hubStatus?.ctxSize != null && (
           <View style={styles.sheetCard}>
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Text style={styles.settingLabel}>
-                {t("sampler.model.title")}
-              </Text>
-              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                {t("sampler.model.readOnly")}
-              </Text>
+              <View
+                style={[styles.toggleGroupRow, { marginBottom: Spacing.md }]}
+              >
+                <Text style={styles.settingLabel}>
+                  {t("sampler.model.title")}
+                </Text>
+                <Text
+                  style={[
+                    styles.helpText,
+                    { flexShrink: 1, textAlign: "right", marginTop: 0 },
+                  ]}
+                >
+                  {t("sampler.model.readOnly", { hub: hubName })}
+                </Text>
+              </View>
               <Group style={styles.infoGroup}>
                 {[
                   {
@@ -5189,6 +5698,8 @@ export default function SettingsDrawer({
                   <ActionButton
                     key={row.label}
                     label={row.label}
+                    //same inset as the title above
+                    style={{ paddingHorizontal: Spacing.md }}
                     rightElement={
                       <Text style={styles.infoValue} numberOfLines={1}>
                         {row.value}
@@ -5204,42 +5715,150 @@ export default function SettingsDrawer({
     );
   };
 
-  //on-device provider, models the browser installed
-  const renderLitertContent = () => (
-    <>
-      {renderProviderToggle(
-        onDeviceProviders,
-        t("settings.service.litert"),
-        t(
-          litertSupported
-            ? "settings.service.litertHelp"
-            : "settings.service.localHelp",
-        ),
-        undefined,
-        styles.sheetCard,
-      )}
+  //on-device provider, models and options
+  const renderLitertContent = () => {
+    const localModels = localSheet?.models ?? [];
+    const allModelIds = [
+      ...localModels.map((m) => m.id),
+      ...installedLitertModels.map((m) => m.id),
+    ];
+    const disabledSet = new Set(onDeviceDisabledModels);
+    const enabledCount = allModelIds.filter(
+      (id) => !disabledSet.has(id),
+    ).length;
+    const allOn =
+      allModelIds.length > 0 && allModelIds.every((id) => !disabledSet.has(id));
+    const setAllOn = (enabled: boolean) => {
+      const idSet = new Set(allModelIds);
+      saveOnDeviceDisabledModels(
+        enabled
+          ? onDeviceDisabledModels.filter((id) => !idSet.has(id))
+          : [...new Set([...onDeviceDisabledModels, ...allModelIds])],
+      );
+    };
 
-      <View style={styles.sheetCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <Text style={styles.settingLabel}>
-            {t("settings.litert.modelTitle")}
-          </Text>
-          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-            {t(
-              litertSupported ? "settings.litert.help" : "settings.local.help",
+    return (
+      <>
+        {renderProviderToggle(
+          onDeviceProviders,
+          t("settings.service.litert"),
+          t(
+            litertSupported
+              ? "settings.service.litertHelp"
+              : "settings.service.localHelp",
+          ),
+          undefined,
+          styles.sheetCard,
+        )}
+
+        <View style={styles.sheetCard}>
+          <View style={[styles.toggleGroupRow, styles.modelListHeader]}>
+            <Text style={[styles.settingLabel, styles.toggleGroupContent]}>
+              {allModelIds.length > 0
+                ? t("settings.ollama.modelsCount", {
+                    count: `${enabledCount}/${allModelIds.length}`,
+                  })
+                : t("settings.litert.modelTitle")}
+            </Text>
+            {allModelIds.length > 0 && (
+              <Checkbox checked={allOn} onToggle={setAllOn} />
             )}
-          </Text>
+          </View>
+
+          {allModelIds.length === 0 && !downloadingLitert ? (
+            <Text style={styles.helpText}>
+              {t(
+                litertSupported
+                  ? "settings.litert.help"
+                  : "settings.local.help",
+              )}
+            </Text>
+          ) : (
+            <View>
+              {!!downloadingLitert && (
+                <Pressable
+                  onPress={openLitertDownload}
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={styles.modelRowName} numberOfLines={1}>
+                    {getLiteRTModelLabel(downloadingLitert)}
+                    <Text style={styles.modelRowTag}>
+                      {` · ${t("settings.litert.downloadingPercent", {
+                        percent: Math.round(
+                          (litertDownloadProgress?.progress ?? 0) * 100,
+                        ),
+                      })}`}
+                    </Text>
+                  </Text>
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              )}
+              {localModels.map((model) => (
+                <Pressable
+                  key={model.id}
+                  onPress={() => openLocalModel(model.id)}
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={styles.modelRowName} numberOfLines={1}>
+                    {model.label}
+                    {model.status && model.status !== "available" && (
+                      <Text style={styles.modelRowTag}>
+                        {` · ${t(`settings.local.status.${model.status}`)}`}
+                      </Text>
+                    )}
+                  </Text>
+                  <Checkbox
+                    checked={!disabledSet.has(model.id)}
+                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
+                  />
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              ))}
+              {installedLitertModels.map((model) => (
+                <Pressable
+                  key={model.id}
+                  onPress={() => openInstalledLitert(model.id)}
+                  style={pressStyle(styles.modelRow, "surface")}
+                >
+                  <Text style={styles.modelRowName} numberOfLines={1}>
+                    {model.label}
+                    <Text style={styles.modelRowTag}>
+                      {` · ${model.sizeStr}`}
+                    </Text>
+                  </Text>
+                  <Checkbox
+                    checked={!disabledSet.has(model.id)}
+                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
+                  />
+                  <AppIcon
+                    source={arrowIcon}
+                    style={styles.menuIcon}
+                    tintColor={Colors.textMuted}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* web has the built-in model only */}
           {litertSupported && (
             <Group
               style={[
                 styles.highlightGroup,
+                styles.modelListReconnect,
                 !!downloadingLitert && styles.highlightGroupDisabled,
               ]}
             >
               <ActionButton
-                icon={addIcon}
+                icon={add2Icon}
                 label={t("settings.litert.addModel")}
                 variant="highlight"
                 disabled={!!downloadingLitert}
@@ -5247,79 +5866,44 @@ export default function SettingsDrawer({
               />
             </Group>
           )}
-
-          {(!!localSheet?.models.length ||
-            installedLitertModels.length > 0 ||
-            !!downloadingLitert) &&
-            renderCardGrid([
-              ...(localSheet?.models ?? []).map((model) => ({
-                key: model.id,
-                title: model.label,
-                status: model.status
-                  ? t(`settings.local.status.${model.status}`)
-                  : "",
-                onPress: () => setSelectedLocalModelId(model.id),
-              })),
-              ...(downloadingLitert
-                ? [
-                    {
-                      key: downloadingLitert,
-                      title: getLiteRTModelLabel(downloadingLitert),
-                      status: t("settings.litert.downloadingPercent", {
-                        percent: Math.round(
-                          (litertDownloadProgress?.progress ?? 0) * 100,
-                        ),
-                      }),
-                      onPress: () => setLitertDownloadVisible(true),
-                    },
-                  ]
-                : []),
-              ...installedLitertModels.map((model) => ({
-                key: model.id,
-                title: model.label,
-                status: model.sizeStr,
-                disabled: !!downloadingLitert,
-                onPress: () => openInstalledLitert(model.id),
-              })),
-            ])}
         </View>
-      </View>
 
-      {litertSupported && (
-        <View style={styles.sheetCard}>
-          <View
-            style={[
-              styles.settingRowVertical,
-              { marginBottom: 0 },
-              isWide && styles.toggleGroupRow,
-            ]}
-          >
-            <View style={isWide && styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>
-                {t("settings.litert.contextTitle")}
-              </Text>
-              <Text
-                style={[
-                  styles.helpText,
-                  !isWide && { marginBottom: Spacing.md },
-                ]}
-              >
-                {t("settings.litert.contextHelp")}
-              </Text>
+        {litertSupported && (
+          <View style={styles.sheetCard}>
+            <View
+              style={[
+                styles.settingRowVertical,
+                { marginBottom: 0 },
+                isSheetWide && styles.toggleGroupRow,
+              ]}
+            >
+              <View style={isSheetWide && styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.litert.contextTitle")}
+                </Text>
+                <Text
+                  style={[
+                    styles.helpText,
+                    !isSheetWide && { marginBottom: Spacing.md },
+                  ]}
+                >
+                  {t("settings.litert.contextHelp")}
+                </Text>
+              </View>
+              <Group style={isSheetWide && styles.sliderGroup}>
+                <Slider
+                  icon={message2Icon}
+                  options={litertContextLengthOptions}
+                  selectedValue={litertContextLength}
+                  onSelect={setLitertContextLength}
+                />
+              </Group>
             </View>
-            <Group style={isWide && styles.sliderGroup}>
-              <Slider
-                icon={messageIcon}
-                options={litertContextLengthOptions}
-                selectedValue={litertContextLength}
-                onSelect={setLitertContextLength}
-              />
-            </Group>
           </View>
-        </View>
-      )}
-    </>
-  );
+        )}
+      </>
+    );
+  };
 
   //each page opens at the top
   const showOpenAIModelsPage = (page: CloudModelsPage, model?: string) => {
@@ -5397,37 +5981,47 @@ export default function SettingsDrawer({
           </Text>
 
           <Group>
-            <ActionButton
-              icon={micIcon}
-              label={t("permissions.microphone.label")}
-              onPress={
-                Platform.OS !== "web" ? () => Linking.openSettings() : undefined
-              }
-              disabled={Platform.OS === "web"}
-              rightElement={
-                Platform.OS !== "web"
-                  ? renderPermissionBadge(permissionStatuses.microphone)
-                  : undefined
-              }
-            />
-            <ActionButton
-              icon={cameraIcon}
-              label={t("permissions.camera.label")}
-              onPress={
-                Platform.OS !== "web" ? () => Linking.openSettings() : undefined
-              }
-              disabled={Platform.OS === "web"}
-              rightElement={
-                Platform.OS !== "web"
-                  ? renderPermissionBadge(permissionStatuses.camera)
-                  : undefined
-              }
-            />
+            {hasPlatformFeature("android.hardware.microphone") && (
+              <ActionButton
+                icon={micIcon}
+                label={t("permissions.microphone.label")}
+                onPress={
+                  Platform.OS !== "web"
+                    ? () => requestAppPermission("microphone")
+                    : undefined
+                }
+                disabled={Platform.OS === "web"}
+                rightElement={
+                  Platform.OS !== "web"
+                    ? renderPermissionBadge(permissionStatuses.microphone)
+                    : undefined
+                }
+              />
+            )}
+            {hasPlatformFeature("android.hardware.camera.any") && (
+              <ActionButton
+                icon={cameraIcon}
+                label={t("permissions.camera.label")}
+                onPress={
+                  Platform.OS !== "web"
+                    ? () => requestAppPermission("camera")
+                    : undefined
+                }
+                disabled={Platform.OS === "web"}
+                rightElement={
+                  Platform.OS !== "web"
+                    ? renderPermissionBadge(permissionStatuses.camera)
+                    : undefined
+                }
+              />
+            )}
             <ActionButton
               icon={locationIcon}
               label={t("permissions.location.label")}
               onPress={
-                Platform.OS !== "web" ? () => Linking.openSettings() : undefined
+                Platform.OS !== "web"
+                  ? () => requestAppPermission("location")
+                  : undefined
               }
               disabled={Platform.OS === "web"}
               rightElement={
@@ -5440,15 +6034,15 @@ export default function SettingsDrawer({
               <ActionButton
                 icon={photoIcon}
                 label={t("permissions.photos.label")}
-                onPress={() => Linking.openSettings()}
+                onPress={() => requestAppPermission("photos")}
                 rightElement={renderPermissionBadge(permissionStatuses.photos)}
               />
             )}
             {Platform.OS !== "web" && (
               <ActionButton
-                icon={profilIcon}
+                icon={personIcon}
                 label={t("permissions.contacts.label")}
-                onPress={() => Linking.openSettings()}
+                onPress={() => requestAppPermission("contacts")}
                 rightElement={renderPermissionBadge(
                   permissionStatuses.contacts,
                 )}
@@ -5458,7 +6052,7 @@ export default function SettingsDrawer({
               <ActionButton
                 icon={calendarIcon}
                 label={t("permissions.calendar.label")}
-                onPress={() => Linking.openSettings()}
+                onPress={() => requestAppPermission("calendar")}
                 rightElement={renderPermissionBadge(
                   permissionStatuses.calendar,
                 )}
@@ -5469,11 +6063,6 @@ export default function SettingsDrawer({
       </View>
     </View>
   );
-
-  //fresh draft on every visit
-  useEffect(() => {
-    if (activeSubPage === "reports") report.reset();
-  }, [activeSubPage]);
 
   // reports subpage content
   const renderReportsSubPage = () => (
@@ -5489,39 +6078,11 @@ export default function SettingsDrawer({
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
             {t("settings.support.reportHelp")}
           </Text>
-          <Group style={styles.groupSpacingTight}>
-            <TextInputField
-              icon={penPlaceholderIcon}
-              placeholder={t("bugReport.placeholder")}
-              value={report.text}
-              onChangeText={report.setText}
-            />
-          </Group>
-
-          <View style={styles.toggleRow}>
-            <Checkbox
-              label={t("bugReport.attachLogs")}
-              checked={report.logs !== null}
-              onToggle={report.toggleLogs}
-              labelFirst
-              style={styles.checkboxRow}
-            />
-          </View>
-
-          <Text
-            style={[
-              styles.helpText,
-              { marginTop: Spacing.md, marginBottom: Spacing.md },
-            ]}
-          >
-            {t("bugReport.consent")}
-          </Text>
-
           <Group style={styles.highlightGroup}>
             <ActionButton
-              icon={arrowIcon}
-              label={t("bugReport.send")}
-              onPress={() => report.send()}
+              icon={reportIcon}
+              label={t("settings.support.reportButton")}
+              onPress={() => setBugReportSheetVisible(true)}
               variant="highlight"
             />
           </Group>
@@ -5566,8 +6127,8 @@ export default function SettingsDrawer({
           <Text style={styles.settingLabel}>{title}</Text>
           <Text style={styles.helpText}>{help}</Text>
         </View>
-        <Image
-          source={rightArrowIcon}
+        <AppIcon
+          source={arrowIcon}
           style={[styles.menuIcon, { marginRight: Spacing.md }]}
           tintColor={Colors.textMuted}
         />
@@ -5615,7 +6176,10 @@ export default function SettingsDrawer({
 
   const renderToolsSubPage = () => (
     <View style={styles.subPageContainer}>
-      {renderSubPageHeader(t("settings.nav.tools.title"), renderHelpButton("tools"))}
+      {renderSubPageHeader(
+        t("settings.nav.tools.title"),
+        renderHelpButton("tools"),
+      )}
 
       {/* mcp link on top */}
       <Group style={styles.groupSpacing}>
@@ -5630,7 +6194,7 @@ export default function SettingsDrawer({
       <View style={styles.contentCard}>{renderToolToggles(generalTools)}</View>
 
       {/* mobile actions card, phone only */}
-      {!isDesktop && (
+      {(!isDesktop || Platform.OS === "android") && (
         <View style={styles.contentCard}>{renderToolToggles(mobileTools)}</View>
       )}
     </View>
@@ -5639,7 +6203,10 @@ export default function SettingsDrawer({
   //mcp list page
   const renderMcpServersSubPage = () => (
     <View style={styles.subPageContainer}>
-      {renderSubPageHeader(t("settings.tools.mcp.title"), renderHelpButton("mcp"))}
+      {renderSubPageHeader(
+        t("settings.tools.mcp.title"),
+        renderHelpButton("mcp"),
+      )}
 
       {mcpServers.length === 0 && McpService.getHubServers().length === 0 && (
         <Text style={styles.helpText}>{t("settings.tools.mcp.empty")}</Text>
@@ -5681,6 +6248,8 @@ export default function SettingsDrawer({
         return renderProfileSubPage();
       case "cloud":
         return renderCloudSubPage();
+      case "cloudbackup":
+        return renderCloudBackupSubPage();
       case "general":
         return renderGeneralSubPage();
       case "maestro":
@@ -5723,6 +6292,43 @@ export default function SettingsDrawer({
         ? openMcpAddSheet
         : null;
 
+  const renderFloatingSearchBar = () => (
+    <View
+      style={[
+        styles.floatingSearchWrapper,
+        { bottom: Spacing.xl2 + (isDesktop ? 0 : insets.bottom) },
+      ]}
+      pointerEvents="box-none"
+    >
+      <View style={styles.floatingSearchShadowLayer}>
+        <Animated.View
+          style={[
+            styles.floatingSearchShadow,
+            { transform: shadowShift.getTranslateTransform() },
+          ]}
+          pointerEvents="none"
+        />
+        <Pressable
+          style={pressStyle(styles.floatingSearchBar, styles.navItemPressed)}
+          onPress={buzzPress(() => {
+            setSettingsSearchQuery("");
+            setRecentSearchIds(searchRecentsRef.current);
+            setSearchSheetVisible(true);
+          })}
+        >
+          <AppIcon
+            source={search2Icon}
+            style={styles.menuIcon}
+            tintColor={Colors.textPrimary}
+          />
+          <Text style={styles.floatingSearchLabel} numberOfLines={1}>
+            {t("settings.nav.search.title")}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
   const renderScrollPage = (page: SubPage, active: boolean) => {
     const onAdd = pageAddAction(page);
     return (
@@ -5735,7 +6341,8 @@ export default function SettingsDrawer({
           scrollEventThrottle={16}
           contentContainerStyle={{
             paddingTop: isDesktop ? Spacing.xxl2 : 60,
-            paddingBottom: 40,
+            paddingBottom:
+              page === "main" ? 96 + (isDesktop ? 0 : insets.bottom) : 40,
             flexGrow: 1,
           }}
           showsVerticalScrollIndicator={false}
@@ -5754,6 +6361,7 @@ export default function SettingsDrawer({
             pointerEvents="none"
           />
         )}
+        {page === "main" && renderFloatingSearchBar()}
         {onAdd && (
           <View
             style={[
@@ -5803,13 +6411,27 @@ export default function SettingsDrawer({
         style={styles.gradientTop}
         pointerEvents="none"
       />
-
     </View>
   );
 
   const notificationModal = (
     <>
       <NotificationModal {...updateModalProps} />
+      <WhatsNewSheet
+        release={changelog}
+        onClose={() => setChangelog(null)}
+        onOpenGithub={changelogFromUpdate ? notices.openUpdate : undefined}
+        onInstall={
+          changelogFromUpdate && isTauri && notices.update
+            ? () => {
+                setChangelog(null);
+                promptUpdate(notices.update!);
+              }
+            : undefined
+        }
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
       <NotificationModal
         visible={alertModalVisible}
         title={alertConfig.title}
@@ -5874,8 +6496,12 @@ export default function SettingsDrawer({
   //the hub query waits for enough chars
   const isLitertQuerying = hfModelInput.trim().length >= MIN_SEARCH_LENGTH;
 
-  const litertPageParent = (page: LitertPage) =>
-    page === "model" ? litertModelFrom : page === "search" ? "browse" : null;
+  const litertPageParent = (page: LitertPage): LitertPage | null => {
+    if (page === "provider") return null;
+    if (page === "catalogModel") return litertModelFrom;
+    if (page === "search") return "browse";
+    return "provider";
+  };
 
   //android back steps up the pages before the sheet closes
   const handleLitertBackPress = () => {
@@ -5937,6 +6563,11 @@ export default function SettingsDrawer({
             : formatBytes(entry.sizeBytes)}
         </Text>
       </View>
+      <AppIcon
+        source={arrowIcon}
+        style={styles.menuIcon}
+        tintColor={Colors.textMuted}
+      />
     </Pressable>
   );
 
@@ -5994,7 +6625,7 @@ export default function SettingsDrawer({
               </Text>
               {capabilities.map((capability) => (
                 <View key={capability.id} style={styles.litertCapability}>
-                  <Image
+                  <AppIcon
                     source={capability.icon}
                     style={styles.litertCapabilityIcon}
                     tintColor={Colors.textSecondary}
@@ -6015,7 +6646,7 @@ export default function SettingsDrawer({
             ]}
           >
             <ActionButton
-              icon={downloadIcon}
+              icon={download2Icon}
               label={
                 installed
                   ? t("settings.litert.installed")
@@ -6084,21 +6715,29 @@ export default function SettingsDrawer({
 
   //nothing until a query goes out
   const litertSearchList = litertSearchLoading ? (
-    <Text style={styles.helpText}>{t("settings.litert.loading")}</Text>
+    <Text style={[styles.helpText, { textAlign: "center" }]}>
+      {t("settings.litert.loading")}
+    </Text>
   ) : litertSearchFailed ? (
-    <Text style={styles.helpText}>{t("settings.litert.loadFailed")}</Text>
+    <Text style={[styles.helpText, { textAlign: "center" }]}>
+      {t("settings.litert.loadFailed")}
+    </Text>
   ) : litertSearchResults.length > 0 ? (
-    <Group>{litertSearchResults.map(renderLitertSearchResult)}</Group>
+    <View style={[styles.sheetCard, styles.litertSearchResultsCard]}>
+      {litertSearchResults.map(renderLitertSearchResult)}
+    </View>
   ) : (
     isLitertQuerying && (
-      <Text style={styles.helpText}>{t("settings.litert.noResults")}</Text>
+      <Text style={[styles.helpText, { textAlign: "center" }]}>
+        {t("settings.litert.noResults")}
+      </Text>
     )
   );
 
   const renderLitertSearchField = (page: LitertPage) => (
     <Group>
       <TextInputField
-        icon={searchIcon}
+        variant="search"
         placeholder={t("settings.litert.addModelPlaceholder")}
         //other pages only lead to the search page
         value={page === "search" ? hfModelInput : ""}
@@ -6109,157 +6748,436 @@ export default function SettingsDrawer({
             : openLitertSearch
         }
         autoFocus={page === "search" && litertSearchHandoff}
-        autoCapitalize="none"
-        autoCorrect={false}
       />
     </Group>
   );
 
-  //catalog, search and model push like settings pages
-  const renderLitertPage = (page: LitertPage, active: boolean) => (
-    <>
-      <SheetScrollView
-        ref={active ? addModelScrollRef : undefined}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-        onScroll={
-          active
-            ? (e) => setAddModelScrolled(e.nativeEvent.contentOffset.y > 4)
-            : undefined
-        }
-        scrollEventThrottle={16}
-      >
-        {page === "browse" ? (
-          <View style={styles.sheetCard}>
-            <View style={styles.settingRowVertical}>
-              {renderLitertSearchField(page)}
-            </View>
-            {litertList}
-          </View>
-        ) : (
-          <>
-            <View style={[styles.sheetCard, styles.litertSearchWithBack]}>
-              {renderLitertSearchField(page)}
-            </View>
-            {page === "model"
-              ? renderLitertDetail()
-              : litertSearchList && (
-                  <View style={styles.sheetCard}>{litertSearchList}</View>
-                )}
-          </>
-        )}
-      </SheetScrollView>
+  //installed model detail adapted to the provider model sheet
+  const renderInstalledLitertDetail = () => {
+    if (!installedModel) return null;
+    const entry = getCatalogEntry(installedModel.id);
+    if (!entry) return null;
+    const publisher = familyPublisher(entry.family);
+    const enabled = !onDeviceDisabledModels.includes(entry.repoId);
+    const subtitle = publisher
+      ? `${publisher} · ${formatBytes(entry.sizeBytes)}`
+      : formatBytes(entry.sizeBytes);
 
-      {/* floats over the scroll like the settings back button */}
-      {page !== "browse" && (
-        <View style={styles.litertBackWrapper} pointerEvents="box-none">
-          <DrawerBackButton
-            kind="back"
-            onPress={handleLitertBackPress}
-            scrolled={addModelScrolled}
-            pulseKey={page === "model" ? litertDetail?.repoId : page}
+    return (
+      <>
+        {/* lit while the model is enabled */}
+        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={[styles.settingLabel, enabled && styles.litText]}>
+                {entry.label}
+              </Text>
+              <Text
+                style={[
+                  styles.litertDetailMeta,
+                  styles.modelServerLine,
+                  enabled && styles.litText,
+                ]}
+              >
+                {subtitle}
+              </Text>
+            </View>
+            <Toggle
+              checked={enabled}
+              onToggle={(on) => toggleOnDeviceModel(entry.repoId, on)}
+            />
+          </View>
+        </View>
+
+        <View style={styles.sheetCard}>
+          <View style={styles.litertDetailHeader}>
+            <View style={styles.litertDetailTile}>
+              <Image
+                source={{ uri: modelAvatarUrl(entry, entry.repoId) }}
+                style={styles.litertTileImage}
+              />
+            </View>
+            <View style={styles.litertDetailInfo}>
+              <Text style={styles.litertDetailName}>{entry.label}</Text>
+              {!!publisher && (
+                <Text style={styles.litertDetailMeta}>{publisher}</Text>
+              )}
+              <Text style={styles.litertDetailMeta}>
+                {formatBytes(entry.sizeBytes)}
+              </Text>
+              {entry.contextLength != null && (
+                <Text style={styles.litertDetailMeta}>
+                  {t("settings.local.sheet.tokens", {
+                    count: entry.contextLength.toLocaleString(),
+                  })}
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <Text style={[styles.settingLabel, styles.litertDetailSection]}>
+            {t("settings.litert.description")}
+          </Text>
+          <Text style={styles.helpText}>
+            {installedModel.description === undefined
+              ? t("settings.litert.loading")
+              : (installedModel.description ??
+                t("settings.litert.noDescription"))}
+          </Text>
+        </View>
+
+        <ModelCapabilityToggles
+          key={entry.repoId}
+          model={entry.repoId}
+          service="litert"
+          url=""
+          rows={LITERT_CAPABILITY_IDS}
+          onCapabilitiesChange={setOnDeviceCapabilities}
+          style={styles.cloudModelCapabilities}
+          labelStyle={styles.cloudModelCapabilityLabel}
+        />
+
+        <View style={styles.sheetCard}>
+          <PromptTierSelector
+            key={entry.repoId}
+            model={entry.repoId}
+            service="litert"
+            url=""
+            first
+            onPromptTierChange={setLitertPromptTier}
           />
         </View>
-      )}
-    </>
-  );
 
-  //on-device models and options
+        <View style={styles.sheetCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group style={styles.highlightGroup}>
+              <ActionButton
+                icon={deleteIcon}
+                label={t("settings.litert.deleteModel")}
+                variant="highlight"
+                onPress={() =>
+                  handleDeleteLitert({
+                    id: entry.repoId,
+                    label: entry.label,
+                    sizeStr: formatBytes(entry.sizeBytes),
+                  })
+                }
+              />
+            </Group>
+          </View>
+        </View>
+      </>
+    );
+  };
+
+  //built-in model detail adapted to the provider model sheet
+  const renderLocalModelDetail = () => {
+    if (!selectedLocalModel) return null;
+    const enabled = !onDeviceDisabledModels.includes(selectedLocalModel.id);
+    const statusText = selectedLocalModel.status
+      ? t(`settings.local.status.${selectedLocalModel.status}`)
+      : "";
+    const runtimeLabel = localSheet?.runtime || t("settings.service.local");
+    const subtitle = statusText
+      ? `${runtimeLabel} · ${statusText}`
+      : runtimeLabel;
+    const facts = (
+      [
+        ["family", localSheet?.family],
+        ["runtime", localSheet?.runtime],
+        ["browser", localSheet?.browser],
+        ["version", selectedLocalModel.version],
+        [
+          "context",
+          selectedLocalModel.contextTokens !== undefined
+            ? t("settings.local.sheet.tokens", {
+                count: selectedLocalModel.contextTokens.toLocaleString(),
+              })
+            : undefined,
+        ],
+        [
+          "thinking",
+          selectedLocalModel.thinking !== undefined
+            ? t(
+                selectedLocalModel.thinking
+                  ? "settings.local.sheet.yes"
+                  : "settings.local.sheet.no",
+              )
+            : undefined,
+        ],
+      ] as const
+    ).filter(([, value]) => !!value);
+    const canDownloadLocal =
+      !!localSheet?.canDownload &&
+      (selectedLocalModel.status === "downloadable" ||
+        selectedLocalModel.status === "downloading");
+
+    return (
+      <>
+        {/* lit while the model is enabled */}
+        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={[styles.settingLabel, enabled && styles.litText]}>
+                {selectedLocalModel.label}
+              </Text>
+              <Text
+                style={[
+                  styles.litertDetailMeta,
+                  styles.modelServerLine,
+                  enabled && styles.litText,
+                ]}
+              >
+                {subtitle}
+              </Text>
+            </View>
+            <Toggle
+              checked={enabled}
+              onToggle={(on) => toggleOnDeviceModel(selectedLocalModel.id, on)}
+            />
+          </View>
+        </View>
+
+        {(facts.length > 0 || canDownloadLocal || !!localDownload) && (
+          <View style={styles.sheetCard}>
+            {facts.length > 0 && (
+              <Group style={styles.infoGroup}>
+                {facts.map(([key, value]) => (
+                  <ActionButton
+                    key={key}
+                    label={t(`settings.local.sheet.${key}`)}
+                    rightElement={
+                      <Text
+                        style={styles.localModelFactValue}
+                        numberOfLines={1}
+                        ellipsizeMode="middle"
+                      >
+                        {value}
+                      </Text>
+                    }
+                  />
+                ))}
+              </Group>
+            )}
+
+            {canDownloadLocal && (
+              <Group
+                style={[
+                  styles.highlightGroup,
+                  facts.length > 0 && styles.litertDetailDownload,
+                  !!localDownload && styles.highlightGroupDisabled,
+                ]}
+              >
+                <ActionButton
+                  icon={download2Icon}
+                  label={t("settings.local.download")}
+                  variant="highlight"
+                  disabled={!!localDownload}
+                  onPress={() => handleDownloadLocal(selectedLocalModel.id)}
+                />
+              </Group>
+            )}
+
+            {!!localDownload && (
+              <DownloadProgress
+                title={t("settings.local.downloading")}
+                progress={localDownload.progress}
+                sizeStr={localDownload.sizeStr}
+              />
+            )}
+          </View>
+        )}
+
+        {Platform.OS === "android" && (
+          <ModelCapabilityToggles
+            key={selectedLocalModel.id}
+            model={selectedLocalModel.id}
+            service="local"
+            url=""
+            rows={LOCAL_CAPABILITY_IDS}
+            onCapabilitiesChange={setOnDeviceCapabilities}
+            style={styles.cloudModelCapabilities}
+            labelStyle={styles.cloudModelCapabilityLabel}
+          />
+        )}
+
+        <View style={styles.sheetCard}>
+          <PromptTierSelector
+            key={selectedLocalModel.id}
+            model={selectedLocalModel.id}
+            service="local"
+            url=""
+            first
+            onPromptTierChange={setLitertPromptTier}
+          />
+        </View>
+      </>
+    );
+  };
+
+  //active on-device download page
+  const renderLitertDownloadDetail = () => {
+    const target = downloadingLitert ?? shownDownloadingLitert;
+    if (!target) return null;
+    const entry = getCatalogEntry(target);
+    const publisher = entry ? familyPublisher(entry.family) : "";
+
+    return (
+      <>
+        {entry && (
+          <View style={styles.sheetCard}>
+            <View style={styles.litertDetailHeader}>
+              <View style={styles.litertDetailTile}>
+                <Image
+                  source={{ uri: modelAvatarUrl(entry, entry.repoId) }}
+                  style={styles.litertTileImage}
+                />
+              </View>
+              <View style={styles.litertDetailInfo}>
+                <Text style={styles.litertDetailName}>{entry.label}</Text>
+                {!!publisher && (
+                  <Text style={styles.litertDetailMeta}>{publisher}</Text>
+                )}
+                <Text style={styles.litertDetailMeta}>
+                  {formatBytes(entry.sizeBytes)}
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        <View style={styles.sheetCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+              {t("settings.litert.downloadingModel", {
+                name: getLiteRTModelLabel(target),
+              })}
+            </Text>
+
+            <Group style={styles.infoGroup}>
+              <ProgressBar
+                progress={litertDownloadProgress?.progress ?? 0}
+                icon={download2Icon}
+              />
+              <ActionButton
+                label={t("settings.litert.downloaded")}
+                rightElement={
+                  <Text style={styles.litertDownloadMeta}>
+                    {litertDownloadProgress?.sizeStr ?? t("download.starting")}
+                  </Text>
+                }
+              />
+              <ActionButton
+                label={t("settings.litert.speed")}
+                rightElement={
+                  <Text style={styles.litertDownloadMeta}>
+                    {litertDownloadProgress?.speedStr ?? t("download.starting")}
+                  </Text>
+                }
+              />
+              <ActionButton
+                label={t("settings.litert.timeLeft")}
+                rightElement={
+                  <Text style={styles.litertDownloadMeta}>
+                    {litertDownloadProgress?.etaSeconds
+                      ? `${Math.round(litertDownloadProgress.etaSeconds)}s`
+                      : t("download.starting")}
+                  </Text>
+                }
+              />
+            </Group>
+          </View>
+        </View>
+
+        <View style={styles.sheetCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group style={styles.highlightGroup}>
+              <ActionButton
+                icon={cancelIcon}
+                label={t("settings.litert.cancelDownload")}
+                variant="highlight"
+                onPress={handleCancelLitert}
+              />
+            </Group>
+          </View>
+        </View>
+      </>
+    );
+  };
+
+  //provider, catalog and model detail push inside one sheet
+  const renderLitertPage = (page: LitertPage, active: boolean) => {
+    const isCatalogPage =
+      page === "browse" || page === "search" || page === "catalogModel";
+    return (
+      <>
+        <SheetScrollView
+          ref={active && isCatalogPage ? addModelScrollRef : undefined}
+          contentContainerStyle={styles.addModelSheetContent}
+          keyboardShouldPersistTaps="handled"
+          onScroll={
+            active
+              ? (e) => setAddModelScrolled(e.nativeEvent.contentOffset.y > 4)
+              : undefined
+          }
+          scrollEventThrottle={16}
+        >
+          {page === "provider" ? (
+            renderLitertContent()
+          ) : isCatalogPage ? (
+            <>
+              <View style={[styles.sheetCard, styles.litertSearchWithBack]}>
+                {renderLitertSearchField(page)}
+              </View>
+              {page === "browse" ? (
+                <View style={styles.sheetCard}>{litertList}</View>
+              ) : page === "catalogModel" ? (
+                renderLitertDetail()
+              ) : (
+                litertSearchList
+              )}
+            </>
+          ) : (
+            <>
+              {/* band for the floating back button */}
+              <View style={styles.hubModelBackBand} />
+              {page === "installed"
+                ? renderInstalledLitertDetail()
+                : page === "local"
+                  ? renderLocalModelDetail()
+                  : renderLitertDownloadDetail()}
+            </>
+          )}
+        </SheetScrollView>
+
+        {/* floats over the scroll like the settings back button */}
+        {page !== "provider" && (
+          <View style={styles.litertBackWrapper} pointerEvents="box-none">
+            <DrawerBackButton
+              kind="back"
+              onPress={handleLitertBackPress}
+              scrolled={addModelScrolled}
+              pulseKey={
+                page === "catalogModel"
+                  ? litertDetail?.repoId
+                  : page === "installed"
+                    ? installedModel?.id
+                    : page === "local"
+                      ? (selectedLocalModelId ?? undefined)
+                      : page
+              }
+            />
+          </View>
+        )}
+      </>
+    );
+  };
+
+  //on-device provider sheet with catalog and model detail pages
   const litertSheet = (
     <DrawerSheet
       visible={litertSheetVisible}
       onClose={() => setLitertSheetVisible(false)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      <SheetScrollView
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {renderLitertContent()}
-      </SheetScrollView>
-    </DrawerSheet>
-  );
-
-  const helpCards: Record<HelpTopic, { title: string; cards: HelpSection[][] }> = {
-    providers: {
-      title: t("settings.nav.service.title"),
-      cards: [
-        [
-          { body: t("settings.service.helpIntro") },
-          { title: t("settings.service.helpTypesTitle"), body: t("settings.service.helpTypes") },
-        ],
-        [
-          { title: t("settings.service.helpAddTitle"), body: t("settings.service.helpAdd") },
-          { title: t("settings.service.helpUseTitle"), body: t("settings.service.helpUse") },
-        ],
-      ],
-    },
-    cloud: {
-      title: t("settings.nav.cloud.title"),
-      cards: [
-        [{ body: t("settings.cloud.helpIntro") }],
-        [
-          { title: t("settings.cloud.helpSamplerTitle"), body: t("settings.cloud.helpSampler") },
-          { title: t("settings.cloud.helpCloudTitle"), body: t("settings.cloud.helpCloud") },
-          { title: t("settings.cloud.helpPinTitle"), body: t("settings.cloud.helpPin") },
-        ],
-      ],
-    },
-    syncchoices: {
-      title: t("settings.nav.syncChoices.title"),
-      cards: [
-        [{ body: t("settings.syncChoices.helpIntro") }],
-        [
-          { title: t("settings.hub.syncData"), body: t("settings.hub.syncDataHelp") },
-          { title: t("settings.hub.syncSettings"), body: t("settings.hub.syncSettingsHelpCloud") },
-          { title: t("settings.hub.syncProviders"), body: t("settings.syncChoices.helpProviders") },
-        ],
-      ],
-    },
-    tools: {
-      title: t("settings.nav.tools.title"),
-      cards: [
-        [{ body: t("settings.tools.helpIntro") }],
-        [
-          { title: t("settings.tools.helpBuiltinTitle"), body: t("settings.tools.helpBuiltin") },
-          { title: t("settings.tools.mcp.title"), body: t("settings.tools.helpMcp") },
-        ],
-      ],
-    },
-    mcp: {
-      title: t("settings.tools.mcp.title"),
-      cards: [
-        [{ body: t("settings.tools.helpMcpWhat") }],
-        [{ title: t("settings.service.helpAddTitle"), body: t("settings.tools.helpMcpAdd") }],
-      ],
-    },
-  };
-
-  const helpSheet = (
-    <HelpSheet
-      visible={helpVisible}
-      onClose={() => setHelpVisible(false)}
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      title={helpCards[helpTopic].title}
-      cards={helpCards[helpTopic].cards}
-    />
-  );
-
-  const addModelSheet = (
-    <DrawerSheet
-      visible={addModelSheetVisible}
-      onClose={() => setAddModelSheetVisible(false)}
       onBackPress={handleLitertBackPress}
       mode="overlay"
       isLargeScreen={isLargeScreen}
@@ -6285,7 +7203,7 @@ export default function SettingsDrawer({
       >
         <PageStack
           page={litertPage}
-          visible={addModelSheetVisible}
+          visible={litertSheetVisible}
           width={litertBodyWidth}
           parentOf={litertPageParent}
           onBack={handleLitertBackPress}
@@ -6293,6 +7211,112 @@ export default function SettingsDrawer({
         />
       </SheetBody>
     </DrawerSheet>
+  );
+
+  const helpCards: Record<
+    HelpTopic,
+    { title: string; image?: ImageSourcePropType; cards: HelpSection[][] }
+  > = {
+    providers: {
+      title: t("settings.nav.service.title"),
+      cards: [
+        [
+          { body: t("settings.service.helpIntro") },
+          {
+            title: t("settings.service.helpTypesTitle"),
+            body: t("settings.service.helpTypes"),
+          },
+        ],
+        [
+          {
+            title: t("help.howToUse"),
+            body: t("settings.service.helpSteps"),
+          },
+        ],
+      ],
+    },
+    cloud: {
+      title: t("settings.nav.cloud.title"),
+      image: cloudInfoImage,
+      cards: [
+        [{ body: t("settings.cloud.helpIntro") }],
+        [
+          {
+            title: t("settings.cloud.helpSamplerTitle"),
+            body: t("settings.cloud.helpSampler"),
+          },
+          {
+            title: t("settings.cloud.helpCloudTitle"),
+            body: t("settings.cloud.helpCloud"),
+          },
+          {
+            title: t("settings.cloud.helpPinTitle"),
+            body: t("settings.cloud.helpPin"),
+          },
+        ],
+      ],
+    },
+    syncchoices: {
+      title: t("settings.nav.syncChoices.title"),
+      cards: [
+        [{ body: t("settings.syncChoices.helpIntro") }],
+        [
+          {
+            title: t("settings.hub.syncData"),
+            body: t("settings.hub.syncDataHelp"),
+          },
+          {
+            title: t("settings.hub.syncSettings"),
+            body: t("settings.hub.syncSettingsHelpCloud"),
+          },
+          {
+            title: t("settings.hub.syncProviders"),
+            body: t("settings.syncChoices.helpProviders"),
+          },
+        ],
+      ],
+    },
+    tools: {
+      title: t("settings.nav.tools.title"),
+      image: toolInfoImage,
+      cards: [
+        [{ body: t("settings.tools.helpIntro") }],
+        [
+          {
+            title: t("settings.tools.helpBuiltinTitle"),
+            body: t("settings.tools.helpBuiltin"),
+          },
+          {
+            title: t("settings.tools.mcp.title"),
+            body: t("settings.tools.helpMcp"),
+          },
+        ],
+      ],
+    },
+    mcp: {
+      title: t("settings.tools.mcp.title"),
+      cards: [
+        [{ body: t("settings.tools.helpMcpWhat") }],
+        [
+          {
+            title: t("help.howToUse"),
+            body: t("settings.tools.helpMcpSteps"),
+          },
+        ],
+      ],
+    },
+  };
+
+  const helpSheet = (
+    <HelpSheet
+      visible={helpVisible}
+      onClose={() => setHelpVisible(false)}
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      title={helpCards[helpTopic].title}
+      image={helpCards[helpTopic].image}
+      cards={helpCards[helpTopic].cards}
+    />
   );
 
   const liveOllamaServer =
@@ -6360,7 +7384,7 @@ export default function SettingsDrawer({
                 </Text>
                 <Group>
                   <TextInputField
-                    icon={penPlaceholderIcon}
+                    icon={edit2Icon}
                     placeholder={t("settings.server.namePlaceholder")}
                     value={ollamaDetailServer.name}
                     onChangeText={(v) =>
@@ -6431,7 +7455,7 @@ export default function SettingsDrawer({
                 <Group style={isSheetWide && styles.sliderGroup}>
                   {advancedMode ? (
                     <TextInputField
-                      icon={messageIcon}
+                      icon={message2Icon}
                       placeholder="8192"
                       value={ollamaContextDraft}
                       onChangeText={(v) =>
@@ -6441,7 +7465,7 @@ export default function SettingsDrawer({
                     />
                   ) : (
                     <Slider
-                      icon={messageIcon}
+                      icon={message2Icon}
                       options={ollamaContextLengthOptions}
                       selectedValue={String(
                         serverContextLength(ollamaDetailServer),
@@ -6479,7 +7503,7 @@ export default function SettingsDrawer({
                 <Group style={isSheetWide && styles.sliderGroup}>
                   {advancedMode ? (
                     <TextInputField
-                      icon={timeIcon}
+                      icon={time2Icon}
                       placeholder="300"
                       value={ollamaKeepAliveDraft}
                       onChangeText={(v) =>
@@ -6489,7 +7513,7 @@ export default function SettingsDrawer({
                     />
                   ) : (
                     <Slider
-                      icon={timeIcon}
+                      icon={time2Icon}
                       options={ollamaKeepAliveOptions}
                       selectedValue={String(
                         serverKeepAlive(ollamaDetailServer),
@@ -6507,42 +7531,32 @@ export default function SettingsDrawer({
               key={ollamaDetailUrl}
               models={ollamaModels}
               loading={ollamaModelsLoading}
-              service="ollama"
-              url={ollamaDetailUrl}
               disabled={ollamaDetailServer.disabledModels}
-              capabilities={ollamaDetailServer.capabilities}
               onChange={(next) =>
                 patchOllamaServer(shownOllamaIndex, { disabledModels: next })
               }
-              onCapabilitiesChange={(next) =>
-                patchOllamaServer(shownOllamaIndex, { capabilities: next })
-              }
-              promptTiers={ollamaDetailServer.promptTiers}
-              onPromptTiersChange={(next) =>
-                patchOllamaServer(shownOllamaIndex, { promptTiers: next })
+              onOpenModel={setOllamaModel}
+              reconnect={
+                ollamaDetailConnected
+                  ? undefined
+                  : {
+                      label: ollamaModelsLoading
+                        ? t("settings.ollama.connecting")
+                        : t("settings.ollama.reconnect"),
+                      disabled:
+                        ollamaModelsLoading || ollamaDetailUrl.length === 0,
+                      onPress: () => reconnectOllamaServer(shownOllamaIndex),
+                    }
               }
             />
 
             <View style={styles.sheetCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Group>
-                  {!ollamaDetailConnected && (
-                    <ActionButton
-                      icon={reconnectIcon}
-                      label={
-                        ollamaModelsLoading
-                          ? t("settings.ollama.connecting")
-                          : t("settings.ollama.reconnect")
-                      }
-                      disabled={
-                        ollamaModelsLoading || ollamaDetailUrl.length === 0
-                      }
-                      onPress={() => reconnectOllamaServer(shownOllamaIndex)}
-                    />
-                  )}
+                <Group style={styles.highlightGroup}>
                   <ActionButton
-                    icon={binIcon}
+                    icon={deleteIcon}
                     label={t("settings.ollama.remove.action")}
+                    variant="highlight"
                     onPress={() => removeOllamaServer(shownOllamaIndex)}
                   />
                 </Group>
@@ -6551,6 +7565,72 @@ export default function SettingsDrawer({
           </>
         )}
       </SheetKeyboardAwareScrollView>
+    </DrawerSheet>
+  );
+
+  //ollama model info over the ollama sheet
+  const ollamaModelSheet = (
+    <DrawerSheet
+      visible={
+        ollamaModel !== null && ollamaDetailIndex !== null && !!liveOllamaServer
+      }
+      onClose={() => setOllamaModel(null)}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.addModelSheetDesktop}
+    >
+      <SheetScrollView
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {ollamaDetailServer &&
+          shownOllamaIndex !== null &&
+          shownOllamaModel && (
+            <ProviderModelDetail
+              model={shownOllamaModel}
+              serverLabel={ollamaServerLabel(ollamaDetailServer)}
+              service="ollama"
+              url={ollamaDetailUrl}
+              enabled={
+                !(
+                  ollamaDetailServer.disabledModels ?? NO_DISABLED_MODELS
+                ).includes(shownOllamaModel)
+              }
+              onToggle={(on) => {
+                const disabled =
+                  ollamaDetailServer.disabledModels ?? NO_DISABLED_MODELS;
+                patchOllamaServer(shownOllamaIndex, {
+                  disabledModels: on
+                    ? disabled.filter((m) => m !== shownOllamaModel)
+                    : [...disabled, shownOllamaModel],
+                });
+              }}
+              onCapabilitiesChange={(m, caps) =>
+                patchOllamaServer(shownOllamaIndex, {
+                  capabilities: {
+                    ...ollamaDetailServer.capabilities,
+                    [m]: caps,
+                  },
+                })
+              }
+              onPromptTierChange={(m, tier) => {
+                const { [m]: _removed, ...rest } =
+                  ollamaDetailServer.promptTiers ?? {};
+                patchOllamaServer(shownOllamaIndex, {
+                  promptTiers: tier ? { ...rest, [m]: tier } : rest,
+                });
+              }}
+            />
+          )}
+      </SheetScrollView>
     </DrawerSheet>
   );
 
@@ -6566,33 +7646,14 @@ export default function SettingsDrawer({
     />
   );
 
-  //hub server detail sheet
-  const hubServerSheet = (
-    <DrawerSheet
-      visible={hubDetailUrl !== null && !!shownHubServer}
-      onClose={() => setHubDetailUrl(null)}
-      mode="overlay"
+  const bugReportSheet = (
+    <BugReportSheet
+      visible={bugReportSheetVisible}
+      onClose={() => setBugReportSheetVisible(false)}
+      autoFocus
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      <SheetKeyboardAwareScrollView
-        bottomOffset={Spacing.xl2}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-        onLayout={(e) => setSheetWidth(e.nativeEvent.layout.width)}
-      >
-        {shownHubServer && renderHubServerContent(shownHubServer)}
-      </SheetKeyboardAwareScrollView>
-    </DrawerSheet>
+    />
   );
 
   const shownHubModel = shownHubModelKey
@@ -6607,66 +7668,92 @@ export default function SettingsDrawer({
     model: string,
   ) => {
     const disabled = server.disabledModels ?? NO_DISABLED_MODELS;
-    const icon = hubModelIcon(hubModelKeyOf(server.url, model));
     return (
-      <View style={styles.sheetCard}>
-        <View style={styles.toggleGroupRow}>
-          <View style={[styles.toggleGroupContent, styles.cloudModelText]}>
-            <Text style={styles.litertDetailName}>{model}</Text>
-            <View style={styles.litertCapability}>
-              {icon && (
-                <Image
-                  source={icon}
-                  style={styles.litertCapabilityIcon}
-                  tintColor={Colors.textSecondary}
-                />
-              )}
-              <Text style={styles.litertDetailMeta}>{server.name}</Text>
-            </View>
-          </View>
-          <Toggle
-            checked={!disabled.includes(model)}
-            onToggle={(on) =>
-              patchHubServerPrefs(server.url, {
-                disabledModels: on
-                  ? disabled.filter((m) => m !== model)
-                  : [...disabled, model],
-              })
-            }
-          />
-        </View>
-        <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-          {t("settings.ollama.capabilities")}
-        </Text>
-        <ModelCapabilityToggles
-          key={`${server.url}|${model}`}
-          model={model}
-          service={HUB_PROVIDER_ID}
-          url={server.url}
-          onCapabilitiesChange={(m, caps) =>
-            patchHubServerPrefs(server.url, {
-              capabilities: { ...server.capabilities, [m]: caps },
-            })
-          }
-          onPromptTierChange={(m, tier) => {
-            const { [m]: _removed, ...rest } = server.promptTiers ?? {};
-            patchHubServerPrefs(server.url, {
-              promptTiers: tier ? { ...rest, [m]: tier } : rest,
-            });
-          }}
-          style={styles.cloudModelCapabilities}
-          labelStyle={styles.cloudModelCapabilityLabel}
-          checkboxes
-        />
-      </View>
+      <ProviderModelDetail
+        model={model}
+        serverLabel={server.name}
+        service={HUB_PROVIDER_ID}
+        url={server.url}
+        enabled={!disabled.includes(model)}
+        onToggle={(on) =>
+          patchHubServerPrefs(server.url, {
+            disabledModels: on
+              ? disabled.filter((m) => m !== model)
+              : [...disabled, model],
+          })
+        }
+        onCapabilitiesChange={(m, caps) =>
+          patchHubServerPrefs(server.url, {
+            capabilities: { ...server.capabilities, [m]: caps },
+          })
+        }
+        onPromptTierChange={(m, tier) => {
+          const { [m]: _removed, ...rest } = server.promptTiers ?? {};
+          patchHubServerPrefs(server.url, {
+            promptTiers: tier ? { ...rest, [m]: tier } : rest,
+          });
+        }}
+      />
     );
   };
 
-  //hub model info over the hub sheet
-  const hubModelSheet = (
+  const renderHubServerPage = (page: HubModelsPage, active: boolean) => {
+    const onScroll = active
+      ? (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+          setHubModelsScrolled(e.nativeEvent.contentOffset.y > 4)
+      : undefined;
+
+    return (
+      <>
+        {page === "server" ? (
+          <SheetKeyboardAwareScrollView
+            bottomOffset={Spacing.xl2}
+            contentContainerStyle={styles.addModelSheetContent}
+            keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+          >
+            {shownHubServer && renderHubServerContent(shownHubServer)}
+          </SheetKeyboardAwareScrollView>
+        ) : (
+          <SheetScrollView
+            contentContainerStyle={styles.addModelSheetContent}
+            keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+          >
+            {/* band for the floating back button */}
+            <View style={styles.hubModelBackBand} />
+            {shownHubModelServer &&
+              shownHubModel &&
+              renderHubModelContent(shownHubModelServer, shownHubModel.model)}
+          </SheetScrollView>
+        )}
+
+        {/* floats over the scroll like the settings back button */}
+        {page === "model" && (
+          <View style={styles.litertBackWrapper} pointerEvents="box-none">
+            <DrawerBackButton
+              kind="back"
+              onPress={handleHubModelsBack}
+              scrolled={hubModelsScrolled}
+              pulseKey={shownHubModelKey ?? page}
+            />
+          </View>
+        )}
+      </>
+    );
+  };
+
+  //hub server sheet with model page
+  const hubServerSheet = (
     <DrawerSheet
-      visible={hubModelKey !== null && !!shownHubModelServer}
-      onClose={() => setHubModelKey(null)}
+      visible={hubDetailUrl !== null && !!shownHubServer}
+      onClose={() => {
+        setHubDetailUrl(null);
+        setHubModelKey(null);
+      }}
+      onBackPress={handleHubModelsBack}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -6675,21 +7762,27 @@ export default function SettingsDrawer({
       sheetStyle={[
         styles.addModelSheet,
         {
-          maxHeight: sheetMaxHeight,
+          height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
     >
-      <SheetKeyboardAwareScrollView
-        bottomOffset={Spacing.xl2}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-        onLayout={(e) => setSheetWidth(e.nativeEvent.layout.width)}
+      <SheetBody
+        style={styles.litertSheetBody}
+        onLayout={(e) => {
+          const width = e.nativeEvent.layout.width;
+          setHubModelsWidth((prev) => (prev !== width ? width : prev));
+        }}
       >
-        {shownHubModelServer &&
-          shownHubModel &&
-          renderHubModelContent(shownHubModelServer, shownHubModel.model)}
-      </SheetKeyboardAwareScrollView>
+        <PageStack
+          page={hubModelsPage}
+          visible={hubDetailUrl !== null && !!shownHubServer}
+          width={hubModelsWidth}
+          parentOf={hubModelsPageParent}
+          onBack={handleHubModelsBack}
+          renderPage={renderHubServerPage}
+        />
+      </SheetBody>
     </DrawerSheet>
   );
 
@@ -6702,7 +7795,7 @@ export default function SettingsDrawer({
   const renderOpenAISearchField = (page: CloudModelsPage) => (
     <Group>
       <TextInputField
-        icon={searchIcon}
+        variant="search"
         placeholder={t("settings.ollama.searchModels")}
         //only list page edits the search
         value={page === "list" ? openaiSearchQuery : ""}
@@ -6717,8 +7810,6 @@ export default function SettingsDrawer({
               }
         }
         autoFocus={page === "list" && openaiModelsSearchHandoff}
-        autoCapitalize="none"
-        autoCorrect={false}
       />
     </Group>
   );
@@ -6764,7 +7855,7 @@ export default function SettingsDrawer({
                 </Text>
                 <Group>
                   <TextInputField
-                    icon={penPlaceholderIcon}
+                    icon={edit2Icon}
                     placeholder={t("settings.server.namePlaceholder")}
                     value={server.name}
                     onChangeText={(v) => patchOpenAIServer(index, { name: v })}
@@ -6818,9 +7909,7 @@ export default function SettingsDrawer({
                   <TextInputField
                     icon={keyIcon}
                     placeholder={t("settings.cloudapi.apiKeyPlaceholder")}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    secureTextEntry
+                    variant="password"
                     value={openaiKeyDraft}
                     onChangeText={setOpenAIKeyDraft}
                     onBlur={() => handleOpenAIKeyBlur(index)}
@@ -6833,8 +7922,6 @@ export default function SettingsDrawer({
               key={url}
               models={openaiModels}
               loading={openaiModelsLoading}
-              service={OPENAI_PROVIDER_ID}
-              url={url}
               disabled={server.disabledModels}
               onChange={(next) =>
                 patchOpenAIServer(index, { disabledModels: next })
@@ -6846,26 +7933,26 @@ export default function SettingsDrawer({
               }}
               onOpenModel={openOpenAIModelDetail}
               onOpenSearch={openOpenAISearch}
+              reconnect={
+                openaiDetailConnected
+                  ? undefined
+                  : {
+                      label: openaiModelsLoading
+                        ? t("settings.ollama.connecting")
+                        : t("settings.ollama.reconnect"),
+                      disabled: openaiModelsLoading || url.length === 0,
+                      onPress: () => reconnectOpenAIServer(index),
+                    }
+              }
             />
 
             <View style={styles.sheetCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Group>
-                  {!openaiDetailConnected && (
-                    <ActionButton
-                      icon={reconnectIcon}
-                      label={
-                        openaiModelsLoading
-                          ? t("settings.ollama.connecting")
-                          : t("settings.ollama.reconnect")
-                      }
-                      disabled={openaiModelsLoading || url.length === 0}
-                      onPress={() => reconnectOpenAIServer(index)}
-                    />
-                  )}
+                <Group style={styles.highlightGroup}>
                   <ActionButton
-                    icon={binIcon}
+                    icon={deleteIcon}
                     label={t("settings.ollama.remove.action")}
+                    variant="highlight"
                     onPress={() => removeOpenAIServer(index)}
                   />
                 </Group>
@@ -6892,8 +7979,6 @@ export default function SettingsDrawer({
                 key={url}
                 models={openaiModels}
                 loading={openaiModelsLoading}
-                service={OPENAI_PROVIDER_ID}
-                url={url}
                 disabled={server.disabledModels}
                 onChange={(next) =>
                   patchOpenAIServer(index, { disabledModels: next })
@@ -6905,54 +7990,31 @@ export default function SettingsDrawer({
               />
             ) : (
               model && (
-                <View style={styles.sheetCard}>
-                  <View style={styles.toggleGroupRow}>
-                    <View
-                      style={[styles.toggleGroupContent, styles.cloudModelText]}
-                    >
-                      <Text style={styles.litertDetailName}>{model}</Text>
-                      <Text style={styles.litertDetailMeta}>
-                        {openAIServerLabel(index)}
-                      </Text>
-                    </View>
-                    <Toggle
-                      checked={!disabled.includes(model)}
-                      onToggle={(on) =>
-                        patchOpenAIServer(index, {
-                          disabledModels: on
-                            ? disabled.filter((m) => m !== model)
-                            : [...disabled, model],
-                        })
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[styles.settingLabel, styles.litertDetailSection]}
-                  >
-                    {t("settings.ollama.capabilities")}
-                  </Text>
-                  <ModelCapabilityToggles
-                    key={model}
-                    model={model}
-                    service={OPENAI_PROVIDER_ID}
-                    url={url}
-                    onCapabilitiesChange={(m, caps) =>
-                      patchOpenAIServer(index, {
-                        capabilities: { ...server.capabilities, [m]: caps },
-                      })
-                    }
-                    onPromptTierChange={(m, tier) => {
-                      const { [m]: _removed, ...rest } =
-                        server.promptTiers ?? {};
-                      patchOpenAIServer(index, {
-                        promptTiers: tier ? { ...rest, [m]: tier } : rest,
-                      });
-                    }}
-                    style={styles.cloudModelCapabilities}
-                    labelStyle={styles.cloudModelCapabilityLabel}
-                    checkboxes
-                  />
-                </View>
+                <ProviderModelDetail
+                  model={model}
+                  serverLabel={openAIServerLabel(index)}
+                  service={OPENAI_PROVIDER_ID}
+                  url={url}
+                  enabled={!disabled.includes(model)}
+                  onToggle={(on) =>
+                    patchOpenAIServer(index, {
+                      disabledModels: on
+                        ? disabled.filter((m) => m !== model)
+                        : [...disabled, model],
+                    })
+                  }
+                  onCapabilitiesChange={(m, caps) =>
+                    patchOpenAIServer(index, {
+                      capabilities: { ...server.capabilities, [m]: caps },
+                    })
+                  }
+                  onPromptTierChange={(m, tier) => {
+                    const { [m]: _removed, ...rest } = server.promptTiers ?? {};
+                    patchOpenAIServer(index, {
+                      promptTiers: tier ? { ...rest, [m]: tier } : rest,
+                    });
+                  }}
+                />
               )
             )}
           </SheetScrollView>
@@ -7039,7 +8101,7 @@ export default function SettingsDrawer({
             </Text>
             <Group>
               <TextInputField
-                icon={penPlaceholderIcon}
+                icon={edit2Icon}
                 placeholder={t("settings.server.namePlaceholder")}
                 value={serverDraft.name}
                 onChangeText={(v) =>
@@ -7069,23 +8131,39 @@ export default function SettingsDrawer({
           </View>
 
           <View style={styles.settingRowVertical}>
-            <Text style={styles.settingLabel}>
-              {t("settings.cloudapi.apiKey")}
-            </Text>
-            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-              {t("settings.cloudapi.apiKeyHelp")}
-            </Text>
-            <Group>
-              <TextInputField
-                icon={keyIcon}
-                placeholder={t("settings.cloudapi.apiKeyPlaceholder")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-                value={openaiKeyDraft}
-                onChangeText={setOpenAIKeyDraft}
+            <View style={styles.apiKeyHeader}>
+              <Text style={styles.settingLabel}>
+                {t("settings.cloudapi.apiKey")}
+              </Text>
+              <Checkbox
+                checked={openaiKeyOpen}
+                onToggle={(v) => {
+                  setOpenAIKeyOpen(v);
+                  if (!v) setOpenAIKeyDraft("");
+                }}
               />
-            </Group>
+            </View>
+            {openaiKeyOpen ? (
+              <>
+                <Text
+                  style={[
+                    styles.helpText,
+                    { marginTop: Spacing.sm, marginBottom: Spacing.md },
+                  ]}
+                >
+                  {t("settings.cloudapi.apiKeyHelp")}
+                </Text>
+                <Group>
+                  <TextInputField
+                    icon={keyIcon}
+                    placeholder={t("settings.cloudapi.apiKeyPlaceholder")}
+                    variant="password"
+                    value={openaiKeyDraft}
+                    onChangeText={setOpenAIKeyDraft}
+                  />
+                </Group>
+              </>
+            ) : null}
           </View>
 
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -7097,7 +8175,7 @@ export default function SettingsDrawer({
               ]}
             >
               <ActionButton
-                icon={addIcon}
+                icon={add2Icon}
                 label={
                   serverDraftBusy
                     ? t("settings.server.checking")
@@ -7143,7 +8221,7 @@ export default function SettingsDrawer({
             </Text>
             <Group>
               <TextInputField
-                icon={penPlaceholderIcon}
+                icon={edit2Icon}
                 placeholder={t("settings.server.namePlaceholder")}
                 value={serverDraft.name}
                 onChangeText={(v) =>
@@ -7173,55 +8251,95 @@ export default function SettingsDrawer({
           </View>
 
           <View style={styles.settingRowVertical}>
-            <Text style={styles.settingLabel}>
-              {t("settings.mcp.headerLabel")}
-            </Text>
-            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-              {t("settings.mcp.headerHelp")}
-            </Text>
-            <Group>
-              <TextInputField
-                icon={penPlaceholderIcon}
-                placeholder={t("settings.mcp.headerName")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={serverDraft.headerName}
-                onChangeText={(v) =>
-                  setServerDraft((prev) => ({ ...prev, headerName: v }))
-                }
+            <View style={styles.apiKeyHeader}>
+              <Text style={styles.settingLabel}>
+                {t("settings.mcp.headerLabel")}
+              </Text>
+              <Checkbox
+                checked={mcpHeaderOpen}
+                onToggle={(v) => {
+                  setMcpHeaderOpen(v);
+                  if (!v)
+                    setServerDraft((prev) => ({
+                      ...prev,
+                      headerName: "",
+                      headerValue: "",
+                    }));
+                }}
               />
-              <TextInputField
-                icon={penPlaceholderIcon}
-                placeholder={t("settings.mcp.headerValue")}
-                autoCapitalize="none"
-                secureTextEntry
-                value={serverDraft.headerValue}
-                onChangeText={(v) =>
-                  setServerDraft((prev) => ({ ...prev, headerValue: v }))
-                }
-              />
-            </Group>
+            </View>
+            {mcpHeaderOpen ? (
+              <>
+                <Text
+                  style={[
+                    styles.helpText,
+                    { marginTop: Spacing.sm, marginBottom: Spacing.md },
+                  ]}
+                >
+                  {t("settings.mcp.headerHelp")}
+                </Text>
+                <Group>
+                  <TextInputField
+                    icon={edit2Icon}
+                    placeholder={t("settings.mcp.headerName")}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={serverDraft.headerName}
+                    onChangeText={(v) =>
+                      setServerDraft((prev) => ({ ...prev, headerName: v }))
+                    }
+                  />
+                  <TextInputField
+                    icon={edit2Icon}
+                    placeholder={t("settings.mcp.headerValue")}
+                    variant="password"
+                    value={serverDraft.headerValue}
+                    onChangeText={(v) =>
+                      setServerDraft((prev) => ({ ...prev, headerValue: v }))
+                    }
+                  />
+                </Group>
+              </>
+            ) : null}
           </View>
 
           <View style={styles.settingRowVertical}>
-            <Text style={styles.settingLabel}>
-              {t("settings.mcp.clientIdLabel")}
-            </Text>
-            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-              {t("settings.mcp.clientIdHelp")}
-            </Text>
-            <Group>
-              <TextInputField
-                icon={penPlaceholderIcon}
-                placeholder={t("settings.mcp.clientId")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={serverDraft.clientId}
-                onChangeText={(v) =>
-                  setServerDraft((prev) => ({ ...prev, clientId: v }))
-                }
+            <View style={styles.apiKeyHeader}>
+              <Text style={styles.settingLabel}>
+                {t("settings.mcp.clientIdLabel")}
+              </Text>
+              <Checkbox
+                checked={mcpClientIdOpen}
+                onToggle={(v) => {
+                  setMcpClientIdOpen(v);
+                  if (!v) setServerDraft((prev) => ({ ...prev, clientId: "" }));
+                }}
               />
-            </Group>
+            </View>
+            {mcpClientIdOpen ? (
+              <>
+                <Text
+                  style={[
+                    styles.helpText,
+                    { marginTop: Spacing.sm, marginBottom: Spacing.md },
+                  ]}
+                >
+                  {t("settings.mcp.clientIdHelp")}
+                </Text>
+                <Group>
+                  <TextInputField
+                    icon={edit2Icon}
+                    placeholder={t("settings.mcp.clientId")}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={serverDraft.clientId}
+                    onChangeText={(v) =>
+                      setServerDraft((prev) => ({ ...prev, clientId: v }))
+                    }
+                  />
+                </Group>
+              </>
+            ) : null}
           </View>
 
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -7233,7 +8351,7 @@ export default function SettingsDrawer({
               ]}
             >
               <ActionButton
-                icon={addIcon}
+                icon={add2Icon}
                 label={
                   serverDraftBusy
                     ? t("settings.server.checking")
@@ -7413,7 +8531,7 @@ export default function SettingsDrawer({
                     </Text>
                     <Group>
                       <TextInputField
-                        icon={penPlaceholderIcon}
+                        icon={edit2Icon}
                         placeholder={t("settings.mcp.headerName")}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -7432,10 +8550,9 @@ export default function SettingsDrawer({
                         }
                       />
                       <TextInputField
-                        icon={penPlaceholderIcon}
+                        icon={edit2Icon}
                         placeholder={t("settings.mcp.headerValue")}
-                        autoCapitalize="none"
-                        secureTextEntry
+                        variant="password"
                         value={mcpHeaderValues[server.id] ?? ""}
                         onChangeText={(v) =>
                           setMcpHeaderValues((prev) => ({
@@ -7466,7 +8583,7 @@ export default function SettingsDrawer({
                     </Text>
                     <Group>
                       <TextInputField
-                        icon={penPlaceholderIcon}
+                        icon={edit2Icon}
                         placeholder={t("settings.mcp.clientId")}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -7512,7 +8629,7 @@ export default function SettingsDrawer({
                       }
                       {!hosted && (
                         <ActionButton
-                          icon={binIcon}
+                          icon={deleteIcon}
                           label={t("settings.mcp.remove.action")}
                           onPress={() =>
                             removeMcpServer(server.id, server.name)
@@ -7534,362 +8651,14 @@ export default function SettingsDrawer({
 
   const cloudSetupSheet = (
     <DrawerSheet
-      visible={cloudSetupVisible}
-      onClose={() => setCloudSetupVisible(false)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      <SheetScrollView
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.sheetCard}>
-          {CloudSetup && (
-            <CloudSetup
-              onDone={() => {
-                setCloudSetupVisible(false);
-                connectProvider(cloudSetupId);
-              }}
-            />
-          )}
-        </View>
-      </SheetScrollView>
-    </DrawerSheet>
-  );
-
-  //built-in model detail sheet
-  const localModelDetailSheet = (
-    <DrawerSheet
-      visible={selectedLocalModel !== null}
-      onClose={() => setSelectedLocalModelId(null)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      {selectedLocalModel && (
-        <SheetBody style={styles.addModelSheetBody}>
-          <SheetScrollView
-            contentContainerStyle={styles.addModelSheetContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.sheetCard}>
-              <Group style={styles.infoGroup}>
-                <ActionButton
-                  label={selectedLocalModel.label}
-                  rightElement={
-                    selectedLocalModel.status && (
-                      <Text
-                        style={styles.localModelFactValue}
-                        numberOfLines={1}
-                      >
-                        {t(
-                          `settings.local.status.${selectedLocalModel.status}`,
-                        )}
-                      </Text>
-                    )
-                  }
-                />
-                {(
-                  [
-                    ["family", localSheet?.family],
-                    ["runtime", localSheet?.runtime],
-                    ["browser", localSheet?.browser],
-                    ["version", selectedLocalModel.version],
-                    [
-                      "context",
-                      selectedLocalModel.contextTokens !== undefined
-                        ? t("settings.local.sheet.tokens", {
-                            count:
-                              selectedLocalModel.contextTokens.toLocaleString(),
-                          })
-                        : undefined,
-                    ],
-                    [
-                      "thinking",
-                      selectedLocalModel.thinking !== undefined
-                        ? t(
-                            selectedLocalModel.thinking
-                              ? "settings.local.sheet.yes"
-                              : "settings.local.sheet.no",
-                          )
-                        : undefined,
-                    ],
-                  ] as const
-                )
-                  .filter(([, value]) => !!value)
-                  .map(([key, value]) => (
-                    <ActionButton
-                      key={key}
-                      label={t(`settings.local.sheet.${key}`)}
-                      rightElement={
-                        <Text
-                          style={styles.localModelFactValue}
-                          numberOfLines={1}
-                          ellipsizeMode="middle"
-                        >
-                          {value}
-                        </Text>
-                      }
-                    />
-                  ))}
-              </Group>
-
-              {localSheet?.canDownload &&
-                (selectedLocalModel.status === "downloadable" ||
-                  selectedLocalModel.status === "downloading") && (
-                  <Group
-                    style={[
-                      styles.highlightGroup,
-                      styles.litertDetailDownload,
-                      !!localDownload && styles.highlightGroupDisabled,
-                    ]}
-                  >
-                    <ActionButton
-                      icon={downloadIcon}
-                      label={t("settings.local.download")}
-                      variant="highlight"
-                      disabled={!!localDownload}
-                      onPress={() => {
-                        handleDownloadLocal(selectedLocalModel.id);
-                      }}
-                    />
-                  </Group>
-                )}
-
-              {!!localDownload && (
-                <DownloadProgress
-                  title={t("settings.local.downloading")}
-                  progress={localDownload.progress}
-                  sizeStr={localDownload.sizeStr}
-                />
-              )}
-            </View>
-          </SheetScrollView>
-        </SheetBody>
-      )}
-    </DrawerSheet>
-  );
-
-  //on-device download detail sheet
-  const litertDownloadSheet = (
-    <DrawerSheet
-      visible={litertDownloadVisible}
-      onClose={() => setLitertDownloadVisible(false)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      {!!downloadingLitert && (
-        <SheetBody style={styles.addModelSheetBody}>
-          <SheetScrollView contentContainerStyle={styles.addModelSheetContent}>
-            <View style={styles.sheetCard}>
-              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Text
-                  style={[styles.settingLabel, { marginBottom: Spacing.md }]}
-                >
-                  {t("settings.litert.downloadingModel", {
-                    name: getLiteRTModelLabel(downloadingLitert),
-                  })}
-                </Text>
-
-                <Group style={styles.groupSpacingTight}>
-                  <ProgressBar
-                    progress={litertDownloadProgress?.progress ?? 0}
-                    icon={downloadIcon}
-                  />
-                  <ActionButton
-                    label={t("settings.litert.downloaded")}
-                    rightElement={
-                      <Text style={styles.litertRowMeta}>
-                        {litertDownloadProgress?.sizeStr ??
-                          t("download.starting")}
-                      </Text>
-                    }
-                  />
-                  <ActionButton
-                    label={t("settings.litert.speed")}
-                    rightElement={
-                      <Text style={styles.litertRowMeta}>
-                        {litertDownloadProgress?.speedStr ??
-                          t("download.starting")}
-                      </Text>
-                    }
-                  />
-                  <ActionButton
-                    label={t("settings.litert.timeLeft")}
-                    rightElement={
-                      <Text style={styles.litertRowMeta}>
-                        {litertDownloadProgress?.etaSeconds
-                          ? `${Math.round(litertDownloadProgress.etaSeconds)}s`
-                          : t("download.starting")}
-                      </Text>
-                    }
-                  />
-                </Group>
-
-                <Group>
-                  <ActionButton
-                    icon={cancelIcon}
-                    label={t("settings.litert.cancelDownload")}
-                    onPress={handleCancelLitert}
-                  />
-                </Group>
-              </View>
-            </View>
-          </SheetScrollView>
-        </SheetBody>
-      )}
-    </DrawerSheet>
-  );
-
-  const installedEntry = installedModel
-    ? getCatalogEntry(installedModel.id)
-    : null;
-  const installedPublisher = installedEntry
-    ? familyPublisher(installedEntry.family)
-    : "";
-  const installedCapabilities = (installedEntry?.capabilities ?? [])
-    .filter((c): c is ModelCapabilityId =>
-      LITERT_CAPABILITY_IDS.includes(c as ModelCapabilityId),
-    )
-    .map((c) => ({
-      id: c,
-      label: t(MODEL_CAPABILITY_KEYS[c]),
-      icon: MODEL_CAPABILITY_ICONS[c],
-    }));
-
-  //installed model detail sheet
-  const litertModelDetailSheet = (
-    <DrawerSheet
-      visible={installedModel !== null}
-      onClose={() => setInstalledModel(null)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.addModelSheetDesktop}
-    >
-      {installedModel && installedEntry && (
-        <SheetBody style={styles.addModelSheetBody}>
-          <SheetScrollView
-            contentContainerStyle={styles.addModelSheetContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.sheetCard}>
-              <View style={styles.litertDetailHeader}>
-                <View style={styles.litertDetailTile}>
-                  <Image
-                    source={{
-                      uri: modelAvatarUrl(
-                        installedEntry,
-                        installedEntry.repoId,
-                      ),
-                    }}
-                    style={styles.litertTileImage}
-                  />
-                </View>
-                <View style={styles.litertDetailInfo}>
-                  <Text style={styles.litertDetailName}>
-                    {installedEntry.label}
-                  </Text>
-                  {!!installedPublisher && (
-                    <Text style={styles.litertDetailMeta}>
-                      {installedPublisher}
-                    </Text>
-                  )}
-                  <Text style={styles.litertDetailMeta}>
-                    {formatBytes(installedEntry.sizeBytes)}
-                  </Text>
-                  {installedCapabilities.map((capability) => (
-                    <View key={capability.id} style={styles.litertCapability}>
-                      <Image
-                        source={capability.icon}
-                        style={styles.litertCapabilityIcon}
-                        tintColor={Colors.textSecondary}
-                      />
-                      <Text style={styles.litertDetailMeta}>
-                        {capability.label}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-
-              <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-                {t("settings.litert.description")}
-              </Text>
-              <Text style={styles.helpText}>
-                {installedModel.description === undefined
-                  ? t("settings.litert.loading")
-                  : (installedModel.description ??
-                    t("settings.litert.noDescription"))}
-              </Text>
-            </View>
-
-            <View style={styles.sheetCard}>
-              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Group>
-                  <ActionButton
-                    icon={binIcon}
-                    label={t("settings.litert.deleteModel")}
-                    onPress={() =>
-                      handleDeleteLitert({
-                        id: installedEntry.repoId,
-                        label: installedEntry.label,
-                        sizeStr: formatBytes(installedEntry.sizeBytes),
-                      })
-                    }
-                  />
-                </Group>
-              </View>
-            </View>
-          </SheetScrollView>
-        </SheetBody>
-      )}
-    </DrawerSheet>
-  );
-
-  const profileEditSheet = (
-    <DrawerSheet
-      visible={profileEditVisible}
+      visible={cloudSetupVisible || cloudBackupPicking}
       onClose={() => {
-        setConfirmedName(name);
-        setProfileEditVisible(false);
-        HubSync.renameProfile(name).catch((e) =>
-          console.warn("[HubSync] profile rename failed:", e),
-        );
+        setCloudBackupPicking(false);
+        setCloudSetupVisible(false);
+        if (cloudBackupMode && cloudProvider === "none") {
+          setCloudBackupMode(false);
+          CloudSync.setBackupMode(false);
+        }
       }}
       mode="overlay"
       isLargeScreen={isLargeScreen}
@@ -7909,17 +8678,109 @@ export default function SettingsDrawer({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.sheetCard}>
-          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+          {cloudBackupPicking && !cloudSetupVisible ? (
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Text style={styles.settingLabel}>
+                {t("settings.cloud.backupAccount")}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("settings.cloud.backupHelp")}
+              </Text>
+              <Group>
+                {CLOUD_PROVIDERS.map((def) => (
+                  <ActionButton
+                    key={def.id}
+                    icon={def.icon}
+                    label={def.label}
+                    onPress={() => pickBackupCloud(def.id)}
+                  />
+                ))}
+              </Group>
+            </View>
+          ) : (
+            CloudSetup && (
+              <CloudSetup
+                onDone={() => {
+                  setCloudSetupVisible(false);
+                  connectProvider(cloudSetupId);
+                }}
+              />
+            )
+          )}
+        </View>
+      </SheetScrollView>
+    </DrawerSheet>
+  );
+
+  //voice pack download detail sheet
+  const voiceDownloadSheet = (
+    <VoiceDownloadSheet
+      visible={voiceDownloadVisible}
+      onClose={() => setVoiceDownloadVisible(false)}
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+    />
+  );
+
+  const instructionChanged = instructionDraft.trim() !== instruction.trim();
+
+  const saveInstruction = () => {
+    if (!instructionChanged) return;
+    setInstruction(instructionDraft);
+    setInstructionsSheetVisible(false);
+  };
+
+  const instructionsSheet = (
+    <DrawerSheet
+      visible={instructionsSheetVisible}
+      onClose={() => setInstructionsSheetVisible(false)}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      avoidKeyboard
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.addModelSheetDesktop}
+    >
+      <SheetScrollView
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.sheetCard}>
+          <View style={styles.settingRowVertical}>
             <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-              {t("settings.profile.name")}
+              {t("settings.profile.instructions")}
             </Text>
             <Group>
               <TextInputField
-                icon={penPlaceholderIcon}
-                placeholder={t("onboarding.name.placeholder")}
-                value={name}
-                onChangeText={setName}
-                onSubmitEditing={() => setConfirmedName(name)}
+                icon={edit2Icon}
+                placeholder={t("settings.profile.instructionsPlaceholder")}
+                value={instructionDraft}
+                onChangeText={setInstructionDraft}
+                variant="large"
+                autoFocus
+              />
+            </Group>
+          </View>
+
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group
+              style={[
+                styles.highlightGroup,
+                !instructionChanged && styles.highlightGroupDisabled,
+              ]}
+            >
+              <ActionButton
+                icon={activateIcon}
+                label={t("settings.personality.save")}
+                variant="highlight"
+                disabled={!instructionChanged}
+                onPress={saveInstruction}
               />
             </Group>
           </View>
@@ -7928,8 +8789,641 @@ export default function SettingsDrawer({
     </DrawerSheet>
   );
 
+  const nameChanged = nameDraft.trim() !== name.trim();
+
+  const saveProfileName = () => {
+    if (!nameChanged) return;
+    setName(nameDraft);
+    setConfirmedName(nameDraft);
+    setProfileEditVisible(false);
+    HubSync.renameProfile(nameDraft).catch((e) =>
+      console.warn("[HubSync] profile rename failed:", e),
+    );
+  };
+
+  const profileEditSheet = (
+    <DrawerSheet
+      visible={profileEditVisible}
+      onClose={() => setProfileEditVisible(false)}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      avoidKeyboard
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.addModelSheetDesktop}
+    >
+      <SheetScrollView
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.sheetCard}>
+          <View style={styles.settingRowVertical}>
+            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+              {t("settings.profile.name")}
+            </Text>
+            <Group>
+              <TextInputField
+                icon={edit2Icon}
+                placeholder={t("onboarding.name.placeholder")}
+                value={nameDraft}
+                onChangeText={setNameDraft}
+                onSubmitEditing={saveProfileName}
+                autoFocus
+              />
+            </Group>
+          </View>
+
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group
+              style={[
+                styles.highlightGroup,
+                !nameChanged && styles.highlightGroupDisabled,
+              ]}
+            >
+              <ActionButton
+                icon={activateIcon}
+                label={t("settings.personality.save")}
+                variant="highlight"
+                disabled={!nameChanged}
+                onPress={saveProfileName}
+              />
+            </Group>
+          </View>
+        </View>
+      </SheetScrollView>
+    </DrawerSheet>
+  );
+
+  //rows matching the query
+  const settingsSearchResults = (() => {
+    const tokens = normalizeSearch(deferredSearchQuery)
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!searchSheetVisible) return [];
+
+    const toggle = (
+      id: string,
+      label: string,
+      help: string,
+      checked: boolean,
+      onToggle: (v: boolean) => void,
+    ): SettingsSearchEntry => ({
+      id,
+      label,
+      help,
+      body: (
+        <View style={styles.toggleGroupRow}>
+          <View style={styles.toggleGroupContent}>
+            <Text style={styles.settingLabel}>{label}</Text>
+            <Text style={styles.helpText}>{help}</Text>
+          </View>
+          <Toggle checked={checked} onToggle={onToggle} />
+        </View>
+      ),
+    });
+
+    //side by side on wide
+    const control = (
+      id: string,
+      label: string,
+      node: ReactNode,
+      framed = true,
+    ): SettingsSearchEntry => ({
+      id,
+      label,
+      body: (
+        <View style={isWide && framed ? styles.toggleGroupRow : undefined}>
+          <Text
+            style={[
+              styles.settingLabel,
+              isWide && framed
+                ? styles.toggleGroupContent
+                : { marginBottom: Spacing.md },
+            ]}
+          >
+            {label}
+          </Text>
+          {framed ? (
+            <Group style={isWide && styles.sliderGroup}>{node}</Group>
+          ) : (
+            node
+          )}
+        </View>
+      ),
+    });
+
+    //opens the page from search
+    const nav = (
+      page: SubPage,
+      label: string,
+      help: string,
+    ): SettingsSearchEntry => ({
+      id: `page:${page}`,
+      label,
+      help,
+      onPress: () => {
+        setSearchSheetVisible(false);
+        setActiveSubPage(page);
+      },
+      body: (
+        <View style={styles.toggleGroupRow}>
+          <View style={styles.toggleGroupContent}>
+            <Text style={styles.settingLabel}>{label}</Text>
+            <Text style={styles.helpText}>{help}</Text>
+          </View>
+          <AppIcon
+            source={arrowIcon}
+            style={[styles.menuIcon, { marginRight: Spacing.md }]}
+            tintColor={Colors.textMuted}
+          />
+        </View>
+      ),
+    });
+
+    const entries: SettingsSearchEntry[] = [
+      nav(
+        "profile",
+        name || t("settings.nav.profile.title"),
+        t("settings.nav.profile.subtitle"),
+      ),
+      nav(
+        "cloud",
+        t("settings.nav.cloud.title"),
+        t("settings.nav.cloud.subtitle"),
+      ),
+      ...(syncAccount === HUB_SYNC_ID
+        ? [
+            nav(
+              "cloudbackup",
+              t("settings.cloud.backup"),
+              t("settings.cloud.backupHelp"),
+            ),
+          ]
+        : []),
+      nav(
+        "syncchoices",
+        t("settings.nav.syncChoices.title"),
+        t("settings.nav.syncChoices.subtitle"),
+      ),
+      nav(
+        "datamanagement",
+        t("settings.data.management"),
+        t("settings.nav.dataManagement.subtitle"),
+      ),
+      nav(
+        "maestro",
+        t("settings.nav.maestro.title"),
+        t("settings.nav.maestro.subtitle"),
+      ),
+      nav(
+        "maestropreferences",
+        t("settings.nav.maestroPreferences.title"),
+        t("settings.nav.maestroPreferences.subtitle"),
+      ),
+      nav(
+        "general",
+        t("settings.nav.general.title"),
+        t("settings.nav.general.subtitle"),
+      ),
+      ...(Platform.OS !== "ios" &&
+      (!isDesktop || isTauri || Platform.OS === "android")
+        ? [
+            nav(
+              "assistantoverlay",
+              t("settings.nav.overlay.title"),
+              t("settings.nav.overlay.subtitle"),
+            ),
+          ]
+        : []),
+      ...(Platform.OS === "android"
+        ? [
+            nav(
+              "screensaver",
+              t("settings.nav.screenSaver.title"),
+              t("settings.nav.screenSaver.subtitle"),
+            ),
+          ]
+        : []),
+      nav(
+        "service",
+        t("settings.nav.service.title"),
+        t("settings.nav.service.subtitle"),
+      ),
+      nav(
+        "tools",
+        t("settings.nav.tools.title"),
+        t("settings.nav.tools.subtitle"),
+      ),
+      nav(
+        "mcpservers",
+        t("settings.tools.mcp.title"),
+        t("settings.tools.mcp.help"),
+      ),
+      ...(advancedMode
+        ? [
+            nav(
+              "advanced",
+              t("settings.nav.advanced.title"),
+              t("settings.nav.advanced.subtitle"),
+            ),
+          ]
+        : []),
+      nav(
+        "confidentiality",
+        t("settings.nav.privacy.title"),
+        t("settings.nav.privacy.subtitle"),
+      ),
+      nav(
+        "reports",
+        t("settings.nav.support.title"),
+        t("settings.nav.support.subtitle"),
+      ),
+      nav(
+        "sociallinks",
+        t("settings.nav.info.title"),
+        t("settings.nav.info.subtitle"),
+      ),
+      control(
+        "language",
+        t("settings.general.language"),
+        <Selector
+          options={languageOptions}
+          selectedValue={language}
+          onSelect={setLanguage}
+          title={t("settings.general.selectLanguage")}
+          fullWidth
+        />,
+      ),
+      control(
+        "theme",
+        t("settings.general.theme"),
+        <SliderToggle selectedValue={theme} onSelect={setTheme} />,
+      ),
+      toggle(
+        "remoteImages",
+        t("settings.privacy.remoteImages"),
+        t("settings.privacy.remoteImagesHelp"),
+        showRemoteImages,
+        setShowRemoteImages,
+      ),
+      toggle(
+        "advancedMode",
+        t("settings.general.advancedMode"),
+        t("settings.general.advancedModeHelp"),
+        advancedMode,
+        setAdvancedMode,
+      ),
+      ...(isTauri
+        ? [
+            toggle(
+              "closeToTray",
+              t("settings.overlay.closeToTray"),
+              t("settings.overlay.closeToTrayHelp"),
+              closeToTray,
+              (v) => setOverlayConfig({ closeToTray: v }),
+            ),
+            toggle(
+              "launchAtStartup",
+              t("settings.startup.launch"),
+              t("settings.startup.launchHelp"),
+              launchAtStartup,
+              setLaunchAtStartupValue,
+            ),
+          ]
+        : []),
+      ...(voicePackInstalled
+        ? [
+            control(
+              "voice",
+              t("settings.maestro.voice"),
+              <IconSelector
+                options={VOICE_OPTIONS}
+                selectedValue={voice}
+                onSelect={selectVoice}
+              />,
+              false,
+            ),
+            control(
+              "ttsSpeed",
+              t("settings.tts.speed"),
+              <Slider
+                icon={time2Icon}
+                options={TTS_SPEEDS.map((id) => ({ id, label: `${id}×` }))}
+                selectedValue={ttsSpeed}
+                onSelect={(v) => {
+                  setTtsSpeedState(v);
+                  Settings.set("ttsSpeed", v);
+                }}
+              />,
+            ),
+          ]
+        : []),
+      toggle(
+        "autoRead",
+        t("settings.general.autoRead"),
+        t("settings.general.autoReadHelp"),
+        autoSpeak,
+        setAutoSpeak,
+      ),
+      toggle(
+        "liveTranscription",
+        t("settings.general.liveTranscription"),
+        t("settings.general.liveTranscriptionHelp"),
+        liveTranscription,
+        setLiveTranscription,
+      ),
+      toggle(
+        "applyColor",
+        t("settings.maestro.applyColor"),
+        t("settings.maestro.applyColorHelp"),
+        applyMaestroColor,
+        setApplyMaestroColor,
+      ),
+      //advanced page needs advanced mode
+      ...(advancedMode
+        ? [
+            toggle(
+              "transcribeLocally",
+              t("settings.transcribeLocally.label"),
+              Platform.OS === "web"
+                ? t("settings.transcribeLocally.helpWeb")
+                : t("settings.transcribeLocally.help"),
+              alwaysWhisper,
+              setAlwaysWhisper,
+            ),
+            toggle(
+              "technicalDetails",
+              t("settings.general.technicalDetails"),
+              t("settings.general.technicalDetailsHelp"),
+              showTechnicalDetails,
+              setShowTechnicalDetails,
+            ),
+            toggle(
+              "editAiMessages",
+              t("settings.general.editAiMessages"),
+              t("settings.general.editAiMessagesHelp"),
+              editAiMessages,
+              setEditAiMessages,
+            ),
+            ...(Platform.OS === "android" || isTauri
+              ? [
+                  toggle(
+                    "detectionBoxes",
+                    t("settings.general.detectionBoxes"),
+                    t("settings.general.detectionBoxesHelp"),
+                    showDetectionBoxes,
+                    setShowDetectionBoxes,
+                  ),
+                ]
+              : []),
+            toggle(
+              "forceLoad",
+              t("settings.litert.forceLoad"),
+              t("settings.litert.forceLoadHelp"),
+              litertForceLoad,
+              setLitertForceLoad,
+            ),
+            control(
+              "quickFlow",
+              t("settings.quickFlow.label"),
+              <Selector
+                options={quickFlowOptions}
+                selectedValue={quickFlowId}
+                onSelect={handleSelectQuickFlow}
+                title={t("settings.quickFlow.select")}
+                fullWidth
+              />,
+            ),
+          ]
+        : []),
+    ];
+
+    //empty query shows recents
+    if (tokens.length === 0) {
+      return recentSearchIds
+        .map((id) => entries.find((e) => e.id === id))
+        .filter((e): e is SettingsSearchEntry => !!e);
+    }
+
+    //label hits rank before help hits
+    const matches: { entry: SettingsSearchEntry; rank: number }[] = [];
+    for (const entry of entries) {
+      const label = normalizeSearch(entry.label);
+      const help = entry.help ? normalizeSearch(entry.help) : "";
+      let rank = 0;
+      let found = true;
+      for (const token of tokens) {
+        if (label.includes(token)) continue;
+        if (help.includes(token)) rank = 1;
+        else {
+          found = false;
+          break;
+        }
+      }
+      if (found) matches.push({ entry, rank });
+    }
+    return matches.sort((a, b) => a.rank - b.rank).map((m) => m.entry);
+  })();
+
+  const searchTopics = [
+    {
+      id: "providers",
+      icon: server2Icon,
+      label: t("settings.nav.service.title"),
+      query: t("settings.nav.service.title"),
+    },
+    {
+      id: "sync",
+      icon: providerCloudIcon,
+      label: t("settings.nav.search.topicSync"),
+      query: t("settings.nav.search.topicSyncQuery"),
+    },
+    {
+      id: "data",
+      icon: exportIcon,
+      label: t("settings.nav.search.topicData"),
+      query: t("settings.nav.search.topicData"),
+    },
+    {
+      id: "mcp",
+      icon: tool2Icon,
+      label: t("settings.nav.search.topicMcp"),
+      query: t("settings.nav.search.topicMcp"),
+    },
+    {
+      id: "maestro",
+      icon: operaIcon,
+      label: t("settings.nav.maestro.title"),
+      query: t("settings.nav.maestro.title"),
+    },
+    {
+      id: "voice",
+      icon: micIcon,
+      label: t("settings.maestro.voice"),
+      query: t("settings.maestro.voice"),
+    },
+  ];
+
+  const settingsSearchSheet = (
+    <DrawerSheet
+      visible={searchSheetVisible}
+      onClose={() => setSearchSheetVisible(false)}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      avoidKeyboard
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          //fixed so typing never resizes the sheet
+          height: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.searchSheetDesktop}
+    >
+      <SheetScrollView
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.sheetCard}>
+          <Group>
+            <TextInputField
+              variant="search"
+              placeholder={t("settings.nav.search.title")}
+              value={settingsSearchQuery}
+              onChangeText={setSettingsSearchQuery}
+              autoFocus
+            />
+          </Group>
+        </View>
+        {settingsSearchResults.length > 0 && (
+          <View style={styles.searchRecentHeader}>
+            <Text style={styles.searchRecentTitle}>
+              {settingsSearchQuery.trim() === ""
+                ? t("settings.nav.search.recent")
+                : t("settings.nav.search.results")}
+            </Text>
+            {settingsSearchQuery.trim() === "" && (
+              <IconButton
+                icon={cancelIcon}
+                label={t("common.clear")}
+                onPress={clearSearchRecents}
+                tintColor={Colors.textPrimary}
+              />
+            )}
+          </View>
+        )}
+        {settingsSearchResults.map((entry) =>
+          entry.onPress ? (
+            <Pressable
+              key={entry.id}
+              style={pressStyle(
+                styles.sheetCard,
+                styles.toggleGroupCardPressed,
+              )}
+              onPress={() => {
+                touchSearchEntry(entry.id);
+                entry.onPress?.();
+              }}
+            >
+              {entry.body}
+            </Pressable>
+          ) : (
+            <View
+              key={entry.id}
+              style={styles.sheetCard}
+              //record touch without responding
+              onStartShouldSetResponderCapture={() => {
+                touchSearchEntry(entry.id);
+                return false;
+              }}
+            >
+              {entry.body}
+            </View>
+          ),
+        )}
+        {settingsSearchQuery.trim() === "" && (
+          <>
+            <View style={styles.searchRecentHeader}>
+              <Text style={styles.searchRecentTitle}>
+                {t("settings.nav.search.topics")}
+              </Text>
+            </View>
+            <View style={[styles.sheetCard, styles.searchTopicGrid]}>
+              {Array.from(
+                { length: Math.ceil(searchTopics.length / 2) },
+                (_, rowIndex) => {
+                  const row = searchTopics.slice(
+                    rowIndex * 2,
+                    rowIndex * 2 + 2,
+                  );
+                  return (
+                    <View key={rowIndex} style={styles.searchTopicRow}>
+                      {row.map((topic) => (
+                        <View key={topic.id} style={styles.searchTopicCell}>
+                          <Group>
+                            <ActionButton
+                              icon={topic.icon}
+                              label={topic.label}
+                              onPress={() =>
+                                setSettingsSearchQuery(topic.query)
+                              }
+                            />
+                          </Group>
+                        </View>
+                      ))}
+                      {row.length === 1 && (
+                        <View style={styles.searchTopicCell} />
+                      )}
+                    </View>
+                  );
+                },
+              )}
+            </View>
+          </>
+        )}
+        {deferredSearchQuery.trim() !== "" &&
+          settingsSearchResults.length === 0 && (
+            <Text style={[styles.helpText, { textAlign: "center" }]}>
+              {t("settings.nav.search.empty")}
+            </Text>
+          )}
+      </SheetScrollView>
+    </DrawerSheet>
+  );
+
   if (isDesktop) {
-    if (!desktopMounted) return null;
+    if (!desktopMounted) {
+      if (!sheetHostMounted) return null;
+      //drawer closed, only the provider sheets show
+      return (
+        <View style={styles.root} pointerEvents="box-none">
+          {litertSheet}
+          {helpSheet}
+          {ollamaServerSheet}
+          {ollamaModelSheet}
+          {hubServerSheet}
+          {personalitySheet}
+          {bugReportSheet}
+          {openaiAddServerSheet}
+          {openaiServerSheet}
+          {mcpAddServerSheet}
+          {mcpDetailSheet}
+          {cloudSetupSheet}
+          {voiceDownloadSheet}
+          {instructionsSheet}
+          {profileEditSheet}
+          {notificationModal}
+        </View>
+      );
+    }
     const windowTranslateY = largeScreenAnim.interpolate({
       inputRange: [0, 1],
       outputRange: [-10, 0],
@@ -7947,6 +9441,8 @@ export default function SettingsDrawer({
           style={[
             styles.desktopWindowWrapper,
             windowed && styles.windowedWrapper,
+            //clears the android caption bar
+            { top: insets.top },
           ]}
           pointerEvents="box-none"
         >
@@ -7988,13 +9484,14 @@ export default function SettingsDrawer({
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{
                       paddingTop: Spacing.xxl2,
-                      paddingBottom: 40,
+                      paddingBottom: 96,
                     }}
                   >
                     {renderMainPage()}
                   </ScrollView>
                 </View>
               )}
+              {renderFloatingSearchBar()}
             </View>
 
             <View
@@ -8031,20 +9528,20 @@ export default function SettingsDrawer({
 
             {litertSheet}
             {helpSheet}
-            {addModelSheet}
             {ollamaServerSheet}
+            {ollamaModelSheet}
             {hubServerSheet}
             {personalitySheet}
-            {hubModelSheet}
+            {bugReportSheet}
             {openaiAddServerSheet}
             {openaiServerSheet}
             {mcpAddServerSheet}
             {mcpDetailSheet}
             {cloudSetupSheet}
-            {localModelDetailSheet}
-            {litertDownloadSheet}
-            {litertModelDetailSheet}
+            {voiceDownloadSheet}
+            {instructionsSheet}
             {profileEditSheet}
+            {settingsSearchSheet}
           </Animated.View>
         </View>
         {notificationModal}
@@ -8064,8 +9561,14 @@ export default function SettingsDrawer({
   };
 
   const mobileDrawer = (
-    <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
-      <Animated.View style={[styles.overlay, { opacity: progress }]}>
+    <View
+      style={styles.root}
+      pointerEvents={visible ? "auto" : sheetOnly ? "box-none" : "none"}
+    >
+      <Animated.View
+        style={[styles.overlay, { opacity: progress }]}
+        pointerEvents={visible ? "auto" : "none"}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
       </Animated.View>
 
@@ -8075,6 +9578,7 @@ export default function SettingsDrawer({
           { width: drawerWidth },
           { transform: [{ translateX }] },
         ]}
+        pointerEvents={visible ? "auto" : "none"}
         {...panResponder.panHandlers}
       >
         {innerContent}
@@ -8083,20 +9587,20 @@ export default function SettingsDrawer({
       {notificationModal}
       {litertSheet}
       {helpSheet}
-      {addModelSheet}
       {ollamaServerSheet}
+      {ollamaModelSheet}
       {hubServerSheet}
       {personalitySheet}
-      {hubModelSheet}
+      {bugReportSheet}
       {openaiAddServerSheet}
       {openaiServerSheet}
       {mcpAddServerSheet}
       {mcpDetailSheet}
       {cloudSetupSheet}
-      {localModelDetailSheet}
-      {litertDownloadSheet}
-      {litertModelDetailSheet}
+      {voiceDownloadSheet}
+      {instructionsSheet}
       {profileEditSheet}
+      {settingsSearchSheet}
     </View>
   );
 
@@ -8188,6 +9692,45 @@ const makeStyles = (Colors: ThemeColors) =>
       zIndex: 100,
       elevation: 10,
     },
+    floatingSearchWrapper: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      alignItems: "center",
+      zIndex: 100,
+      elevation: 10,
+    },
+    floatingSearchShadowLayer: {
+      position: "relative",
+      width: "70%",
+      maxWidth: 230,
+    },
+    floatingSearchShadow: {
+      position: "absolute",
+      top: 4,
+      left: -4,
+      right: 4,
+      bottom: -4,
+      backgroundColor: Colors.shadowInk,
+      borderRadius: Radius.window,
+    },
+    floatingSearchBar: {
+      height: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: Spacing.xl,
+      gap: Spacing.md,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.window,
+      position: "relative",
+      zIndex: 1,
+    },
+    floatingSearchLabel: {
+      flex: 1,
+      fontSize: FontSizes.bodyMd,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+    },
     fixedBackWrapper: {
       position: "absolute",
       left: 0,
@@ -8224,6 +9767,12 @@ const makeStyles = (Colors: ThemeColors) =>
       borderWidth: 0,
       padding: Spacing.md,
       marginBottom: Spacing.xxl2,
+    },
+    contentCardLit: {
+      backgroundColor: Colors.primary,
+    },
+    litText: {
+      color: Colors.textOnPrimary,
     },
     //sheet sections, the sheet content spaces them
     sheetCard: {
@@ -8288,6 +9837,33 @@ const makeStyles = (Colors: ThemeColors) =>
     addModelSheetDesktop: {
       width: 560,
     },
+    searchRecentHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingLeft: Spacing.md,
+    },
+    searchRecentTitle: {
+      fontSize: FontSizes.label,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+      textTransform: "uppercase",
+    },
+    searchTopicGrid: {
+      gap: Spacing.md,
+    },
+    searchTopicRow: {
+      flexDirection: "row",
+      gap: Spacing.md,
+    },
+    searchTopicCell: {
+      flex: 1,
+      minWidth: 0,
+    },
+    searchSheetDesktop: {
+      width: 720,
+      height: 560,
+    },
     //rows like the chat details sheet
     infoGroup: {
       borderWidth: 0,
@@ -8297,7 +9873,7 @@ const makeStyles = (Colors: ThemeColors) =>
       maxWidth: "60%",
       textAlign: "right",
       color: Colors.textMuted,
-      fontFamily: Fonts.mono,
+      fontFamily: Fonts.body,
       fontSize: FontSizes.label,
     },
     litertDetailHeader: {
@@ -8341,39 +9917,20 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 14,
       height: 14,
     },
-    modelToggleName: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      marginRight: Spacing.lg2,
-    },
-    modelToggleLabel: {
-      flexShrink: 1,
-    },
-    modelToggleIcon: {
-      marginRight: Spacing.sm,
-    },
-    modelToggleArrowOpen: {
-      transform: [{ rotate: "90deg" }],
-    },
-    modelCapabilities: {
-      gap: Spacing.md,
-      marginTop: Spacing.lg,
-      paddingLeft: Spacing.xxl,
-    },
     litertDetailDownload: {
       marginTop: Spacing.lg2,
     },
     litertDetailSection: {
       marginTop: Spacing.xxl,
     },
-    //texts inset like settingLabel, controls stay on the edge
-    cloudModelText: {
-      paddingTop: Spacing.xs,
+    //server line inset like the label
+    modelServerLine: {
+      marginTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
     },
     cloudModelCapabilityLabel: {
       paddingHorizontal: Spacing.md,
+      gap: Spacing.md,
     },
     cloudModelCapabilities: {
       gap: Spacing.md,
@@ -8420,16 +9977,58 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },
+    litertDownloadMeta: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.micro,
+      color: Colors.textMuted,
+    },
+    //select all box above row boxes
+    modelListHeader: {
+      paddingRight: Spacing.md * 2 + 18,
+      marginBottom: Spacing.md,
+    },
+    modelListSearch: {
+      marginBottom: Spacing.md,
+    },
+    modelListReconnect: {
+      marginTop: Spacing.md,
+    },
+    //pressed fill stays concentric with the card
+    //match capability row icon and font
+    modelRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      paddingVertical: Spacing.xs,
+      paddingHorizontal: Spacing.md,
+      borderRadius: Radius.xxl,
+    },
+    modelRowName: {
+      flex: 1,
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textSecondary,
+      lineHeight: 20,
+    },
+    modelRowNameOff: {
+      color: Colors.textMuted,
+    },
+    modelRowTag: {
+      color: Colors.textMuted,
+    },
     litertSearchResultRow: {
       flexDirection: "row",
       alignItems: "center",
-      paddingVertical: Spacing.lg2,
-      paddingHorizontal: Spacing.lg2,
+      padding: Spacing.lg2,
       gap: Spacing.lg2,
     },
+    litertSearchResultsCard: {
+      padding: 0,
+      overflow: "hidden",
+    },
     litertSearchResultTile: {
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       backgroundColor: Colors.logoTile,
       borderWidth: 2,
       borderColor: Colors.logoTileBorder,
@@ -8445,10 +10044,6 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.body,
       color: Colors.textPrimary,
     },
-    addModelSheetBody: {
-      flexShrink: 1,
-      position: "relative",
-    },
     litertSheetBody: {
       flex: 1,
     },
@@ -8461,12 +10056,15 @@ const makeStyles = (Colors: ThemeColors) =>
       zIndex: 10,
       elevation: 10,
     },
+    //back button height, the cards start under it
+    hubModelBackBand: {
+      height: 40,
+    },
     litertSearchWithBack: {
       marginLeft: 40 + Spacing.md,
     },
     addModelSheetContent: {
       paddingHorizontal: Spacing.lg2,
-      paddingBottom: Spacing.lg,
       gap: Spacing.xxl2,
     },
     groupSpacing: {
@@ -8517,7 +10115,7 @@ const makeStyles = (Colors: ThemeColors) =>
       maxWidth: "60%",
       textAlign: "right",
       color: Colors.textMuted,
-      fontFamily: Fonts.mono,
+      fontFamily: Fonts.body,
       fontSize: FontSizes.label,
     },
     cloudAccount: {
@@ -8620,6 +10218,11 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 34,
       backgroundColor: Colors.border,
       marginRight: Spacing.lg2,
+    },
+    apiKeyHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
     },
     checkboxRow: {
       flex: 1,

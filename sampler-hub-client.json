@@ -1,11 +1,11 @@
 {
-  "version": "v0.15.2",
+  "version": "v0.15.3",
   "sha256": {
-    "sampler-hub-client-arm64-v8a.so": "f1a8b7e87923f9b03731b336c727b3694e3aa89aadbcd21246f0caddb8c0e4bc",
+    "sampler-hub-client-arm64-v8a.so": "c2d9cf9f34518221c7af57088ed11a4ffb8e2cb61957e156ece68ff84fe3265d",
     "sampler_hub_client.kt": "3066337e1703b824fa1634994e69540b6c5452ec9aefa018b909a78e05c4a752",
     "sampler-hub-client-web.js": "872e07a43e1ebf27bf5fba05d744993e64f7b7b780ff313768bdbaab911883ec",
-    "sampler-hub-client-web.wasm": "f5e6319d850b8c5f1d4c28bd3ab89f1bddd3d9a34283dbb6c983230c4a63bd4f",
-    "sampler-hub-client-ios.xcframework.zip": "ce233be7217195fbb1fe6782e1c01389721a6961a8dabca4ae4713ac94810022",
+    "sampler-hub-client-web.wasm": "cf05b0d19e222c5ceb9094553d2dcd9d5332c4a9897992576cb1d937d2442b1c",
+    "sampler-hub-client-ios.xcframework.zip": "e9f40897897797d248fe332190e40e9d4aa6772edb0237e9fe13037fbb49cae4",
     "sampler_hub_client.swift": "82b6c30cc6d2294d4dc0c73f2ba07037b12166b8c0e3f433a7cd3babeba36e6d",
     "sampler_hub_clientFFI.h": "d9b880e0622f025b22b4bcd61c519b591120a0310196aeb13b7e03544d8598d5"
   }

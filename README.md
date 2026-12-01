@@ -1,11 +1,11 @@
 <div align="center">
   <img src="./public/og-image.png" alt="Opera" width="420" />
 
-  # Opera
+  # Maestro Opera
 
   **AI for all, privacy for freedom.**
 
-  *The app is Opera. The assistant living inside it is called* **Maestro**.
+  *The app is Maestro Opera. The assistant living inside it is called* **Maestro**.
 
   [maestroai.company](https://maestroai.company)
 

@@ -1,9 +1,16 @@
 import * as Clipboard from 'expo-clipboard';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import linkIcon from '../../../assets/icons/hyperlink2.svg';
 import { Colors, Fonts, FontSizes, Radius, Spacing } from '../../../constants/theme';
 import { useColors } from '../../hooks/useTheme';
 import { ScreenCode } from '../../services/overlay/screenCapture';
+import AppIcon from '../ui/AppIcon';
+
+//same pop as the selection box
+const SETTLE_MS = 300;
+const GLOW_MS = 500;
 
 type Size = { w: number; h: number };
 type Region = { x: number; y: number; w: number; h: number };
@@ -34,9 +41,32 @@ function truncate(value: string) {
   return value.length > 20 ? `${value.slice(0, 20)}...` : value;
 }
 
+//selection box look without handles
+function CodeBox() {
+  const { selectionFill, selectionGlow } = useColors();
+  const scale = useSharedValue(0.6);
+  const glow = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withTiming(1, { duration: SETTLE_MS, easing: Easing.out(Easing.cubic) });
+    glow.value = withTiming(1, { duration: GLOW_MS });
+  }, [scale, glow]);
+
+  const popStyle = useAnimatedStyle(() => ({
+    opacity: glow.value,
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View
+      style={[styles.box, { backgroundColor: selectionFill, boxShadow: `0px 0px 54px ${selectionGlow}` }, popStyle]}
+      pointerEvents="none"
+    />
+  );
+}
+
 //qr only ocr text is native
 export default function TextLayer({ codes, onVibrate }: Props) {
-  const { primary, primaryHeader } = useColors();
   const [size, setSize] = useState<Size>({ w: 1, h: 1 });
 
   const codeRects = useMemo(() => codes.map(code => toRect(code, size)), [codes, size]);
@@ -58,9 +88,11 @@ export default function TextLayer({ codes, onVibrate }: Props) {
       onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       {codeRects.map((rect, i) => (
-        <Pressable key={`code-${i}`} style={[styles.code, { borderColor: primary, backgroundColor: primaryHeader }, frame(rect)]} onPress={() => openCode(codes[i].value)}>
+        <Pressable key={`code-${i}`} style={[styles.code, frame(rect)]} onPress={() => openCode(codes[i].value)}>
+          <CodeBox />
           <View style={styles.badgeWrapper} pointerEvents="none">
             <View style={styles.badge}>
+              <AppIcon source={linkIcon} size={FontSizes.label} tintColor={Colors.textPrimary} />
               <Text style={styles.label}>
                 {truncate(codes[i].value)}
               </Text>
@@ -75,9 +107,11 @@ export default function TextLayer({ codes, onVibrate }: Props) {
 const styles = StyleSheet.create({
   code: {
     position: 'absolute',
-    borderWidth: 2,
-    borderRadius: Radius.xxl,
     overflow: 'visible',
+  },
+  box: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: Radius.xxl,
   },
   badgeWrapper: {
     position: 'absolute',
@@ -90,11 +124,10 @@ const styles = StyleSheet.create({
   },
   badge: {
     backgroundColor: Colors.surface,
-    borderWidth: 2,
-    borderColor: Colors.border,
     borderRadius: Radius.xxl,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs2,
+    gap: Spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

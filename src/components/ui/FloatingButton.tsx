@@ -17,6 +17,7 @@ import { Radius, ThemeColors } from "../../../constants/theme";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
+import { LIFT_IN, LIFT_OUT } from "./holdLift";
 import { pressStyle } from "./pressStyle";
 import { vibrate } from "@/services/haptics";
 
@@ -173,10 +174,10 @@ export default function FloatingButton({ icon, onPress }: FloatingButtonProps) {
         <Animated.View style={animatedStyle}>
           <Pressable
             onPressIn={() => {
-              scale.set(withTiming(1.2, { duration: 120 }));
+              scale.set(withTiming(1.2, LIFT_IN));
             }}
             onPressOut={() => {
-              scale.set(withTiming(1, { duration: 150 }));
+              scale.set(withTiming(1, LIFT_OUT));
             }}
             onPress={() => {
               resetMagnet();

@@ -39,6 +39,7 @@ import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useKeyboardLift } from "../../hooks/useKeyboardLift";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { LiftScrollContext } from "../ui/holdLift";
 import { useSliderDragging } from "../ui/lockTextSelection";
 import DrawerBackButton from "./DrawerBackButton";
 import {
@@ -75,12 +76,15 @@ type SheetInsets = {
   fade: number;
   bled: boolean;
   roundedBottom: boolean;
+  //sheet padding a held control may overflow into
+  side: number;
 };
 const SheetInsetsContext = createContext<SheetInsets>({
   bottom: 0,
   fade: 0,
   bled: false,
   roundedBottom: false,
+  side: 0,
 });
 //tablet and desktop cards clip both ends
 const DESKTOP_INSETS: SheetInsets = {
@@ -88,6 +92,7 @@ const DESKTOP_INSETS: SheetInsets = {
   fade: 0,
   bled: false,
   roundedBottom: true,
+  side: 0,
 };
 
 const fadeBottomStyle = StyleSheet.create({
@@ -123,22 +128,26 @@ function useSheetScroll(
   style: StyleProp<ViewStyle>,
   contentContainerStyle: StyleProp<ViewStyle>,
 ) {
-  const { bottom, fade, bled, roundedBottom } = useContext(SheetInsetsContext);
+  const { bottom, fade, bled, roundedBottom, side: sheetSide } =
+    useContext(SheetInsetsContext);
+  //widened to the sheet edge while a control is held
+  const [wide, setWide] = useState(false);
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
   //margin so the clip matches the cards
   const side = Number(content.paddingHorizontal ?? 0);
   return {
+    setWide,
     wrapStyle: [
       style,
       scrollWrap,
       roundedBottom && scrollWrapBottom,
-      { marginHorizontal: side },
+      { marginHorizontal: wide ? -sheetSide : side },
       !bled && { marginBottom: -bottom },
     ],
     contentContainerStyle: [
       content,
       {
-        paddingHorizontal: 0,
+        paddingHorizontal: wide ? side + sheetSide : 0,
         paddingBottom: Number(content.paddingBottom ?? 0) + bottom + fade,
       },
     ],
@@ -161,10 +170,10 @@ const scrollWrapBottom = {
 
 //pages bleed into the band as one block
 export function SheetBody({ style, ...props }: ViewProps) {
-  const { bottom, fade, roundedBottom } = useContext(SheetInsetsContext);
+  const { bottom, fade, roundedBottom, side } = useContext(SheetInsetsContext);
   const inner = useMemo(
-    () => ({ bottom, fade, bled: true, roundedBottom }),
-    [bottom, fade, roundedBottom],
+    () => ({ bottom, fade, bled: true, roundedBottom, side }),
+    [bottom, fade, roundedBottom, side],
   );
   return (
     <>
@@ -180,14 +189,14 @@ export function SheetBody({ style, ...props }: ViewProps) {
 //drop-in ScrollView for a sheet body
 export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
   function SheetScrollView(props, ref) {
-    const { wrapStyle, contentContainerStyle } = useSheetScroll(
+    const { setWide, wrapStyle, contentContainerStyle } = useSheetScroll(
       props.style,
       props.contentContainerStyle,
     );
     const { bled } = useContext(SheetInsetsContext);
     const sliderDragging = useSliderDragging();
     return (
-      <>
+      <LiftScrollContext.Provider value={setWide}>
         <View style={wrapStyle}>
           <ScrollView
             bounces={false}
@@ -201,7 +210,7 @@ export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
           />
         </View>
         {!bled && <SheetFade />}
-      </>
+      </LiftScrollContext.Provider>
     );
   },
 );
@@ -210,14 +219,14 @@ export const SheetKeyboardAwareScrollView = forwardRef<
   KeyboardAwareScrollViewRef,
   KeyboardAwareScrollViewProps
 >(function SheetKeyboardAwareScrollView(props, ref) {
-  const { wrapStyle, contentContainerStyle } = useSheetScroll(
+  const { setWide, wrapStyle, contentContainerStyle } = useSheetScroll(
     props.style,
     props.contentContainerStyle,
   );
   const { bled } = useContext(SheetInsetsContext);
   const sliderDragging = useSliderDragging();
   return (
-    <>
+    <LiftScrollContext.Provider value={setWide}>
       <View style={wrapStyle}>
         <KeyboardAwareScrollView
           bounces={false}
@@ -231,7 +240,7 @@ export const SheetKeyboardAwareScrollView = forwardRef<
         />
       </View>
       {!bled && <SheetFade />}
-    </>
+    </LiftScrollContext.Provider>
   );
 });
 
@@ -294,9 +303,16 @@ export default function DrawerSheet({
   const keyboardOpen = useKeyboardState((state) => state.isVisible);
   const bottom = BOTTOM_BAND + (keyboardOpen ? 0 : safeArea.bottom);
   const sheetBox = [sheetStyle, { paddingBottom: bottom }];
+  const sheetSide = Number(StyleSheet.flatten(sheetStyle)?.paddingHorizontal ?? 0);
   const insets = useMemo(
-    () => ({ bottom, fade: FADE_EXTRA, bled: false, roundedBottom: false }),
-    [bottom],
+    () => ({
+      bottom,
+      fade: FADE_EXTRA,
+      bled: false,
+      roundedBottom: false,
+      side: sheetSide,
+    }),
+    [bottom, sheetSide],
   );
   const ownedProgress = useAnimatedValue(0);
   const progress = isLift ? ownedProgress : (externalProgress ?? ownedProgress);

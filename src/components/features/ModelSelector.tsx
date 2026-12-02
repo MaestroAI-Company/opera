@@ -29,9 +29,12 @@ import Reanimated, {
     Easing,
     interpolate,
     interpolateColor,
+    measure,
     runOnJS,
+    useAnimatedRef,
     useAnimatedStyle,
     useSharedValue,
+    withDelay,
     withSequence,
     withTiming,
 } from "react-native-reanimated";
@@ -89,6 +92,7 @@ import { AppEvents } from "../../services/events";
 import { Settings } from "../../services/settings/SettingsService";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
 import Group from "../ui/Group";
+import { LIFT_IN, LIFT_OUT, LiftScrollReporter, useHoldLift } from "../ui/holdLift";
 import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
@@ -787,11 +791,18 @@ export function ModelSelectorDrawer({
     : -1;
 
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const pillLift = useHoldLift();
 
   const pillY = useSharedValue(0);
   const pillHeight = useSharedValue(0);
   const pillScale = useSharedValue(1);
   const pillLit = useSharedValue(0);
+  //list top in the box, measured on lift
+  const listTop = useSharedValue(0);
+  //floating copy shown, swapped on the ui thread
+  const floating = useSharedValue(0);
+  const modelsBoxRef = useAnimatedRef<Reanimated.View>();
+  const optionsListRef = useAnimatedRef<Reanimated.View>();
   const dragStartY = useSharedValue(0);
   const dragIndex = useSharedValue(0);
   const labelPulse = useSharedValue(0);
@@ -983,8 +994,14 @@ export function ModelSelectorDrawer({
     .onStart(() => {
       dragStartY.value = pillY.value;
       dragIndex.value = selectedIndex;
-      pillScale.value = withTiming(1.04, { duration: 120 });
+      const box = measure(modelsBoxRef);
+      const list = measure(optionsListRef);
+      //box border, absolute children start inside it
+      if (box && list) listTop.value = list.pageY - box.pageY - 2;
+      floating.value = 1;
+      pillScale.value = withTiming(1.12, LIFT_IN);
       pillLit.value = withTiming(1, { duration: 120 });
+      runOnJS(pillLift.lift)();
     })
     .onUpdate((e) => {
       let anchor = dragIndex.value;
@@ -1021,8 +1038,11 @@ export function ModelSelectorDrawer({
       runOnJS(commitDrag)(dragIndex.value);
     })
     .onFinalize((_e, success) => {
-      pillScale.value = withTiming(1, { duration: 150 });
+      pillScale.value = withTiming(1, LIFT_OUT);
       pillLit.value = withTiming(0, { duration: 150 });
+      //back in the list once shrunk
+      floating.value = withDelay(LIFT_OUT.duration, withTiming(0, { duration: 0 }));
+      runOnJS(pillLift.drop)();
       //cancelled mid-drag, snap back to the selected row
       if (!success) {
         const layout = rowLayouts[selectedIndex];
@@ -1035,6 +1055,7 @@ export function ModelSelectorDrawer({
     });
 
   const pillAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - floating.value,
     transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
     height: pillHeight.value,
     backgroundColor: interpolateColor(
@@ -1043,6 +1064,26 @@ export function ModelSelectorDrawer({
       [Colors.primary, Colors.primaryBright],
     ),
   }));
+
+  //held pill drawn over the list, a row past its edges at most
+  const floatingPillStyle = useAnimatedStyle(() => {
+    const y = listTop.value + pillY.value;
+    const min = MODELS_PADDING - rowStride;
+    const max = listViewport - MODELS_PADDING - pillHeight.value + rowStride;
+    return {
+      opacity: floating.value,
+      transform: [
+        { translateY: Math.min(Math.max(y, min), max) },
+        { scale: pillScale.value },
+      ],
+      height: pillHeight.value,
+      backgroundColor: interpolateColor(
+        pillLit.value,
+        [0, 1],
+        [Colors.primary, Colors.primaryBright],
+      ),
+    };
+  });
 
   const labelPulseStyle = useAnimatedStyle(() => ({
     opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
@@ -1103,10 +1144,27 @@ export function ModelSelectorDrawer({
     )
   ) : null;
 
+  const pillLabel = pillShown && (
+    <Reanimated.View style={[styles.pillContent, labelPulseStyle]}>
+      <Text
+        style={[styles.optionText, styles.optionTextSelected]}
+        numberOfLines={1}
+      >
+        {displayName(displayModels[activeIndex])}
+      </Text>
+      <Capabilities caps={capsOf(displayModels[activeIndex])} onPrimary />
+    </Reanimated.View>
+  );
+
   const modelsContent = (
     <>
       <View style={styles.contentCard}>
-        <View style={styles.modelsBox}>
+        {/* the hook sits above the sheet scroll */}
+        <LiftScrollReporter wide={pillLift.unclipped} />
+        <Reanimated.View
+          ref={modelsBoxRef}
+          style={[styles.modelsBox, pillLift.unclipped && styles.modelsBoxUnclipped]}
+        >
           <ScrollView
             bounces={false}
             ref={modelsScrollRef}
@@ -1168,7 +1226,8 @@ export function ModelSelectorDrawer({
                 )}
               </View>
             ) : (
-              <View
+              <Reanimated.View
+                ref={optionsListRef}
                 style={[
                   styles.optionsList,
                   //last row gap is not space
@@ -1195,27 +1254,23 @@ export function ModelSelectorDrawer({
                 {pillShown && (
                   <GestureDetector gesture={pillPan}>
                     <Reanimated.View style={[styles.pill, pillAnimatedStyle]}>
-                      <Reanimated.View
-                        style={[styles.pillContent, labelPulseStyle]}
-                      >
-                        <Text
-                          style={[styles.optionText, styles.optionTextSelected]}
-                          numberOfLines={1}
-                        >
-                          {displayName(displayModels[activeIndex])}
-                        </Text>
-                        <Capabilities
-                          caps={capsOf(displayModels[activeIndex])}
-                          onPrimary
-                        />
-                      </Reanimated.View>
+                      {pillLabel}
                     </Reanimated.View>
                   </GestureDetector>
                 )}
-              </View>
+              </Reanimated.View>
             )}
           </ScrollView>
-        </View>
+          {/* held copy over the list, outside its scroll clip */}
+          {pillShown && (
+            <Reanimated.View
+              pointerEvents="none"
+              style={[styles.pill, styles.pillFloating, floatingPillStyle]}
+            >
+              {pillLabel}
+            </Reanimated.View>
+          )}
+        </Reanimated.View>
 
         {showReflection && (
           <View style={styles.reflectionRow}>
@@ -1479,6 +1534,10 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl,
       overflow: "hidden",
     },
+    modelsBoxUnclipped: {
+      overflow: "visible",
+      zIndex: 2,
+    },
     modelsScrollContent: {
       paddingHorizontal: 6,
       paddingVertical: MODELS_PADDING,
@@ -1517,6 +1576,10 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.md,
       borderWidth: 2,
       borderColor: Colors.borderOnPrimary,
+    },
+    pillFloating: {
+      left: 6,
+      right: 6,
     },
     pillContent: {
       flex: 1,

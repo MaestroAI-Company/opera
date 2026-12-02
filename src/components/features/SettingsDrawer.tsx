@@ -6342,7 +6342,10 @@ export default function SettingsDrawer({
           bottomOffset={Spacing.xl2}
           onScroll={active ? handleScroll : undefined}
           scrollEventThrottle={16}
+          //edge to edge so held controls overflow unclipped
+          style={{ marginHorizontal: -Spacing.lg2 }}
           contentContainerStyle={{
+            paddingHorizontal: Spacing.lg2,
             paddingTop: isDesktop ? Spacing.xxl2 : 60,
             paddingBottom:
               page === "main" ? 96 + (isDesktop ? 0 : insets.bottom) : 40,

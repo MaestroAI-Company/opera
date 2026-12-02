@@ -4,6 +4,7 @@ import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useS
 import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
+import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
 import { pressStyle } from "./pressStyle";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
@@ -63,6 +64,7 @@ export default function Slider({
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [buttonWidth, setButtonWidth] = useState(0);
   const [pillWidth, setPillWidth] = useState(0);
+  const { lift, drop } = useHoldLift({ unclipFrame: true });
 
   const pillX = useSharedValue(0);
   const scale = useSharedValue(1);
@@ -83,6 +85,8 @@ export default function Slider({
       longPressTimerRef.current = null;
     }
   };
+
+  useEffect(() => clearLongPressTimer, []);
 
   //park pill on selected slot
   useEffect(() => {
@@ -119,7 +123,8 @@ export default function Slider({
         //require hold before drag
         longPressTimerRef.current = setTimeout(() => {
           armedRef.current = true;
-          scale.value = withTiming(1.2, { duration: 120 });
+          lift();
+          scale.value = withTiming(1.4, LIFT_IN);
           pillLit.value = withTiming(1, { duration: 120 });
         }, LONG_PRESS_DELAY);
       },
@@ -161,9 +166,10 @@ export default function Slider({
           const currentOptions = optionsRef.current;
           const idx = previewIndexRef.current ?? selectedIndexRef.current;
           const targetX = getPillX(idx, bw, pw, tw, currentOptions.length);
-          scale.value = withTiming(1, { duration: 150 });
+          scale.value = withTiming(1, LIFT_OUT);
           pillLit.value = withTiming(0, { duration: 150 });
           pillX.value = withTiming(targetX, { duration: 150 });
+          drop();
           const newValue = currentOptions[idx]?.id;
           armedRef.current = false;
           previewIndexRef.current = null;
@@ -179,9 +185,10 @@ export default function Slider({
           const pw = pillWidthRef.current;
           const tw = trackWidthRef.current;
           const targetX = getPillX(selectedIndexRef.current, bw, pw, tw, optionsRef.current.length);
-          scale.value = withTiming(1, { duration: 150 });
+          scale.value = withTiming(1, LIFT_OUT);
           pillLit.value = withTiming(0, { duration: 150 });
           pillX.value = withTiming(targetX, { duration: 150 });
+          drop();
         }
         armedRef.current = false;
         previewIndexRef.current = null;
@@ -245,7 +252,6 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surface,
     height: 44,
     paddingLeft: 12,
     paddingRight: 4,

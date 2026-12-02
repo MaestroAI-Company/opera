@@ -5,6 +5,7 @@ import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme"
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import AppIcon, { IconSource } from "./AppIcon";
+import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
 import { pressStyle } from "./pressStyle";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
@@ -86,6 +87,7 @@ export default function SliderToggle({
 
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [buttonWidth, setButtonWidth] = useState(0);
+  const { unclipped, lift, drop } = useHoldLift({ unclipFrame: true });
 
   const pillX = useSharedValue(0);
   const scale = useSharedValue(1);
@@ -104,6 +106,8 @@ export default function SliderToggle({
       longPressTimerRef.current = null;
     }
   };
+
+  useEffect(() => clearLongPressTimer, []);
 
   //park pill on selected slot
   useEffect(() => {
@@ -133,7 +137,8 @@ export default function SliderToggle({
         clearLongPressTimer();
         longPressTimerRef.current = setTimeout(() => {
           armedRef.current = true;
-          scale.value = withTiming(1.2, { duration: 120 });
+          lift();
+          scale.value = withTiming(1.35, LIFT_IN);
           pillLit.value = withTiming(1, { duration: 120 });
         }, LONG_PRESS_DELAY);
       },
@@ -167,9 +172,10 @@ export default function SliderToggle({
           const bw = buttonWidthRef.current;
           const currentOptions = optionsRef.current;
           const idx = previewIndexRef.current ?? selectedIndexRef.current;
-          scale.value = withTiming(1, { duration: 150 });
+          scale.value = withTiming(1, LIFT_OUT);
           pillLit.value = withTiming(0, { duration: 150 });
           pillX.value = withTiming(idx * (bw + GAP), { duration: 150 });
+          drop();
           const newValue = currentOptions[idx]?.id;
           armedRef.current = false;
           previewIndexRef.current = null;
@@ -182,9 +188,10 @@ export default function SliderToggle({
         clearLongPressTimer();
         if (armedRef.current) {
           const bw = buttonWidthRef.current;
-          scale.value = withTiming(1, { duration: 150 });
+          scale.value = withTiming(1, LIFT_OUT);
           pillLit.value = withTiming(0, { duration: 150 });
           pillX.value = withTiming(selectedIndexRef.current * (bw + GAP), { duration: 150 });
+          drop();
         }
         armedRef.current = false;
         previewIndexRef.current = null;
@@ -242,7 +249,7 @@ export default function SliderToggle({
           </Pressable>
         ))}
         {buttonWidth > 0 && activeOption && (
-          <Animated.View style={[styles.pill, { width: buttonWidth }, radius !== undefined && { borderRadius: radius }, pillAnimatedStyle]} {...panResponder.panHandlers}>
+          <Animated.View style={[styles.pill, unclipped && styles.pillLifted, { width: buttonWidth }, radius !== undefined && { borderRadius: radius }, pillAnimatedStyle]} {...panResponder.panHandlers}>
             {iconOnly && activeOption.icon ? (
               <Animated.View style={[styles.iconLabel, labelPulseStyle]}>
                 <AppIcon source={activeOption.icon} style={styles.optionIcon} resizeMode="contain" tintColor={Colors.textOnPrimary} />
@@ -262,7 +269,6 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surface,
     height: 44,
     paddingLeft: 12,
     paddingRight: 4,
@@ -305,6 +311,9 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     borderWidth: 2,
     borderColor: Colors.borderOnPrimary,
     paddingHorizontal: 6,
+  },
+  pillLifted: {
+    zIndex: 2,
   },
   iconLabel: {
     flexDirection: "row",

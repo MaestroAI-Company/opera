@@ -908,7 +908,9 @@ export default function OnboardingPage() {
             ) : (
               <ScrollView
                 key={step}
-                contentContainerStyle={[styles.scrollContent, step > 0 && !isLast && styles.scrollContentTop]}
+                //edge to edge so held controls overflow unclipped
+                style={styles.scrollEdge}
+                contentContainerStyle={[styles.scrollContent, styles.scrollEdgeContent, step > 0 && !isLast && styles.scrollContentTop]}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
@@ -1213,6 +1215,12 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 16,
       height: 16,
       transform: [{ scaleX: -1 }],
+    },
+    scrollEdge: {
+      marginHorizontal: -Spacing.xxl2,
+    },
+    scrollEdgeContent: {
+      paddingHorizontal: Spacing.xxl2,
     },
     scrollContent: {
       flexGrow: 1,

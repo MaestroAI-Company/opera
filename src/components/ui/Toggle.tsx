@@ -3,6 +3,7 @@ import { PanResponder, StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
 
@@ -19,6 +20,7 @@ const TAP_TOLERANCE = 3;
 export default function Toggle({ checked, onToggle, disabled = false }: ToggleProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
+  const { unclipped, lift, drop } = useHoldLift({ unclipFrame: true });
   const translateX = useSharedValue(checked ? TRAVEL : 0);
   const scale = useSharedValue(1);
   const pressed = useSharedValue(0);
@@ -43,7 +45,8 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
       onPanResponderGrant: () => {
         lockTextSelection(true);
         startXRef.current = translateX.value;
-        scale.value = withTiming(1.2, { duration: 120 });
+        lift();
+        scale.value = withTiming(1.75, LIFT_IN);
         pressed.value = withTiming(1, { duration: 120 });
       },
       onPanResponderMove: (_e, g) => {
@@ -55,8 +58,9 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
         const isTap = Math.abs(g.dx) < TAP_TOLERANCE;
         const next = isTap ? !isChecked : translateX.value >= TRAVEL / 2;
         translateX.value = withTiming(next ? TRAVEL : 0, { duration: 200 });
-        scale.value = withTiming(1, { duration: 150 });
+        scale.value = withTiming(1, LIFT_OUT);
         pressed.value = withTiming(0, { duration: 150 });
+        drop();
         if (next !== isChecked) {
           vibrate(10);
           cb(next);
@@ -66,8 +70,9 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
         lockTextSelection(false);
         const { checked: isChecked } = latestRef.current;
         translateX.value = withTiming(isChecked ? TRAVEL : 0, { duration: 200 });
-        scale.value = withTiming(1, { duration: 150 });
+        scale.value = withTiming(1, LIFT_OUT);
         pressed.value = withTiming(0, { duration: 150 });
+        drop();
       },
     })
   ).current;
@@ -86,6 +91,7 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
       style={[
         styles.track,
         checked ? styles.trackChecked : styles.trackUnchecked,
+        unclipped && styles.trackElevated,
         trackStyle,
       ]}
       {...panResponder.panHandlers}
@@ -103,6 +109,10 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     padding: 2,
     justifyContent: "center",
     borderWidth: 2,
+    overflow: "visible",
+  },
+  trackElevated: {
+    zIndex: 10,
   },
   trackChecked: {
     backgroundColor: Colors.primary,

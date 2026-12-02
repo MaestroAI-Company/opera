@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming, runOnJS, SharedValue } from 'react-native-reanimated';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Radius, ThemeColors } from '../../../constants/theme';
 import { useColors, useThemedStyles } from '../../hooks/useTheme';
 import { pickRegion } from '../../services/overlay/selectionPick';
@@ -16,7 +17,7 @@ const HANDLE_HIT = 56;
 const CORNER_HIT = HANDLE_HIT / 2;
 //length of each angle arm
 const HANDLE_ARM = 26;
-const HANDLE_STROKE = 6;
+const HANDLE_STROKE = 5;
 const MIN_BOX = 70;
 const MIN_DRAW_DIST = 4;
 const PATH_INFLATE = 1.15;
@@ -26,10 +27,22 @@ const SNAP_DIST = 24;
 const LASSO_SNAP_DIST = 48;
 //padding around detected elements
 const DETECTION_INFLATE = 1.2;
-const STROKE_WIDTH = 7;
+const STROKE_WIDTH = 5;
+//light under the finger while drawing
+const FINGER_LIGHT = 96;
+const FINGER_LIGHT_MS = 150;
+//lights chasing the finger, each smaller
+const TRAIL_COUNT = 14;
+const TRAIL_LAG_MS = 60;
+//stacked lights would glare at rest
+const TRAIL_OPACITY = 0.25;
 const SETTLE_MS = 300;
+const GLOW_MS = 500;
 
 type Point = { x: number; y: number };
+type TimedPoint = Point & { t: number };
+//angle and stretch along the stroke
+type TrailPoint = Point & { a: number; s: number };
 type Size = { w: number; h: number };
 type Rect = { x1: number; y1: number; x2: number; y2: number };
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
@@ -45,6 +58,55 @@ function anglePath(corner: Corner): string {
   return `M ${c} ${c + dy * HANDLE_ARM} L ${c} ${c + dy * r} Q ${c} ${c} ${c + dx * r} ${c} L ${c + dx * HANDLE_ARM} ${c}`;
 }
 
+//soft radial light, fades to clear at its edge
+function LightGlow({ color }: { color: string }) {
+  return (
+    <Svg width={FINGER_LIGHT} height={FINGER_LIGHT}>
+      <Defs>
+        <RadialGradient id="fingerLight">
+          {/* bell falloff so stacked lights blend */}
+          <Stop offset="0" stopColor={color} stopOpacity={0.6} />
+          <Stop offset="0.35" stopColor={color} stopOpacity={0.37} />
+          <Stop offset="0.7" stopColor={color} stopOpacity={0.085} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={FINGER_LIGHT / 2} cy={FINGER_LIGHT / 2} r={FINGER_LIGHT / 2} fill="url(#fingerLight)" />
+    </Svg>
+  );
+}
+
+type TrailDotProps = {
+  index: number;
+  trail: SharedValue<TrailPoint[]>;
+  light: SharedValue<number>;
+  color: string;
+  style: object;
+};
+
+//further back is thinner and dimmer
+function TrailDot({ index, trail, light, color, style }: TrailDotProps) {
+  const shrink = 1 - (index + 1) / (TRAIL_COUNT + 1);
+  const animated = useAnimatedStyle(() => {
+    const p = trail.value[index];
+    return {
+      opacity: light.value * shrink * TRAIL_OPACITY,
+      transform: [
+        { translateX: p.x - FINGER_LIGHT / 2 },
+        { translateY: p.y - FINGER_LIGHT / 2 },
+        { rotate: `${p.a}rad` },
+        { scaleX: p.s },
+        { scale: shrink },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[style, animated]} pointerEvents="none">
+      <LightGlow color={color} />
+    </Animated.View>
+  );
+}
+
 type Props = {
   selection: Selection;
   onChange: (selection: Selection) => void;
@@ -58,17 +120,6 @@ type Props = {
   showDetections?: boolean;
 };
 
-function boundsOf(points: Point[]): Rect {
-  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-  for (const p of points) {
-    if (p.x < x1) x1 = p.x;
-    if (p.y < y1) y1 = p.y;
-    if (p.x > x2) x2 = p.x;
-    if (p.y > y2) y2 = p.y;
-  }
-  return { x1, y1, x2, y2 };
-}
-
 function inflate(rect: Rect, factor: number): Rect {
   const growX = ((rect.x2 - rect.x1) * (factor - 1)) / 2;
   const growY = ((rect.y2 - rect.y1) * (factor - 1)) / 2;
@@ -76,6 +127,7 @@ function inflate(rect: Rect, factor: number): Rect {
 }
 
 function clampRect(rect: Rect, size: Size): Rect {
+  'worklet';
   return {
     x1: Math.max(0, Math.min(size.w, rect.x1)),
     y1: Math.max(0, Math.min(size.h, rect.y1)),
@@ -127,6 +179,7 @@ function snap(rect: Rect, rects: Rect[], tolerance: number = SNAP_DIST): Rect {
 
 //closest corner of rect to a point, within the handle's hit zone
 function nearestCorner(rect: Rect, x: number, y: number): Corner | null {
+  'worklet';
   const anchors: [Corner, Point][] = [
     ['tl', { x: rect.x1, y: rect.y1 }],
     ['tr', { x: rect.x2, y: rect.y1 }],
@@ -158,7 +211,6 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
   const styles = useThemedStyles(makeStyles);
   const [size, setSize] = useState<Size>({ w: 1, h: 1 });
   const [resizing, setResizing] = useState(false);
-  const [drawing, setDrawing] = useState(false);
 
   //detections mapped to pixels
   //air around elements reads better
@@ -180,14 +232,78 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
   const y2 = useSharedValue(0);
   //pops in when a selection appears, instead of sliding from the old one
   const boxScale = useSharedValue(1);
-  //stroke path also writes straight to ui thread
+  //light fades in with the pop
+  const glow = useSharedValue(1);
+  //whole gesture runs on the ui thread
+  const layoutW = useSharedValue(1);
+  const layoutH = useSharedValue(1);
+  const hasBox = useSharedValue(false);
+  const drawingSV = useSharedValue(false);
+  //touch mode, a corner while resizing
+  const mode = useSharedValue<Corner | 'draw' | null>(null);
+  const dragStart = useSharedValue<Rect>({ x1: 0, y1: 0, x2: 0, y2: 0 });
+  const downX = useSharedValue(0);
+  const downY = useSharedValue(0);
+  //lasso path, committed Q segments plus the point waiting for its pair
   const strokeD = useSharedValue('');
+  const committedPath = useSharedValue('');
+  const pendingX = useSharedValue(0);
+  const pendingY = useSharedValue(0);
+  const lastX = useSharedValue(0);
+  const lastY = useSharedValue(0);
+  const pointCount = useSharedValue(0);
+  const fingerX = useSharedValue(0);
+  const fingerY = useSharedValue(0);
+  const fingerLight = useSharedValue(0);
+  const trail = useSharedValue<TrailPoint[]>(Array.from({ length: TRAIL_COUNT }, () => ({ x: 0, y: 0, a: 0, s: 1 })));
+  //finger positions, oldest first
+  const history = useSharedValue<TimedPoint[]>([]);
+  //each light sits where the finger was, so it stays on the stroke
+  const trailFrame = useFrameCallback(() => {
+    const now = Date.now();
+    const h = history.value;
+    if (h.length === 0) return;
+    //keep one point older than the tail for interpolation
+    let old = 0;
+    while (old < h.length - 2 && now - h[old + 1].t > (TRAIL_COUNT + 1) * TRAIL_LAG_MS) old++;
+    if (old > 0) history.modify(arr => { 'worklet'; arr.splice(0, old); return arr; }, false);
+    trail.modify(pts => {
+      'worklet';
+      const hist = history.value;
+      let j = hist.length - 1;
+      for (let i = 0; i < pts.length; i++) {
+        const at = now - (i + 1) * TRAIL_LAG_MS;
+        while (j > 0 && hist[j].t > at) j--;
+        const a = hist[j];
+        const b = hist[Math.min(j + 1, hist.length - 1)];
+        const span = b.t - a.t;
+        const k = span > 0 ? Math.min(1, Math.max(0, (at - a.t) / span)) : 0;
+        pts[i].x = a.x + (b.x - a.x) * k;
+        pts[i].y = a.y + (b.y - a.y) * k;
+      }
+      //stretch each light over half the gap to each neighbor
+      for (let i = 0; i < pts.length; i++) {
+        const nx = i === 0 ? fingerX.value : pts[i - 1].x;
+        const ny = i === 0 ? fingerY.value : pts[i - 1].y;
+        const o = pts[Math.min(i + 1, pts.length - 1)];
+        const dx = nx - o.x;
+        const dy = ny - o.y;
+        const span = Math.hypot(dx, dy) / (i === pts.length - 1 ? 1 : 2);
+        const size = FINGER_LIGHT * (1 - (i + 1) / (TRAIL_COUNT + 1));
+        pts[i].a = Math.atan2(dy, dx);
+        pts[i].s = 1 + span / size;
+      }
+      return pts;
+    });
+  }, false);
+  const strokeBounds = useSharedValue<Rect>({ x1: 0, y1: 0, x2: 0, y2: 0 });
 
   const target = selection.kind === 'box' ? toPixels(selection.region, size) : null;
   const hadTarget = useRef(false);
   //rect already placed, skip the pop
   const skipPop = useRef(false);
   useEffect(() => {
+    hasBox.value = target != null;
     if (!target) {
       hadTarget.current = false;
       return;
@@ -199,6 +315,8 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     if (!resizing && !skipPop.current) {
       boxScale.value = 0.6;
       boxScale.value = withTiming(1, { duration: SETTLE_MS, easing: Easing.out(Easing.cubic) });
+      glow.value = 0;
+      glow.value = withTiming(1, { duration: GLOW_MS });
     }
     skipPop.current = false;
     hadTarget.current = true;
@@ -217,6 +335,8 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
       y2.value = next.y2;
       boxScale.value = 0.6;
       boxScale.value = withTiming(1, { duration: SETTLE_MS, easing: Easing.out(Easing.cubic) });
+      glow.value = 0;
+      glow.value = withTiming(1, { duration: GLOW_MS });
       skipPop.current = true;
     }
     state.onChange({ kind: 'box', region });
@@ -235,39 +355,42 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     state.onVibrate?.();
   };
 
-  const strokeRef = useRef<Point[]>([]);
-  const drawingRef = useRef(false);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  //committed Q segments, plus the point still waiting for its pair
-  const committedPath = useRef('');
-  const pendingPoint = useRef<Point | null>(null);
 
-  //page offset for stroke coordinates
-  const pageOffset = useRef<Point>({ x: 0, y: 0 });
+  //second touch within window taps
+  const touchDown = () => {
+    if (tapTimer.current) {
+      clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+      onDoubleTap();
+      return;
+    }
+    tapTimer.current = setTimeout(() => {
+      tapTimer.current = null;
+      onTap();
+    }, DOUBLE_TAP_MS);
+  };
 
-  const finishStroke = () => {
-    const points = strokeRef.current;
-    strokeRef.current = [];
-    committedPath.current = '';
-    pendingPoint.current = null;
-    if (!drawingRef.current) return;
-    drawingRef.current = false;
-    setDrawing(false);
+  const startDrawing = () => {
+    if (tapTimer.current) {
+      clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+    }
+    latest.current.onDrawingChange?.(true);
+    trailFrame.setActive(true);
+  };
+
+  const finishStroke = (bounds: Rect, count: number) => {
+    trailFrame.setActive(false);
     latest.current.onDrawingChange?.(false);
-    if (points.length < 2) return;
+    if (count < 2) return;
 
     const state = latest.current;
-    const bounds = boundsOf(points);
     //closed stroke or scribble picks element
     const loose = inflate(bounds, PATH_INFLATE);
     const hit = pickRegion(state.rects, loose);
     commit(clampRect(hit ?? snap(loose, state.rects, LASSO_SNAP_DIST), state.size));
   };
-
-  const dragStart = useRef<Rect | null>(null);
-  const dragCurrent = useRef<Rect | null>(null);
-  //which corner the active touch is resizing, if any
-  const resizeCorner = useRef<Corner | null>(null);
 
   //active handle grows while dragged
   const handleScales = {
@@ -277,13 +400,15 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     br: useSharedValue(1),
   };
 
-  const finishResize = (corner: Corner) => {
+  const startResize = () => {
+    setResizing(true);
+    latest.current.onVibrate?.();
+  };
+
+  const finishResize = (corner: Corner, rect: Rect) => {
     setResizing(false);
     skipPop.current = true;
-    handleScales[corner].value = withTiming(1, { duration: 150 });
     const state = latest.current;
-    const rect = dragCurrent.current;
-    if (!rect) return;
 
     //only moved corner snaps
     const pulled = snap(rect, state.rects);
@@ -296,126 +421,121 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     state.onChange({ kind: 'box', region: toRegion(settled, state.size) });
   };
 
-  //single full-screen responder: decides at touch-down whether it's a corner
-  //resize or a fresh draw, instead of overlapping sibling views fighting for the touch
-  const backdrop = useMemo(() =>
-    // eslint-disable-next-line react-hooks/refs
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: (evt, gesture) => {
-        const { locationX, locationY } = evt.nativeEvent;
-        //page coords stay valid over child views
-        pageOffset.current = { x: gesture.x0 - locationX, y: gesture.y0 - locationY };
+  //one full-screen pan decides at touch-down between a corner resize and a fresh draw
+  /* eslint-disable react-hooks/refs */
+  const pan = useMemo(() => Gesture.Pan()
+    .minDistance(0)
+    .maxPointers(1)
+    //begin can carry the previous gesture's position
+    .onTouchesDown(e => {
+      if (e.numberOfTouches > 1) return;
+      const { x, y } = e.changedTouches[0];
+      downX.value = x;
+      downY.value = y;
+      const box = { x1: x1.value, y1: y1.value, x2: x2.value, y2: y2.value };
+      const corner = hasBox.value ? nearestCorner(box, x, y) : null;
 
-        const state = latest.current;
-        const box = state.selection.kind === 'box' ? toPixels(state.selection.region, state.size) : null;
-        const corner = box ? nearestCorner(box, locationX, locationY) : null;
+      //touch near an existing corner resizes it, everything else draws fresh
+      if (corner) {
+        mode.value = corner;
+        dragStart.value = box;
+        handleScales[corner].value = withTiming(1.2, { duration: 150 });
+        runOnJS(startResize)();
+        return;
+      }
+      mode.value = 'draw';
+      committedPath.value = `M ${x} ${y}`;
+      pendingX.value = x;
+      pendingY.value = y;
+      lastX.value = x;
+      lastY.value = y;
+      pointCount.value = 1;
+      strokeBounds.value = { x1: x, y1: y, x2: x, y2: y };
+      fingerX.value = x;
+      fingerY.value = y;
+      history.value = [{ x, y, t: Date.now() }];
+      trail.modify(pts => {
+        'worklet';
+        for (const p of pts) {
+          p.x = x;
+          p.y = y;
+          p.a = 0;
+          p.s = 1;
+        }
+        return pts;
+      });
+      runOnJS(touchDown)();
+    })
+    .onUpdate(e => {
+      const m = mode.value;
+      if (m === null) return;
+      const dx = e.x - downX.value;
+      const dy = e.y - downY.value;
+      if (m !== 'draw') {
+        const base = dragStart.value;
+        //corner never crosses opposite edge
+        const minW = Math.min(MIN_BOX, base.x2 - base.x1);
+        const minH = Math.min(MIN_BOX, base.y2 - base.y1);
+        const rect = clampRect({
+          x1: m[1] === 'l' ? Math.min(base.x2 - minW, base.x1 + dx) : base.x1,
+          y1: m[0] === 't' ? Math.min(base.y2 - minH, base.y1 + dy) : base.y1,
+          x2: m[1] === 'r' ? Math.max(base.x1 + minW, base.x2 + dx) : base.x2,
+          y2: m[0] === 'b' ? Math.max(base.y1 + minH, base.y2 + dy) : base.y2,
+        }, { w: layoutW.value, h: layoutH.value });
+        x1.value = rect.x1;
+        y1.value = rect.y1;
+        x2.value = rect.x2;
+        y2.value = rect.y2;
+        return;
+      }
 
-        //touch near an existing corner resizes it, everything else draws fresh
-        if (corner) {
-          resizeCorner.current = corner;
-          dragStart.current = box;
-          dragCurrent.current = box;
-          setResizing(true);
-          handleScales[corner].value = withTiming(1.2, { duration: 150 });
-          state.onVibrate?.();
-          return;
-        }
-        resizeCorner.current = null;
-
-        strokeRef.current = [{ x: locationX, y: locationY }];
-        committedPath.current = `M ${locationX} ${locationY}`;
-        pendingPoint.current = null;
-        strokeD.value = '';
-        drawingRef.current = false;
-        //second touch within window taps
-        if (tapTimer.current) {
-          clearTimeout(tapTimer.current);
-          tapTimer.current = null;
-          onDoubleTap();
-          return;
-        }
-        tapTimer.current = setTimeout(() => {
-          tapTimer.current = null;
-          onTap();
-        }, DOUBLE_TAP_MS);
-      },
-      onPanResponderMove: (_evt, gesture) => {
-        if (resizeCorner.current) {
-          const corner = resizeCorner.current;
-          const base = dragStart.current;
-          if (!base) return;
-          const state = latest.current;
-
-          //corner never crosses opposite edge
-          const minW = Math.min(MIN_BOX, base.x2 - base.x1);
-          const minH = Math.min(MIN_BOX, base.y2 - base.y1);
-          const moved = {
-            x1: corner[1] === 'l' ? Math.min(base.x2 - minW, base.x1 + gesture.dx) : base.x1,
-            y1: corner[0] === 't' ? Math.min(base.y2 - minH, base.y1 + gesture.dy) : base.y1,
-            x2: corner[1] === 'r' ? Math.max(base.x1 + minW, base.x2 + gesture.dx) : base.x2,
-            y2: corner[0] === 'b' ? Math.max(base.y1 + minH, base.y2 + gesture.dy) : base.y2,
-          };
-          const rect = clampRect(moved, state.size);
-          dragCurrent.current = rect;
-
-          //write to ui thread directly
-          x1.value = rect.x1;
-          y1.value = rect.y1;
-          x2.value = rect.x2;
-          y2.value = rect.y2;
-          return;
-        }
-
-        if (Math.abs(gesture.dx) <= DRAG_TOL && Math.abs(gesture.dy) <= DRAG_TOL) return;
-        if (tapTimer.current) {
-          clearTimeout(tapTimer.current);
-          tapTimer.current = null;
-        }
-        if (!drawingRef.current) {
-          drawingRef.current = true;
-          setDrawing(true);
-          latest.current.onDrawingChange?.(true);
-        }
-        const locationX = gesture.moveX - pageOffset.current.x;
-        const locationY = gesture.moveY - pageOffset.current.y;
-        const points = strokeRef.current;
-        const last = points[points.length - 1];
-        //drop points too close to matter
-        if (last && Math.hypot(locationX - last.x, locationY - last.y) < MIN_DRAW_DIST) return;
-        points.push({ x: locationX, y: locationY });
-        //extend path by one point without rebuilding it
-        if (pendingPoint.current) {
-          const prev = pendingPoint.current;
-          committedPath.current += ` Q ${prev.x} ${prev.y} ${(prev.x + locationX) / 2} ${(prev.y + locationY) / 2}`;
-        }
-        pendingPoint.current = { x: locationX, y: locationY };
-        strokeD.value = `${committedPath.current} L ${locationX} ${locationY}`;
-      },
-      onPanResponderRelease: () => {
-        if (resizeCorner.current) {
-          const corner = resizeCorner.current;
-          resizeCorner.current = null;
-          finishResize(corner);
-          return;
-        }
-        strokeD.value = '';
-        finishStroke();
-      },
-      onPanResponderTerminate: () => {
-        if (resizeCorner.current) {
-          const corner = resizeCorner.current;
-          resizeCorner.current = null;
-          finishResize(corner);
-          return;
-        }
-        strokeD.value = '';
-        finishStroke();
-      },
+      if (!drawingSV.value) {
+        if (Math.abs(dx) <= DRAG_TOL && Math.abs(dy) <= DRAG_TOL) return;
+        drawingSV.value = true;
+        fingerLight.value = withTiming(1, { duration: FINGER_LIGHT_MS });
+        runOnJS(startDrawing)();
+      }
+      fingerX.value = e.x;
+      fingerY.value = e.y;
+      const t = Date.now();
+      history.modify(arr => { 'worklet'; arr.push({ x: e.x, y: e.y, t }); return arr; }, false);
+      //drop points too close to matter
+      if (Math.hypot(e.x - lastX.value, e.y - lastY.value) < MIN_DRAW_DIST) return;
+      lastX.value = e.x;
+      lastY.value = e.y;
+      pointCount.value += 1;
+      const b = strokeBounds.value;
+      strokeBounds.value = {
+        x1: Math.min(b.x1, e.x), y1: Math.min(b.y1, e.y),
+        x2: Math.max(b.x2, e.x), y2: Math.max(b.y2, e.y),
+      };
+      //extend path by one point without rebuilding it
+      if (pointCount.value > 2) {
+        committedPath.value += ` Q ${pendingX.value} ${pendingY.value} ${(pendingX.value + e.x) / 2} ${(pendingY.value + e.y) / 2}`;
+      }
+      pendingX.value = e.x;
+      pendingY.value = e.y;
+      strokeD.value = `${committedPath.value} L ${e.x} ${e.y}`;
+    })
+    .onFinalize(() => {
+      const m = mode.value;
+      mode.value = null;
+      if (m === null) return;
+      if (m !== 'draw') {
+        handleScales[m].value = withTiming(1, { duration: 150 });
+        runOnJS(finishResize)(m, { x1: x1.value, y1: y1.value, x2: x2.value, y2: y2.value });
+        return;
+      }
+      strokeD.value = '';
+      if (!drawingSV.value) return;
+      drawingSV.value = false;
+      fingerLight.value = withTiming(0, { duration: FINGER_LIGHT_MS });
+      runOnJS(finishStroke)(strokeBounds.value, pointCount.value);
     })
     //gestures read latest mirror
     // eslint-disable-next-line react-hooks/exhaustive-deps
     , []);
+  /* eslint-enable react-hooks/refs */
 
   //single source of truth for the pop, computed once per frame and reused everywhere below
   const bounds = useDerivedValue(() => {
@@ -437,6 +557,14 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     width: bounds.value.x2 - bounds.value.x1,
     height: bounds.value.y2 - bounds.value.y1,
   }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+  //no react render between touch and ink
+  const boxLayer = useAnimatedStyle(() => ({ opacity: drawingSV.value ? 0 : 1 }));
+  const strokeLayer = useAnimatedStyle(() => ({ opacity: drawingSV.value ? 1 : 0 }));
+  const fingerLightStyle = useAnimatedStyle(() => ({
+    opacity: fingerLight.value,
+    transform: [{ translateX: fingerX.value - FINGER_LIGHT / 2 }, { translateY: fingerY.value - FINGER_LIGHT / 2 }],
+  }));
   const strokePathProps = useAnimatedProps(() => ({ d: strokeD.value }));
 
   //positions relative to the group, so they always sit right on its corners
@@ -447,53 +575,70 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     br: useAnimatedStyle(() => ({ left: bounds.value.x2 - bounds.value.x1 - HANDLE_HIT / 2, top: bounds.value.y2 - bounds.value.y1 - HANDLE_HIT / 2, transform: [{ scale: handleScales.br.value }] })),
   };
 
-  const showBox = !drawing && (target != null || resizing);
+  const showBox = target != null || resizing;
 
   return (
     <View
       style={StyleSheet.absoluteFill}
-      onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      onLayout={e => {
+        const { width, height } = e.nativeEvent.layout;
+        layoutW.value = width;
+        layoutH.value = height;
+        setSize({ w: width, h: height });
+      }}
     >
-      {/* hidden keeps animated styles alive */}
-      <View style={[StyleSheet.absoluteFill, !showBox && styles.hidden]} pointerEvents="none">
-        <Animated.View style={[styles.dim, { top: 0, left: 0, right: 0 }, topDim]} />
-        <Animated.View style={[styles.dim, { left: 0, right: 0, bottom: 0 }, bottomDim]} />
-        <Animated.View style={[styles.dim, { left: 0 }, leftDim]} />
-        <Animated.View style={[styles.dim, { right: 0 }, rightDim]} />
-      </View>
+      <Animated.View style={[StyleSheet.absoluteFill, boxLayer]} pointerEvents="none">
+        {/* hidden keeps animated styles alive */}
+        <View style={[StyleSheet.absoluteFill, !showBox && styles.hidden]} pointerEvents="none">
+          <Animated.View style={[styles.dim, { top: 0, left: 0, right: 0 }, topDim]} />
+          <Animated.View style={[styles.dim, { left: 0, right: 0, bottom: 0 }, bottomDim]} />
+          <Animated.View style={[styles.dim, { left: 0 }, leftDim]} />
+          <Animated.View style={[styles.dim, { right: 0 }, rightDim]} />
+        </View>
 
-      <Animated.View style={[styles.group, groupStyle, !showBox && styles.hidden]} pointerEvents="none">
-        <View style={styles.box} pointerEvents="none" />
-        {CORNERS.map(corner => (
-          <Animated.View
-            key={corner}
-            style={[styles.handleHit, cornerStyles[corner]]}
-            pointerEvents="none"
-          >
-            <Svg width={HANDLE_HIT} height={HANDLE_HIT}>
-              <Path
-                d={anglePath(corner)}
-                stroke={Colors.selectionOutline}
-                strokeWidth={HANDLE_STROKE}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-            </Svg>
-          </Animated.View>
-        ))}
+        <Animated.View style={[styles.group, groupStyle, !showBox && styles.hidden]} pointerEvents="none">
+          <Animated.View style={[styles.box, glowStyle]} pointerEvents="none" />
+          {CORNERS.map(corner => (
+            <Animated.View
+              key={corner}
+              style={[styles.handleHit, cornerStyles[corner]]}
+              pointerEvents="none"
+            >
+              <Svg width={HANDLE_HIT} height={HANDLE_HIT}>
+                <Path
+                  d={anglePath(corner)}
+                  stroke={Colors.selectionOutline}
+                  strokeWidth={HANDLE_STROKE}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+              </Svg>
+            </Animated.View>
+          ))}
+        </Animated.View>
       </Animated.View>
 
-      <Svg style={[StyleSheet.absoluteFill, !drawing && styles.hidden]} pointerEvents="none">
-        <AnimatedPath
-          animatedProps={strokePathProps}
-          stroke={Colors.selectionOutline}
-          strokeWidth={STROKE_WIDTH}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </Svg>
+      {/* tail first so the head light sits on top */}
+      {Array.from({ length: TRAIL_COUNT }, (_, i) => TRAIL_COUNT - 1 - i).map(i => (
+        <TrailDot key={i} index={i} trail={trail} light={fingerLight} color={Colors.primary} style={styles.fingerLight} />
+      ))}
+      <Animated.View style={[styles.fingerLight, fingerLightStyle]} pointerEvents="none">
+        <LightGlow color={Colors.primary} />
+      </Animated.View>
+
+      <Animated.View style={[StyleSheet.absoluteFill, strokeLayer]} pointerEvents="none">
+        <Svg style={StyleSheet.absoluteFill}>
+          <AnimatedPath
+            animatedProps={strokePathProps}
+            stroke={Colors.selectionOutline}
+            strokeWidth={STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
+      </Animated.View>
 
       {showDetections && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -512,7 +657,9 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
       )}
 
       {/* topmost so a touch starting over the box still draws, box and handles are only painted */}
-      <View style={StyleSheet.absoluteFill} {...backdrop.panHandlers} />
+      <GestureDetector gesture={pan}>
+        <View style={StyleSheet.absoluteFill} />
+      </GestureDetector>
     </View>
   );
 }
@@ -537,7 +684,14 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     backgroundColor: Colors.selectionFill,
     borderColor: Colors.selectionOutline,
     borderRadius: Radius.xxl,
-    boxShadow: `0px 0px 54px ${Colors.primary}`,
+    boxShadow: `0px 0px 24px 2px ${Colors.selectionGlow}`,
+  },
+  fingerLight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: FINGER_LIGHT,
+    height: FINGER_LIGHT,
   },
   debugRect: {
     position: 'absolute',

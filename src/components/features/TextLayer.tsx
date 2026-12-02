@@ -59,7 +59,7 @@ function CodeBox() {
 
   return (
     <Animated.View
-      style={[styles.box, { backgroundColor: selectionFill, boxShadow: `0px 0px 54px ${selectionGlow}` }, popStyle]}
+      style={[styles.box, { backgroundColor: selectionFill, boxShadow: `0px 0px 24px 2px ${selectionGlow}` }, popStyle]}
       pointerEvents="none"
     />
   );
@@ -92,7 +92,7 @@ export default function TextLayer({ codes, onVibrate }: Props) {
           <CodeBox />
           <View style={styles.badgeWrapper} pointerEvents="none">
             <View style={styles.badge}>
-              <AppIcon source={linkIcon} size={FontSizes.label} tintColor={Colors.textPrimary} />
+              <AppIcon source={linkIcon} size={FontSizes.md} tintColor={Colors.textPrimary} />
               <Text style={styles.label}>
                 {truncate(codes[i].value)}
               </Text>
@@ -125,16 +125,16 @@ const styles = StyleSheet.create({
   badge: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs2,
-    gap: Spacing.xs,
+    paddingHorizontal: Spacing.lg2,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
     fontFamily: Fonts.body,
-    fontSize: FontSizes.labelSm,
+    fontSize: FontSizes.bodyMd,
     color: Colors.textPrimary,
   },
 });

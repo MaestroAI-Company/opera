@@ -24,7 +24,9 @@ export function useScreenText(session: number, enabled: boolean) {
       if (!size || cancelled) return;
 
       const startedAt = Date.now();
+      console.log('[OpenTiming] ocr start');
       await ScreenCapture.showTextLayer();
+      console.log('[OpenTiming] text layer shown');
       //skip the second ml kit pass
       if (cancelled) return;
       const codes = await ScreenCapture.scanCodes();

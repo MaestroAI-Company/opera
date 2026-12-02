@@ -25,6 +25,7 @@ export function useScreenDetections(session: number, enabled: boolean): CaptureR
       //one analysis after capture lands
       const size = await ScreenCapture.waitForSize(() => cancelled);
       if (!size || cancelled) return;
+      console.log('[OpenTiming] detect start');
       const boxes = await ObjectDetector.detect();
       if (boxes && boxes.length > 0 && !cancelled) setFound({ session, boxes });
     });

@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules, PixelRatio, Platform } from 'react-native';
 
 export type CaptureSize = { width: number; height: number };
 //normalized capture rectangle
@@ -6,6 +6,7 @@ export type CaptureRegion = { x: number; y: number; w: number; h: number };
 export type AppContext = { appPackage: string | null; screenText: string | null };
 export type AppIcon = { icon: string; label: string };
 export type ScreenCode = CaptureRegion & { value: string };
+export type ScreenCorners = { topLeft: number; topRight: number; bottomRight: number; bottomLeft: number };
 //letterboxed rgb bytes or tensor file
 export type DetectionInput = {
   uri?: string;
@@ -25,6 +26,7 @@ type NativeCapture = {
   scanCodes?(): Promise<ScreenCode[]>;
   getAppContext?(): Promise<AppContext>;
   getAppIcon?(pkg: string): Promise<AppIcon>;
+  getScreenCorners?(): ScreenCorners | null;
   closeOverlay(): void;
   setOnboarded?(done: boolean): void;
   openApp?(): void;
@@ -111,6 +113,23 @@ export const ScreenCapture = {
       return await Native.getAppIcon(pkg);
     } catch {
       //package likely gone
+      return null;
+    }
+  },
+
+  //display corner radii in dp
+  screenCorners(): ScreenCorners | null {
+    try {
+      const px = Native?.getScreenCorners?.();
+      if (!px) return null;
+      const ratio = PixelRatio.get();
+      return {
+        topLeft: px.topLeft / ratio,
+        topRight: px.topRight / ratio,
+        bottomRight: px.bottomRight / ratio,
+        bottomLeft: px.bottomLeft / ratio,
+      };
+    } catch {
       return null;
     }
   },

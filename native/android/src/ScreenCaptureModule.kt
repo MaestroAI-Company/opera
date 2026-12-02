@@ -9,9 +9,13 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.view.Display
+import android.view.RoundedCorner
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -383,6 +387,23 @@ class ScreenCaptureModule(context: ReactApplicationContext) : ReactContextBaseJa
     Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, paint)
     source.recycle()
     return out
+  }
+
+  //corner radii in px or null if unreported
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun getScreenCorners(): WritableMap? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    val display = reactApplicationContext.currentActivity?.display
+      ?: reactApplicationContext.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+      ?: return null
+    val radii = listOf(
+      "topLeft" to RoundedCorner.POSITION_TOP_LEFT,
+      "topRight" to RoundedCorner.POSITION_TOP_RIGHT,
+      "bottomRight" to RoundedCorner.POSITION_BOTTOM_RIGHT,
+      "bottomLeft" to RoundedCorner.POSITION_BOTTOM_LEFT,
+    ).map { (key, position) -> key to display.getRoundedCorner(position)?.radius }
+    if (radii.all { it.second == null }) return null
+    return Arguments.createMap().apply { radii.forEach { (key, radius) -> putInt(key, radius ?: 0) } }
   }
 
   //close overlay keep the app alive

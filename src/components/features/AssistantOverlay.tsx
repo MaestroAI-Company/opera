@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView, KeyboardProvider, useGenericKeyboardHandler } from 'react-native-keyboard-controller';
-import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_PROMPTS } from '../../../constants/prompts';
 import { DarkColors, Fonts, FontSizes, Radius, Spacing } from '../../../constants/theme';
@@ -47,6 +47,7 @@ import VoicePackHost from './VoicePackHost';
 import AttachmentSheet, { useAttachments } from './AttachmentSheet';
 import ChatBar, { ChatBarHandle } from './ChatBar';
 import ChatView from './ChatView';
+import ScreenHalo, { SETTLED_BOOST } from './ScreenHalo';
 import { displayName, ModelSelectorDrawer, truncateModel } from './ModelSelector';
 import SelectionLayer from './SelectionLayer';
 import TextLayer from './TextLayer';
@@ -70,12 +71,23 @@ import { vibrate } from "@/services/haptics";
 
 //how far bars start offscreen
 const BAR_ENTRY = 120;
-//thickness of the activation rim
-const HALO_SIZE = 88;
+//rim lights up around the screen
+const HALO_IN_MS = 180;
+//bright wave climbs the lit rim
+const HALO_RISE_MS = 850;
+//boost settles from 120 to 100 percent
+const HALO_SETTLE_MS = 250;
+//held lit once the wave has passed
+const HALO_HOLD_MS = 620;
+const HALO_FADE_MS = 600;
+
+//screen analyses wait for the bars to land
+const ENTRY_SETTLE_MS = 500;
 const assistantInfoImage = require('../../../assets/images/ImageCard/AssistantInfo.png');
 
 //the router layout never mounts here
 initI18n();
+console.log('[OpenTiming] module eval');
 
 //skip re-render per streamed token
 const OverlayChatBar = memo(ChatBar);
@@ -94,6 +106,7 @@ export default function AssistantOverlayWrapper() {
 }
 
 function AssistantOverlay() {
+  useState(() => console.log('[OpenTiming] first render'));
   const t = useT();
   const insets = useSafeAreaInsets();
   const themeColors = useColors();
@@ -108,7 +121,8 @@ function AssistantOverlay() {
   const messagesRef = useRef<Message[]>([]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
 
-  const [selectedModel, setSelectedModel] = useState('');
+  //cache avoids a name swap mid entry
+  const [selectedModel, setSelectedModel] = useState(() => Settings.getCached().ollamaModel ?? '');
   const [aiService, setAiService] = useState('ollama');
   const [ollamaUrl, setOllamaUrl] = useState('');
   const [modelSelectorVisible, setModelSelectorVisible] = useState(false);
@@ -131,7 +145,7 @@ function AssistantOverlay() {
   }, []);
 
   //other settings as refs
-  const selectedModelRef = useRef('');
+  const selectedModelRef = useRef(selectedModel);
   const userInstructionRef = useRef('');
   useEffect(() => { selectedModelRef.current = selectedModel; }, [selectedModel]);
   useEffect(() => { userInstructionRef.current = userInstruction; }, [userInstruction]);
@@ -189,6 +203,9 @@ function AssistantOverlay() {
   //close bumps session, skip its analysis
   const [closed, setClosed] = useState(false);
   const screenLive = screenAccess && !closed;
+  const [entrySettled, setEntrySettled] = useState(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const analysisLive = screenLive && entrySettled;
   //app under overlay pauses work
   useLayoutEffect(() => {
     if (closed) return;
@@ -197,8 +214,8 @@ function AssistantOverlay() {
   }, [closed]);
   const { selection, select, clear: clearSelection, attachment } = useScreenSelection(session, screenLive);
   //selection works without it
-  const detections = useScreenDetections(session, screenLive);
-  const screenText = useScreenText(session, screenLive);
+  const detections = useScreenDetections(session, analysisLive);
+  const screenText = useScreenText(session, analysisLive);
   //foreground app and screen text
   const appContextRef = useRef<AppContext | null>(null);
   //chip icon and label state
@@ -228,8 +245,10 @@ function AssistantOverlay() {
   const topBarEntry = useAnimatedValue(-BAR_ENTRY);
   const responseOpacity = useAnimatedValue(0);
 
-  //activation rim fades out
-  const haloOpacity = useAnimatedValue(0);
+  //activation rim rises then fades
+  const haloRise = useSharedValue(0);
+  const haloGlow = useSharedValue(0);
+  const haloBoost = useSharedValue(1);
   //exit runs once, a second dismiss must not cut it short
   const closingRef = useRef(false);
   //bumped on each close
@@ -237,20 +256,31 @@ function AssistantOverlay() {
 
   //replayed when the activity is reused instead of remounted
   const playEntry = useCallback(() => {
+    console.log('[OpenTiming] entry start');
+    requestAnimationFrame(() => console.log('[OpenTiming] entry first frame'));
+    clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = setTimeout(() => setEntrySettled(true), ENTRY_SETTLE_MS);
     mountOpacity.setValue(0);
     topBarEntry.setValue(-BAR_ENTRY);
-    haloOpacity.setValue(0);
     bottomBarEntry.value = BAR_ENTRY;
     Animated.spring(mountOpacity, { toValue: 1, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
     //bars return to their edges
-    Animated.spring(topBarEntry, { toValue: 0, useNativeDriver: true, bounciness: 9, speed: 14 }).start();
+    Animated.spring(topBarEntry, { toValue: 0, useNativeDriver: true, bounciness: 9, speed: 14 }).start(() => console.log('[OpenTiming] entry end'));
     //bar slides up from the bottom, same feel as ModelSelector's sheet
     bottomBarEntry.value = withSpring(0, { duration: 500, dampingRatio: 0.65 });
-    Animated.sequence([
-      Animated.timing(haloOpacity, { toValue: 1, duration: 240, useNativeDriver: true }),
-      Animated.timing(haloOpacity, { toValue: 0, delay: 160, duration: 760, useNativeDriver: true }),
-    ]).start();
-  }, [mountOpacity, topBarEntry, bottomBarEntry, haloOpacity]);
+    //light rises from the bottom like a wave
+    haloRise.set(0);
+    haloRise.set(withTiming(1, { duration: HALO_RISE_MS, easing: Easing.inOut(Easing.sin) }));
+    //wave leaves 120 percent then settles to 100
+    haloBoost.set(1);
+    haloBoost.set(withDelay(HALO_RISE_MS, withTiming(SETTLED_BOOST, { duration: HALO_SETTLE_MS, easing: Easing.inOut(Easing.sin) })));
+    //rim shows at 80 percent then fades after the settle
+    haloGlow.set(0);
+    haloGlow.set(withSequence(
+      withTiming(1, { duration: HALO_IN_MS, easing: Easing.out(Easing.sin) }),
+      withDelay(HALO_RISE_MS - HALO_IN_MS + HALO_SETTLE_MS + HALO_HOLD_MS, withTiming(0, { duration: HALO_FADE_MS, easing: Easing.inOut(Easing.sin) })),
+    ));
+  }, [mountOpacity, topBarEntry, bottomBarEntry, haloRise, haloBoost, haloGlow]);
 
   //same springs as the entry, played back toward the offscreen start
   const playExit = useCallback((done: () => void) => {
@@ -261,19 +291,23 @@ function AssistantOverlay() {
     Animated.spring(mountOpacity, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 20 }).start(({ finished }) => { if (finished) done(); });
   }, [mountOpacity, topBarEntry, bottomBarEntry]);
 
-  useEffect(() => { playEntry(); }, [playEntry]);
+  useEffect(() => {
+    playEntry();
+    return () => clearTimeout(settleTimerRef.current);
+  }, [playEntry]);
 
   //capture app context for the ai
   //defer assist and icon reads
   useEffect(() => {
     //reset already cleared it on close
-    if (closed) return;
+    if (closed || !entrySettled) return;
     let cancelled = false;
     appContextRef.current = null;
     const idleId = requestIdleCallback(() => {
       if (cancelled) return;
       setAppIconInfo(null);
       setAppContextDismissed(false);
+      console.log('[OpenTiming] app context start');
       ScreenCapture.getAppContext()
         .then(async ctx => {
           if (cancelled) return;
@@ -281,12 +315,13 @@ function AssistantOverlay() {
           if (ctx?.appPackage) {
             const info = await ScreenCapture.getAppIcon(ctx.appPackage);
             if (!cancelled && info) setAppIconInfo(info);
+            console.log('[OpenTiming] app icon set');
           }
         })
         .catch(() => { });
     });
     return () => { cancelled = true; cancelIdleCallback(idleId); };
-  }, [session, closed]);
+  }, [session, closed, entrySettled]);
 
 
   const activeConversationRef = useRef<Conversation | null>(null);
@@ -341,6 +376,7 @@ function AssistantOverlay() {
         //parallel db and settings connections
         await Promise.all([DB.init(), Settings.init()]);
         const s = await Settings.load();
+        console.log('[OpenTiming] settings loaded');
         applySettings(s);
         //app already took over
         if (!s.hasSeenOnboarding) return;
@@ -454,6 +490,7 @@ function AssistantOverlay() {
       OverlayPresence.set(true);
       closingRef.current = false;
       setClosed(false);
+      setEntrySettled(false);
       resetOverlay();
       //settings may have changed while closed
       reloadSettings();
@@ -894,7 +931,6 @@ function AssistantOverlay() {
                   onRegenerate={handleRegenerate}
                   canThink={modelCapabilities.includes('thinking') && selectedReflection !== 'none'}
                   dark={true}
-                  alignBottom={true}
                   suggestions={suggestions && lastMsg && suggestions.msgId === lastMsg.id ? suggestions.items : undefined}
                   onSuggestionPress={handleSend}
                 />
@@ -965,12 +1001,7 @@ function AssistantOverlay() {
           </Reanimated.View>
         </Animated.View>
 
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: haloOpacity }]} pointerEvents="none">
-          <LinearGradient colors={[themeColors.overlayHalo, themeColors.overlayHaloClear]} style={styles.haloTop} />
-          <LinearGradient colors={[themeColors.overlayHaloClear, themeColors.overlayHalo]} style={styles.haloBottom} />
-          <LinearGradient colors={[themeColors.overlayHalo, themeColors.overlayHaloClear]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.haloLeft} />
-          <LinearGradient colors={[themeColors.overlayHaloClear, themeColors.overlayHalo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.haloRight} />
-        </Animated.View>
+        <ScreenHalo rise={haloRise} boost={haloBoost} glow={haloGlow} />
 
         <NotificationModal
           visible={modalVisible}
@@ -1060,34 +1091,6 @@ const styles = StyleSheet.create({
   },
   hiddenBar: {
     opacity: 0,
-  },
-  haloTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: HALO_SIZE,
-  },
-  haloBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: HALO_SIZE,
-  },
-  haloLeft: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: HALO_SIZE,
-  },
-  haloRight: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    right: 0,
-    width: HALO_SIZE,
   },
   topBar: {
     position: 'absolute',

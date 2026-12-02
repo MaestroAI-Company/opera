@@ -752,7 +752,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   useEffect(() => {
     if (autoStartMic && !autoStartedRef.current) {
       autoStartedRef.current = true;
-      setTimeout(() => startSTT(), 150);
+      setTimeout(() => { console.log('[OpenTiming] mic autostart'); startSTT(); }, 150);
     }
     //fires once, guarded by autoStartedRef
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -864,6 +864,11 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const handlePressOut = () => {
     pressProgress.set(withTiming(0, LIFT_OUT));
   };
+
+  //pressed buttons can unmount before their pressOut fires
+  useEffect(() => {
+    pressProgress.set(withTiming(0, LIFT_OUT));
+  }, [isRecording, isGenerating, isTranscribing, liveOpen, pressProgress]);
 
   const baseColor = incognito ? Colors.incognito : Colors.primary;
   const brightColor = incognito ? Colors.incognitoBright : Colors.primaryBright;
@@ -1463,7 +1468,6 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           easing: Easing.out(Easing.cubic),
         }),
       );
-      liveLayoutProgress.set(withSpring(1, LIVE_LAYOUT_SPRING));
     } else {
       liveProgress.set(
         withTiming(0, {
@@ -1471,13 +1475,22 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           easing: Easing.inOut(Easing.cubic),
         }),
       );
+    }
+  }, [liveOpen, liveProgress, inputHeight]);
+
+  //bar shrinks for live and for voice recording
+  const barShrunk = liveOpen || isRecording;
+  useEffect(() => {
+    if (barShrunk) {
+      liveLayoutProgress.set(withSpring(1, LIVE_LAYOUT_SPRING));
+    } else {
       liveLayoutProgress.set(
         withSpring(0, LIVE_LAYOUT_SPRING, (finished) => {
           if (finished) scheduleOnRN(setLiveMounted, false);
         }),
       );
     }
-  }, [liveOpen, liveProgress, liveLayoutProgress, inputHeight]);
+  }, [barShrunk, liveLayoutProgress]);
 
   useEffect(() => {
     if (liveOpen || liveMounted || preLiveInputHeightRef.current === null) {
@@ -1666,7 +1679,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                   onLayout={(e) =>
                     drawerHeight.set(e.nativeEvent.layout.height)
                   }
-                  style={filesDrawerStyle}
+                  style={[filesDrawerStyle, barRowStyle]}
                 >
                   <View
                     style={[
@@ -1819,6 +1832,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                         Settings.getCached().whisperModel !== "none" ||
                         canTranscribeRemotely) &&
                         hasPlatformFeature("android.hardware.microphone") &&
+                        !isRecording &&
                         !isGenerating && (
                           <Pressable
                             onPress={handleMicPress}
@@ -1829,7 +1843,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                           >
                             <Reanimated.View style={micPulseStyle}>
                               <AppIcon
-                                source={isRecording ? stopIcon : micIcon}
+                                source={micIcon}
                                 style={styles.micIcon}
                                 tintColor={Colors.textOnPrimary}
                               />
@@ -1839,14 +1853,19 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
                       {isRecording ? (
                         //negative margin reaches the bar border
-                        <VoiceGrid
-                          getVolume={getAudioVolume}
-                          color={Colors.textOnPrimary}
-                          style={[
-                            styles.voiceIndicatorContainer,
-                            { marginVertical: -10 },
-                          ]}
-                        />
+                        <Pressable
+                          onPress={handleMicPress}
+                          style={{ flex: 1, alignSelf: "stretch" }}
+                        >
+                          <VoiceGrid
+                            getVolume={getAudioVolume}
+                            color={Colors.textOnPrimary}
+                            style={[
+                              styles.voiceIndicatorContainer,
+                              { marginVertical: -10 },
+                            ]}
+                          />
+                        </Pressable>
                       ) : (
                         <View
                           style={{
@@ -2020,6 +2039,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                                   onLayout={handleInputLayout}
                                   onTouchStart={handlePressIn}
                                   onTouchEnd={handlePressOut}
+                                  onTouchCancel={handlePressOut}
                                   onKeyPress={handleKeyPress}
                                   {...(Platform.OS === "web" &&
                                     ({

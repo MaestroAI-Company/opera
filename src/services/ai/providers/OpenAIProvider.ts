@@ -29,6 +29,14 @@ function normalizeBaseUrl(url: string): string {
   return /^[a-z]+:\/\/[^/]+$/i.test(trimmed) ? `${trimmed}/v1` : trimmed;
 }
 
+//last list failure per server
+const modelsErrors = new Map<string, string>();
+
+//empty when the last list worked
+export function getModelsError(url: string): string {
+  return modelsErrors.get(normalizeBaseUrl(url)) ?? '';
+}
+
 //servers check the declared image type
 function imageUrl(b64: string): string {
   const mime = b64.startsWith('iVBOR') ? 'image/png'
@@ -170,16 +178,25 @@ export class OpenAIProvider implements IAIProvider {
   }
 
   private async listModels(timeoutMs: number): Promise<string[]> {
-    const response = await this.fetchWithTimeout(`${this.baseUrl}/models`, { headers: await this.authHeaders() }, timeoutMs);
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw new Error(`Failed to fetch models: ${response.status} - ${text.slice(0, 200)}`);
+    modelsErrors.delete(this.baseUrl);
+    try {
+      const response = await this.fetchWithTimeout(`${this.baseUrl}/models`, { headers: await this.authHeaders() }, timeoutMs);
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(`Failed to fetch models: ${response.status} - ${text.slice(0, 200)}`);
+      }
+      //web page answers are not json
+      const data = await response.json().catch(() => {
+        throw new Error(`${this.baseUrl}/models did not answer with JSON`);
+      });
+      if (!Array.isArray(data?.data)) {
+        throw new Error(`Unexpected /models payload: ${JSON.stringify(data).slice(0, 200)}`);
+      }
+      return data.data.map((m: any) => m?.id).filter((id: unknown): id is string => typeof id === 'string');
+    } catch (error) {
+      modelsErrors.set(this.baseUrl, error instanceof Error ? error.message : String(error));
+      throw error;
     }
-    const data = await response.json();
-    if (!Array.isArray(data?.data)) {
-      throw new Error(`Unexpected /models payload: ${JSON.stringify(data).slice(0, 200)}`);
-    }
-    return data.data.map((m: any) => m?.id).filter((id: unknown): id is string => typeof id === 'string');
   }
 
   async isAvailable(): Promise<boolean> {

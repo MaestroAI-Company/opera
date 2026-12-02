@@ -90,7 +90,10 @@ import {
     subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
 import { LocalModelSheet } from "../../services/ai/providers/LocalProvider";
-import { OpenAIProvider } from "../../services/ai/providers/OpenAIProvider";
+import {
+  OpenAIProvider,
+  getModelsError,
+} from "../../services/ai/providers/OpenAIProvider";
 import {
     buildSources,
     getEnabledProviders,
@@ -2262,7 +2265,7 @@ export default function SettingsDrawer({
       if (!(await new OpenAIProvider(url, openaiKeyDraft).isAvailable())) {
         showAlert(
           t("settings.ollama.unreachableTitle"),
-          t("settings.cloudapi.unreachableInfo"),
+          `${t("settings.cloudapi.unreachableInfo")}\n\n${getModelsError(url)}`.trim(),
           undefined,
           { messageAlign: "left" },
         );
@@ -7884,7 +7887,7 @@ export default function SettingsDrawer({
                     onRightIconPress={() =>
                       showAlert(
                         t("settings.ollama.unreachableTitle"),
-                        t("settings.cloudapi.unreachableInfo"),
+                        `${t("settings.cloudapi.unreachableInfo")}\n\n${getModelsError(url)}`.trim(),
                         undefined,
                         { messageAlign: "left" },
                       )

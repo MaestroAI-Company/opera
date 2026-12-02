@@ -39,12 +39,14 @@ export class OllamaProvider implements IAIProvider {
   async isAvailable(): Promise<boolean> {
     if (!this.isConfigured()) return false;
     try {
-      //check root endpoint
-      const response = await this.fetchWithTimeout(this.baseUrl, { headers: this.defaultHeaders }, PROBE_TIMEOUT_MS);
+      //web apps answer the root too
+      const response = await this.fetchWithTimeout(`${this.baseUrl}/api/tags`, { headers: this.defaultHeaders }, PROBE_TIMEOUT_MS);
       if (!response.ok) {
-        console.warn(`[Ollama] ${this.baseUrl} answered ${response.status} on the root probe`);
+        console.warn(`[Ollama] ${this.baseUrl} answered ${response.status} on the probe`);
+        return false;
       }
-      return response.ok;
+      const data = await response.json().catch(() => null);
+      return Array.isArray(data?.models);
     } catch (error) {
       console.warn(`[Ollama] probe failed for ${this.baseUrl}:`, error);
       return false;

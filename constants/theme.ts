@@ -68,6 +68,7 @@ export const LightColors = {
   selectionDim: "rgba(0,0,0,0.35)",
   selectionFill: "rgba(255,255,255,0.08)",
   selectionOutline: "#FFFFFF",
+  selectionGlow: "rgba(255,26,26,0.5)",
   overlayHalo: "rgba(255,26,26,0.45)",
   overlayHaloClear: "rgba(255,26,26,0)",
 
@@ -176,6 +177,7 @@ export function withAccent(base: ThemeColors, accent: string): ThemeColors {
     primaryBright: lighten(accent),
     primarySelection: `rgba(${rgb},0.4)`,
     primaryHeader: `rgba(${rgb},0.07)`,
+    selectionGlow: `rgba(${rgb},0.5)`,
     overlayHalo: `rgba(${rgb},0.45)`,
     overlayHaloClear: `rgba(${rgb},0)`,
   };

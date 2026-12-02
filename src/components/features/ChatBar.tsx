@@ -83,6 +83,7 @@ import { TTS } from "../../services/speech/TTSService";
 import { buildWavBuffer } from "../../services/speech/wav";
 import AppIcon from "../ui/AppIcon";
 import { buzzPress } from "../ui/buzzPress";
+import { LIFT_IN, LIFT_OUT } from "../ui/holdLift";
 import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
@@ -103,8 +104,6 @@ import VoiceGrid from "./VoiceGrid";
 
 //buttons are 28px in a 56px bar, slop fills its height
 const HIT_SLOP = { top: 14, bottom: 14, left: 6, right: 6 };
-const PRESS_IN_SPRING = { damping: 24, stiffness: 420, mass: 0.7 };
-const PRESS_OUT_SPRING = { damping: 22, stiffness: 320, mass: 0.7 };
 const LIVE_LAYOUT_SPRING = { damping: 23, stiffness: 300, mass: 0.9 };
 
 const IMAGE_MAX_WIDTH = 1280;
@@ -859,11 +858,11 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const handlePressIn = () => {
     Vibration.vibrate(10);
-    pressProgress.set(withSpring(1, PRESS_IN_SPRING));
+    pressProgress.set(withTiming(1, LIFT_IN));
   };
 
   const handlePressOut = () => {
-    pressProgress.set(withSpring(0, PRESS_OUT_SPRING));
+    pressProgress.set(withTiming(0, LIFT_OUT));
   };
 
   const baseColor = incognito ? Colors.incognito : Colors.primary;

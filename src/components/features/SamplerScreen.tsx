@@ -2572,7 +2572,13 @@ export default function SamplerScreen({
             }
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingTop: 60, paddingBottom: 40 }}
+            //edge to edge so held controls overflow unclipped
+            style={{ marginHorizontal: -Spacing.lg2 }}
+            contentContainerStyle={{
+              paddingHorizontal: Spacing.lg2,
+              paddingTop: 60,
+              paddingBottom: 40,
+            }}
           >
             <View style={styles.header}>
               <View style={styles.headerSpacer}>

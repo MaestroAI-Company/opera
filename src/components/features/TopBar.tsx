@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -11,6 +11,7 @@ import { Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
+import { LiftFrameContext } from "../ui/holdLift";
 import { pressStyle } from "../ui/pressStyle";
 import moreIcon from "../../../assets/icons/more.svg";
 import addIcon from "../../../assets/icons/add.svg";
@@ -106,16 +107,19 @@ function Pill({
   style?: StyleProp<ViewStyle>;
 }) {
   const styles = useThemedStyles(makeStyles);
+  const [unclipped, setUnclipped] = useState(false);
   return (
-    <View style={[styles.shadowLayer, style]}>
-      <Animated.View
-        style={[
-          styles.shadowBlock,
-          { transform: shift.getTranslateTransform() },
-        ]}
-      />
-      <View style={styles.pill}>{children}</View>
-    </View>
+    <LiftFrameContext.Provider value={setUnclipped}>
+      <View style={[styles.shadowLayer, unclipped && styles.shadowLayerElevated, style]}>
+        <Animated.View
+          style={[
+            styles.shadowBlock,
+            { transform: shift.getTranslateTransform() },
+          ]}
+        />
+        <View style={[styles.pill, unclipped && styles.pillUnclipped]}>{children}</View>
+      </View>
+    </LiftFrameContext.Provider>
   );
 }
 
@@ -179,6 +183,9 @@ const makeStyles = (Colors: ThemeColors) =>
       position: "relative",
       zIndex: 6,
     },
+    shadowLayerElevated: {
+      zIndex: 10,
+    },
     shadowBlock: {
       position: "absolute",
       top: 4,
@@ -197,6 +204,9 @@ const makeStyles = (Colors: ThemeColors) =>
       position: "relative",
       zIndex: 1,
       overflow: "hidden",
+    },
+    pillUnclipped: {
+      overflow: "visible",
     },
     button: {
       height: 44,

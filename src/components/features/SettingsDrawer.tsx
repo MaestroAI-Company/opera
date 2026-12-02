@@ -4118,7 +4118,7 @@ export default function SettingsDrawer({
       <View style={styles.contentCard}>
         <Pressable style={styles.settingRowVertical} onPress={openChangelog}>
           <Text style={styles.settingLabel}>{t("settings.info.version")}</Text>
-          <Text style={styles.helpText}>Opera Beta v{appVersion}</Text>
+          <Text style={styles.helpText}>Opera v{appVersion}</Text>
         </Pressable>
 
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>

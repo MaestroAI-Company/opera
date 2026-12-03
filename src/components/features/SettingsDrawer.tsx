@@ -130,7 +130,7 @@ import {
     quickFlowOptionId,
 } from "../../services/ai/quickFlow";
 import { ITool } from "../../services/ai/tools/ITool";
-import { ToolManager } from "../../services/ai/tools/ToolManager";
+import { ToolManager, WIDGET_OPTION } from "../../services/ai/tools/ToolManager";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
 import {
     isDefaultAssistant,
@@ -455,6 +455,7 @@ export type SubPage =
   | "confidentiality"
   | "reports"
   | "tools"
+  | "tool"
   | "profile"
   | "cloud"
   | "cloudbackup"
@@ -480,6 +481,7 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   confidentiality: "main",
   reports: "main",
   tools: "main",
+  tool: "tools",
   profile: "main",
   cloud: "main",
   cloudbackup: "cloud",
@@ -1510,6 +1512,8 @@ export default function SettingsDrawer({
   const [serverDraftBusy, setServerDraftBusy] = useState(false);
   //active detail server
   const [mcpDetailId, setMcpDetailId] = useState<string | null>(null);
+  //tool shown on its page
+  const [toolDetailName, setToolDetailName] = useState<string | null>(null);
   //triggers repaint on connection change
   const [mcpTick, setMcpTick] = useState(0);
 
@@ -2061,7 +2065,12 @@ export default function SettingsDrawer({
 
   //load plugin states when settings tab opens
   useEffect(() => {
-    if (activeSubPage !== "tools" && mcpDetailId === null) return;
+    if (
+      activeSubPage !== "tools" &&
+      activeSubPage !== "tool" &&
+      mcpDetailId === null
+    )
+      return;
     const states: Record<string, boolean> = {};
     for (const tool of ToolManager.getAllTools()) {
       const name = tool.definition.function.name;
@@ -6139,19 +6148,39 @@ export default function SettingsDrawer({
     </Pressable>
   );
 
-  //toggle rows shared by the assistant and mobile tool cards
+  const setToolEnabled = async (tool: ITool, v: boolean) => {
+    const name = tool.definition.function.name;
+    setPluginStates((prev) => ({ ...prev, [`tool:${name}`]: v }));
+    await PluginRegistry.setEnabled("tool", name, v);
+    if (v) await tool.requestPermission?.();
+  };
+
+  const optionOn = (name: string, id: string, defaultOn: boolean) =>
+    pluginStates[`option:${name}.${id}`] ??
+    PluginRegistry.isEnabled("option", `${name}.${id}`, defaultOn);
+
+  const setOption = async (name: string, id: string, v: boolean) => {
+    setPluginStates((prev) => ({ ...prev, [`option:${name}.${id}`]: v }));
+    await PluginRegistry.setEnabled("option", `${name}.${id}`, v);
+  };
+
+  //nav rows with a trailing toggle, shared by the assistant and mobile tool cards
   const renderToolToggles = (list: ITool[]) =>
-    list.map((tool, index) => {
+    list.map((tool) => {
       const name = tool.definition.function.name;
-      const key = `tool:${name}`;
-      const enabled = pluginStates[key] ?? tool.enabledByDefault ?? false;
+      const enabled =
+        pluginStates[`tool:${name}`] ?? tool.enabledByDefault ?? false;
       return (
-        <View
+        <Pressable
           key={name}
-          style={[
-            styles.settingRowVertical,
-            index === list.length - 1 && { marginBottom: 0 },
-          ]}
+          style={pressStyle(
+            styles.toggleGroupRowItem,
+            styles.toggleGroupCardPressed,
+          )}
+          onPress={() => {
+            setToolDetailName(name);
+            setActiveSubPage("tool");
+          }}
         >
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
@@ -6164,18 +6193,123 @@ export default function SettingsDrawer({
                 </Text>
               ) : null}
             </View>
-            <Toggle
-              checked={enabled}
-              onToggle={async (v) => {
-                setPluginStates((prev) => ({ ...prev, [key]: v }));
-                await PluginRegistry.setEnabled("tool", name, v);
-                if (v) await tool.requestPermission?.();
-              }}
-            />
+            <View style={styles.toggleDivider} />
+            <Toggle checked={enabled} onToggle={(v) => setToolEnabled(tool, v)} />
           </View>
-        </View>
+        </Pressable>
       );
     });
+
+  //one tool: info and options
+  const renderToolSubPage = () => {
+    const tool = ToolManager.getBuiltInTools().find(
+      (x) => x.definition.function.name === toolDetailName,
+    );
+    if (!tool) return renderToolsSubPage();
+    const name = tool.definition.function.name;
+    const title = tool.displayName ?? name;
+    const enabled =
+      pluginStates[`tool:${name}`] ?? tool.enabledByDefault ?? false;
+    const platformLabels: Record<string, string> = {
+      ios: "iOS",
+      android: "Android",
+      web: "Web",
+      desktop: t("settings.tools.info.desktop"),
+    };
+    const required = (tool.requires ?? []).map(
+      (id) =>
+        ToolManager.getAllTools().find((x) => x.definition.function.name === id)
+          ?.displayName ?? id,
+    );
+    const options = [
+      ...(tool.options ?? []).map((o) => ({ ...o })),
+      ...(tool.widget
+        ? [
+            {
+              id: WIDGET_OPTION,
+              label: "settings.tools.option.widget" as const,
+              help: "settings.tools.option.widgetHelp" as const,
+              default: true,
+            },
+          ]
+        : []),
+    ];
+    const infoRows = [
+      {
+        label: t("settings.tools.info.platforms"),
+        value: tool.platforms
+          ? tool.platforms.map((p) => platformLabels[p]).join(", ")
+          : t("settings.tools.info.allPlatforms"),
+      },
+      ...(required.length
+        ? [{ label: t("settings.tools.info.requires"), value: required.join(", ") }]
+        : []),
+    ];
+    return (
+      <View style={styles.subPageContainer}>
+        {renderSubPageHeader(title)}
+
+        {/* toggle card turns the tool on or off */}
+        {renderProviderToggle(
+          name,
+          title,
+          tool.displayDescription ?? "",
+          { checked: enabled, onToggle: (v) => setToolEnabled(tool, v) },
+        )}
+
+        <View style={styles.contentCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Group style={styles.infoGroup}>
+              {infoRows.map((row) => (
+                <ActionButton
+                  key={row.label}
+                  label={row.label}
+                  rightElement={
+                    <Text
+                      style={styles.infoValue}
+                      numberOfLines={1}
+                      ellipsizeMode="middle"
+                    >
+                      {row.value}
+                    </Text>
+                  }
+                />
+              ))}
+            </Group>
+          </View>
+        </View>
+
+        {/* options show while the tool is on */}
+        {enabled && options.length > 0 && (
+          <View style={styles.contentCard}>
+            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+              {t("settings.tools.options")}
+            </Text>
+            {options.map((option, index) => (
+              <View
+                key={option.id}
+                style={[
+                  styles.settingRowVertical,
+                  index === options.length - 1 && { marginBottom: 0 },
+                ]}
+              >
+                <View style={styles.toggleGroupRow}>
+                  <View style={styles.toggleGroupContent}>
+                    <Text style={styles.settingLabel}>{t(option.label)}</Text>
+                    <Text style={styles.helpText}>{t(option.help)}</Text>
+                  </View>
+                  <Toggle
+                    checked={optionOn(name, option.id, option.default)}
+                    onToggle={(v) => setOption(name, option.id, v)}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
 
   const renderToolsSubPage = () => (
     <View style={styles.subPageContainer}>
@@ -6194,11 +6328,15 @@ export default function SettingsDrawer({
       </Group>
 
       {/* built-in tools card */}
-      <View style={styles.contentCard}>{renderToolToggles(generalTools)}</View>
+      <Group style={styles.groupSpacing}>
+        {renderToolToggles(generalTools)}
+      </Group>
 
       {/* mobile actions card, phone only */}
       {(!isDesktop || Platform.OS === "android") && (
-        <View style={styles.contentCard}>{renderToolToggles(mobileTools)}</View>
+        <Group style={styles.groupSpacing}>
+          {renderToolToggles(mobileTools)}
+        </Group>
       )}
     </View>
   );
@@ -6247,6 +6385,8 @@ export default function SettingsDrawer({
 
   const getSubPageContent = (page: SubPage) => {
     switch (page) {
+      case "tool":
+        return renderToolSubPage();
       case "profile":
         return renderProfileSubPage();
       case "cloud":

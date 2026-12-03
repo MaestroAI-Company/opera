@@ -180,7 +180,7 @@ import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
-import CardGrid from "../ui/CardGrid";
+import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Checkbox from "../ui/Checkbox";
 import DownloadProgress, { throttleProgress } from "../ui/DownloadProgress";
 import FloatingButton from "../ui/FloatingButton";
@@ -831,46 +831,24 @@ const ModelToggleList = memo(function ModelToggleList({
   const visible = shown.slice(0, limit);
   const allShownOn = shown.every((m) => !disabledSet.has(m));
 
-  const renderModelRow = (model: string) => {
+  const stateOf = (on: boolean) =>
+    t(on ? "settings.service.on" : "settings.service.off");
+  const cardOf = (model: string): GridCard => {
     const on = !disabledSet.has(model);
     const label = labelOf?.(model) ?? model;
-    //ollama tags read as a muted suffix
-    const tagAt = label.lastIndexOf(":");
-    const name = tagAt > 0 ? label.slice(0, tagAt) : label;
-    const tag = tagAt > 0 ? label.slice(tagAt) : "";
-    const badge = iconOf?.(model);
-    return (
-      <Pressable
-        key={model}
-        onPress={() => onOpenModel(model)}
-        style={pressStyle(styles.modelRow, "surface")}
-      >
-        {badge && (
-          <AppIcon
-            source={badge}
-            style={styles.litertCapabilityIcon}
-            tintColor={Colors.textSecondary}
-          />
-        )}
-        <Text style={styles.modelRowName} numberOfLines={1}>
-          {name}
-          {tag !== "" && <Text style={styles.modelRowTag}>{tag}</Text>}
-        </Text>
-        <Checkbox
-          checked={on}
-          onToggle={(v) =>
-            onChange(
-              v ? disabled.filter((m) => m !== model) : [...disabled, model],
-            )
-          }
-        />
-        <AppIcon
-          source={arrowIcon}
-          style={styles.menuIcon}
-          tintColor={Colors.textMuted}
-        />
-      </Pressable>
-    );
+    return {
+      key: model,
+      //path prefixes stay in the detail sheet
+      title: label.slice(label.lastIndexOf("/") + 1),
+      status: stateOf(on),
+      active: on,
+      badge: iconOf?.(model),
+      onPress: () => onOpenModel(model),
+      onLongPress: () =>
+        onChange(
+          on ? [...disabled, model] : disabled.filter((m) => m !== model),
+        ),
+    };
   };
 
   return (
@@ -918,7 +896,7 @@ const ModelToggleList = memo(function ModelToggleList({
             </Text>
           ) : (
             <View>
-              {visible.map(renderModelRow)}
+              <CardGrid cards={visible.map(cardOf)} />
               {shown.length > limit && (
                 <Pressable
                   onPress={
@@ -926,7 +904,10 @@ const ModelToggleList = memo(function ModelToggleList({
                       ? () => onShowAll(search)
                       : () => setLimit((l) => l + pageSize)
                   }
-                  style={pressStyle(styles.modelRow, "surface")}
+                  style={pressStyle(
+                    [styles.modelRow, styles.modelListReconnect],
+                    "surface",
+                  )}
                 >
                   <Text style={[styles.modelRowName, styles.modelRowNameOff]}>
                     {t("settings.ollama.showMore", {
@@ -2164,6 +2145,13 @@ export default function SettingsDrawer({
     if (status.state === "needs_auth") return t("settings.mcp.signInRequired");
     if (status.state === "error") return t("settings.mcp.unreachable");
     return t("settings.mcp.notConnected");
+  };
+
+  //red when connected, muted when off, error color on failure
+  const mcpActive = (id: string) => {
+    const state = McpService.getStatus(id).state;
+    if (state === "error") return undefined;
+    return !mcpConnecting[id] && state === "connected";
   };
 
   //the sign-in state shows an icon instead of a label
@@ -5435,8 +5423,10 @@ export default function SettingsDrawer({
   });
 
   //off wins over the connection state
+  const serverCardActive = (provider: string, server: OllamaServer) =>
+    enabledProviders.includes(provider) && !server.disabled;
   const serverCardStatus = (provider: string, server: OllamaServer) =>
-    enabledProviders.includes(provider) && !server.disabled
+    serverCardActive(provider, server)
       ? ollamaStatusLabel(server)
       : t("settings.service.off");
 
@@ -5498,6 +5488,9 @@ export default function SettingsDrawer({
                       key: "ondevice",
                       icon: phoneIcon,
                       title: t("settings.service.litert"),
+                      active: onDeviceProviders.some((id) =>
+                        enabledProviders.includes(id),
+                      ),
                       status: t(
                         onDeviceProviders.some((id) =>
                           enabledProviders.includes(id),
@@ -5514,6 +5507,7 @@ export default function SettingsDrawer({
                 icon: ollamaIcon,
                 title: ollamaServerLabel(server),
                 status: serverCardStatus("ollama", server),
+                active: serverCardActive("ollama", server),
                 error: serverErrors[server.url.trim()] === true,
                 onPress: () => openOllamaServer(index),
               })),
@@ -5522,6 +5516,7 @@ export default function SettingsDrawer({
                 icon: providerCloudIcon,
                 title: openAIServerLabel(index),
                 status: serverCardStatus(OPENAI_PROVIDER_ID, server),
+                active: serverCardActive(OPENAI_PROVIDER_ID, server),
                 error: serverErrors[server.url.trim()] === true,
                 onPress: () => openOpenAIServer(index),
               })),
@@ -5532,6 +5527,9 @@ export default function SettingsDrawer({
                       //local servers live inside the hub sheet
                       icon: sampler2Icon,
                       title: hubMainServer.provider,
+                      active:
+                        enabledProviders.includes(HUB_PROVIDER_ID) &&
+                        !hubMainServer.disabled,
                       status: t(
                         enabledProviders.includes(HUB_PROVIDER_ID) &&
                           !hubMainServer.disabled
@@ -5792,78 +5790,49 @@ export default function SettingsDrawer({
               )}
             </Text>
           ) : (
-            <View>
-              {!!downloadingLitert && (
-                <Pressable
-                  onPress={openLitertDownload}
-                  style={pressStyle(styles.modelRow, "surface")}
-                >
-                  <Text style={styles.modelRowName} numberOfLines={1}>
-                    {getLiteRTModelLabel(downloadingLitert)}
-                    <Text style={styles.modelRowTag}>
-                      {` · ${t("settings.litert.downloadingPercent", {
-                        percent: Math.round(
-                          (litertDownloadProgress?.progress ?? 0) * 100,
-                        ),
-                      })}`}
-                    </Text>
-                  </Text>
-                  <AppIcon
-                    source={arrowIcon}
-                    style={styles.menuIcon}
-                    tintColor={Colors.textMuted}
-                  />
-                </Pressable>
-              )}
-              {localModels.map((model) => (
-                <Pressable
-                  key={model.id}
-                  onPress={() => openLocalModel(model.id)}
-                  style={pressStyle(styles.modelRow, "surface")}
-                >
-                  <Text style={styles.modelRowName} numberOfLines={1}>
-                    {model.label}
-                    {model.status && model.status !== "available" && (
-                      <Text style={styles.modelRowTag}>
-                        {` · ${t(`settings.local.status.${model.status}`)}`}
-                      </Text>
-                    )}
-                  </Text>
-                  <Checkbox
-                    checked={!disabledSet.has(model.id)}
-                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
-                  />
-                  <AppIcon
-                    source={arrowIcon}
-                    style={styles.menuIcon}
-                    tintColor={Colors.textMuted}
-                  />
-                </Pressable>
-              ))}
-              {installedLitertModels.map((model) => (
-                <Pressable
-                  key={model.id}
-                  onPress={() => openInstalledLitert(model.id)}
-                  style={pressStyle(styles.modelRow, "surface")}
-                >
-                  <Text style={styles.modelRowName} numberOfLines={1}>
-                    {model.label}
-                    <Text style={styles.modelRowTag}>
-                      {` · ${model.sizeStr}`}
-                    </Text>
-                  </Text>
-                  <Checkbox
-                    checked={!disabledSet.has(model.id)}
-                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
-                  />
-                  <AppIcon
-                    source={arrowIcon}
-                    style={styles.menuIcon}
-                    tintColor={Colors.textMuted}
-                  />
-                </Pressable>
-              ))}
-            </View>
+            <CardGrid
+              cards={[
+                ...(downloadingLitert
+                  ? [
+                      {
+                        key: "downloading",
+                        title: getLiteRTModelLabel(downloadingLitert),
+                        progress: litertDownloadProgress?.progress ?? 0,
+                        status: t("settings.litert.downloadingPercent", {
+                          percent: Math.round(
+                            (litertDownloadProgress?.progress ?? 0) * 100,
+                          ),
+                        }),
+                        onPress: openLitertDownload,
+                      },
+                    ]
+                  : []),
+                ...[
+                  ...localModels.map((model) => ({
+                    id: model.id,
+                    label: model.label,
+                    onPress: () => openLocalModel(model.id),
+                  })),
+                  ...installedLitertModels.map((model) => ({
+                    id: model.id,
+                    label: model.label,
+                    onPress: () => openInstalledLitert(model.id),
+                  })),
+                ].map((model) => {
+                  const on = !disabledSet.has(model.id);
+                  return {
+                    key: model.id,
+                    title: model.label,
+                    active: on,
+                    status: t(
+                      on ? "settings.service.on" : "settings.service.off",
+                    ),
+                    onPress: model.onPress,
+                    onLongPress: () => toggleOnDeviceModel(model.id, !on),
+                  };
+                }),
+              ]}
+            />
           )}
 
           {/* web has the built-in model only */}
@@ -6401,6 +6370,7 @@ export default function SettingsDrawer({
                 title: server.name,
                 status: mcpStatusLabel(server.id),
                 error: McpService.getStatus(server.id).state === "error",
+                active: mcpActive(server.id),
                 onPress: () => {
                   setMcpDetailId(server.id);
                 },
@@ -6412,6 +6382,7 @@ export default function SettingsDrawer({
                 title: server.name,
                 status: mcpStatusLabel(server.id),
                 error: McpService.getStatus(server.id).state === "error",
+                active: mcpActive(server.id),
                 onPress: () => {
                   setMcpDetailId(server.id);
                 },
@@ -10176,9 +10147,7 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },
-    //select all box above row boxes
     modelListHeader: {
-      paddingRight: Spacing.md * 2 + 18,
       marginBottom: Spacing.md,
     },
     modelListSearch: {

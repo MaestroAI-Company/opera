@@ -19,22 +19,23 @@ export type GridCard = {
   //red tile of a picked choice
   selected?: boolean;
   disabled?: boolean;
+  //red status when on, muted card when off
+  active?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
 };
 
 type CardGridProps = {
   cards: GridCard[];
   //more than two columns on wide pages
   minCardWidth?: number;
-  //one-line title cut with an ellipsis
-  singleLineTitle?: boolean;
   //side of the card icon, 32 by default
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
 };
 
 //framed tiles of the items a user added or installed
-export default function CardGrid({ cards, minCardWidth, singleLineTitle, iconSize, style }: CardGridProps) {
+export default function CardGrid({ cards, minCardWidth, iconSize, style }: CardGridProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
   const [width, setWidth] = useState(0);
@@ -68,6 +69,13 @@ export default function CardGrid({ cards, minCardWidth, singleLineTitle, iconSiz
               vibrate(8);
               card.onPress?.();
             }}
+            onLongPress={
+              card.onLongPress &&
+              (() => {
+                vibrate(8);
+                card.onLongPress?.();
+              })
+            }
           >
             {card.progress !== undefined && (
               <View
@@ -84,12 +92,21 @@ export default function CardGrid({ cards, minCardWidth, singleLineTitle, iconSiz
             )}
             <View style={styles.titleRow}>
               {card.badge && <AppIcon source={card.badge} style={styles.badge} tintColor={Colors.textMuted} />}
-              <Text style={[styles.title, card.selected && styles.titleSelected]} numberOfLines={singleLineTitle ? 1 : 2}>
+              <Text style={[styles.title, card.active === false && styles.muted, card.selected && styles.titleSelected]} numberOfLines={1}>
                 {card.title}
               </Text>
             </View>
             {!!card.status && (
-              <Text style={[styles.status, card.error && styles.error, card.selected && styles.titleSelected]} numberOfLines={1}>
+              <Text
+                style={[
+                  styles.status,
+                  card.active === true && styles.statusActive,
+                  card.active === false && styles.muted,
+                  card.error && styles.error,
+                  card.selected && styles.titleSelected,
+                ]}
+                numberOfLines={1}
+              >
                 {card.status}
               </Text>
             )}
@@ -170,5 +187,11 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     error: {
       color: Colors.error,
+    },
+    statusActive: {
+      color: Colors.primary,
+    },
+    muted: {
+      color: Colors.textMuted,
     },
   });

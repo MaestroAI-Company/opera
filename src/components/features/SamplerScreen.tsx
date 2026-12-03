@@ -127,7 +127,7 @@ import HelpSheet, { type HelpSection } from "./HelpSheet";
 import HomeAddSheet from "./HomeAddSheet";
 import HomeSections from "./HomeSections";
 import HubDeviceSheet from "./HubDeviceSheet";
-import HubMcpSection, { HubMcpServerPage } from "./HubMcpSection";
+import HubMcpSection, { HubMcpServerPage, mcpActive } from "./HubMcpSection";
 import HubMcpSheet, { HubFolderSheet } from "./HubMcpSheet";
 import HubModelsSection, {
     HubModelPage,
@@ -1166,7 +1166,6 @@ export default function SamplerScreen({
           <CardGrid
             cards={deviceTiles}
             minCardWidth={TILE_MIN_WIDTH}
-            singleLineTitle
             style={withActions && { marginBottom: Spacing.md }}
           />
         ) : (
@@ -1492,6 +1491,7 @@ export default function SamplerScreen({
                     key: server.id,
                     title: server.title,
                     error: server.state === "failed",
+                    active: mcpActive(server.state),
                     status: serverStatus(server),
                     onPress: () => setSelectedMcpServerId(server.id),
                   }))}

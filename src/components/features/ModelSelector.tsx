@@ -706,7 +706,7 @@ export function ModelSelectorDrawer({
   };
 
   //friendly label for local variants
-  const displayName = (model: string) =>
+  const fullName = (model: string) =>
     isHub(browsedSource)
       ? splitHubModelKey(model).model
       : isLocalModel(model)
@@ -714,9 +714,19 @@ export function ModelSelectorDrawer({
         : isLiteRTModel(model)
           ? getLiteRTModelLabel(model)
           : model;
+  //path prefixes stay in the model detail
+  const displayName = (model: string) => {
+    const name = fullName(model);
+    return name.slice(name.lastIndexOf("/") + 1);
+  };
 
   const displayModels = useMemo(() => {
-    return [...models].sort((a, b) => a.localeCompare(b));
+    //sort by the shown name, not the path
+    const shown = (key: string) => {
+      const { model } = splitHubModelKey(key);
+      return model.slice(model.lastIndexOf("/") + 1);
+    };
+    return [...models].sort((a, b) => shown(a).localeCompare(shown(b)));
   }, [models]);
 
   //keyed by source and model

@@ -1,4 +1,5 @@
-import { ITool, ToolContext, ToolDefinition, ToolPlatform } from './ITool';
+import { ITool, ToolContext, ToolDefinition, ToolOption, ToolPlatform } from './ITool';
+import { PluginRegistry } from '../../plugins/PluginRegistry';
 import { SearchBridge, PageImage } from '../../search/SearchBridge';
 import { SYSTEM_PROMPTS } from '../../../../constants/prompts';
 
@@ -42,28 +43,48 @@ export class FetchPagesTool implements ITool {
   //web excluded because of cors
   platforms: ToolPlatform[] = ['ios', 'android', 'desktop'];
 
-  definition: ToolDefinition = {
-    type: 'function',
-    function: {
-      name: 'fetch_pages',
-      description: 'Fetch the full content of up to 2 web pages. Use after web_search to read the sources you selected. Pass focus when you only need specific details, otherwise you get a general summary of the page.',
-      parameters: {
-        type: 'object',
-        properties: {
-          urls: {
-            type: 'array',
-            items: { type: 'string' },
-            description: 'An array of URLs to fetch. Maximum 2 URLs.',
-          },
-          focus: {
-            type: 'string',
-            description: 'What to extract from the pages, e.g. "price and release date" or "the benchmark chart values". Omit to get a general summary.',
-          },
-        },
-        required: ['urls'],
+  options: ToolOption[] = [
+    { id: 'focus', label: 'settings.tools.fetchPages.focus', help: 'settings.tools.fetchPages.focusHelp', default: false },
+    { id: 'summarize', label: 'settings.tools.fetchPages.summarize', help: 'settings.tools.fetchPages.summarizeHelp', default: false },
+  ];
+
+  private isOn(id: string): boolean {
+    return PluginRegistry.isEnabled('option', `fetch_pages.${id}`, false);
+  }
+
+  //schema follows the enabled options
+  get definition(): ToolDefinition {
+    const focusOn = this.isOn('focus');
+    const summarizeOn = this.isOn('summarize');
+    const properties: ToolDefinition['function']['parameters']['properties'] = {
+      urls: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'An array of URLs to fetch. Maximum 2 URLs.',
       },
-    },
-  };
+    };
+    if (focusOn) {
+      properties.focus = {
+        type: 'string',
+        description: 'What to extract from the pages, e.g. "price and release date" or "the benchmark chart values". Omit to get the page text.',
+      };
+    }
+    //paging replaces summaries
+    if (!summarizeOn) {
+      properties.part = {
+        type: 'integer',
+        description: 'Part of the page to read, starting at 1. Long pages are cut in parts: ask for the next part only when the information you need is missing.',
+      };
+    }
+    return {
+      type: 'function',
+      function: {
+        name: 'fetch_pages',
+        description: `Fetch the content of up to 2 web pages. Use after web_search to read the sources you selected.${focusOn ? ' Pass focus when you only need specific details.' : ''}`,
+        parameters: { type: 'object', properties, required: ['urls'] },
+      },
+    };
+  }
 
   async execute(args: Record<string, any>, { summarize, recordSource }: ToolContext = {}): Promise<string> {
     const urls = args.urls;
@@ -72,7 +93,9 @@ export class FetchPagesTool implements ITool {
     }
 
     //focus keeps the summary on point
-    const focus = typeof args.focus === 'string' ? args.focus.trim().slice(0, MAX_FOCUS_LENGTH) : '';
+    const focus = this.isOn('focus') && typeof args.focus === 'string' ? args.focus.trim().slice(0, MAX_FOCUS_LENGTH) : '';
+    const summarizeOn = this.isOn('summarize');
+    const part = Math.max(1, Math.floor(Number(args.part)) || 1);
 
     const requested = urls.slice(0, 2); //max 2 urls
     const targetUrls = requested.filter(u => !isBlockedUrl(u));
@@ -107,14 +130,21 @@ export class FetchPagesTool implements ITool {
           //never summarize an error string
           const failed = content.startsWith('Failed to');
 
-          if (!failed && summarize && (focus || content.length > SUMMARIZE_THRESHOLD)) {
+          let partNote = '';
+          if (!failed && summarize && (focus || (summarizeOn && content.length > SUMMARIZE_THRESHOLD))) {
             try {
               content = await summarize(content, prompt);
             } catch {
               content = content.substring(0, MAX_CONTENT_LENGTH) + '...';
             }
-          } else if (content.length > MAX_CONTENT_LENGTH) {
-            content = content.substring(0, MAX_CONTENT_LENGTH) + '...';
+          } else if (!failed && content.length > MAX_CONTENT_LENGTH) {
+            //long pages come in parts
+            const total = Math.ceil(content.length / MAX_CONTENT_LENGTH);
+            const current = Math.min(part, total);
+            content = content.substring((current - 1) * MAX_CONTENT_LENGTH, current * MAX_CONTENT_LENGTH);
+            partNote = current < total
+              ? `Part ${current} of ${total}. If information is missing, call fetch_pages again with part ${current + 1}.\n\n`
+              : `Part ${current} of ${total}, the last one.\n\n`;
           }
 
           const images = r.images ?? [];

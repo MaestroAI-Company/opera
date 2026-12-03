@@ -1216,6 +1216,17 @@ export const en = {
     "Contact our support team for additional assistance and resources.",
   "settings.support.contact": "Contact support",
 
+  "settings.tools.info.platforms": "Platforms",
+  "settings.tools.info.allPlatforms": "All platforms",
+  "settings.tools.info.desktop": "Desktop",
+  "settings.tools.info.requires": "Works with",
+  "settings.tools.options": "Options",
+  "settings.tools.option.widget": "Show widget",
+  "settings.tools.option.widgetHelp": "Shows the result as a card in the chat.",
+  "settings.tools.fetchPages.focus": "Focus",
+  "settings.tools.fetchPages.focusHelp": "Lets Maestro pick only the details it needs from a page. Adds a model pass, slower.",
+  "settings.tools.fetchPages.summarize": "Summarize",
+  "settings.tools.fetchPages.summarizeHelp": "Summarizes long pages instead of reading them in parts. Slower with on-device models.",
   "settings.tools.mcp.title": "MCP Servers",
   "settings.tools.mcp.help":
     "Connect Opera to external MCP servers so the assistant can use their tools.",

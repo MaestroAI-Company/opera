@@ -16,6 +16,9 @@ import ToolConsentCard from '../../../components/toolwidgets/ToolConsentCard';
 import { PluginRegistry } from '../../plugins/PluginRegistry';
 import type { McpTool } from '../../mcp/McpTool';
 
+//option id shown on every tool with a widget
+export const WIDGET_OPTION = 'widget';
+
 //card streamed while a tool waits
 const consentWidget: ToolWidget<{ id: string }> = {
   name: 'Consent',
@@ -114,10 +117,15 @@ class ToolManagerService {
     return this.tools.get(name)?.widget;
   }
 
+  //value of a tool option
+  isOptionOn(name: string, id: string, defaultOn: boolean): boolean {
+    return PluginRegistry.isEnabled('option', `${name}.${id}`, defaultOn);
+  }
+
   //markdown block or null without widget
   buildWidgetBlock(name: string, args: Record<string, any>, result: string): string | null {
     const tool = this.tools.get(name);
-    if (!tool?.widget) return null;
+    if (!tool?.widget || !this.isOptionOn(name, WIDGET_OPTION, true)) return null;
     try {
       const data = tool.widget.build(args, result);
       if (!data) {

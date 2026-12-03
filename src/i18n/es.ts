@@ -1188,6 +1188,17 @@ export const es: Translations = {
     "Contacta con nuestro equipo de soporte para recibir ayuda y recursos adicionales.",
   "settings.support.contact": "Contactar con soporte",
 
+  "settings.tools.info.platforms": "Plataformas",
+  "settings.tools.info.allPlatforms": "Todas las plataformas",
+  "settings.tools.info.desktop": "Escritorio",
+  "settings.tools.info.requires": "Funciona con",
+  "settings.tools.options": "Opciones",
+  "settings.tools.option.widget": "Mostrar el widget",
+  "settings.tools.option.widgetHelp": "Muestra el resultado como una tarjeta en el chat.",
+  "settings.tools.fetchPages.focus": "Enfoque",
+  "settings.tools.fetchPages.focusHelp": "Maestro conserva solo los detalles útiles de una página. Añade una pasada del modelo, más lento.",
+  "settings.tools.fetchPages.summarize": "Resumir",
+  "settings.tools.fetchPages.summarizeHelp": "Resume las páginas largas en lugar de leerlas por partes. Más lento con modelos en el dispositivo.",
   "settings.tools.mcp.title": "Servidores MCP",
   "settings.tools.mcp.help":
     "Conecta Opera a servidores MCP externos para que el asistente pueda usar sus herramientas.",

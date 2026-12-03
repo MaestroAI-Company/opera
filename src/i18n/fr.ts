@@ -1235,6 +1235,17 @@ export const fr: Translations = {
     "Contacte notre équipe de support pour obtenir de l'aide et des ressources supplémentaires.",
   "settings.support.contact": "Contacter le support",
 
+  "settings.tools.info.platforms": "Plateformes",
+  "settings.tools.info.allPlatforms": "Toutes les plateformes",
+  "settings.tools.info.desktop": "Ordinateur",
+  "settings.tools.info.requires": "Fonctionne avec",
+  "settings.tools.options": "Options",
+  "settings.tools.option.widget": "Afficher le widget",
+  "settings.tools.option.widgetHelp": "Affiche le résultat sous forme de carte dans la discussion.",
+  "settings.tools.fetchPages.focus": "Focus",
+  "settings.tools.fetchPages.focusHelp": "Maestro ne garde que les détails utiles d'une page. Ajoute un passage du modèle, plus lent.",
+  "settings.tools.fetchPages.summarize": "Résumer",
+  "settings.tools.fetchPages.summarizeHelp": "Résume les longues pages au lieu de les lire par parties. Plus lent avec les modèles sur l'appareil.",
   "settings.tools.mcp.title": "Serveurs MCP",
   "settings.tools.mcp.help":
     "Connecte Opera à des serveurs MCP externes pour que l'assistant puisse utiliser leurs outils.",

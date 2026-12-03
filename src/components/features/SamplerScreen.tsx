@@ -37,6 +37,7 @@ import editIcon from "../../../assets/icons/edit2.svg";
 import homeIcon from "../../../assets/icons/home.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
+import exportIcon from "../../../assets/icons/export2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import parallelIcon from "../../../assets/icons/parallel2.svg";
@@ -52,6 +53,7 @@ import reconnectIcon from "../../../assets/icons/reload2.svg";
 import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
 import settingsIcon from "../../../assets/icons/settings.svg";
+import visibilityIcon from "../../../assets/icons/visibility2.svg";
 import stopIcon from "../../../assets/icons/stop.svg";
 import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
@@ -100,6 +102,8 @@ import {
     KEEP_ALIVE_OPTIONS,
     PARALLEL_OPTIONS,
 } from "../../services/hub/modelOptions";
+import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
+import { cleanHubLines } from "../../services/logging/Logger";
 import { Settings } from "../../services/settings/SettingsService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
@@ -130,6 +134,7 @@ import HubModelsSection, {
     type HubModelSelection,
 } from "./HubModelsSection";
 import HubModelsSheet from "./HubModelsSheet";
+import LogsSheet from "./LogsSheet";
 import HubOnboarding, {
     forgetHubOnboarding,
     isHubOnboardingDone,
@@ -383,6 +388,7 @@ export default function SamplerScreen({
   const [hubNameError, setHubNameError] = useState<string | null>(null);
   const [hubNameSheet, setHubNameSheet] = useState(false);
   const [llamaChecking, setLlamaChecking] = useState(false);
+  const [hubLogsSheet, setHubLogsSheet] = useState(false);
 
   useEffect(() => {
     const read = (raw: string) => {
@@ -2160,6 +2166,21 @@ export default function SamplerScreen({
     </>
   );
 
+  //hub lines live in memory
+  const loadHubLogs = async () => {
+    const outdated = new Error(t("sampler.logsOutdated", { hub: hubName }));
+    if (!pairedHub) throw outdated;
+    try {
+      const lines = await SamplerHub.hubLogs(pairedHub, 500);
+      return {
+        header: `${hubName} ${status?.version ?? ""}`.trim(),
+        lines: cleanHubLines(lines, 500),
+      };
+    } catch (e) {
+      throw hubErrorCode(e) === "Outdated" ? outdated : e;
+    }
+  };
+
   const renderPreferences = () => {
     return (
       <>
@@ -2252,6 +2273,38 @@ export default function SamplerScreen({
           </View>
         )}
 
+        {/* hub lines since start */}
+        {online && isAdmin && SamplerHub.canReadHubLogs() && (
+          <View style={styles.contentCard}>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Text style={styles.settingLabel}>
+                {t("sampler.logs", { hub: hubName })}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("sampler.logsHelp", { hub: hubName })}
+              </Text>
+              <Group>
+                <ActionButton
+                  icon={visibilityIcon}
+                  label={t("logs.show")}
+                  onPress={() => setHubLogsSheet(true)}
+                />
+                <ActionButton
+                  icon={exportIcon}
+                  label={t("logs.export")}
+                  onPress={() =>
+                    loadHubLogs()
+                      .then(({ header, lines }) =>
+                        exportLogs(header, lines, logsFileName("sampler-hub-logs")),
+                      )
+                      .catch(showError)
+                  }
+                />
+              </Group>
+            </View>
+          </View>
+        )}
+
         {renderHubCard()}
       </>
     );
@@ -2300,6 +2353,7 @@ export default function SamplerScreen({
     qrMode !== null ||
     selectedDeviceId !== null ||
     modelsSheetVisible ||
+    hubLogsSheet ||
     mcpSheetVisible ||
     folderPick !== null ||
     detail !== null ||
@@ -3196,6 +3250,15 @@ export default function SamplerScreen({
         isDesktop={isDesktop}
       />
       {hubModelSheet}
+      <LogsSheet
+        visible={hubLogsSheet}
+        onClose={() => setHubLogsSheet(false)}
+        title={t("sampler.logs", { hub: hubName })}
+        load={loadHubLogs}
+        fileName={logsFileName("sampler-hub-logs")}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
       <HubMcpSheet
         visible={mcpSheetVisible}
         onClose={() => setMcpSheetVisible(false)}

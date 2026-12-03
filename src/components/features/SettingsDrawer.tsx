@@ -170,7 +170,11 @@ import {
     isScreenSaverActive,
     openScreenSaverSettings,
 } from "../../services/screensaver/ScreenSaver";
+import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
+import { recentLogs } from "../../services/logging/Logger";
+import { getReportContext } from "../../services/logging/ReportContext";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
+import { collectRawLogs } from "../../services/settingsWindow";
 import { TTS_SPEEDS } from "../../services/speech/engines";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
@@ -193,6 +197,7 @@ import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import BugReportSheet from "./BugReportSheet";
+import LogsSheet from "./LogsSheet";
 import DrawerSheet, {
     SheetBody,
     SheetKeyboardAwareScrollView,
@@ -1462,6 +1467,7 @@ export default function SettingsDrawer({
       .catch(() => {});
   }, [visible]);
   const [bugReportSheetVisible, setBugReportSheetVisible] = useState(false);
+  const [logsSheetVisible, setLogsSheetVisible] = useState(false);
   const [instruction, setInstructionState] = useState("");
   const [name, setNameState] = useState("");
   //only feeds the card's look, so it doesn't redesign on every keystroke
@@ -6076,6 +6082,12 @@ export default function SettingsDrawer({
     </View>
   );
 
+  //settings window asks chat window
+  const loadOperaLogs = async () => ({
+    header: getReportContext("other")[0],
+    lines: recentLogs(2000, await collectRawLogs()),
+  });
+
   // reports subpage content
   const renderReportsSubPage = () => (
     <View style={styles.subPageContainer}>
@@ -6096,6 +6108,34 @@ export default function SettingsDrawer({
               label={t("settings.support.reportButton")}
               onPress={() => setBugReportSheetVisible(true)}
               variant="highlight"
+            />
+          </Group>
+        </View>
+      </View>
+
+      {/* opera logs card */}
+      <View style={styles.contentCard}>
+        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+          <Text style={styles.settingLabel}>{t("settings.support.logs")}</Text>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {t("settings.support.logsHelp")}
+          </Text>
+          <Group>
+            <ActionButton
+              icon={visionIcon}
+              label={t("logs.show")}
+              onPress={() => setLogsSheetVisible(true)}
+            />
+            <ActionButton
+              icon={exportIcon}
+              label={t("logs.export")}
+              onPress={() =>
+                loadOperaLogs()
+                  .then(({ header, lines }) =>
+                    exportLogs(header, lines, logsFileName("opera-logs")),
+                  )
+                  .catch(() => {})
+              }
             />
           </Group>
         </View>
@@ -7790,13 +7830,24 @@ export default function SettingsDrawer({
   );
 
   const bugReportSheet = (
-    <BugReportSheet
-      visible={bugReportSheetVisible}
-      onClose={() => setBugReportSheetVisible(false)}
-      autoFocus
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-    />
+    <>
+      <BugReportSheet
+        visible={bugReportSheetVisible}
+        onClose={() => setBugReportSheetVisible(false)}
+        autoFocus
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
+      <LogsSheet
+        visible={logsSheetVisible}
+        onClose={() => setLogsSheetVisible(false)}
+        title={t("settings.support.logs")}
+        load={loadOperaLogs}
+        fileName={logsFileName("opera-logs")}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
+    </>
   );
 
   const shownHubModel = shownHubModelKey

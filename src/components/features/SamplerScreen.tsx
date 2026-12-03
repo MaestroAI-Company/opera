@@ -382,6 +382,7 @@ export default function SamplerScreen({
   const [hubNameDraft, setHubNameDraft] = useState<string | null>(null);
   const [hubNameError, setHubNameError] = useState<string | null>(null);
   const [hubNameSheet, setHubNameSheet] = useState(false);
+  const [llamaChecking, setLlamaChecking] = useState(false);
 
   useEffect(() => {
     const read = (raw: string) => {
@@ -1952,6 +1953,7 @@ export default function SamplerScreen({
   //share, nightly build and llama.cpp options
   //the app store build updates it with opera
   const llamaBundled = !!modelsStatus?.bundled;
+  const llamaBusy = isHubModelsBusy(modelsStatus);
   const explainBundled = () =>
     setModal({
       title: t("sampler.model.appStoreTitle"),
@@ -1960,6 +1962,61 @@ export default function SamplerScreen({
         { text: t("common.ok"), style: "secondary", onPress: closeModal },
       ],
     });
+
+  //asks github now, installs only a newer build
+  const checkLlamaUpdate = async () => {
+    setLlamaChecking(true);
+    try {
+      let checked: LlamaStatus | null = null;
+      await runHubModels(async (api) => (checked = await api.check()));
+      const build = (checked as LlamaStatus | null)?.build ?? "";
+      const latest = (checked as LlamaStatus | null)?.latest ?? "";
+      //builds are tagged b<number>
+      const number = (tag: string) => Number(tag.replace(/^b/, "")) || 0;
+      if (number(latest) <= number(build)) {
+        setModal({
+          title: t("sampler.model.updateTitle"),
+          message: t("sampler.model.upToDate", { build }),
+          buttons: [
+            { text: t("common.ok"), style: "secondary", onPress: closeModal },
+          ],
+        });
+        return;
+      }
+      setModal({
+        title: t("sampler.model.updateTitle"),
+        message: t("sampler.model.updateAvailable", {
+          latest,
+          build,
+          hub: hubName,
+        }),
+        buttons: [
+          {
+            text: t("hubUpdate.later"),
+            style: "secondary",
+            onPress: closeModal,
+          },
+          {
+            text: t("hubUpdate.install"),
+            onPress: () => {
+              closeModal();
+              runHubModels((api) => api.update()).catch(showError);
+            },
+          },
+        ],
+      });
+    } catch (e) {
+      setModal({
+        title: t("sampler.model.updateTitle"),
+        message: t("hubUpdate.checkFailed", { error: message(e) }),
+        buttons: [
+          { text: t("common.ok"), style: "secondary", onPress: closeModal },
+        ],
+      });
+    } finally {
+      setLlamaChecking(false);
+    }
+  };
 
   const llamaStateText = (status: LlamaStatus) => {
     const backend = status.backend ?? "cpu";
@@ -2009,18 +2066,33 @@ export default function SamplerScreen({
                   }
                 />
               </Group>
-              <Group>
+              <Group
+                style={
+                  (llamaBusy || llamaChecking) && styles.highlightGroupDisabled
+                }
+              >
                 <ActionButton
-                  icon={downloadIcon}
-                  label={t("sampler.model.updateBuild")}
-                  disabled={isHubModelsBusy(modelsStatus)}
+                  icon={reconnectIcon}
+                  label={t(
+                    llamaChecking
+                      ? "sampler.model.checking"
+                      : "sampler.model.checkBuild",
+                  )}
+                  disabled={llamaBusy || llamaChecking}
                   onPress={() =>
-                    llamaBundled
-                      ? explainBundled()
-                      : runHubModels((api) => api.update()).catch(() => {})
+                    llamaBundled ? explainBundled() : checkLlamaUpdate()
                   }
                 />
               </Group>
+              {llamaBusy && (
+                <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+                  {t(
+                    modelsStatus.state === "installing"
+                      ? "sampler.model.checkAfterInstall"
+                      : "sampler.model.checkAfterDownloads",
+                  )}
+                </Text>
+              )}
             </View>
           )}
           {modelsStatus && (

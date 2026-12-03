@@ -198,6 +198,10 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
     launchPromise(promise) { statusToMap(client(deviceKey).modelsDownload(hubFromMap(hub), repo, file)) }
 
   @ReactMethod
+  fun modelsCheck(deviceKey: String, hub: ReadableMap, promise: Promise) =
+    launchPromise(promise) { statusToMap(client(deviceKey).modelsCheck(hubFromMap(hub))) }
+
+  @ReactMethod
   fun modelsUpdate(deviceKey: String, hub: ReadableMap, promise: Promise) =
     launchPromise(promise) { statusToMap(client(deviceKey).modelsUpdate(hubFromMap(hub))) }
 

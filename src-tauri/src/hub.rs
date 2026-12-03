@@ -264,6 +264,15 @@ pub async fn hub_models_download(
 }
 
 #[tauri::command]
+pub async fn hub_models_check(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+) -> Result<LlamaStatus, HubError> {
+    state.client(&device_key).await?.models_check(hub).await
+}
+
+#[tauri::command]
 pub async fn hub_models_update(
     state: State<'_, HubState>,
     device_key: String,

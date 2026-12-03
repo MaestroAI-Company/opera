@@ -141,6 +141,7 @@ type NativeHub = {
   modelsDelete?(deviceKey: string, hub: PairedHub, file: string): Promise<LlamaStatus>;
   modelsStatus?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
   modelsUpdate?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
+  modelsCheck?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
   mcpJson?(deviceKey: string, hub: PairedHub, request: string): Promise<string>;
   //admin only, every profile's servers
   mcpOverview?(deviceKey: string, hub: PairedHub): Promise<McpServerSummary[]>;
@@ -267,6 +268,7 @@ export type HubModels = {
   remove(file: string): Promise<LlamaStatus>;
   status(): Promise<LlamaStatus>;
   update(): Promise<LlamaStatus>;
+  check(): Promise<LlamaStatus>;
 };
 
 type HubHost = {
@@ -310,6 +312,7 @@ const tauriHub: NativeHub = {
   modelsDelete: (deviceKey, hub, file) => invoke('hub_models_delete', { deviceKey, hub, file }),
   modelsStatus: (deviceKey, hub) => invoke('hub_models_status', { deviceKey, hub }),
   modelsUpdate: (deviceKey, hub) => invoke('hub_models_update', { deviceKey, hub }),
+  modelsCheck: (deviceKey, hub) => invoke('hub_models_check', { deviceKey, hub }),
   mcpJson: (deviceKey, hub, request) => invoke('hub_mcp_json', { deviceKey, hub, request }),
   mcpOverview: (deviceKey, hub) => invoke('hub_mcp_overview', { deviceKey, hub }),
   mcpManage: (deviceKey, hub, id, action) => invoke('hub_mcp_manage', { deviceKey, hub, id, action }),
@@ -392,6 +395,7 @@ type WebClient = {
   modelsDelete(hub: PairedHub, file: string): Promise<LlamaStatus>;
   modelsStatus(hub: PairedHub): Promise<LlamaStatus>;
   modelsUpdate(hub: PairedHub): Promise<LlamaStatus>;
+  modelsCheck(hub: PairedHub): Promise<LlamaStatus>;
   push(hub: PairedHub, collection: string, records: SyncRecord[]): Promise<void>;
   pull(hub: PairedHub, collection: string, since: number): Promise<PullPage>;
   watch(hub: PairedHub, since: number): Promise<number>;
@@ -559,6 +563,7 @@ const webHub: NativeHub = {
   modelsDelete: async (deviceKey, hub, file) => (await loadWebClient(deviceKey)).modelsDelete(hub, file),
   modelsStatus: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsStatus(hub),
   modelsUpdate: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsUpdate(hub),
+  modelsCheck: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsCheck(hub),
   push: async (deviceKey, hub, collection, records) =>
     (await loadWebClient(deviceKey)).push(hub, collection, records),
   pull: async (deviceKey, hub, collection, since) => (await loadWebClient(deviceKey)).pull(hub, collection, since),
@@ -896,6 +901,7 @@ class SamplerHubServiceImpl {
       remove: (file) => native.modelsDelete!(key, hub, file),
       status: () => native.modelsStatus!(key, hub),
       update: () => native.modelsUpdate!(key, hub),
+      check: () => native.modelsCheck!(key, hub),
     };
   }
 

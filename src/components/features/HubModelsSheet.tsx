@@ -608,10 +608,16 @@ export default function HubModelsSheet({
         title={t("hubModels.downloadTitle", {
           name: pending ? fileStem(pending.file) : "",
         })}
-        message={t("hubModels.downloadMessage", {
-          hub: getHubLabel(),
-          size: formatBytes(pending?.size ?? 0),
-        })}
+        message={
+          t("hubModels.downloadMessage", {
+            hub: getHubLabel(),
+            size: formatBytes(pending?.size ?? 0),
+          }) +
+          //first model brings llama.cpp
+          (status && !status.build && !status.bundled
+            ? ` ${t("hubModels.downloadFirst")}`
+            : "")
+        }
         onClose={() => setPending(null)}
         buttons={[
           {

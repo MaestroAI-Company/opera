@@ -2071,6 +2071,30 @@ export default function SamplerScreen({
                 : switchLlamaChannel(value),
             !modelsStatus?.build,
           )}
+          {modelsStatus && !modelsStatus.build && !llamaBundled && (
+            <View
+              style={[
+                styles.settingRowVertical,
+                { marginBottom: 0, marginTop: Spacing.md },
+              ]}
+            >
+              <Group style={llamaBusy && styles.highlightGroupDisabled}>
+                <ActionButton
+                  icon={reconnectIcon}
+                  label={t("sampler.model.installBuild")}
+                  disabled={llamaBusy}
+                  onPress={() =>
+                    runHubModels((api) => api.update()).catch(showError)
+                  }
+                />
+              </Group>
+              {llamaBusy && (
+                <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+                  {t("sampler.model.checkAfterInstall")}
+                </Text>
+              )}
+            </View>
+          )}
           {modelsStatus?.build && (
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
               <Group style={[styles.infoGroup, styles.groupSpacingTight]}>

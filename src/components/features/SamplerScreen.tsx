@@ -388,6 +388,7 @@ export default function SamplerScreen({
   const [hubNameError, setHubNameError] = useState<string | null>(null);
   const [hubNameSheet, setHubNameSheet] = useState(false);
   const [llamaChecking, setLlamaChecking] = useState(false);
+  const [llamaSwitchFrom, setLlamaSwitchFrom] = useState<string | null>(null);
   const [hubLogsSheet, setHubLogsSheet] = useState(false);
 
   useEffect(() => {
@@ -1959,7 +1960,10 @@ export default function SamplerScreen({
   //share, nightly build and llama.cpp options
   //the app store build updates it with opera
   const llamaBundled = !!modelsStatus?.bundled;
-  const llamaBusy = isHubModelsBusy(modelsStatus);
+  //hub reinstalls on channel change
+  const llamaSwitching =
+    llamaSwitchFrom !== null && modelsStatus?.build === llamaSwitchFrom;
+  const llamaBusy = isHubModelsBusy(modelsStatus) || llamaSwitching;
   const explainBundled = () =>
     setModal({
       title: t("sampler.model.appStoreTitle"),
@@ -1968,6 +1972,13 @@ export default function SamplerScreen({
         { text: t("common.ok"), style: "secondary", onPress: closeModal },
       ],
     });
+
+  const switchLlamaChannel = (value: boolean) => {
+    setLlamaSwitchFrom(modelsStatus?.build ?? null);
+    //same build, nothing to wait for
+    setTimeout(() => setLlamaSwitchFrom(null), 20000);
+    changeSettings({ modelsNightly: value });
+  };
 
   //asks github now, installs only a newer build
   const checkLlamaUpdate = async () => {
@@ -2057,7 +2068,7 @@ export default function SamplerScreen({
             (value) =>
               llamaBundled
                 ? explainBundled()
-                : changeSettings({ modelsNightly: value }),
+                : switchLlamaChannel(value),
             !modelsStatus?.build,
           )}
           {modelsStatus?.build && (
@@ -2093,7 +2104,7 @@ export default function SamplerScreen({
               {llamaBusy && (
                 <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
                   {t(
-                    modelsStatus.state === "installing"
+                    modelsStatus.state === "installing" || llamaSwitching
                       ? "sampler.model.checkAfterInstall"
                       : "sampler.model.checkAfterDownloads",
                   )}

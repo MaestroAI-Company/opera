@@ -112,6 +112,10 @@ class SamplerHubModule: NSObject {
     run(resolve, reject) { self.statusToMap(try await self.client(deviceKey).modelsDelete(hub: self.hubFromMap(hub), file: file)) }
   }
 
+  @objc func hubLogs(_ deviceKey: String, hub: [String: Any], limit: Double, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) { try await self.client(deviceKey).hubLogs(hub: self.hubFromMap(hub), limit: UInt32(limit)) }
+  }
+
   @objc func modelsStatus(_ deviceKey: String, hub: [String: Any], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
     run(resolve, reject) { self.statusToMap(try await self.client(deviceKey).modelsStatus(hub: self.hubFromMap(hub))) }
   }

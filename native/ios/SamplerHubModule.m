@@ -17,6 +17,7 @@ RCT_EXTERN_METHOD(modelsFiles:(NSString *)deviceKey hub:(NSDictionary *)hub repo
 RCT_EXTERN_METHOD(modelsDownload:(NSString *)deviceKey hub:(NSDictionary *)hub repo:(NSString *)repo file:(NSString *)file resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(modelsCancel:(NSString *)deviceKey hub:(NSDictionary *)hub file:(NSString *)file resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(modelsDelete:(NSString *)deviceKey hub:(NSDictionary *)hub file:(NSString *)file resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(hubLogs:(NSString *)deviceKey hub:(NSDictionary *)hub limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(modelsStatus:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(mcpJson:(NSString *)deviceKey hub:(NSDictionary *)hub request:(NSString *)request resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(qrSvg:(NSString *)text dark:(NSString *)dark light:(NSString *)light resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)

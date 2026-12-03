@@ -198,6 +198,10 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
     launchPromise(promise) { statusToMap(client(deviceKey).modelsDownload(hubFromMap(hub), repo, file)) }
 
   @ReactMethod
+  fun hubLogs(deviceKey: String, hub: ReadableMap, limit: Double, promise: Promise) =
+    launchPromise(promise) { Arguments.fromList(client(deviceKey).hubLogs(hubFromMap(hub), limit.toInt().toUInt())) }
+
+  @ReactMethod
   fun modelsCheck(deviceKey: String, hub: ReadableMap, promise: Promise) =
     launchPromise(promise) { statusToMap(client(deviceKey).modelsCheck(hubFromMap(hub))) }
 

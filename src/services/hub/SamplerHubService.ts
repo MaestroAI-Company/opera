@@ -142,6 +142,8 @@ type NativeHub = {
   modelsStatus?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
   modelsUpdate?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
   modelsCheck?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
+  //hub 0.16 and later
+  hubLogs?(deviceKey: string, hub: PairedHub, limit: number): Promise<string[]>;
   mcpJson?(deviceKey: string, hub: PairedHub, request: string): Promise<string>;
   //admin only, every profile's servers
   mcpOverview?(deviceKey: string, hub: PairedHub): Promise<McpServerSummary[]>;
@@ -313,6 +315,7 @@ const tauriHub: NativeHub = {
   modelsStatus: (deviceKey, hub) => invoke('hub_models_status', { deviceKey, hub }),
   modelsUpdate: (deviceKey, hub) => invoke('hub_models_update', { deviceKey, hub }),
   modelsCheck: (deviceKey, hub) => invoke('hub_models_check', { deviceKey, hub }),
+  hubLogs: (deviceKey, hub, limit) => invoke('hub_logs', { deviceKey, hub, limit }),
   mcpJson: (deviceKey, hub, request) => invoke('hub_mcp_json', { deviceKey, hub, request }),
   mcpOverview: (deviceKey, hub) => invoke('hub_mcp_overview', { deviceKey, hub }),
   mcpManage: (deviceKey, hub, id, action) => invoke('hub_mcp_manage', { deviceKey, hub, id, action }),
@@ -396,6 +399,7 @@ type WebClient = {
   modelsStatus(hub: PairedHub): Promise<LlamaStatus>;
   modelsUpdate(hub: PairedHub): Promise<LlamaStatus>;
   modelsCheck(hub: PairedHub): Promise<LlamaStatus>;
+  hubLogs(hub: PairedHub, limit: number): Promise<string[]>;
   push(hub: PairedHub, collection: string, records: SyncRecord[]): Promise<void>;
   pull(hub: PairedHub, collection: string, since: number): Promise<PullPage>;
   watch(hub: PairedHub, since: number): Promise<number>;
@@ -564,6 +568,7 @@ const webHub: NativeHub = {
   modelsStatus: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsStatus(hub),
   modelsUpdate: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsUpdate(hub),
   modelsCheck: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsCheck(hub),
+  hubLogs: async (deviceKey, hub, limit) => (await loadWebClient(deviceKey)).hubLogs(hub, limit),
   push: async (deviceKey, hub, collection, records) =>
     (await loadWebClient(deviceKey)).push(hub, collection, records),
   pull: async (deviceKey, hub, collection, since) => (await loadWebClient(deviceKey)).pull(hub, collection, since),
@@ -949,6 +954,18 @@ class SamplerHubServiceImpl {
   //older clients lack it
   canCheckHubUpdate(): boolean {
     return !!native?.checkHubUpdate;
+  }
+
+  //older clients lack it
+  canReadHubLogs(): boolean {
+    return !!native?.hubLogs;
+  }
+
+  //admins only, newest last
+  async hubLogs(hub: PairedHub, limit: number): Promise<string[]> {
+    const read = this.native().hubLogs;
+    if (!read) throw Object.assign(new Error('Hub logs need the app'), { code: 'Outdated' });
+    return read(await this.deviceKey(), hub, limit);
   }
 
   //null when up to date

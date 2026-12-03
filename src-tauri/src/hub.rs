@@ -264,6 +264,16 @@ pub async fn hub_models_download(
 }
 
 #[tauri::command]
+pub async fn hub_logs(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+    limit: u32,
+) -> Result<Vec<String>, HubError> {
+    state.client(&device_key).await?.hub_logs(hub, limit).await
+}
+
+#[tauri::command]
 pub async fn hub_models_check(
     state: State<'_, HubState>,
     device_key: String,
@@ -766,6 +776,8 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
                 Ok(runtime) => runtime,
                 Err(e) => return log::error!("hub not started: {e}"),
             };
+            //hosted hub lines stay readable
+            hub::init_embedded_logging();
             let result = runtime.block_on(hub::run_with_llama(
                 &data_dir,
                 async {

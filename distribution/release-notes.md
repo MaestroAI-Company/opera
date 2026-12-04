@@ -2,6 +2,10 @@
 
 Everything from the previous betas still applies, see [v1.1.1-beta.2](https://github.com/MaestroAI-Company/opera/releases/tag/v1.1.1-beta.2).
 
+## Tablet
+
+- Settings open in two panes and the sidebar swipes open.
+
 ## Models from Hugging Face
 
 - Opera now asks before opening the model catalog, on your device and on the Sampler, because the catalog and the searches reach Hugging Face.

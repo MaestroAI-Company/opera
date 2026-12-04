@@ -1212,7 +1212,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       setSelectedFiles([]);
       documentsRef.current.clear();
       setSentCount((n) => n + 1);
-      Keyboard.dismiss();
+      if (!isDesktop) Keyboard.dismiss();
       return true;
     } else if (voiceText === null && wasRecording && autoStartMic) {
       onTranscribeError?.();

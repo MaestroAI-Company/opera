@@ -59,7 +59,6 @@ import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
-import sidebarIcon from "../../../assets/icons/sidebar2.svg";
 import {
     FontSizes,
     Fonts,
@@ -243,7 +242,6 @@ type SamplerScreenProps = {
   onReadyChange?: (ready: boolean) => void;
   //desktop sidebar open state, 1 open
   collapseProgress?: Animated.Value;
-  onCollapseSidebar?: () => void;
 };
 
 const message = hubErrorText;
@@ -275,7 +273,6 @@ export default function SamplerScreen({
   onHubChanged,
   onReadyChange,
   collapseProgress,
-  onCollapseSidebar,
 }: SamplerScreenProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
@@ -3065,17 +3062,6 @@ export default function SamplerScreen({
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.navScroll}
               >
-                {onCollapseSidebar && (
-                  <View style={styles.navHeader}>
-                    <IconButton
-                      icon={sidebarIcon}
-                      label={t("home.sidebar.close")}
-                      onPress={onCollapseSidebar}
-                      containerSize={40}
-                      tintColor={Colors.textPrimary}
-                    />
-                  </View>
-                )}
                 {navGroups.map((items, index) => (
                   <Group key={index} style={styles.navGroup}>
                     {items.map((item) => (
@@ -3432,15 +3418,8 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 8,
     },
     navScroll: {
-      paddingTop: 0,
+      paddingTop: Spacing.lg,
       paddingBottom: 40,
-    },
-    //level with the new discussion row
-    navHeader: {
-      height: 36,
-      flexDirection: "row",
-      justifyContent: "flex-end",
-      alignItems: "center",
     },
     navGroup: {
       marginBottom: Spacing.xxl,

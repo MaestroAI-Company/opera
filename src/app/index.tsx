@@ -1060,6 +1060,8 @@ export default function Index() {
   //grant resets dx and dy, so the axis is picked before it
   const swipeAxisRef = useRef<"x" | "y">("x");
 
+  const settingsDragWidth = isLargeScreen ? width : dragWidth;
+
   //state read lets compiler memoize
   const panResponder = useMemo(
     () =>
@@ -1079,6 +1081,9 @@ export default function Index() {
           if (Math.abs(gestureState.dx) > Math.abs(gestureState.dy)) {
             swipeAxisRef.current = "x";
             if (Math.abs(gestureState.dx) <= 10) return false;
+            if (isLargeScreen) {
+              return gestureState.dx < 0 || !sidebarOpen;
+            }
             const isLeftEdge = gestureState.x0 < 40;
             return gestureState.dx < 0 || isLeftEdge;
           }
@@ -1096,11 +1101,34 @@ export default function Index() {
         onPanResponderMove: (evt, gestureState) => {
           if (swipeAxisRef.current === "x") {
             //clamp keeps the other panel out
-            dragDrawer(
-              inSampler ? samplerDrawerProgress : conversationsProgress,
-              gestureState.dx / dragWidth,
-            );
-            dragDrawer(settingsProgress, -gestureState.dx / dragWidth);
+            if (isLargeScreen) {
+              if (sidebarOpen) {
+                if (gestureState.dx < 0) {
+                  sidebarAnim.setValue(
+                    Math.max(0, Math.min(1, 1 + gestureState.dx / dockedWidth)),
+                  );
+                }
+              } else {
+                if (gestureState.dx > 0) {
+                  sidebarAnim.setValue(
+                    Math.max(0, Math.min(1, gestureState.dx / dockedWidth)),
+                  );
+                }
+                dragDrawer(
+                  settingsProgress,
+                  -gestureState.dx / settingsDragWidth,
+                );
+              }
+            } else {
+              dragDrawer(
+                inSampler ? samplerDrawerProgress : conversationsProgress,
+                gestureState.dx / dragWidth,
+              );
+              dragDrawer(
+                settingsProgress,
+                -gestureState.dx / settingsDragWidth,
+              );
+            }
           } else {
             //carries the model selector up with the finger, same as the horizontal drawers
             dragDrawer(
@@ -1129,8 +1157,43 @@ export default function Index() {
             ? samplerDrawerProgress
             : conversationsProgress;
           const velocity = gestureVelocity(gestureState.vx, dragWidth);
+          const settingsVelocity = gestureVelocity(
+            gestureState.vx,
+            settingsDragWidth,
+          );
           //same release rule as the drawers
-          if (
+          if (isLargeScreen) {
+            if (sidebarOpen) {
+              if (gestureState.dx < 0) {
+                const remainsOpen = releaseOpens(
+                  1 + gestureState.dx / dockedWidth,
+                  gestureState.vx,
+                );
+                settleLayoutDrawer(sidebarAnim, remainsOpen);
+                if (!remainsOpen) setSidebarOpen(false);
+              } else {
+                settleLayoutDrawer(sidebarAnim, true);
+              }
+              settleDrawer(settingsProgress, false, -settingsVelocity);
+            } else if (gestureState.dx > 0) {
+              const opens = releaseOpens(
+                gestureState.dx / dockedWidth,
+                gestureState.vx,
+              );
+              settleLayoutDrawer(sidebarAnim, opens);
+              if (opens) setSidebarOpen(true);
+              settleDrawer(settingsProgress, false, -settingsVelocity);
+            } else if (
+              gestureState.dx < 0 &&
+              releaseOpens(-gestureState.dx / settingsDragWidth, -gestureState.vx)
+            ) {
+              settleDrawer(settingsProgress, true, -settingsVelocity);
+              setSettingsDrawerVisible(true);
+            } else {
+              settleLayoutDrawer(sidebarAnim, false);
+              settleDrawer(settingsProgress, false, -settingsVelocity);
+            }
+          } else if (
             gestureState.dx > 0 &&
             releaseOpens(gestureState.dx / dragWidth, gestureState.vx)
           ) {
@@ -1139,21 +1202,25 @@ export default function Index() {
             else setDrawerVisible(true);
           } else if (
             gestureState.dx < 0 &&
-            releaseOpens(-gestureState.dx / dragWidth, -gestureState.vx)
+            releaseOpens(-gestureState.dx / settingsDragWidth, -gestureState.vx)
           ) {
-            settleDrawer(settingsProgress, true, -velocity);
+            settleDrawer(settingsProgress, true, -settingsVelocity);
             setSettingsDrawerVisible(true);
           } else {
             //send peeked panel back off
             settleDrawer(leftProgress, false, velocity);
-            settleDrawer(settingsProgress, false, -velocity);
+            settleDrawer(settingsProgress, false, -settingsVelocity);
           }
         },
         onPanResponderTerminate: () => {
-          settleDrawer(
-            inSampler ? samplerDrawerProgress : conversationsProgress,
-            false,
-          );
+          if (isLargeScreen) {
+            settleLayoutDrawer(sidebarAnim, sidebarOpen);
+          } else {
+            settleDrawer(
+              inSampler ? samplerDrawerProgress : conversationsProgress,
+              false,
+            );
+          }
           settleDrawer(settingsProgress, false);
           settleDrawer(modelSelectorProgress, false);
         },
@@ -1165,6 +1232,11 @@ export default function Index() {
       modelSelectorVisible,
       inSampler,
       dragWidth,
+      settingsDragWidth,
+      dockedWidth,
+      sidebarOpen,
+      sidebarAnim,
+      isLargeScreen,
       activeConversation,
       modelSelectorProgress,
     ],
@@ -2746,7 +2818,6 @@ export default function Index() {
       visible={sidebarDocked ? true : drawerVisible}
       transitionProgress={samplerAnim}
       collapseProgress={sidebarAnim}
-      onCollapse={() => setSidebarOpen(false)}
       onClose={closeConversationsDrawer}
       conversations={conversations}
       selectedConversationId={activeConversation?.id ?? null}
@@ -2822,7 +2893,7 @@ export default function Index() {
           { backgroundColor: "transparent" },
           keyboardLiftStyle,
         ]}
-        {...(isLargeScreen ? {} : panResponder.panHandlers)}
+        {...(isDesktop ? {} : panResponder.panHandlers)}
       >
         <View style={styles.pagesContainer} pointerEvents="box-none">
           <View
@@ -3113,7 +3184,6 @@ export default function Index() {
               onOpenChat={() => setSamplerMode(false)}
               onReadyChange={setSamplerReady}
               collapseProgress={sidebarAnim}
-              onCollapseSidebar={() => setSidebarOpen(false)}
             />
           )}
 
@@ -3157,8 +3227,8 @@ export default function Index() {
                 setIncognitoMode((prev) => !prev);
               }}
               onSidebarPress={
-                !sidebarOpen && (!inSampler || samplerReady)
-                  ? () => setSidebarOpen(true)
+                !inSampler || samplerReady
+                  ? () => setSidebarOpen((prev) => !prev)
                   : undefined
               }
             />

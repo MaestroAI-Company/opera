@@ -959,6 +959,9 @@ export default function SettingsDrawer({
   const t = useT();
   const { width } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
+  const isSplitLayout = isDesktop || isLargeScreen;
+  const isTabletFull = isLargeScreen && !isDesktop && !windowed;
+  const panDragWidth = isTabletFull ? width : drawerWidth;
   const progress = settingsProgress;
   const panResponder = useMemo(
     () =>
@@ -970,17 +973,17 @@ export default function SettingsDrawer({
           );
         },
         onPanResponderMove: (_, gestureState) => {
-          dragDrawer(progress, 1 - gestureState.dx / drawerWidth);
+          dragDrawer(progress, 1 - gestureState.dx / panDragWidth);
         },
         onPanResponderRelease: (_, gestureState) => {
           const open = releaseOpens(
-            1 - gestureState.dx / drawerWidth,
+            1 - gestureState.dx / panDragWidth,
             -gestureState.vx,
           );
           settleDrawer(
             progress,
             open,
-            -gestureVelocity(gestureState.vx, drawerWidth),
+            -gestureVelocity(gestureState.vx, panDragWidth),
           );
           if (!open) onClose();
         },
@@ -988,7 +991,7 @@ export default function SettingsDrawer({
           settleDrawer(progress, true);
         },
       }),
-    [onClose, drawerWidth, progress],
+    [onClose, panDragWidth, progress],
   );
 
   const [activeSubPage, setActiveSubPage] = useState<SubPage>(
@@ -3747,13 +3750,13 @@ export default function SettingsDrawer({
   const [navScrolled, setNavScrolled] = useState(false);
   const [desktopPageWidth, setDesktopPageWidth] = useState(0);
   //initial page width before layout
-  const initialDesktopPageWidth = isDesktop
-    ? windowed
+  const initialDesktopPageWidth = isSplitLayout
+    ? windowed || isTabletFull
       ? width - 320
       : Math.min(width - Spacing.xxl2 * 2, DESKTOP_WINDOW_MAX_WIDTH) - 320
     : 0;
   const isWide =
-    isDesktop &&
+    isSplitLayout &&
     (desktopPageWidth || initialDesktopPageWidth) >= WIDE_SETTINGS_WIDTH;
   const desktopPage =
     activeSubPage === "main" ? DESKTOP_ENTRY_PAGE : activeSubPage;
@@ -3762,7 +3765,7 @@ export default function SettingsDrawer({
   useEffect(() => {
     if (visible) {
       Keyboard.dismiss();
-      if (isDesktop) {
+      if (isSplitLayout && !isTabletFull) {
         settleLayoutDrawer(largeScreenAnim, true);
       } else {
         settleDrawer(progress, true);
@@ -3780,7 +3783,12 @@ export default function SettingsDrawer({
         setHubModelKey(null);
         setOpenAIDetailIndex(null);
       };
-      if (isDesktop) {
+      if (isTabletFull) {
+        settleDrawer(progress, false, undefined, undefined, () => {
+          reset();
+          setNavScrolled(false);
+        });
+      } else if (isSplitLayout) {
         settleLayoutDrawer(largeScreenAnim, false, () => {
           reset();
           setDesktopMounted(false);
@@ -3790,7 +3798,7 @@ export default function SettingsDrawer({
         settleDrawer(progress, false, undefined, undefined, reset);
       }
     }
-  }, [visible, isDesktop, largeScreenAnim, progress]);
+  }, [visible, isSplitLayout, isTabletFull, largeScreenAnim, progress]);
 
   //back header for subpages
   const renderSubPageHeader = (title: string, right?: ReactNode) => (
@@ -3809,7 +3817,8 @@ export default function SettingsDrawer({
       [
         styles.navItem,
         last && styles.navItemLast,
-        isDesktop && desktopSection === page && styles.navItemPressed,
+        isSplitLayout && styles.sidebarButton,
+        isSplitLayout && desktopSection === page && styles.navItemPressed,
       ],
       styles.navItemPressed,
     );
@@ -3909,7 +3918,7 @@ export default function SettingsDrawer({
       {/* desktop keeps the row for its close button */}
       <View style={styles.header}>
         <View style={styles.headerSpacer} />
-        {!isDesktop && (
+        {!isSplitLayout && (
           <Text style={styles.title} numberOfLines={1}>
             {t("settings.title")}
           </Text>
@@ -4621,6 +4630,34 @@ export default function SettingsDrawer({
               onSelect={handleSelectQuickFlow}
               title={t("settings.quickFlow.select")}
               fullWidth
+            />
+          </Group>
+        </View>
+      </View>
+
+      {/* opera logs card */}
+      <View style={styles.contentCard}>
+        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+          <Text style={styles.settingLabel}>{t("settings.support.logs")}</Text>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {t("settings.support.logsHelp")}
+          </Text>
+          <Group>
+            <ActionButton
+              icon={visionIcon}
+              label={t("logs.show")}
+              onPress={() => setLogsSheetVisible(true)}
+            />
+            <ActionButton
+              icon={exportIcon}
+              label={t("logs.export")}
+              onPress={() =>
+                loadOperaLogs()
+                  .then(({ header, lines }) =>
+                    exportLogs(header, lines, logsFileName("opera-logs")),
+                  )
+                  .catch(() => {})
+              }
             />
           </Group>
         </View>
@@ -6082,34 +6119,6 @@ export default function SettingsDrawer({
         </View>
       </View>
 
-      {/* opera logs card */}
-      <View style={styles.contentCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <Text style={styles.settingLabel}>{t("settings.support.logs")}</Text>
-          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-            {t("settings.support.logsHelp")}
-          </Text>
-          <Group>
-            <ActionButton
-              icon={visionIcon}
-              label={t("logs.show")}
-              onPress={() => setLogsSheetVisible(true)}
-            />
-            <ActionButton
-              icon={exportIcon}
-              label={t("logs.export")}
-              onPress={() =>
-                loadOperaLogs()
-                  .then(({ header, lines }) =>
-                    exportLogs(header, lines, logsFileName("opera-logs")),
-                  )
-                  .catch(() => {})
-              }
-            />
-          </Group>
-        </View>
-      </View>
-
       {/* contact support card */}
       <View style={styles.contentCard}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -6492,9 +6501,11 @@ export default function SettingsDrawer({
           onScroll={active ? handleScroll : undefined}
           scrollEventThrottle={16}
           contentContainerStyle={{
-            paddingTop: isDesktop ? Spacing.xxl2 : 60,
+            paddingTop: isSplitLayout ? Spacing.xxl2 : 60,
             paddingBottom:
-              page === "main" ? 96 + (isDesktop ? 0 : insets.bottom) : 40,
+              page === "main"
+                ? 96 + (isDesktop ? 0 : insets.bottom)
+                : 40 + (isTabletFull ? insets.bottom : 0),
             flexGrow: 1,
           }}
           showsVerticalScrollIndicator={false}
@@ -6502,7 +6513,7 @@ export default function SettingsDrawer({
           <View style={{ flex: 1 }}>{getSubPageContent(page)}</View>
         </KeyboardAwareScrollView>
         {/* in the page so the add button sits above it */}
-        {!isDesktop && (
+        {!isSplitLayout && (
           <LinearGradient
             colors={[
               Colors.groupedBackgroundClear,
@@ -9562,8 +9573,8 @@ export default function SettingsDrawer({
     </DrawerSheet>
   );
 
-  if (isDesktop) {
-    if (!desktopMounted) {
+  if (isSplitLayout) {
+    if (!isTabletFull && !desktopMounted) {
       if (!sheetHostMounted) return null;
       //drawer closed, only the provider sheets show
       return (
@@ -9591,10 +9602,17 @@ export default function SettingsDrawer({
       inputRange: [0, 1],
       outputRange: [-10, 0],
     });
+    const tabletTranslateX = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [width, 0],
+    });
 
     return (
-      <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
-        {!windowed && (
+      <View
+        style={styles.root}
+        pointerEvents={visible ? "auto" : sheetOnly ? "box-none" : "none"}
+      >
+        {!windowed && !isTabletFull && (
           <Animated.View style={[styles.overlay, { opacity: largeScreenAnim }]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           </Animated.View>
@@ -9603,24 +9621,32 @@ export default function SettingsDrawer({
         <View
           style={[
             styles.desktopWindowWrapper,
-            windowed && styles.windowedWrapper,
+            (windowed || isTabletFull) && styles.windowedWrapper,
             //clears the android caption bar
-            { top: insets.top },
+            { top: isTabletFull ? 0 : insets.top },
           ]}
           pointerEvents="box-none"
         >
           <Animated.View
             style={[
               styles.desktopWindow,
-              windowed && styles.windowedWindow,
-              {
-                opacity: largeScreenAnim,
-                transform: [{ translateY: windowTranslateY }],
-              },
+              (windowed || isTabletFull) && styles.windowedWindow,
+              isTabletFull
+                ? { transform: [{ translateX: tabletTranslateX }] }
+                : {
+                    opacity: largeScreenAnim,
+                    transform: [{ translateY: windowTranslateY }],
+                  },
             ]}
+            pointerEvents={visible ? "auto" : "none"}
+            {...(isTabletFull ? panResponder.panHandlers : {})}
           >
             <View
-              style={[styles.desktopNav, windowed && styles.windowedColumn]}
+              style={[
+                styles.desktopNav,
+                windowed && styles.windowedColumn,
+                isTabletFull && { paddingTop: insets.top },
+              ]}
             >
               {windowed ? (
                 renderSidebar()
@@ -9647,7 +9673,7 @@ export default function SettingsDrawer({
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{
                       paddingTop: Spacing.xxl2,
-                      paddingBottom: 96,
+                      paddingBottom: 96 + (isTabletFull ? insets.bottom : 0),
                     }}
                   >
                     {renderMainPage()}
@@ -9658,7 +9684,11 @@ export default function SettingsDrawer({
             </View>
 
             <View
-              style={[styles.desktopPage, windowed && styles.windowedColumn]}
+              style={[
+                styles.desktopPage,
+                windowed && styles.windowedColumn,
+                isTabletFull && { paddingTop: insets.top },
+              ]}
               onLayout={(e) => setDesktopPageWidth(e.nativeEvent.layout.width)}
             >
               <View style={styles.innerContainer}>

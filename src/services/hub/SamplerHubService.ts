@@ -52,7 +52,8 @@ export type PullPage = { records: SyncRecord[]; cursor: number; more: boolean };
 export type HubProvider = { id: string; name: string; kind: 'ollama' | 'openai' | 'mcp' };
 //a hub on this computer, desktop only
 //installed means it starts with the session
-export type HostStatus = { running: boolean; installed: boolean; id: string | null };
+//embedded runs inside the app
+export type HostStatus = { running: boolean; installed: boolean; embedded: boolean; id: string | null };
 //a one time code and the link its qr shows
 export type HubInvite = { code: string; link: string };
 export type HubSettings = {
@@ -972,6 +973,7 @@ class SamplerHubServiceImpl {
   async checkHubUpdate(hub: PairedHub): Promise<string | null> {
     const check = this.native().checkHubUpdate;
     if (!check) throw Object.assign(new Error('Hub updates need the app'), { code: 'Unauthorized' });
+    if (await this.isEmbedded(hub)) return null;
     return check(await this.deviceKey(), hub);
   }
 
@@ -1051,7 +1053,14 @@ class SamplerHubServiceImpl {
     }
     //hub may be renamed elsewhere
     if (status.name && status.name !== hub.name) await this.keepHubName(hub, status.name);
+    //updates with the app only
+    if (await this.isEmbedded(hub)) return { ...status, update: undefined };
     return status;
+  }
+
+  private async isEmbedded(hub: PairedHub): Promise<boolean> {
+    const local = await host?.status().catch(() => null);
+    return !!local?.embedded && local.id === hub.id;
   }
 
   async devices(hub: PairedHub): Promise<HubDevice[]> {

@@ -35,6 +35,8 @@ pub struct HostStatus {
     running: bool,
     //it starts with the session
     installed: bool,
+    //runs inside the app
+    embedded: bool,
     //none until a hub ever ran here
     id: Option<String>,
 }
@@ -199,9 +201,13 @@ pub async fn hub_check_update(
 
 //false where the hub swaps its own binaries
 #[tauri::command]
-pub async fn hub_install_update(version: String) -> Result<bool, String> {
+pub async fn hub_install_update(state: State<'_, HubState>, version: String) -> Result<bool, String> {
     if !cfg!(windows) {
         return Ok(false);
+    }
+    //installer would add a second hub
+    if state.hosted.lock().await.as_ref().is_some_and(|h| !h.thread.is_finished()) {
+        return Err("this hub is built into Opera, it updates with the next Opera update".into());
     }
     //the version ends up in the url
     let numbers = version.strip_prefix('v').unwrap_or(&version);
@@ -720,9 +726,11 @@ pub async fn hub_host_status(state: State<'_, HubState>) -> Result<HostStatus, S
         .await
         .map_err(host_error)?
         .map_err(host_error)?;
+    let embedded = state.hosted.lock().await.as_ref().is_some_and(|h| !h.thread.is_finished());
     Ok(HostStatus {
         running: hub::is_running(&data_dir),
-        installed: state.hosted.lock().await.is_some() || sidecar != service::Status::NotInstalled,
+        installed: embedded || sidecar != service::Status::NotInstalled,
+        embedded,
         id,
     })
 }

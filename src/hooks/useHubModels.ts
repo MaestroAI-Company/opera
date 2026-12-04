@@ -95,6 +95,12 @@ export function useHubModels(active = true): HubModelsSnapshot {
   return useSyncExternalStore(subscribeActive, getSnapshot);
 }
 
+//hub refreshes when stale
+export async function refreshHubCatalog() {
+  if (!snapshot.api) return;
+  publish({ catalog: await snapshot.api.catalog(true) });
+}
+
 //applies an action and shares the new status
 export async function runHubModels(action: (api: HubModels) => Promise<LlamaStatus>) {
   if (!snapshot.api) throw new Error("No Sampler paired");

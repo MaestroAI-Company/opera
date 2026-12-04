@@ -230,9 +230,10 @@ pub async fn hub_models_catalog(
     state: State<'_, HubState>,
     device_key: String,
     hub: PairedHub,
+    refresh: bool,
 ) -> Result<Vec<CatalogModel>, HubError> {
     let client = state.client(&device_key).await?;
-    client.models_catalog(hub).await
+    client.models_catalog(hub, refresh).await
 }
 
 #[tauri::command]

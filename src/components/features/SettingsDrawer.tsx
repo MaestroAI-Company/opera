@@ -2832,6 +2832,34 @@ export default function SettingsDrawer({
     setLitertSheetVisible(true);
   };
 
+  //ask once before hugging face
+  const askHuggingFace = async (then: () => void) => {
+    if (await Settings.getLocal("huggingFaceAllowed")) {
+      then();
+      return;
+    }
+    showAlert(
+      t("settings.litert.huggingFaceTitle"),
+      t("settings.litert.huggingFaceMessage"),
+      [
+        {
+          text: t("common.cancel"),
+          style: "secondary",
+          onPress: () => setAlertModalVisible(false),
+        },
+        {
+          text: t("settings.litert.huggingFaceAllow"),
+          style: "primary",
+          onPress: () => {
+            setAlertModalVisible(false);
+            Settings.setLocal("huggingFaceAllowed", "1");
+            then();
+          },
+        },
+      ],
+    );
+  };
+
   const openAddModelSheet = async () => {
     setLitertDetail(null);
     setHfModelInput("");
@@ -5886,7 +5914,7 @@ export default function SettingsDrawer({
                 label={t("settings.litert.addModel")}
                 variant="highlight"
                 disabled={!!downloadingLitert}
-                onPress={openAddModelSheet}
+                onPress={() => askHuggingFace(openAddModelSheet)}
               />
             </Group>
           )}

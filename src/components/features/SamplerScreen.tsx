@@ -78,6 +78,7 @@ import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
 import {
     HUB_PROVIDER_ID,
     getEnabledProviders,
+    getHubLabel,
     serializeProviders,
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
@@ -720,6 +721,30 @@ export default function SamplerScreen({
     } catch (e) {
       setHubNameError(t("settings.hub.renameFailed", { error: message(e) }));
     }
+  };
+
+  //ask once before hugging face
+  const openModelsSheet = () => {
+    if (settings?.modelsHuggingface) {
+      setModelsSheetVisible(true);
+      return;
+    }
+    setModal({
+      title: t("hubModels.huggingFaceTitle"),
+      message: t("hubModels.huggingFaceMessage", { hub: getHubLabel() }),
+      buttons: [
+        { text: t("common.cancel"), style: "secondary", onPress: closeModal },
+        {
+          text: t("hubModels.huggingFaceAllow"),
+          style: "primary",
+          onPress: async () => {
+            closeModal();
+            await changeSettings({ modelsHuggingface: true });
+            setModelsSheetVisible(true);
+          },
+        },
+      ],
+    });
   };
 
   const changeSettings = async (patch: Partial<HubSettings>) => {
@@ -2544,7 +2569,7 @@ export default function SamplerScreen({
             onPress={() =>
               shown === "mcp"
                 ? setMcpSheetVisible(true)
-                : setModelsSheetVisible(true)
+                : openModelsSheet()
             }
           />
         </View>

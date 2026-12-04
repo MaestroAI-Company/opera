@@ -108,6 +108,7 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
         settings.getBoolean("mcpServers"),
         settings.getBoolean("models"),
         settings.getBoolean("modelsNightly"),
+        settings.getBoolean("modelsHuggingface"),
         settings.getInt("ctxSize").toUInt(),
         settings.getInt("keepAlive").toUInt(),
         settings.getInt("parallel").toUInt(),
@@ -158,10 +159,10 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
     }
 
   @ReactMethod
-  fun modelsCatalog(deviceKey: String, hub: ReadableMap, promise: Promise) =
+  fun modelsCatalog(deviceKey: String, hub: ReadableMap, refresh: Boolean, promise: Promise) =
     launchPromise(promise) {
       Arguments.createArray().apply {
-        for (model in client(deviceKey).modelsCatalog(hubFromMap(hub))) {
+        for (model in client(deviceKey).modelsCatalog(hubFromMap(hub), refresh)) {
           pushMap(Arguments.createMap().apply {
             putString("repo", model.repo)
             putString("file", model.file)
@@ -574,6 +575,8 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
           })
         }
       })
+      status.totalMemory?.let { putDouble("totalMemory", it.toDouble()) }
+      status.diskRoom?.let { putDouble("diskRoom", it.toDouble()) }
     }
 
   private fun profileToMap(profile: HubProfile): WritableMap =
@@ -606,6 +609,7 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
       putBoolean("mcpServers", settings.mcpServers)
       putBoolean("models", settings.models)
       putBoolean("modelsNightly", settings.modelsNightly)
+      putBoolean("modelsHuggingface", settings.modelsHuggingface)
       putDouble("ctxSize", settings.ctxSize.toDouble())
       putDouble("keepAlive", settings.keepAlive.toDouble())
       putDouble("parallel", settings.parallel.toDouble())

@@ -63,6 +63,8 @@ export type HubSettings = {
   models: boolean;
   //newest llama.cpp nightly instead of stable
   modelsNightly: boolean;
+  //agreed to query hugging face
+  modelsHuggingface: boolean;
   //llama.cpp options, 0 keeps its default
   ctxSize: number;
   keepAlive: number;
@@ -94,6 +96,10 @@ export type LlamaStatus = {
   //llama-server with its model processes
   cpu?: number | null;
   memory?: number | null;
+  //null when unknown
+  totalMemory?: number | null;
+  //room left for downloads
+  diskRoom?: number | null;
 };
 export type HubErrorCode =
   | 'InvalidLink'
@@ -134,7 +140,7 @@ type NativeHub = {
   //null when up to date
   checkHubUpdate?(deviceKey: string, hub: PairedHub): Promise<string | null>;
   //admin profiles only, older clients lack it
-  modelsCatalog?(deviceKey: string, hub: PairedHub): Promise<CatalogModel[]>;
+  modelsCatalog?(deviceKey: string, hub: PairedHub, refresh: boolean): Promise<CatalogModel[]>;
   modelsSearch?(deviceKey: string, hub: PairedHub, query: string): Promise<ModelRepo[]>;
   modelsFiles?(deviceKey: string, hub: PairedHub, repo: string): Promise<ModelFile[]>;
   modelsDownload?(deviceKey: string, hub: PairedHub, repo: string, file: string): Promise<LlamaStatus>;
@@ -263,7 +269,8 @@ export type HubMcp = {
 };
 
 export type HubModels = {
-  catalog(): Promise<CatalogModel[]>;
+  //refresh looks up when stale
+  catalog(refresh?: boolean): Promise<CatalogModel[]>;
   search(query: string): Promise<ModelRepo[]>;
   files(repo: string): Promise<ModelFile[]>;
   download(repo: string, file: string): Promise<LlamaStatus>;
@@ -307,7 +314,7 @@ const tauriHub: NativeHub = {
     invoke('hub_sign_in', { deviceKey, hub, profileId, password, deviceName, kind }),
   updateHub: (deviceKey, hub) => invoke('hub_update', { deviceKey, hub }),
   checkHubUpdate: (deviceKey, hub) => invoke('hub_check_update', { deviceKey, hub }),
-  modelsCatalog: (deviceKey, hub) => invoke('hub_models_catalog', { deviceKey, hub }),
+  modelsCatalog: (deviceKey, hub, refresh) => invoke('hub_models_catalog', { deviceKey, hub, refresh }),
   modelsSearch: (deviceKey, hub, query) => invoke('hub_models_search', { deviceKey, hub, query }),
   modelsFiles: (deviceKey, hub, repo) => invoke('hub_models_files', { deviceKey, hub, repo }),
   modelsDownload: (deviceKey, hub, repo, file) => invoke('hub_models_download', { deviceKey, hub, repo, file }),
@@ -391,7 +398,7 @@ type WebClient = {
   setProfileRole(hub: PairedHub, id: string, role: string): Promise<void>;
   mcpOverview(hub: PairedHub): Promise<McpServerSummary[]>;
   mcpManage(hub: PairedHub, id: string, action: McpAction): Promise<McpServerSummary[]>;
-  modelsCatalog(hub: PairedHub): Promise<CatalogModel[]>;
+  modelsCatalog(hub: PairedHub, refresh: boolean): Promise<CatalogModel[]>;
   modelsSearch(hub: PairedHub, query: string): Promise<ModelRepo[]>;
   modelsFiles(hub: PairedHub, repo: string): Promise<ModelFile[]>;
   modelsDownload(hub: PairedHub, repo: string, file: string): Promise<LlamaStatus>;
@@ -559,7 +566,7 @@ const webHub: NativeHub = {
   setProfileRole: async (deviceKey, hub, id, role) => (await loadWebClient(deviceKey)).setProfileRole(hub, id, role),
   mcpOverview: async (deviceKey, hub) => (await loadWebClient(deviceKey)).mcpOverview(hub),
   mcpManage: async (deviceKey, hub, id, action) => (await loadWebClient(deviceKey)).mcpManage(hub, id, action),
-  modelsCatalog: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsCatalog(hub),
+  modelsCatalog: async (deviceKey, hub, refresh) => (await loadWebClient(deviceKey)).modelsCatalog(hub, refresh),
   modelsSearch: async (deviceKey, hub, query) => (await loadWebClient(deviceKey)).modelsSearch(hub, query),
   modelsFiles: async (deviceKey, hub, repo) => (await loadWebClient(deviceKey)).modelsFiles(hub, repo),
   modelsDownload: async (deviceKey, hub, repo, file) =>
@@ -899,7 +906,7 @@ class SamplerHubServiceImpl {
     const hub = await this.getPairedHub();
     if (!hub || !native.modelsStatus) throw Object.assign(new Error('No Sampler paired'), { code: 'Unauthorized' });
     return {
-      catalog: () => native.modelsCatalog!(key, hub),
+      catalog: (refresh = false) => native.modelsCatalog!(key, hub, refresh),
       search: (query) => native.modelsSearch!(key, hub, query),
       files: (repo) => native.modelsFiles!(key, hub, repo),
       download: (repo, file) => native.modelsDownload!(key, hub, repo, file),

@@ -11,7 +11,7 @@ RCT_EXTERN_METHOD(pairWithCode:(NSString *)deviceKey code:(NSString *)code devic
 RCT_EXTERN_METHOD(invite:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(hubSettings:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(setHubSettings:(NSString *)deviceKey hub:(NSDictionary *)hub settings:(NSDictionary *)settings resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(modelsCatalog:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(modelsCatalog:(NSString *)deviceKey hub:(NSDictionary *)hub refresh:(BOOL)refresh resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(modelsSearch:(NSString *)deviceKey hub:(NSDictionary *)hub query:(NSString *)query resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(modelsFiles:(NSString *)deviceKey hub:(NSDictionary *)hub repo:(NSString *)repo resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(modelsDownload:(NSString *)deviceKey hub:(NSDictionary *)hub repo:(NSString *)repo file:(NSString *)file resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)

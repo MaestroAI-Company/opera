@@ -1,12 +1,12 @@
 {
-  "version": "v0.16.0",
+  "version": "v0.17.0",
   "sha256": {
-    "sampler-hub-client-arm64-v8a.so": "5f48cd49f3b2389134f7b3ee7f4bf78d2556bbf41ad5574797767050327428e1",
-    "sampler_hub_client.kt": "6b6c0a8b1b0f76d4947efbb67ad66655d87607a81b2d86f54659430570447537",
-    "sampler-hub-client-web.js": "b0e5b8e469081be9303c4d321ff554da942cc1f19e897e7ec9c5b0493f2ab70e",
-    "sampler-hub-client-web.wasm": "0b1a14ecd5c92b77aea5167c563b5aa1a96fea123c8992798bc741806818cbe8",
-    "sampler-hub-client-ios.xcframework.zip": "4bbe33b88e312d9acb71471e5bfbad6c47975d9a69778081c47bf8ba03f221a5",
-    "sampler_hub_client.swift": "4df2692c0d69072d6e096430f09e4754c87f13458cea84bc34216721775dec88",
-    "sampler_hub_clientFFI.h": "3afd08d994ace1f3fc05a087b4b42267833bed274fb6741b53e665095bf4a4e1"
+    "sampler-hub-client-arm64-v8a.so": "ec9ea5ffd3af7edbad6d32f9796cb14317607cac416fab83870e557b57ee1c36",
+    "sampler_hub_client.kt": "0b18d2e40990fdaa69faf779e30ca15b39b8f97656f58a03fee052b33f072e7d",
+    "sampler-hub-client-web.js": "41071a9099fc24b1306caf3717c7eb763ab60aee94e2a5560f26b654cfb76fa0",
+    "sampler-hub-client-web.wasm": "9c688cb3095079564f4c84b24d7a01138d2eacd895d12a1f8349302e1bcccc64",
+    "sampler-hub-client-ios.xcframework.zip": "796be0fea07fd12f12a3e32a83b1f52e929742dbe59c7bf6f9b646604e7946d1",
+    "sampler_hub_client.swift": "106db0546945b00df33199708b0f95acd8fea53cfff619c2cf476aa6501fe043",
+    "sampler_hub_clientFFI.h": "3b95fbd782114b2290bddc3a03d15ac87b6fa0d6a281945ffa76366c60bf4011"
   }
 }

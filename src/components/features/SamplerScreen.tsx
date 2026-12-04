@@ -59,6 +59,7 @@ import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
+import sidebarIcon from "../../../assets/icons/sidebar2.svg";
 import {
     FontSizes,
     Fonts,
@@ -232,12 +233,17 @@ type SamplerScreenProps = {
   mainTranslateX?: Animated.AnimatedInterpolation<number>;
   isLargeScreen: boolean;
   isDesktop: boolean;
+  //sidebar beside the page instead of a drawer
+  docked?: boolean;
   drawerVisible?: boolean;
   onCloseDrawer?: () => void;
   onOpenChat?: () => void;
   //after each reload, pairing or role may have changed
   onHubChanged?: () => void;
   onReadyChange?: (ready: boolean) => void;
+  //desktop sidebar open state, 1 open
+  collapseProgress?: Animated.Value;
+  onCollapseSidebar?: () => void;
 };
 
 const message = hubErrorText;
@@ -262,11 +268,14 @@ export default function SamplerScreen({
   mainTranslateX,
   isLargeScreen,
   isDesktop,
+  docked = isDesktop,
   drawerVisible = false,
   onCloseDrawer,
   onOpenChat,
   onHubChanged,
   onReadyChange,
+  collapseProgress,
+  onCollapseSidebar,
 }: SamplerScreenProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
@@ -2420,14 +2429,14 @@ export default function SamplerScreen({
   }
 
   useEffect(() => {
-    if (isDesktop) return;
+    if (docked) return;
     if (drawerVisible) {
       Keyboard.dismiss();
       settleDrawer(samplerDrawerProgress, true);
     } else {
       settleDrawer(samplerDrawerProgress, false);
     }
-  }, [drawerVisible, isDesktop]);
+  }, [drawerVisible, docked]);
 
   const drawerPanResponder = useMemo(
     () =>
@@ -3028,46 +3037,70 @@ export default function SamplerScreen({
   return (
     <>
       <View style={styles.root} pointerEvents={visible ? "box-none" : "none"}>
-        {isDesktop && ready && (
+        {docked && ready && (
+          //own view, width runs on the js driver
           <Animated.View
             style={[
-              styles.nav,
-              {
-                paddingTop: (isTauri ? 32 : 0) + insets.top,
-                width: dockedWidth,
-                opacity: navOpacity,
-                transform: [{ translateX: navTranslateX }],
+              styles.navClip,
+              collapseProgress && {
+                width: collapseProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, dockedWidth],
+                }),
               },
             ]}
           >
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.navScroll}
+            <Animated.View
+              style={[
+                styles.nav,
+                {
+                  paddingTop: (isTauri ? 32 : 0) + insets.top,
+                  width: dockedWidth,
+                  opacity: navOpacity,
+                  transform: [{ translateX: navTranslateX }],
+                },
+              ]}
             >
-              {navGroups.map((items, index) => (
-                <Group key={index} style={styles.navGroup}>
-                  {items.map((item) => (
-                    <ActionButton
-                      key={item.page}
-                      icon={item.icon}
-                      iconBadge
-                      haptic={false}
-                      label={pageTitles[item.page]}
-                      style={[
-                        styles.navButton,
-                        section === item.page && styles.navButtonSelected,
-                      ]}
-                      onPress={() => openPage(item.page)}
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.navScroll}
+              >
+                {onCollapseSidebar && (
+                  <View style={styles.navHeader}>
+                    <IconButton
+                      icon={sidebarIcon}
+                      label={t("home.sidebar.close")}
+                      onPress={onCollapseSidebar}
+                      containerSize={40}
+                      tintColor={Colors.textPrimary}
                     />
-                  ))}
-                </Group>
-              ))}
-            </ScrollView>
-            <View
-              //web accepts any css cursor
-              style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
-              {...resizeResponder.panHandlers}
-            />
+                  </View>
+                )}
+                {navGroups.map((items, index) => (
+                  <Group key={index} style={styles.navGroup}>
+                    {items.map((item) => (
+                      <ActionButton
+                        key={item.page}
+                        icon={item.icon}
+                        iconBadge
+                        haptic={false}
+                        label={pageTitles[item.page]}
+                        style={[
+                          styles.navButton,
+                          section === item.page && styles.navButtonSelected,
+                        ]}
+                        onPress={() => openPage(item.page)}
+                      />
+                    ))}
+                  </Group>
+                ))}
+              </ScrollView>
+              <View
+                //web accepts any css cursor
+                style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
+                {...resizeResponder.panHandlers}
+              />
+            </Animated.View>
           </Animated.View>
         )}
 
@@ -3141,7 +3174,7 @@ export default function SamplerScreen({
         </Animated.View>
       </View>
 
-      {!isDesktop && mobileDrawer}
+      {!docked && mobileDrawer}
 
       <HelpSheet
         visible={helpVisible}
@@ -3376,7 +3409,13 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 40,
     },
     //same column as the settings sidebar
+    //closed sidebar takes no width
+    navClip: {
+      zIndex: 10,
+      overflow: "hidden",
+    },
     nav: {
+      flex: 1,
       backgroundColor: Colors.surface,
       borderRightWidth: 2,
       borderRightColor: Colors.border,
@@ -3393,8 +3432,15 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 8,
     },
     navScroll: {
-      paddingTop: Spacing.lg,
+      paddingTop: 0,
       paddingBottom: 40,
+    },
+    //level with the new discussion row
+    navHeader: {
+      height: 36,
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      alignItems: "center",
     },
     navGroup: {
       marginBottom: Spacing.xxl,

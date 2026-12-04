@@ -6173,12 +6173,56 @@ export default function SettingsDrawer({
     await PluginRegistry.setEnabled("option", `${name}.${id}`, v);
   };
 
+  const toolRequiredNames = (tool: ITool) =>
+    (tool.requires ?? []).map(
+      (id) =>
+        ToolManager.getAllTools().find((x) => x.definition.function.name === id)
+          ?.displayName ?? id,
+    );
+
+  const toolOptions = (tool: ITool) => [
+    ...(tool.options ?? []).map((o) => ({ ...o })),
+    ...(tool.widget
+      ? [
+          {
+            id: WIDGET_OPTION,
+            label: "settings.tools.option.widget" as const,
+            help: "settings.tools.option.widgetHelp" as const,
+            default: true,
+          },
+        ]
+      : []),
+  ];
+
   //nav rows with a trailing toggle, shared by the assistant and mobile tool cards
   const renderToolToggles = (list: ITool[]) =>
     list.map((tool) => {
       const name = tool.definition.function.name;
       const enabled =
         pluginStates[`tool:${name}`] ?? tool.enabledByDefault ?? false;
+      const label = (
+        <View style={styles.toggleGroupContent}>
+          <Text style={styles.settingLabel}>{tool.displayName ?? name}</Text>
+          {tool.displayDescription ? (
+            <Text style={styles.helpText}>
+              {shortDescription(tool.displayDescription)}
+            </Text>
+          ) : null}
+        </View>
+      );
+      const toggle = (
+        <Toggle checked={enabled} onToggle={(v) => setToolEnabled(tool, v)} />
+      );
+      //no subpage without requirements or options
+      if (!toolRequiredNames(tool).length && !toolOptions(tool).length)
+        return (
+          <View key={name} style={styles.toggleGroupRowItem}>
+            <View style={styles.toggleGroupRow}>
+              {label}
+              {toggle}
+            </View>
+          </View>
+        );
       return (
         <Pressable
           key={name}
@@ -6192,18 +6236,9 @@ export default function SettingsDrawer({
           }}
         >
           <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>
-                {tool.displayName ?? name}
-              </Text>
-              {tool.displayDescription ? (
-                <Text style={styles.helpText}>
-                  {shortDescription(tool.displayDescription)}
-                </Text>
-              ) : null}
-            </View>
+            {label}
             <View style={styles.toggleDivider} />
-            <Toggle checked={enabled} onToggle={(v) => setToolEnabled(tool, v)} />
+            {toggle}
           </View>
         </Pressable>
       );
@@ -6219,41 +6254,8 @@ export default function SettingsDrawer({
     const title = tool.displayName ?? name;
     const enabled =
       pluginStates[`tool:${name}`] ?? tool.enabledByDefault ?? false;
-    const platformLabels: Record<string, string> = {
-      ios: "iOS",
-      android: "Android",
-      web: "Web",
-      desktop: t("settings.tools.info.desktop"),
-    };
-    const required = (tool.requires ?? []).map(
-      (id) =>
-        ToolManager.getAllTools().find((x) => x.definition.function.name === id)
-          ?.displayName ?? id,
-    );
-    const options = [
-      ...(tool.options ?? []).map((o) => ({ ...o })),
-      ...(tool.widget
-        ? [
-            {
-              id: WIDGET_OPTION,
-              label: "settings.tools.option.widget" as const,
-              help: "settings.tools.option.widgetHelp" as const,
-              default: true,
-            },
-          ]
-        : []),
-    ];
-    const infoRows = [
-      {
-        label: t("settings.tools.info.platforms"),
-        value: tool.platforms
-          ? tool.platforms.map((p) => platformLabels[p]).join(", ")
-          : t("settings.tools.info.allPlatforms"),
-      },
-      ...(required.length
-        ? [{ label: t("settings.tools.info.requires"), value: required.join(", ") }]
-        : []),
-    ];
+    const required = toolRequiredNames(tool);
+    const options = toolOptions(tool);
     return (
       <View style={styles.subPageContainer}>
         {renderSubPageHeader(title)}
@@ -6266,34 +6268,30 @@ export default function SettingsDrawer({
           { checked: enabled, onToggle: (v) => setToolEnabled(tool, v) },
         )}
 
-        <View style={styles.contentCard}>
-          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Group style={styles.infoGroup}>
-              {infoRows.map((row) => (
+        {required.length > 0 && (
+          <View style={styles.contentCard}>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Group style={styles.infoGroup}>
                 <ActionButton
-                  key={row.label}
-                  label={row.label}
+                  label={t("settings.tools.info.requires")}
                   rightElement={
                     <Text
                       style={styles.infoValue}
                       numberOfLines={1}
                       ellipsizeMode="middle"
                     >
-                      {row.value}
+                      {required.join(", ")}
                     </Text>
                   }
                 />
-              ))}
-            </Group>
+              </Group>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* options show while the tool is on */}
         {enabled && options.length > 0 && (
           <View style={styles.contentCard}>
-            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-              {t("settings.tools.options")}
-            </Text>
             {options.map((option, index) => (
               <View
                 key={option.id}
@@ -7346,7 +7344,7 @@ export default function SettingsDrawer({
         },
       ]}
       //fills the settings window, stacked pages cannot size it
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
+      desktopStyle={[styles.providerSheetDesktop, { height: "100%" }]}
     >
       <SheetBody
         style={styles.litertSheetBody}
@@ -7510,7 +7508,7 @@ export default function SettingsDrawer({
           maxHeight: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      desktopStyle={styles.providerSheetDesktop}
     >
       <SheetKeyboardAwareScrollView
         bottomOffset={Spacing.xl2}
@@ -7739,7 +7737,7 @@ export default function SettingsDrawer({
           maxHeight: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      desktopStyle={styles.providerSheetDesktop}
     >
       <SheetScrollView
         contentContainerStyle={styles.addModelSheetContent}
@@ -7930,7 +7928,7 @@ export default function SettingsDrawer({
           height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
+      desktopStyle={[styles.providerSheetDesktop, { height: "100%" }]}
     >
       <SheetBody
         style={styles.litertSheetBody}
@@ -8217,7 +8215,7 @@ export default function SettingsDrawer({
           height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
+      desktopStyle={[styles.providerSheetDesktop, { height: "100%" }]}
     >
       <SheetBody
         style={styles.litertSheetBody}
@@ -10001,6 +9999,10 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     addModelSheetDesktop: {
       width: 560,
+    },
+    //provider details need room for the model grid
+    providerSheetDesktop: {
+      width: 720,
     },
     searchRecentHeader: {
       flexDirection: "row",

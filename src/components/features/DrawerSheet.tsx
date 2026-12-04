@@ -22,6 +22,7 @@ import {
     ScrollViewProps,
     StyleProp,
     StyleSheet,
+    useWindowDimensions,
     View,
     ViewProps,
     ViewStyle,
@@ -57,6 +58,8 @@ const FADE_STEPS = 8;
 const FADE_EXTRA = Spacing.xxl;
 //band under the content, the safe area adds to it
 const BOTTOM_BAND = Platform.OS === "ios" ? 20 : 10;
+//tablet sheet keeps a readable width
+const TABLET_SHEET_WIDTH = 540;
 
 //smoothstep avoids a kink on short fades
 function fadeStops(clear: string): [string, string, ...string[]] {
@@ -82,7 +85,7 @@ const SheetInsetsContext = createContext<SheetInsets>({
   bled: false,
   roundedBottom: false,
 });
-//tablet and desktop cards clip both ends
+//desktop cards clip both ends
 const DESKTOP_INSETS: SheetInsets = {
   bottom: 0,
   fade: 0,
@@ -290,6 +293,14 @@ export default function DrawerSheet({
   const styles = useThemedStyles(makeStyles);
   const isLift = mode === "lift";
   const safeArea = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  //tablet slides up like mobile, centered
+  const tabletWidth = Math.min(TABLET_SHEET_WIDTH, windowWidth);
+  const tabletBox = isLargeScreen &&
+    !isDesktop && {
+      width: tabletWidth,
+      left: (windowWidth - tabletWidth) / 2,
+    };
   //an open keyboard covers the safe area
   const keyboardOpen = useKeyboardState((state) => state.isVisible);
   const bottom = BOTTOM_BAND + (keyboardOpen ? 0 : safeArea.bottom);
@@ -309,7 +320,7 @@ export default function DrawerSheet({
   //sheet slides exactly its own height
   const travel = contentHeight || CLOSED_SLIDE;
   //desktop card only fades, no height needed
-  const slides = isLift || !(isLargeScreen || isDesktop);
+  const slides = isLift || !isDesktop;
 
   useEffect(() => {
     sheetTravels.set(progress, travel);
@@ -497,7 +508,7 @@ export default function DrawerSheet({
         <Pressable style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
       </Animated.View>
 
-      {isLargeScreen || isDesktop ? (
+      {isDesktop ? (
         <View style={styles.desktopRootWrapper} pointerEvents="box-none">
           {/* box-none re-enables hit testing on the web, so the closed card has to opt out itself */}
           <Animated.View
@@ -529,6 +540,7 @@ export default function DrawerSheet({
           }
           style={[
             sheetBox,
+            tabletBox,
             { transform: [{ translateY: translateYMobile }] },
             !measured && styles.hidden,
           ]}

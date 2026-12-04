@@ -1121,9 +1121,13 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontSize: FontSizes.bodyMd,
     fontFamily: Fonts.mono,
     flexShrink: 1,
+    //single line must not widen the pill on web
+    minWidth: 0,
   },
   thinkingPill: {
     flexShrink: 1,
+    //hugs text but stays inside the chat
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.lg2,

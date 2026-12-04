@@ -177,12 +177,18 @@ export type ModelSelectorTriggerProps = {
   flat?: boolean;
 };
 
+//path prefixes stay in the model detail
+const shortModelName = (key: string) => {
+  const { model } = splitHubModelKey(key);
+  return model.slice(model.lastIndexOf("/") + 1);
+};
+
 export const displayName = (model: string) =>
   isLocalModel(model)
     ? getLocalModelLabel(model, true)
     : isLiteRTModel(model)
       ? getLiteRTModelLabel(model)
-      : model;
+      : shortModelName(model);
 
 //keeps the model pill narrow
 const MODEL_MAX_CHARS = 16;
@@ -722,11 +728,9 @@ export function ModelSelectorDrawer({
 
   const displayModels = useMemo(() => {
     //sort by the shown name, not the path
-    const shown = (key: string) => {
-      const { model } = splitHubModelKey(key);
-      return model.slice(model.lastIndexOf("/") + 1);
-    };
-    return [...models].sort((a, b) => shown(a).localeCompare(shown(b)));
+    return [...models].sort((a, b) =>
+      shortModelName(a).localeCompare(shortModelName(b)),
+    );
   }, [models]);
 
   //keyed by source and model

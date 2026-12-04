@@ -14,6 +14,7 @@ import AppIcon, { type IconSource } from "../ui/AppIcon";
 import { pressStyle } from "../ui/pressStyle";
 import moreIcon from "../../../assets/icons/more.svg";
 import addIcon from "../../../assets/icons/add.svg";
+import sidebarIcon from "../../../assets/icons/sidebar.svg";
 import incognitoOffIcon from "../../../assets/icons/operaicon.svg";
 import { buzzPress } from "../ui/buzzPress";
 
@@ -30,9 +31,13 @@ type TopBarProps = {
   middleOnly?: boolean;
   showNewButton?: boolean;
   isDesktop?: boolean;
+  //sidebar docked beside the page, no drawer menu
+  docked?: boolean;
   showIncognitoButton?: boolean;
   incognito?: boolean;
   onIncognitoPress?: () => void;
+  //desktop, shown while the sidebar is closed
+  onSidebarPress?: () => void;
 };
 
 export default function TopBar({
@@ -44,14 +49,20 @@ export default function TopBar({
   middleOnly = false,
   showNewButton = true,
   isDesktop = false,
+  docked = isDesktop,
   showIncognitoButton = false,
   incognito = false,
   onIncognitoPress,
+  onSidebarPress,
 }: TopBarProps) {
   const styles = useThemedStyles(makeStyles);
   const shadowShift = useShadowShift();
 
-  const menuButton = <BarButton icon={moreIcon} onPress={onMenuPress} />;
+  const menuButton = docked ? (
+    onSidebarPress && <BarButton icon={sidebarIcon} onPress={onSidebarPress} />
+  ) : (
+    <BarButton icon={moreIcon} onPress={onMenuPress} />
+  );
   const newButton = <BarButton icon={addIcon} onPress={onNewPress} />;
 
   const incognitoButton = showIncognitoButton && onIncognitoPress && (
@@ -64,7 +75,13 @@ export default function TopBar({
   return (
     <View style={styles.topBar}>
       <View style={styles.leftSection}>
-        {middleOnly || isDesktop ? null : (
+        {isDesktop && menuButton && (
+          <Pill shift={shadowShift}>{menuButton}</Pill>
+        )}
+        {middleOnly ||
+        isDesktop ||
+        //an open docked sidebar can leave it empty
+        !(menuButton || showNewButton || incognitoButton) ? null : (
           //mobile shares one segmented pill
           <Pill shift={shadowShift}>
             {menuButton}

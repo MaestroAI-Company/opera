@@ -53,6 +53,7 @@ import deleteIcon from "../../../assets/icons/delete2.svg";
 import shareIcon from "../../../assets/icons/share2.svg";
 import pinIcon from "../../../assets/icons/pin2.svg";
 import unpinIcon from "../../../assets/icons/unpin2.svg";
+import sidebarIcon from "../../../assets/icons/sidebar2.svg";
 import { buzzPress } from "../ui/buzzPress";
 
 const DRAWER_SYNC_DELAY_MS = 1500;
@@ -74,6 +75,9 @@ type ConversationsDrawerProps = {
   onOpenSampler?: () => void;
   isDesktop?: boolean;
   transitionProgress?: Animated.Value;
+  //desktop sidebar open state, 1 open
+  collapseProgress?: Animated.Value;
+  onCollapse?: () => void;
 };
 
 //format group title based on date
@@ -119,6 +123,8 @@ export default function ConversationsDrawer({
   onOpenSampler,
   isDesktop = false,
   transitionProgress,
+  collapseProgress,
+  onCollapse,
 }: ConversationsDrawerProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -328,18 +334,38 @@ export default function ConversationsDrawer({
               </View>
             )}
 
-            <Group style={styles.quickActionsSpacing}>
-              <ActionButton
-                icon={newIcon}
-                iconBadge
-                label={t("conversations.new")}
-                style={isDesktop && styles.desktopButton}
-                onPress={() => {
-                  onNewConversation();
-                  if (!isDesktop) onClose();
-                }}
-              />
-            </Group>
+            <View style={isDesktop && styles.desktopHeader}>
+              {isDesktop && onCollapse && (
+                <View style={styles.desktopHeaderClose}>
+                  <IconButton
+                    icon={sidebarIcon}
+                    label={t("home.sidebar.close")}
+                    onPress={onCollapse}
+                    containerSize={40}
+                    tintColor={Colors.textPrimary}
+                  />
+                </View>
+              )}
+              <View style={isDesktop && styles.desktopHeaderAction}>
+                <Group
+                  style={[
+                    styles.quickActionsSpacing,
+                    isDesktop && styles.desktopHeaderGroup,
+                  ]}
+                >
+                  <ActionButton
+                    icon={newIcon}
+                    iconBadge
+                    label={t("conversations.new")}
+                    style={isDesktop && styles.desktopButton}
+                    onPress={() => {
+                      onNewConversation();
+                      if (!isDesktop) onClose();
+                    }}
+                  />
+                </Group>
+              </View>
+            </View>
 
             {conversations.length === 0 && (
               <Text style={styles.emptyText}>{t("conversations.empty")}</Text>
@@ -355,8 +381,8 @@ export default function ConversationsDrawer({
         windowSize={5}
         //desktop title level with the top bar buttons
         contentContainerStyle={{
-          paddingTop: isDesktop ? Spacing.lg : 60,
-          paddingBottom: 96 + (isDesktop ? 0 : insets.bottom),
+          paddingTop: isDesktop ? 0 : 60,
+          paddingBottom: 96 + insets.bottom,
         }}
       />
       {!isDesktop && (
@@ -385,7 +411,7 @@ export default function ConversationsDrawer({
         <View
           style={[
             styles.floatingSearchWrapper,
-            { bottom: Spacing.xl2 + (isDesktop ? 0 : insets.bottom) },
+            { bottom: Spacing.xl2 + insets.bottom },
           ]}
           pointerEvents="box-none"
         >
@@ -469,27 +495,40 @@ export default function ConversationsDrawer({
 
   if (isDesktop) {
     return (
+      //own view, width runs on the js driver
       <Animated.View
         style={[
-          styles.largeScreenContainer,
-          {
-            width: dockedWidth,
-            opacity: desktopOpacity,
-            transform: [{ translateX: desktopTranslateX }],
+          styles.collapseClip,
+          collapseProgress && {
+            width: collapseProgress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, dockedWidth],
+            }),
           },
         ]}
       >
-        <View style={[styles.dockedPanel, { width: dockedWidth }]}>
-          <View style={[styles.dockedContent, { marginTop: insets.top }]}>
-            {innerContent}
+        <Animated.View
+          style={[
+            styles.largeScreenContainer,
+            {
+              width: dockedWidth,
+              opacity: desktopOpacity,
+              transform: [{ translateX: desktopTranslateX }],
+            },
+          ]}
+        >
+          <View style={[styles.dockedPanel, { width: dockedWidth }]}>
+            <View style={[styles.dockedContent, { marginTop: insets.top }]}>
+              {innerContent}
+            </View>
           </View>
-        </View>
-        <View
-          //rn types only know pointer, the web takes any css cursor
-          style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
-          {...resizeResponder.panHandlers}
-        />
-        {notificationModal}
+          <View
+            //rn types only know pointer, the web takes any css cursor
+            style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
+            {...resizeResponder.panHandlers}
+          />
+          {notificationModal}
+        </Animated.View>
       </Animated.View>
     );
   }
@@ -804,7 +843,13 @@ const makeStyles = (Colors: ThemeColors) =>
       //pushed pages stay inside the panel
       overflow: "hidden",
     },
+    //closed sidebar takes no width
+    collapseClip: {
+      zIndex: 10,
+      overflow: "hidden",
+    },
     largeScreenContainer: {
+      flex: 1,
       backgroundColor: Colors.surface,
       zIndex: 10,
       overflow: "hidden",
@@ -826,6 +871,22 @@ const makeStyles = (Colors: ThemeColors) =>
     //desktop buttons round their own hover fill
     desktopButton: {
       borderRadius: Radius.pill,
+    },
+    //close button row level with the sampler one
+    desktopHeader: {
+      marginBottom: Spacing.xxl,
+    },
+    desktopHeaderClose: {
+      height: 36,
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      alignItems: "center",
+    },
+    desktopHeaderAction: {
+      alignSelf: "stretch",
+    },
+    desktopHeaderGroup: {
+      marginBottom: 0,
     },
     dockedContent: {
       //clears the tauri title bar

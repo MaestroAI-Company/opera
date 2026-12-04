@@ -76,7 +76,6 @@ export const LightColors = {
   responseText: "#F4F4F5",
   responseTextStrong: "#FFFFFF",
   responseTextMuted: "rgba(255,255,255,0.62)",
-  responseBorder: "rgba(255,255,255,0.14)",
 
   //desktop overlay frosted shell
   overlayShell: "rgba(255,255,255,0.7)",
@@ -162,7 +161,10 @@ function toRgb(hex: string): number[] {
 //pressed state goes lighter, 22% toward white turns #FF1A1A into primaryBright
 function lighten(hex: string): string {
   const mixed = toRgb(hex).map((c) => Math.round(c + (255 - c) * 0.223));
-  return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  return `#${mixed
+    .map((c) => c.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`;
 }
 
 //the primary family follows the accent, red returns the palette untouched

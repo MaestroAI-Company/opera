@@ -24,8 +24,9 @@ export const LightColors = {
   textMuted: "#888888",
   textOnPrimary: "#FFFFFF",
 
-  //errors
+  //errors & status
   error: "#FF4444",
+  success: "#178846",
 
   //code
   codeBlockBg: "#1E1E1E",
@@ -114,6 +115,7 @@ export const DarkColors: ThemeColors = {
   textPrimary: "#FFFFFF",
   textSecondary: "#C9C9C9",
   textMuted: "#8A8A8A",
+  success: "#26B35E",
 
   //code blocks must stay recessed against the dark canvas
   codeBlockBg: "#0A0A0A",

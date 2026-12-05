@@ -371,6 +371,7 @@ export default function SamplerScreen({
   //nearby hub the profile sheet signs into
   const [signInHub, setSignInHub] = useState<NearbyHub | null>(null);
   const [qrMode, setQrMode] = useState<"invite" | "link" | null>(null);
+  const [deviceAddSheetVisible, setDeviceAddSheetVisible] = useState(false);
   const [hubSheetVisible, setHubSheetVisible] = useState(false);
   const [homeSections, setHomeSections] = useState<HomeSection[]>(
     DEFAULT_HOME_SECTIONS,
@@ -1154,15 +1155,6 @@ export default function SamplerScreen({
             </View>
           ))}
         </View>
-        {isAdmin && (
-          <Group style={{ marginTop: Spacing.md }}>
-            <ActionButton
-              icon={profilAddIcon}
-              label={t("settings.hub.pairDevice")}
-              onPress={() => setQrMode("invite")}
-            />
-          </Group>
-        )}
       </View>
     </View>
   );
@@ -1186,8 +1178,7 @@ export default function SamplerScreen({
     };
   });
 
-  //home shows it without its actions
-  const renderDevicesCard = (withActions: boolean) => (
+  const renderDevicesCard = () => (
     <View style={styles.contentCard}>
       <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
         <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
@@ -1197,27 +1188,11 @@ export default function SamplerScreen({
           <CardGrid
             cards={deviceTiles}
             minCardWidth={TILE_MIN_WIDTH}
-            style={withActions && { marginBottom: Spacing.md }}
           />
         ) : (
-          <Text
-            style={[
-              styles.helpText,
-              withActions && { marginBottom: Spacing.md },
-            ]}
-          >
+          <Text style={styles.helpText}>
             {t("settings.hub.devicesEmpty")}
           </Text>
-        )}
-        {/* same actions as the settings hub page */}
-        {withActions && (
-          <Group>
-            <ActionButton
-              icon={add2Icon}
-              label={t("settings.hub.addMyDevice")}
-              onPress={() => setQrMode("link")}
-            />
-          </Group>
         )}
       </View>
     </View>
@@ -1878,7 +1853,7 @@ export default function SamplerScreen({
   const renderProfiles = () => (
     <>
       {renderProfilesCard()}
-      {renderDevicesCard(true)}
+      {renderDevicesCard()}
     </>
   );
 
@@ -1975,6 +1950,19 @@ export default function SamplerScreen({
         }}
       />
     </View>
+  );
+
+  const renderDevicesAddButton = () => (
+    <IconButton
+      icon={add2Icon}
+      label={t("settings.hub.addMyDevice")}
+      containerSize={40}
+      tintColor={Colors.textPrimary}
+      onPress={() => {
+        if (isAdmin) setDeviceAddSheetVisible(true);
+        else setQrMode("link");
+      }}
+    />
   );
 
   //the back button floats above, the spacers keep the title centered
@@ -2414,6 +2402,7 @@ export default function SamplerScreen({
   const sheetOpen =
     helpVisible ||
     homeSheetVisible ||
+    deviceAddSheetVisible ||
     pairingVisible ||
     profileSheet !== null ||
     qrMode !== null ||
@@ -2550,7 +2539,9 @@ export default function SamplerScreen({
               ? renderHelpButton(shown)
               : shown === "home"
                 ? renderHomeEditButton()
-                : undefined,
+                : shown === "profiles"
+                  ? renderDevicesAddButton()
+                  : undefined,
           )}
           {renderPageContent(shown)}
         </View>
@@ -2830,6 +2821,47 @@ export default function SamplerScreen({
 
   const selectedMcpServer =
     overview?.find((s) => s.id === selectedMcpServerId) ?? null;
+
+  const deviceAddSheet = (
+    <DrawerSheet
+      visible={deviceAddSheetVisible}
+      onClose={() => setDeviceAddSheetVisible(false)}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      sheetStyle={[
+        styles.sheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.desktopCard}
+    >
+      <SheetScrollView contentContainerStyle={styles.sheetContent}>
+        <View style={styles.sheetCard}>
+          <Group>
+            <ActionButton
+              icon={profilAddIcon}
+              label={t("settings.hub.pairDevice")}
+              onPress={() => {
+                setDeviceAddSheetVisible(false);
+                setQrMode("invite");
+              }}
+            />
+            <ActionButton
+              icon={add2Icon}
+              label={t("settings.hub.addMyDevice")}
+              onPress={() => {
+                setDeviceAddSheetVisible(false);
+                setQrMode("link");
+              }}
+            />
+          </Group>
+        </View>
+      </SheetScrollView>
+    </DrawerSheet>
+  );
 
   //installed model detail sheet
   const hubModelSheet = (
@@ -3329,6 +3361,7 @@ export default function SamplerScreen({
         isDesktop={isDesktop}
       />
       {hubModelSheet}
+      {deviceAddSheet}
       <LogsSheet
         visible={hubLogsSheet}
         onClose={() => setHubLogsSheet(false)}

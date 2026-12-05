@@ -19,7 +19,7 @@ export type GridCard = {
   //red tile of a picked choice
   selected?: boolean;
   disabled?: boolean;
-  //red status when on, muted card when off
+  //green status when on, muted card when off
   active?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
@@ -189,7 +189,7 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.error,
     },
     statusActive: {
-      color: Colors.primary,
+      color: Colors.success,
     },
     muted: {
       color: Colors.textMuted,

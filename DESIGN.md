@@ -19,6 +19,7 @@ colors:
   text-muted: "#888888"
   text-on-primary: "#FFFFFF"
   error: "#FF4444"
+  success: "#178846"
   code-block-bg: "#1E1E1E"
   code-block-text: "#D4D4D4"
   code-inline-text: "#D63384"

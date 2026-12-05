@@ -197,13 +197,13 @@ import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import BugReportSheet from "./BugReportSheet";
-import LogsSheet from "./LogsSheet";
 import DrawerSheet, {
     SheetBody,
     SheetKeyboardAwareScrollView,
     SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
+import LogsSheet from "./LogsSheet";
 import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
 import PersonalitySheet, {
@@ -696,6 +696,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   service,
   url,
   enabled,
+  withBackOffset,
   onToggle,
   onCapabilitiesChange,
   onPromptTierChange,
@@ -705,6 +706,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   service: string;
   url: string;
   enabled: boolean;
+  withBackOffset?: boolean;
   onToggle: (enabled: boolean) => void;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
@@ -714,7 +716,13 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   return (
     <>
       {/* lit while the model is enabled */}
-      <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+      <View
+        style={[
+          styles.sheetCard,
+          withBackOffset && styles.litertSearchWithBack,
+          enabled && styles.contentCardLit,
+        ]}
+      >
         <View style={styles.toggleGroupRow}>
           <View style={styles.toggleGroupContent}>
             <Text style={[styles.settingLabel, enabled && styles.litText]}>
@@ -6298,12 +6306,10 @@ export default function SettingsDrawer({
         {renderSubPageHeader(title)}
 
         {/* toggle card turns the tool on or off */}
-        {renderProviderToggle(
-          name,
-          title,
-          tool.displayDescription ?? "",
-          { checked: enabled, onToggle: (v) => setToolEnabled(tool, v) },
-        )}
+        {renderProviderToggle(name, title, tool.displayDescription ?? "", {
+          checked: enabled,
+          onToggle: (v) => setToolEnabled(tool, v),
+        })}
 
         {required.length > 0 && (
           <View style={styles.contentCard}>
@@ -6957,7 +6963,13 @@ export default function SettingsDrawer({
     return (
       <>
         {/* lit while the model is enabled */}
-        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+        <View
+          style={[
+            styles.sheetCard,
+            styles.litertSearchWithBack,
+            enabled && styles.contentCardLit,
+          ]}
+        >
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
               <Text style={[styles.settingLabel, enabled && styles.litText]}>
@@ -7106,7 +7118,13 @@ export default function SettingsDrawer({
     return (
       <>
         {/* lit while the model is enabled */}
-        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+        <View
+          style={[
+            styles.sheetCard,
+            styles.litertSearchWithBack,
+            enabled && styles.contentCardLit,
+          ]}
+        >
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
               <Text style={[styles.settingLabel, enabled && styles.litText]}>
@@ -7328,15 +7346,15 @@ export default function SettingsDrawer({
                 litertSearchList
               )}
             </>
+          ) : page === "installed" ? (
+            renderInstalledLitertDetail()
+          ) : page === "local" ? (
+            renderLocalModelDetail()
           ) : (
             <>
               {/* band for the floating back button */}
               <View style={styles.hubModelBackBand} />
-              {page === "installed"
-                ? renderInstalledLitertDetail()
-                : page === "local"
-                  ? renderLocalModelDetail()
-                  : renderLitertDownloadDetail()}
+              {renderLitertDownloadDetail()}
             </>
           )}
         </SheetScrollView>
@@ -7877,6 +7895,7 @@ export default function SettingsDrawer({
         service={HUB_PROVIDER_ID}
         url={server.url}
         enabled={!disabled.includes(model)}
+        withBackOffset
         onToggle={(on) =>
           patchHubServerPrefs(server.url, {
             disabledModels: on
@@ -7924,8 +7943,6 @@ export default function SettingsDrawer({
             onScroll={onScroll}
             scrollEventThrottle={16}
           >
-            {/* band for the floating back button */}
-            <View style={styles.hubModelBackBand} />
             {shownHubModelServer &&
               shownHubModel &&
               renderHubModelContent(shownHubModelServer, shownHubModel.model)}

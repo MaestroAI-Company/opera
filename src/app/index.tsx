@@ -409,7 +409,7 @@ export default function Index() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { width, isLargeScreen, isDesktop } = useResponsive();
+  const { width, isTablet, isLargeScreen, isDesktop } = useResponsive();
   //tablets dock the sidebar like desktop
   const sidebarDocked = isLargeScreen;
   const { dockedWidth } = useDockedWidth();
@@ -3068,6 +3068,9 @@ export default function Index() {
                 ) : (
                   <ChatBar
                     ref={chatBarRef}
+                    onFocus={
+                      isTablet ? () => setSidebarOpen(false) : undefined
+                    }
                     onSend={(text, images, viaVoice) =>
                       editSession
                         ? confirmEdit(text, images)

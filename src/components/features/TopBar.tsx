@@ -4,12 +4,14 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
+  Text,
   View,
   ViewStyle,
 } from "react-native";
-import { Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { useT } from "../../i18n";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
 import { pressStyle } from "../ui/pressStyle";
 import moreIcon from "../../../assets/icons/more.svg";
@@ -57,9 +59,16 @@ export default function TopBar({
 }: TopBarProps) {
   const styles = useThemedStyles(makeStyles);
   const shadowShift = useShadowShift();
+  const t = useT();
 
   const menuButton = docked ? (
-    onSidebarPress && <BarButton icon={sidebarIcon} onPress={onSidebarPress} />
+    onSidebarPress && (
+      <BarButton
+        icon={sidebarIcon}
+        label={isDesktop ? t("home.sidebar") : undefined}
+        onPress={onSidebarPress}
+      />
+    )
   ) : (
     <BarButton icon={moreIcon} onPress={onMenuPress} />
   );
@@ -138,21 +147,30 @@ function Pill({
 
 function BarButton({
   icon,
+  label,
   onPress,
 }: {
   icon: IconSource;
+  label?: string;
   onPress: () => void;
 }) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Pressable onPress={buzzPress(onPress)} style={pressStyle(styles.button, "surface")}>
+    <Pressable
+      onPress={buzzPress(onPress)}
+      style={pressStyle(
+        [styles.button, label && styles.buttonWithLabel],
+        "surface",
+      )}
+    >
       <AppIcon
         source={icon}
         style={styles.buttonIcon}
         resizeMode="contain"
         tintColor={Colors.textPrimary}
       />
+      {label && <Text style={styles.buttonText}>{label}</Text>}
     </Pressable>
   );
 }
@@ -222,8 +240,17 @@ const makeStyles = (Colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
     },
+    buttonWithLabel: {
+      paddingHorizontal: Spacing.lg2,
+      gap: Spacing.md,
+    },
     buttonIcon: {
       width: 18,
       height: 18,
+    },
+    buttonText: {
+      fontSize: FontSizes.bodyMd,
+      fontFamily: Fonts.mono,
+      color: Colors.textSecondary,
     },
   });

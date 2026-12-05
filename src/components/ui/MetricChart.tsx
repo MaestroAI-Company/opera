@@ -115,6 +115,11 @@ export default function MetricChart({
 
   //whole lit area, under the top curve
   const area = `${stacked ? curveOf(stacked[stacked.length - 1]) : curve} L${xOf(last)},${CHART_HEIGHT} L${xOf(0)},${CHART_HEIGHT} Z`;
+  //browsers keep a stale clip when only its path changes
+  const shape = useRef({ area, version: 0 });
+  if (shape.current.area !== area)
+    shape.current = { area, version: shape.current.version + 1 };
+  const areaClip = `${clipId}v${shape.current.version}`;
 
   //a part keeps its tint whatever its rank
   const tintOf = (part: ChartPart) => ({
@@ -177,7 +182,7 @@ export default function MetricChart({
                 {last > 0 && (
                   <>
                     <Defs>
-                      <ClipPath id={clipId}>
+                      <ClipPath key={areaClip} id={areaClip}>
                         <Path d={area} />
                       </ClipPath>
                     </Defs>
@@ -188,7 +193,7 @@ export default function MetricChart({
                       stroke={Colors.borderOnPrimary}
                       strokeWidth={LINE_WIDTH * 2}
                       strokeLinejoin="round"
-                      clipPath={`url(#${clipId})`}
+                      clipPath={`url(#${areaClip})`}
                     />
                   </>
                 )}
@@ -251,7 +256,7 @@ const makeStyles = (Colors: ThemeColors) =>
     stat: {
       fontSize: FontSizes.label,
       color: Colors.textMuted,
-      fontFamily: Fonts.mono,
+      fontFamily: Fonts.body,
     },
     chartPad: {
       //inset like the slider pill

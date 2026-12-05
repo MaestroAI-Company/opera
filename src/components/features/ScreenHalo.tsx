@@ -1,15 +1,22 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, Ref, useImperativeHandle, useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
-import Reanimated, { SharedValue, useAnimatedStyle } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
+import Reanimated, { Easing, SharedValue, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { useColors } from '../../hooks/useTheme';
 import { ScreenCapture, ScreenCorners } from '../../services/overlay/screenCapture';
+
+//rim lights up around the screen
+const HALO_IN_MS = 180;
+//rim climb then the waves shine
+const HALO_SWELL_MS = 2200;
+//fade starts once the swells are faint
+const HALO_HOLD_MS = 1600;
+const HALO_FADE_MS = 450;
 
 //rim depth from the screen edge
 const HALO_SIZE = 44;
 //rings drawn to fake a soft falloff
 const RINGS = 14;
-const RING_STEP = HALO_SIZE / RINGS;
 //bottom rim alpha at 100 percent
 const HALO_STRENGTH = 0.65;
 //rim level before the boost
@@ -18,9 +25,9 @@ const REST_LEVEL = 0.8;
 const BOOST_LEVEL = 1.2;
 //boosted glow reaches deeper than the rim
 const BOOST_SIZE = 68;
-const BOOST_RING_STEP = BOOST_SIZE / RINGS;
+const RIM_RING_STEP = BOOST_SIZE / RINGS;
 //rim strength at top and bottom
-const TOP_LEVEL = 0.2;
+const TOP_LEVEL = 0.15;
 const BOTTOM_LEVEL = 1;
 //generic phone corner when unreported
 const FALLBACK_RADIUS = 32;
@@ -32,23 +39,28 @@ const FALLBACK_CORNERS: ScreenCorners = {
 };
 //static rim rendered small then scaled
 const HALO_RES = 3;
+//soft top edge of the rising rim
+const RIM_FEATHER = 160;
+//rim climb, its own pace not the waves
+const RIM_SPAN = 0.25;
+const RIM_EASE = 2.2;
 
-//overlapping swells, each with its own lean and pace
-const WAVES = [
-  { delay: 0, span: 0.5, lag: { left: 0, right: 0.06 }, glow: 1, ease: 1.8, phase: 0 },
-  { delay: 0.22, span: 0.46, lag: { left: 0.012, right: 0 }, glow: 0.68, ease: 1.5, phase: 2.1 },
-  { delay: 0.42, span: 0.54, lag: { left: 0.035, right: 0 }, glow: 0.42, ease: 2.1, phase: 4.3 },
+type Side = 'top' | 'right' | 'bottom' | 'left';
+
+//already spread around the screen, each with its own level
+//at is where the crest sits on its side, read clockwise
+const WAVES: { side: Side; at: number; delay: number; span: number; glow: number; band: number; depth: number; fade: number }[] = [
+  //bottom left corner, almost right away
+  { side: 'left', at: 0.05, delay: 0.03, span: 0.72, glow: 1, band: 0.85, depth: 220, fade: 0.6 },
+  //right side center, a bit later
+  { side: 'right', at: 0.5, delay: 0.12, span: 0.65, glow: 0.6, band: 0.6, depth: 185, fade: 1 },
+  //top left, last
+  { side: 'top', at: 0.05, delay: 0.21, span: 0.55, glow: 0.35, band: 0.9, depth: 125, fade: 1.3 },
 ];
-//band height as a share of the screen
-const WAVE_BAND = 0.55;
-//crest sits this far down the band
+//slight clockwise drift over a wave life
+const WAVE_DRIFT = 72;
+//crest sits this far along the band
 const WAVE_CREST = 0.3;
-//crest dies out this far from the top
-const WAVE_TOP = 0.12;
-//light reaches this deep from the edge
-const WAVE_DEPTH = 120;
-//slow sideways sway while climbing
-const WAVE_SWAY = 22;
 //soft front, long fading tail
 const WAVE_PROFILE = [
   { offset: 0, opacity: 0 },
@@ -63,14 +75,8 @@ const WAVE_PROFILE = [
 const falloff = (depth: number, size: number) => Math.max(1 - depth / size, 0) ** 2;
 //alpha lifting a to b once layered over it
 const lift = (a: number, b: number) => (b - a) / (1 - a);
-const REST_OPACITY = Array.from({ length: RINGS }, (_, i) => REST_LEVEL * HALO_STRENGTH * falloff((i + 0.5) * RING_STEP, HALO_SIZE));
-const BOOST_OPACITY = Array.from({ length: RINGS }, (_, i) => {
-  const depth = (i + 0.5) * BOOST_RING_STEP;
-  const rest = REST_LEVEL * HALO_STRENGTH * falloff(depth, HALO_SIZE);
-  return lift(rest, BOOST_LEVEL * HALO_STRENGTH * falloff(depth, BOOST_SIZE));
-});
 //boost share that lands the edge on 100 percent
-export const SETTLED_BOOST = (1 - REST_LEVEL) / (BOOST_LEVEL - REST_LEVEL);
+const SETTLED_BOOST = (1 - REST_LEVEL) / (BOOST_LEVEL - REST_LEVEL);
 
 //rim alpha once the boost has settled
 const settledAlpha = (depth: number) => {
@@ -78,11 +84,13 @@ const settledAlpha = (depth: number) => {
   const boost = lift(rest, BOOST_LEVEL * HALO_STRENGTH * falloff(depth, BOOST_SIZE));
   return 1 - (1 - rest) * (1 - SETTLED_BOOST * Math.max(boost, 0));
 };
+const RIM_OPACITY = Array.from({ length: RINGS }, (_, i) => settledAlpha((i + 0.5) * RIM_RING_STEP));
 //wave lifts the settled rim to the peak level
-const WAVE_EDGE = [0, 0.1, 0.25, 0.45, 0.7, 1].map(t => {
-  const depth = t * WAVE_DEPTH;
-  return { offset: t, opacity: Math.max(lift(settledAlpha(depth), BOOST_LEVEL * HALO_STRENGTH * falloff(depth, WAVE_DEPTH)), 0) };
+const waveEdge = (reach: number) => [0, 0.1, 0.25, 0.45, 0.7, 1].map(t => {
+  const depth = t * reach;
+  return { offset: t, opacity: Math.max(lift(settledAlpha(depth), BOOST_LEVEL * HALO_STRENGTH * falloff(depth, reach)), 0) };
 });
+const WAVE_EDGES = WAVES.map(w => waveEdge(w.depth));
 
 type Size = { width: number; height: number };
 
@@ -100,108 +108,107 @@ function waveProgress(swell: number, delay: number, span: number) {
   return Math.min(Math.max((swell - delay) / span, 0), 1);
 }
 
-type Side = 'left' | 'right';
+//rim top edge, same on both sides
+function rimEdge(swell: number, height: number) {
+  'worklet';
+  const eased = 1 - (1 - waveProgress(swell, 0, RIM_SPAN)) ** RIM_EASE;
+  return height - (height + RIM_FEATHER) * eased;
+}
+
+const AnimatedRect = Reanimated.createAnimatedComponent(Rect);
+
+type ArtProps = { wave: number; height: number; color: string };
 
 //edge light shaped like a swell, drawn once
-function WaveArt({ side, height, color }: { side: Side; height: number; color: string }) {
-  const fromEdge = side === 'left' ? ['0%', '100%'] : ['100%', '0%'];
+function WaveArt({ wave, height, color }: ArtProps) {
+  const { depth } = WAVES[wave];
+  //ids are page wide on web
+  const id = `${wave}`;
   return (
-    <Svg width={WAVE_DEPTH} height={height}>
-      {/* ids are page wide on web */}
+    <Svg width={depth} height={height}>
       <Defs>
-        <LinearGradient id={`waveEdge-${side}`} x1={fromEdge[0]} y1="0%" x2={fromEdge[1]} y2="0%">
-          {WAVE_EDGE.map(s => <Stop key={s.offset} offset={s.offset} stopColor={color} stopOpacity={s.opacity} />)}
+        <LinearGradient id={`waveEdge-${id}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          {WAVE_EDGES[wave].map(s => <Stop key={s.offset} offset={s.offset} stopColor={color} stopOpacity={s.opacity} />)}
         </LinearGradient>
-        <LinearGradient id={`waveProfile-${side}`} x1="0%" y1="0%" x2="0%" y2="100%">
+        <LinearGradient id={`waveProfile-${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
           {/* mask luminance not a theme color */}
           {WAVE_PROFILE.map(s => <Stop key={s.offset} offset={s.offset} stopColor="white" stopOpacity={s.opacity} />)}
         </LinearGradient>
-        <Mask id={`waveShape-${side}`} maskUnits="userSpaceOnUse" x={0} y={0} width={WAVE_DEPTH} height={height}>
-          <Rect x={0} y={0} width={WAVE_DEPTH} height={height} fill={`url(#waveProfile-${side})`} />
+        <Mask id={`waveShape-${id}`} maskUnits="userSpaceOnUse" x={0} y={0} width={depth} height={height}>
+          <Rect x={0} y={0} width={depth} height={height} fill={`url(#waveProfile-${id})`} />
         </Mask>
       </Defs>
-      <Rect x={0} y={0} width={WAVE_DEPTH} height={height} fill={`url(#waveEdge-${side})`} mask={`url(#waveShape-${side})`} />
+      <Rect x={0} y={0} width={depth} height={height} fill={`url(#waveEdge-${id})`} mask={`url(#waveShape-${id})`} />
     </Svg>
   );
 }
 
-type SideWaveProps = { wave: number; side: Side; swell: SharedValue<number>; size: Size; color: string };
+//art front faces clockwise on every side
+const SIDE_ROTATION: Record<Side, number> = { left: 0, top: 90, right: 180, bottom: 270 };
 
-//only transform and opacity move, the art never redraws
-function SideWave({ wave, side, swell, size, color }: SideWaveProps) {
-  const { delay, span, lag, glow, ease, phase } = WAVES[wave];
-  const start = delay + lag[side];
-  const band = size.height * WAVE_BAND;
+type SideWaveProps = { wave: number; swell: SharedValue<number>; size: Size; color: string };
+
+//fixed glow on its side, only drift and opacity move
+function SideWave({ wave, swell, size, color }: SideWaveProps) {
+  const { side, at, delay, span, glow, depth, fade } = WAVES[wave];
+  const { width, height } = size;
+  const across = side === 'top' || side === 'bottom';
+  const length = (across ? width : height) * WAVES[wave].band;
+
   const style = useAnimatedStyle(() => {
-    const p = waveProgress(swell.value, start, span);
-    //surges off the bottom then slows
-    const eased = 1 - (1 - p) ** ease;
-    const from = size.height - band * WAVE_CREST;
-    const to = size.height * WAVE_TOP - band * WAVE_CREST;
-    const sway = WAVE_SWAY * Math.sin(p * Math.PI * 2.6 + phase) * (1 - p);
-    //weaker the higher it climbs
-    const opacity = glow * Math.min(p / 0.08, 1) * (1 - p) ** 1.3;
-    return { opacity, transform: [{ translateY: from + (to - from) * eased + sway }] };
+    const p = waveProgress(swell.value, delay, span);
+    //crest sits ahead of the band center
+    const along = (across ? width : height) * at + WAVE_DRIFT * p - length * (0.5 - WAVE_CREST);
+    const cx = side === 'left' ? depth / 2 : side === 'right' ? width - depth / 2 : side === 'top' ? along : width - along;
+    const cy = side === 'top' ? depth / 2 : side === 'bottom' ? height - depth / 2 : side === 'right' ? along : height - along;
+    const opacity = glow * Math.min(p / 0.2, 1) * (1 - p) ** fade;
+    return {
+      opacity,
+      transform: [{ translateX: cx - depth / 2 }, { translateY: cy - length / 2 }, { rotate: `${SIDE_ROTATION[side]}deg` }],
+    };
   });
+
   return (
-    <Reanimated.View style={[styles.band, side === 'left' ? styles.left : styles.right, { height: band }, style]}>
-      <WaveArt side={side} height={band} color={color} />
+    <Reanimated.View style={[styles.band, { width: depth, height: length }, style]}>
+      <WaveArt wave={wave} height={length} color={color} />
     </Reanimated.View>
   );
 }
 
-type FloorProps = { swell: SharedValue<number>; width: number; color: string };
-
-//bottom rim flares as each wave leaves it
-function FloorGlow({ swell, width, color }: FloorProps) {
-  const style = useAnimatedStyle(() => {
-    let opacity = 0;
-    for (const w of WAVES) {
-      const p = waveProgress(swell.value, w.delay + Math.min(w.lag.left, w.lag.right), w.span);
-      opacity += w.glow * Math.min(p / 0.05, 1) * (1 - p) ** 4;
-    }
-    return { opacity: Math.min(opacity, 1) };
-  });
-  return (
-    <Reanimated.View style={[styles.floor, { width }, style]}>
-      <Svg width={width} height={WAVE_DEPTH}>
-        <Defs>
-          <LinearGradient id="floorEdge" x1="0%" y1="100%" x2="0%" y2="0%">
-            {WAVE_EDGE.map(s => <Stop key={s.offset} offset={s.offset} stopColor={color} stopOpacity={s.opacity} />)}
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={width} height={WAVE_DEPTH} fill="url(#floorEdge)" />
-      </Svg>
-    </Reanimated.View>
-  );
-}
-
-type Props = {
-  //boost share shown over the rim
-  boost: SharedValue<number>;
-  //overall halo opacity
-  glow: SharedValue<number>;
-  //swells from below to their fade out
-  swell: SharedValue<number>;
-};
+export type ScreenHaloHandle = { play: () => void };
 
 //glow hugging the rounded screen edge
-function ScreenHalo({ boost, glow, swell }: Props) {
+function ScreenHalo({ ref }: { ref?: Ref<ScreenHaloHandle> }) {
   const colors = useColors();
   const [corners] = useState(() => ScreenCapture.screenCorners() ?? FALLBACK_CORNERS);
   const [size, setSize] = useState<Size | null>(null);
+  //overall halo opacity
+  const glow = useSharedValue(0);
+  //entry clock for the rim and the waves
+  const swell = useSharedValue(0);
 
-  const restPaths = useMemo(
-    () => (size ? Array.from({ length: RINGS }, (_, i) => ringPath(size, (i + 0.5) * RING_STEP, corners)) : []),
-    [size, corners]
-  );
-  const boostPaths = useMemo(
-    () => (size ? Array.from({ length: RINGS }, (_, i) => ringPath(size, (i + 0.5) * BOOST_RING_STEP, corners)) : []),
+  useImperativeHandle(ref, () => ({
+    play() {
+      //each wave eases itself, keep time linear
+      swell.set(0);
+      swell.set(withTiming(1, { duration: HALO_SWELL_MS, easing: Easing.linear }));
+      //rim shows then fades with the last swell
+      glow.set(0);
+      glow.set(withSequence(
+        withTiming(1, { duration: HALO_IN_MS, easing: Easing.out(Easing.sin) }),
+        withDelay(HALO_HOLD_MS - HALO_IN_MS, withTiming(0, { duration: HALO_FADE_MS, easing: Easing.inOut(Easing.sin) })),
+      ));
+    },
+  }), [glow, swell]);
+
+  const rimPaths = useMemo(
+    () => (size ? Array.from({ length: RINGS }, (_, i) => ringPath(size, (i + 0.5) * RIM_RING_STEP, corners)) : []),
     [size, corners]
   );
 
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-  const boostStyle = useAnimatedStyle(() => ({ opacity: boost.value }));
+  const height = size?.height ?? 0;
+  const revealProps = useAnimatedProps(() => ({ y: rimEdge(swell.value, height) }));
   const lowRes = size && {
     position: 'absolute' as const,
     width: size.width / HALO_RES,
@@ -216,7 +223,7 @@ function ScreenHalo({ boost, glow, swell }: Props) {
     setSize(prev => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
   };
 
-  //vertical progression shared by both rims
+  //vertical progression of the rim
   const gradient = size && (
     <LinearGradient id="haloRim" x1={0} y1={0} x2={0} y2={size.height} gradientUnits="userSpaceOnUse">
       <Stop offset={0} stopColor={colors.primary} stopOpacity={TOP_LEVEL} />
@@ -231,27 +238,29 @@ function ScreenHalo({ boost, glow, swell }: Props) {
           {/* static rim drawn once */}
           <View style={lowRes}>
             <Svg width={size.width / HALO_RES} height={size.height / HALO_RES} viewBox={`0 0 ${size.width} ${size.height}`}>
-              <Defs>{gradient}</Defs>
-              {restPaths.map((d, i) => (
-                <Path key={i} d={d} fill="none" stroke="url(#haloRim)" strokeWidth={RING_STEP} strokeOpacity={REST_OPACITY[i]} />
-              ))}
+              <Defs>
+                {gradient}
+                <LinearGradient id="rimRevealFade" x1="0%" y1="0%" x2="0%" y2="100%">
+                  {/* mask luminance not a theme color */}
+                  <Stop offset={0} stopColor="white" stopOpacity={0} />
+                  <Stop offset={RIM_FEATHER / (size.height + RIM_FEATHER)} stopColor="white" stopOpacity={1} />
+                  <Stop offset={1} stopColor="white" stopOpacity={1} />
+                </LinearGradient>
+                <Mask id="rimReveal" maskUnits="userSpaceOnUse" x={0} y={0} width={size.width} height={size.height}>
+                  <AnimatedRect x={0} width={size.width} height={size.height + RIM_FEATHER} fill="url(#rimRevealFade)" animatedProps={revealProps} />
+                </Mask>
+              </Defs>
+              {/* rim climbs from the bottom */}
+              <G mask="url(#rimReveal)">
+                {rimPaths.map((d, i) => (
+                  <Path key={i} d={d} fill="none" stroke="url(#haloRim)" strokeWidth={RIM_RING_STEP} strokeOpacity={RIM_OPACITY[i]} />
+                ))}
+              </G>
             </Svg>
           </View>
-          {/* rim brightens to 100 percent */}
-          <Reanimated.View style={[lowRes, boostStyle]}>
-            <Svg width={size.width / HALO_RES} height={size.height / HALO_RES} viewBox={`0 0 ${size.width} ${size.height}`}>
-              <Defs>{gradient}</Defs>
-              {boostPaths.map((d, i) => (
-                <Path key={i} d={d} fill="none" stroke="url(#haloRim)" strokeWidth={BOOST_RING_STEP} strokeOpacity={BOOST_OPACITY[i]} />
-              ))}
-            </Svg>
-          </Reanimated.View>
-          <FloorGlow swell={swell} width={size.width} color={colors.primary} />
-          {WAVES.map((_, wave) =>
-            (['left', 'right'] as const).map(side => (
-              <SideWave key={`${wave}-${side}`} wave={wave} side={side} swell={swell} size={size} color={colors.primary} />
-            ))
-          )}
+          {WAVES.map((_, wave) => (
+            <SideWave key={wave} wave={wave} swell={swell} size={size} color={colors.primary} />
+          ))}
         </Reanimated.View>
       )}
     </View>
@@ -259,12 +268,9 @@ function ScreenHalo({ boost, glow, swell }: Props) {
 }
 
 const styles = StyleSheet.create({
-  //waves start below the screen
+  //glow stays inside the screen
   clip: { overflow: 'hidden' },
-  band: { position: 'absolute', top: 0, width: WAVE_DEPTH },
-  left: { left: 0 },
-  right: { right: 0 },
-  floor: { position: 'absolute', left: 0, bottom: 0, height: WAVE_DEPTH },
+  band: { position: 'absolute', top: 0, left: 0 },
 });
 
 export default memo(ScreenHalo);

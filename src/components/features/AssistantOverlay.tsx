@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView, KeyboardProvider, useGenericKeyboardHandler } from 'react-native-keyboard-controller';
-import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_PROMPTS } from '../../../constants/prompts';
 import { DarkColors, Fonts, FontSizes, Radius, Spacing } from '../../../constants/theme';
@@ -47,7 +47,7 @@ import VoicePackHost from './VoicePackHost';
 import AttachmentSheet, { useAttachments } from './AttachmentSheet';
 import ChatBar, { ChatBarHandle } from './ChatBar';
 import ChatView from './ChatView';
-import ScreenHalo, { SETTLED_BOOST } from './ScreenHalo';
+import ScreenHalo, { ScreenHaloHandle } from './ScreenHalo';
 import { displayName, ModelSelectorDrawer, truncateModel } from './ModelSelector';
 import SelectionLayer from './SelectionLayer';
 import TextLayer from './TextLayer';
@@ -71,15 +71,6 @@ import { vibrate } from "@/services/haptics";
 
 //how far bars start offscreen
 const BAR_ENTRY = 120;
-//rim lights up around the screen
-const HALO_IN_MS = 180;
-//rim reaches 100 percent as the first wave peaks
-const HALO_RAMP_MS = 300;
-//slow swells rise from the bottom
-const HALO_SWELL_MS = 3400;
-//fade starts once the swells are faint
-const HALO_HOLD_MS = 2500;
-const HALO_FADE_MS = 700;
 //top bar lands just after the bottom
 const TOP_BAR_LAG_MS = 70;
 
@@ -248,9 +239,7 @@ function AssistantOverlay() {
   const responseOpacity = useAnimatedValue(0);
 
   //activation rim rises then fades
-  const haloGlow = useSharedValue(0);
-  const haloBoost = useSharedValue(0);
-  const haloSwell = useSharedValue(0);
+  const haloRef = useRef<ScreenHaloHandle>(null);
   //exit runs once, a second dismiss must not cut it short
   const closingRef = useRef(false);
   //bumped on each close
@@ -273,19 +262,8 @@ function AssistantOverlay() {
     ]).start(() => console.log('[OpenTiming] entry end'));
     //bar slides up from the bottom, same feel as ModelSelector's sheet
     bottomBarEntry.value = withSpring(0, { duration: 500, dampingRatio: 0.65 });
-    //each wave eases itself, keep time linear
-    haloSwell.set(0);
-    haloSwell.set(withTiming(1, { duration: HALO_SWELL_MS, easing: Easing.linear }));
-    //first wave lifts the rim to 100 percent
-    haloBoost.set(0);
-    haloBoost.set(withTiming(SETTLED_BOOST, { duration: HALO_RAMP_MS, easing: Easing.out(Easing.sin) }));
-    //rim shows at 80 percent then fades with the last swell
-    haloGlow.set(0);
-    haloGlow.set(withSequence(
-      withTiming(1, { duration: HALO_IN_MS, easing: Easing.out(Easing.sin) }),
-      withDelay(HALO_HOLD_MS - HALO_IN_MS, withTiming(0, { duration: HALO_FADE_MS, easing: Easing.inOut(Easing.sin) })),
-    ));
-  }, [mountOpacity, topBarEntry, bottomBarEntry, haloBoost, haloGlow, haloSwell]);
+    haloRef.current?.play();
+  }, [mountOpacity, topBarEntry, bottomBarEntry]);
 
   //same springs as the entry, played back toward the offscreen start
   const playExit = useCallback((done: () => void) => {
@@ -1006,7 +984,7 @@ function AssistantOverlay() {
           </Reanimated.View>
         </Animated.View>
 
-        <ScreenHalo boost={haloBoost} glow={haloGlow} swell={haloSwell} />
+        <ScreenHalo ref={haloRef} />
 
         <NotificationModal
           visible={modalVisible}

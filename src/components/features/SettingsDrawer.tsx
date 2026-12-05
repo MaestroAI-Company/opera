@@ -1533,6 +1533,7 @@ export default function SettingsDrawer({
     { id: "it", label: "Italiano" },
     { id: "pt", label: "Português" },
     { id: "es", label: "Español" },
+    { id: "tr", label: "Türkçe" },
   ];
 
   const cloudStorageOptions = [

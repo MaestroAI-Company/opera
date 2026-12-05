@@ -1,11 +1,14 @@
-![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.1.1-beta.1/distribution/updatebanner.png)
+![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.1.1-beta.3/distribution/updatebanner.png)
 
-## Servers
+Everything from the previous betas still applies, see [v1.1.1-beta.2](https://github.com/MaestroAI-Company/opera/releases/tag/v1.1.1-beta.2).
 
-- **Open WebUI and other OpenAI-compatible servers**: Opera no longer mistakes them for an Ollama server, which left them connected with an empty model list. They now load their models, using the API link (for Open WebUI, `https://your-host/api`) and your API key.
-- When a server can't list its models, Opera now tells you why instead of showing an empty list.
+## Tablet
 
-## Updates and voice
+- Settings open in two panes and the sidebar swipes open.
 
-- The desktop app shows a progress bar with the time left while it downloads an update.
-- On iPhone and iPad, a sound cue no longer cuts the voice recognition.
+## Models from Hugging Face
+
+- Opera now asks before opening the model catalog, on your device and on the Sampler, because the catalog and the searches reach Hugging Face.
+- The Sampler catalog grows with popular models once you agree. It refreshes on its own when update checks are on, otherwise when you open the models page. Update your Sampler Hub to 0.17.0 to get it.
+- The Sampler refuses a download when its disk lacks room, and warns when a model is bigger than half of its memory.
+- Models split in several files show up as one model on the Sampler.

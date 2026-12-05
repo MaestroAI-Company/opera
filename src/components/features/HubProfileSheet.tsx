@@ -632,7 +632,7 @@ export default function HubProfileSheet({
               {t("settings.hub.devices")}
             </Text>
             {deviceCards.length > 0 ? (
-              <CardGrid cards={deviceCards} minCardWidth={140} singleLineTitle />
+              <CardGrid cards={deviceCards} minCardWidth={140} />
             ) : (
               <Text style={styles.helpText}>{t("hubProfile.noDevices")}</Text>
             )}

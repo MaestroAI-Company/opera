@@ -325,9 +325,9 @@ export function HubQrContent({
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
             {failed ? t("hubQr.failed", { hub: hub?.name || getHubLabel() }) : t("hubQr.joiningHelp")}
           </Text>
-          <Group style={styles.groupSpacingTight}>
-            <Text style={[styles.code, styles.digits]}>{joining.digits}</Text>
-          </Group>
+          <Text style={[styles.code, styles.digits, styles.groupSpacingTight]}>
+            {joining.digits}
+          </Text>
           <Group style={styles.groupSpacingTight}>
             <ActionButton
               icon={cancelIcon}

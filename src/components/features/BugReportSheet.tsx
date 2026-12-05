@@ -12,6 +12,7 @@ import {
 import { useBugReport } from "../../hooks/useBugReport";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
+import { getHubLabel } from "../../services/ai/providers/sources";
 import type { Crash } from "../../services/logging/CrashReporter";
 import { REPORT_AREAS } from "../../services/logging/ReportContext";
 import ActionButton from "../ui/ActionButton";
@@ -229,6 +230,20 @@ export default function BugReportSheet({
               style={styles.checkboxRow}
             />
           </View>
+          {report.hubLogCount > 0 && (
+            <View style={styles.toggleRow}>
+              <Checkbox
+                label={t("bugReport.attachHubLogs", {
+                  count: report.hubLogCount,
+                  hub: getHubLabel(),
+                })}
+                checked={report.attachHubLogs}
+                onToggle={report.setAttachHubLogs}
+                labelFirst
+                style={styles.checkboxRow}
+              />
+            </View>
+          )}
           <View style={styles.toggleRow}>
             <Checkbox
               label={t("bugReport.attachContext")}

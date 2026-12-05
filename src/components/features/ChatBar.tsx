@@ -173,6 +173,7 @@ type ChatInputBarProps = {
   live?: LiveModeConfig | null;
   //triggers entry glow wave on home
   isHome?: boolean;
+  onFocus?: () => void;
 };
 
 export type ChatBarHandle = {
@@ -327,6 +328,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     onOpenLive,
     live = null,
     isHome = false,
+    onFocus,
   },
   ref,
 ) {
@@ -1216,7 +1218,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       setSelectedFiles([]);
       documentsRef.current.clear();
       setSentCount((n) => n + 1);
-      Keyboard.dismiss();
+      if (!isDesktop) Keyboard.dismiss();
       return true;
     } else if (voiceText === null && wasRecording && autoStartMic) {
       onTranscribeError?.();
@@ -1342,12 +1344,20 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const handleKeyPress = (e: any) => {
     if (Platform.OS === "web") {
-      if (e.nativeEvent.key === "Tab" && mentionOptions.length > 0) {
-        e.preventDefault();
-        moveMention(e.nativeEvent.shiftKey ? -1 : 1);
-        return;
+      const key = e.nativeEvent.key;
+      if (mentionOptions.length > 0) {
+        if (key === "Tab") {
+          e.preventDefault();
+          moveMention(e.nativeEvent.shiftKey ? -1 : 1);
+          return;
+        }
+        if (key === "ArrowDown" || key === "ArrowUp") {
+          e.preventDefault();
+          moveMention(key === "ArrowDown" ? 1 : -1);
+          return;
+        }
       }
-      if (e.nativeEvent.key === "Enter" && !e.nativeEvent.shiftKey) {
+      if (key === "Enter" && !e.nativeEvent.shiftKey) {
         e.preventDefault();
         if (mentionOptions.length > 0) {
           pickMention(mentionOptions[activeMention].id);
@@ -2040,6 +2050,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                                   onTouchStart={handlePressIn}
                                   onTouchEnd={handlePressOut}
                                   onTouchCancel={handlePressOut}
+                                  onFocus={onFocus}
                                   onKeyPress={handleKeyPress}
                                   {...(Platform.OS === "web" &&
                                     ({
@@ -2118,6 +2129,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                           isDesktop={isDesktop}
                           onPressIn={handlePressIn}
                           onPressOut={handlePressOut}
+                          onButtonPressIn={() => Vibration.vibrate(10)}
                           onClose={live.onClose}
                         />
                       </Reanimated.View>

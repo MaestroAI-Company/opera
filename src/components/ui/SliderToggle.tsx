@@ -37,6 +37,7 @@ const THEME_ICONS = { system: autoIcon, light: lightIcon, dark: darkIcon };
 
 const GAP = 4;
 const LONG_PRESS_DELAY = 180;
+const DRAG_ARM_THRESHOLD = 3;
 const BREAK_RATIO = 0.85;
 
 // rubber-band curve: approaches but never exceeds `dim`, resisting harder the further it's pulled
@@ -143,7 +144,14 @@ export default function SliderToggle({
         }, LONG_PRESS_DELAY);
       },
       onPanResponderMove: (_e, gestureState) => {
-        if (!armedRef.current) return;
+        if (!armedRef.current) {
+          //arm on drag, skip long press
+          if (Math.abs(gestureState.dx) < DRAG_ARM_THRESHOLD) return;
+          clearLongPressTimer();
+          armedRef.current = true;
+          scale.value = withTiming(1.2, { duration: 120 });
+          pillLit.value = withTiming(1, { duration: 120 });
+        }
         const bw = buttonWidthRef.current;
         const slot = bw + GAP;
         const currentOptions = optionsRef.current;

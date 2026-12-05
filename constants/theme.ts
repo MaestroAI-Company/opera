@@ -24,8 +24,9 @@ export const LightColors = {
   textMuted: "#888888",
   textOnPrimary: "#FFFFFF",
 
-  //errors
+  //errors & status
   error: "#FF4444",
+  success: "#178846",
 
   //code
   codeBlockBg: "#1E1E1E",
@@ -77,7 +78,6 @@ export const LightColors = {
   responseText: "#F4F4F5",
   responseTextStrong: "#FFFFFF",
   responseTextMuted: "rgba(255,255,255,0.62)",
-  responseBorder: "rgba(255,255,255,0.14)",
 
   //desktop overlay frosted shell
   overlayShell: "rgba(255,255,255,0.7)",
@@ -116,6 +116,7 @@ export const DarkColors: ThemeColors = {
   textPrimary: "#FFFFFF",
   textSecondary: "#C9C9C9",
   textMuted: "#8A8A8A",
+  success: "#26B35E",
 
   //code blocks must stay recessed against the dark canvas
   codeBlockBg: "#0A0A0A",
@@ -163,7 +164,10 @@ function toRgb(hex: string): number[] {
 //pressed state goes lighter, 22% toward white turns #FF1A1A into primaryBright
 function lighten(hex: string): string {
   const mixed = toRgb(hex).map((c) => Math.round(c + (255 - c) * 0.223));
-  return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  return `#${mixed
+    .map((c) => c.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`;
 }
 
 //the primary family follows the accent, red returns the palette untouched

@@ -37,6 +37,7 @@ import editIcon from "../../../assets/icons/edit2.svg";
 import homeIcon from "../../../assets/icons/home.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
+import exportIcon from "../../../assets/icons/export2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import parallelIcon from "../../../assets/icons/parallel2.svg";
@@ -52,6 +53,7 @@ import reconnectIcon from "../../../assets/icons/reload2.svg";
 import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
 import settingsIcon from "../../../assets/icons/settings.svg";
+import visibilityIcon from "../../../assets/icons/visibility2.svg";
 import stopIcon from "../../../assets/icons/stop.svg";
 import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
@@ -76,6 +78,7 @@ import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
 import {
     HUB_PROVIDER_ID,
     getEnabledProviders,
+    getHubLabel,
     serializeProviders,
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
@@ -100,6 +103,8 @@ import {
     KEEP_ALIVE_OPTIONS,
     PARALLEL_OPTIONS,
 } from "../../services/hub/modelOptions";
+import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
+import { cleanHubLines } from "../../services/logging/Logger";
 import { Settings } from "../../services/settings/SettingsService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
@@ -123,13 +128,14 @@ import HelpSheet, { type HelpSection } from "./HelpSheet";
 import HomeAddSheet from "./HomeAddSheet";
 import HomeSections from "./HomeSections";
 import HubDeviceSheet from "./HubDeviceSheet";
-import HubMcpSection, { HubMcpServerPage } from "./HubMcpSection";
+import HubMcpSection, { HubMcpServerPage, mcpActive } from "./HubMcpSection";
 import HubMcpSheet, { HubFolderSheet } from "./HubMcpSheet";
 import HubModelsSection, {
     HubModelPage,
     type HubModelSelection,
 } from "./HubModelsSection";
 import HubModelsSheet from "./HubModelsSheet";
+import LogsSheet from "./LogsSheet";
 import HubOnboarding, {
     forgetHubOnboarding,
     isHubOnboardingDone,
@@ -227,12 +233,16 @@ type SamplerScreenProps = {
   mainTranslateX?: Animated.AnimatedInterpolation<number>;
   isLargeScreen: boolean;
   isDesktop: boolean;
+  //sidebar beside the page instead of a drawer
+  docked?: boolean;
   drawerVisible?: boolean;
   onCloseDrawer?: () => void;
   onOpenChat?: () => void;
   //after each reload, pairing or role may have changed
   onHubChanged?: () => void;
   onReadyChange?: (ready: boolean) => void;
+  //desktop sidebar open state, 1 open
+  collapseProgress?: Animated.Value;
 };
 
 const message = hubErrorText;
@@ -257,11 +267,13 @@ export default function SamplerScreen({
   mainTranslateX,
   isLargeScreen,
   isDesktop,
+  docked = isDesktop,
   drawerVisible = false,
   onCloseDrawer,
   onOpenChat,
   onHubChanged,
   onReadyChange,
+  collapseProgress,
 }: SamplerScreenProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
@@ -359,6 +371,7 @@ export default function SamplerScreen({
   //nearby hub the profile sheet signs into
   const [signInHub, setSignInHub] = useState<NearbyHub | null>(null);
   const [qrMode, setQrMode] = useState<"invite" | "link" | null>(null);
+  const [deviceAddSheetVisible, setDeviceAddSheetVisible] = useState(false);
   const [hubSheetVisible, setHubSheetVisible] = useState(false);
   const [homeSections, setHomeSections] = useState<HomeSection[]>(
     DEFAULT_HOME_SECTIONS,
@@ -382,6 +395,9 @@ export default function SamplerScreen({
   const [hubNameDraft, setHubNameDraft] = useState<string | null>(null);
   const [hubNameError, setHubNameError] = useState<string | null>(null);
   const [hubNameSheet, setHubNameSheet] = useState(false);
+  const [llamaChecking, setLlamaChecking] = useState(false);
+  const [llamaSwitchFrom, setLlamaSwitchFrom] = useState<string | null>(null);
+  const [hubLogsSheet, setHubLogsSheet] = useState(false);
 
   useEffect(() => {
     const read = (raw: string) => {
@@ -706,6 +722,30 @@ export default function SamplerScreen({
     } catch (e) {
       setHubNameError(t("settings.hub.renameFailed", { error: message(e) }));
     }
+  };
+
+  //ask once before hugging face
+  const openModelsSheet = () => {
+    if (settings?.modelsHuggingface) {
+      setModelsSheetVisible(true);
+      return;
+    }
+    setModal({
+      title: t("hubModels.huggingFaceTitle"),
+      message: t("hubModels.huggingFaceMessage", { hub: getHubLabel() }),
+      buttons: [
+        { text: t("common.cancel"), style: "secondary", onPress: closeModal },
+        {
+          text: t("hubModels.huggingFaceAllow"),
+          style: "primary",
+          onPress: async () => {
+            closeModal();
+            await changeSettings({ modelsHuggingface: true });
+            setModelsSheetVisible(true);
+          },
+        },
+      ],
+    });
   };
 
   const changeSettings = async (patch: Partial<HubSettings>) => {
@@ -1115,15 +1155,6 @@ export default function SamplerScreen({
             </View>
           ))}
         </View>
-        {isAdmin && (
-          <Group style={{ marginTop: Spacing.md }}>
-            <ActionButton
-              icon={profilAddIcon}
-              label={t("settings.hub.pairDevice")}
-              onPress={() => setQrMode("invite")}
-            />
-          </Group>
-        )}
       </View>
     </View>
   );
@@ -1147,8 +1178,7 @@ export default function SamplerScreen({
     };
   });
 
-  //home shows it without its actions
-  const renderDevicesCard = (withActions: boolean) => (
+  const renderDevicesCard = () => (
     <View style={styles.contentCard}>
       <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
         <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
@@ -1158,28 +1188,11 @@ export default function SamplerScreen({
           <CardGrid
             cards={deviceTiles}
             minCardWidth={TILE_MIN_WIDTH}
-            singleLineTitle
-            style={withActions && { marginBottom: Spacing.md }}
           />
         ) : (
-          <Text
-            style={[
-              styles.helpText,
-              withActions && { marginBottom: Spacing.md },
-            ]}
-          >
+          <Text style={styles.helpText}>
             {t("settings.hub.devicesEmpty")}
           </Text>
-        )}
-        {/* same actions as the settings hub page */}
-        {withActions && (
-          <Group>
-            <ActionButton
-              icon={add2Icon}
-              label={t("settings.hub.addMyDevice")}
-              onPress={() => setQrMode("link")}
-            />
-          </Group>
         )}
       </View>
     </View>
@@ -1484,6 +1497,7 @@ export default function SamplerScreen({
                     key: server.id,
                     title: server.title,
                     error: server.state === "failed",
+                    active: mcpActive(server.state),
                     status: serverStatus(server),
                     onPress: () => setSelectedMcpServerId(server.id),
                   }))}
@@ -1839,7 +1853,7 @@ export default function SamplerScreen({
   const renderProfiles = () => (
     <>
       {renderProfilesCard()}
-      {renderDevicesCard(true)}
+      {renderDevicesCard()}
     </>
   );
 
@@ -1938,6 +1952,19 @@ export default function SamplerScreen({
     </View>
   );
 
+  const renderDevicesAddButton = () => (
+    <IconButton
+      icon={add2Icon}
+      label={t("settings.hub.addMyDevice")}
+      containerSize={40}
+      tintColor={Colors.textPrimary}
+      onPress={() => {
+        if (isAdmin) setDeviceAddSheetVisible(true);
+        else setQrMode("link");
+      }}
+    />
+  );
+
   //the back button floats above, the spacers keep the title centered
   const renderPageHeader = (title: string, right?: ReactNode) => (
     <View style={styles.header}>
@@ -1952,6 +1979,10 @@ export default function SamplerScreen({
   //share, nightly build and llama.cpp options
   //the app store build updates it with opera
   const llamaBundled = !!modelsStatus?.bundled;
+  //hub reinstalls on channel change
+  const llamaSwitching =
+    llamaSwitchFrom !== null && modelsStatus?.build === llamaSwitchFrom;
+  const llamaBusy = isHubModelsBusy(modelsStatus) || llamaSwitching;
   const explainBundled = () =>
     setModal({
       title: t("sampler.model.appStoreTitle"),
@@ -1960,6 +1991,68 @@ export default function SamplerScreen({
         { text: t("common.ok"), style: "secondary", onPress: closeModal },
       ],
     });
+
+  const switchLlamaChannel = (value: boolean) => {
+    setLlamaSwitchFrom(modelsStatus?.build ?? null);
+    //same build, nothing to wait for
+    setTimeout(() => setLlamaSwitchFrom(null), 20000);
+    changeSettings({ modelsNightly: value });
+  };
+
+  //asks github now, installs only a newer build
+  const checkLlamaUpdate = async () => {
+    setLlamaChecking(true);
+    try {
+      let checked: LlamaStatus | null = null;
+      await runHubModels(async (api) => (checked = await api.check()));
+      const build = (checked as LlamaStatus | null)?.build ?? "";
+      const latest = (checked as LlamaStatus | null)?.latest ?? "";
+      //builds are tagged b<number>
+      const number = (tag: string) => Number(tag.replace(/^b/, "")) || 0;
+      if (number(latest) <= number(build)) {
+        setModal({
+          title: t("sampler.model.updateTitle"),
+          message: t("sampler.model.upToDate", { build }),
+          buttons: [
+            { text: t("common.ok"), style: "secondary", onPress: closeModal },
+          ],
+        });
+        return;
+      }
+      setModal({
+        title: t("sampler.model.updateTitle"),
+        message: t("sampler.model.updateAvailable", {
+          latest,
+          build,
+          hub: hubName,
+        }),
+        buttons: [
+          {
+            text: t("hubUpdate.later"),
+            style: "secondary",
+            onPress: closeModal,
+          },
+          {
+            text: t("hubUpdate.install"),
+            onPress: () => {
+              closeModal();
+              runHubModels((api) => api.update()).catch(showError);
+            },
+          },
+        ],
+      });
+    } catch (e) {
+      setModal({
+        title: t("sampler.model.updateTitle"),
+        message: t("hubUpdate.checkFailed", { error: message(e) }),
+        buttons: [
+          { text: t("common.ok"), style: "secondary", onPress: closeModal },
+        ],
+      });
+    } finally {
+      setLlamaChecking(false);
+    }
+  };
 
   const llamaStateText = (status: LlamaStatus) => {
     const backend = status.backend ?? "cpu";
@@ -1994,8 +2087,32 @@ export default function SamplerScreen({
             (value) =>
               llamaBundled
                 ? explainBundled()
-                : changeSettings({ modelsNightly: value }),
+                : switchLlamaChannel(value),
             !modelsStatus?.build,
+          )}
+          {modelsStatus && !modelsStatus.build && !llamaBundled && (
+            <View
+              style={[
+                styles.settingRowVertical,
+                { marginBottom: 0, marginTop: Spacing.md },
+              ]}
+            >
+              <Group style={llamaBusy && styles.highlightGroupDisabled}>
+                <ActionButton
+                  icon={reconnectIcon}
+                  label={t("sampler.model.installBuild")}
+                  disabled={llamaBusy}
+                  onPress={() =>
+                    runHubModels((api) => api.update()).catch(showError)
+                  }
+                />
+              </Group>
+              {llamaBusy && (
+                <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+                  {t("sampler.model.checkAfterInstall")}
+                </Text>
+              )}
+            </View>
           )}
           {modelsStatus?.build && (
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -2009,18 +2126,33 @@ export default function SamplerScreen({
                   }
                 />
               </Group>
-              <Group>
+              <Group
+                style={
+                  (llamaBusy || llamaChecking) && styles.highlightGroupDisabled
+                }
+              >
                 <ActionButton
-                  icon={downloadIcon}
-                  label={t("sampler.model.updateBuild")}
-                  disabled={isHubModelsBusy(modelsStatus)}
+                  icon={reconnectIcon}
+                  label={t(
+                    llamaChecking
+                      ? "sampler.model.checking"
+                      : "sampler.model.checkBuild",
+                  )}
+                  disabled={llamaBusy || llamaChecking}
                   onPress={() =>
-                    llamaBundled
-                      ? explainBundled()
-                      : runHubModels((api) => api.update()).catch(() => {})
+                    llamaBundled ? explainBundled() : checkLlamaUpdate()
                   }
                 />
               </Group>
+              {llamaBusy && (
+                <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+                  {t(
+                    modelsStatus.state === "installing" || llamaSwitching
+                      ? "sampler.model.checkAfterInstall"
+                      : "sampler.model.checkAfterDownloads",
+                  )}
+                </Text>
+              )}
             </View>
           )}
           {modelsStatus && (
@@ -2087,6 +2219,21 @@ export default function SamplerScreen({
       {showMcpOverview && mcpOn && renderMcpServers()}
     </>
   );
+
+  //hub lines live in memory
+  const loadHubLogs = async () => {
+    const outdated = new Error(t("sampler.logsOutdated", { hub: hubName }));
+    if (!pairedHub) throw outdated;
+    try {
+      const lines = await SamplerHub.hubLogs(pairedHub, 500);
+      return {
+        header: `${hubName} ${status?.version ?? ""}`.trim(),
+        lines: cleanHubLines(lines, 500),
+      };
+    } catch (e) {
+      throw hubErrorCode(e) === "Outdated" ? outdated : e;
+    }
+  };
 
   const renderPreferences = () => {
     return (
@@ -2180,6 +2327,38 @@ export default function SamplerScreen({
           </View>
         )}
 
+        {/* hub lines since start */}
+        {online && isAdmin && SamplerHub.canReadHubLogs() && (
+          <View style={styles.contentCard}>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Text style={styles.settingLabel}>
+                {t("sampler.logs", { hub: hubName })}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("sampler.logsHelp", { hub: hubName })}
+              </Text>
+              <Group>
+                <ActionButton
+                  icon={visibilityIcon}
+                  label={t("logs.show")}
+                  onPress={() => setHubLogsSheet(true)}
+                />
+                <ActionButton
+                  icon={exportIcon}
+                  label={t("logs.export")}
+                  onPress={() =>
+                    loadHubLogs()
+                      .then(({ header, lines }) =>
+                        exportLogs(header, lines, logsFileName("sampler-hub-logs")),
+                      )
+                      .catch(showError)
+                  }
+                />
+              </Group>
+            </View>
+          </View>
+        )}
+
         {renderHubCard()}
       </>
     );
@@ -2223,11 +2402,13 @@ export default function SamplerScreen({
   const sheetOpen =
     helpVisible ||
     homeSheetVisible ||
+    deviceAddSheetVisible ||
     pairingVisible ||
     profileSheet !== null ||
     qrMode !== null ||
     selectedDeviceId !== null ||
     modelsSheetVisible ||
+    hubLogsSheet ||
     mcpSheetVisible ||
     folderPick !== null ||
     detail !== null ||
@@ -2259,14 +2440,14 @@ export default function SamplerScreen({
   }
 
   useEffect(() => {
-    if (isDesktop) return;
+    if (docked) return;
     if (drawerVisible) {
       Keyboard.dismiss();
       settleDrawer(samplerDrawerProgress, true);
     } else {
       settleDrawer(samplerDrawerProgress, false);
     }
-  }, [drawerVisible, isDesktop]);
+  }, [drawerVisible, docked]);
 
   const drawerPanResponder = useMemo(
     () =>
@@ -2358,7 +2539,9 @@ export default function SamplerScreen({
               ? renderHelpButton(shown)
               : shown === "home"
                 ? renderHomeEditButton()
-                : undefined,
+                : shown === "profiles"
+                  ? renderDevicesAddButton()
+                  : undefined,
           )}
           {renderPageContent(shown)}
         </View>
@@ -2377,7 +2560,7 @@ export default function SamplerScreen({
             onPress={() =>
               shown === "mcp"
                 ? setMcpSheetVisible(true)
-                : setModelsSheetVisible(true)
+                : openModelsSheet()
             }
           />
         </View>
@@ -2645,6 +2828,47 @@ export default function SamplerScreen({
   const selectedMcpServer =
     overview?.find((s) => s.id === selectedMcpServerId) ?? null;
 
+  const deviceAddSheet = (
+    <DrawerSheet
+      visible={deviceAddSheetVisible}
+      onClose={() => setDeviceAddSheetVisible(false)}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      sheetStyle={[
+        styles.sheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.desktopCard}
+    >
+      <SheetScrollView contentContainerStyle={styles.sheetContent}>
+        <View style={styles.sheetCard}>
+          <Group>
+            <ActionButton
+              icon={profilAddIcon}
+              label={t("settings.hub.pairDevice")}
+              onPress={() => {
+                setDeviceAddSheetVisible(false);
+                setQrMode("invite");
+              }}
+            />
+            <ActionButton
+              icon={add2Icon}
+              label={t("settings.hub.addMyDevice")}
+              onPress={() => {
+                setDeviceAddSheetVisible(false);
+                setQrMode("link");
+              }}
+            />
+          </Group>
+        </View>
+      </SheetScrollView>
+    </DrawerSheet>
+  );
+
   //installed model detail sheet
   const hubModelSheet = (
     <DrawerSheet
@@ -2873,46 +3097,59 @@ export default function SamplerScreen({
   return (
     <>
       <View style={styles.root} pointerEvents={visible ? "box-none" : "none"}>
-        {isDesktop && ready && (
+        {docked && ready && (
+          //own view, width runs on the js driver
           <Animated.View
             style={[
-              styles.nav,
-              {
-                paddingTop: (isTauri ? 32 : 0) + insets.top,
-                width: dockedWidth,
-                opacity: navOpacity,
-                transform: [{ translateX: navTranslateX }],
+              styles.navClip,
+              collapseProgress && {
+                width: collapseProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, dockedWidth],
+                }),
               },
             ]}
           >
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.navScroll}
+            <Animated.View
+              style={[
+                styles.nav,
+                {
+                  paddingTop: (isTauri ? 32 : 0) + insets.top,
+                  width: dockedWidth,
+                  opacity: navOpacity,
+                  transform: [{ translateX: navTranslateX }],
+                },
+              ]}
             >
-              {navGroups.map((items, index) => (
-                <Group key={index} style={styles.navGroup}>
-                  {items.map((item) => (
-                    <ActionButton
-                      key={item.page}
-                      icon={item.icon}
-                      iconBadge
-                      haptic={false}
-                      label={pageTitles[item.page]}
-                      style={[
-                        styles.navButton,
-                        section === item.page && styles.navButtonSelected,
-                      ]}
-                      onPress={() => openPage(item.page)}
-                    />
-                  ))}
-                </Group>
-              ))}
-            </ScrollView>
-            <View
-              //web accepts any css cursor
-              style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
-              {...resizeResponder.panHandlers}
-            />
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.navScroll}
+              >
+                {navGroups.map((items, index) => (
+                  <Group key={index} style={styles.navGroup}>
+                    {items.map((item) => (
+                      <ActionButton
+                        key={item.page}
+                        icon={item.icon}
+                        iconBadge
+                        haptic={false}
+                        label={pageTitles[item.page]}
+                        style={[
+                          styles.navButton,
+                          section === item.page && styles.navButtonSelected,
+                        ]}
+                        onPress={() => openPage(item.page)}
+                      />
+                    ))}
+                  </Group>
+                ))}
+              </ScrollView>
+              <View
+                //web accepts any css cursor
+                style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
+                {...resizeResponder.panHandlers}
+              />
+            </Animated.View>
           </Animated.View>
         )}
 
@@ -2986,7 +3223,7 @@ export default function SamplerScreen({
         </Animated.View>
       </View>
 
-      {!isDesktop && mobileDrawer}
+      {!docked && mobileDrawer}
 
       <HelpSheet
         visible={helpVisible}
@@ -3130,6 +3367,16 @@ export default function SamplerScreen({
         isDesktop={isDesktop}
       />
       {hubModelSheet}
+      {deviceAddSheet}
+      <LogsSheet
+        visible={hubLogsSheet}
+        onClose={() => setHubLogsSheet(false)}
+        title={t("sampler.logs", { hub: hubName })}
+        load={loadHubLogs}
+        fileName={logsFileName("sampler-hub-logs")}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
       <HubMcpSheet
         visible={mcpSheetVisible}
         onClose={() => setMcpSheetVisible(false)}
@@ -3212,7 +3459,13 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 40,
     },
     //same column as the settings sidebar
+    //closed sidebar takes no width
+    navClip: {
+      zIndex: 10,
+      overflow: "hidden",
+    },
     nav: {
+      flex: 1,
       backgroundColor: Colors.surface,
       borderRightWidth: 2,
       borderRightColor: Colors.border,

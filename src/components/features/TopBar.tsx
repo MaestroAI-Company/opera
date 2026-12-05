@@ -4,17 +4,20 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
+  Text,
   View,
   ViewStyle,
 } from "react-native";
-import { Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { useT } from "../../i18n";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
 import { LiftFrameContext } from "../ui/holdLift";
 import { pressStyle } from "../ui/pressStyle";
 import moreIcon from "../../../assets/icons/more.svg";
 import addIcon from "../../../assets/icons/add.svg";
+import sidebarIcon from "../../../assets/icons/sidebar.svg";
 import incognitoOffIcon from "../../../assets/icons/operaicon.svg";
 import { buzzPress } from "../ui/buzzPress";
 
@@ -31,9 +34,13 @@ type TopBarProps = {
   middleOnly?: boolean;
   showNewButton?: boolean;
   isDesktop?: boolean;
+  //sidebar docked beside the page, no drawer menu
+  docked?: boolean;
   showIncognitoButton?: boolean;
   incognito?: boolean;
   onIncognitoPress?: () => void;
+  //desktop, shown while the sidebar is closed
+  onSidebarPress?: () => void;
 };
 
 export default function TopBar({
@@ -45,14 +52,27 @@ export default function TopBar({
   middleOnly = false,
   showNewButton = true,
   isDesktop = false,
+  docked = isDesktop,
   showIncognitoButton = false,
   incognito = false,
   onIncognitoPress,
+  onSidebarPress,
 }: TopBarProps) {
   const styles = useThemedStyles(makeStyles);
   const shadowShift = useShadowShift();
+  const t = useT();
 
-  const menuButton = <BarButton icon={moreIcon} onPress={onMenuPress} />;
+  const menuButton = docked ? (
+    onSidebarPress && (
+      <BarButton
+        icon={sidebarIcon}
+        label={isDesktop ? t("home.sidebar") : undefined}
+        onPress={onSidebarPress}
+      />
+    )
+  ) : (
+    <BarButton icon={moreIcon} onPress={onMenuPress} />
+  );
   const newButton = <BarButton icon={addIcon} onPress={onNewPress} />;
 
   const incognitoButton = showIncognitoButton && onIncognitoPress && (
@@ -65,7 +85,13 @@ export default function TopBar({
   return (
     <View style={styles.topBar}>
       <View style={styles.leftSection}>
-        {middleOnly || isDesktop ? null : (
+        {isDesktop && menuButton && (
+          <Pill shift={shadowShift}>{menuButton}</Pill>
+        )}
+        {middleOnly ||
+        isDesktop ||
+        //an open docked sidebar can leave it empty
+        !(menuButton || showNewButton || incognitoButton) ? null : (
           //mobile shares one segmented pill
           <Pill shift={shadowShift}>
             {menuButton}
@@ -125,21 +151,30 @@ function Pill({
 
 function BarButton({
   icon,
+  label,
   onPress,
 }: {
   icon: IconSource;
+  label?: string;
   onPress: () => void;
 }) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Pressable onPress={buzzPress(onPress)} style={pressStyle(styles.button, "surface")}>
+    <Pressable
+      onPress={buzzPress(onPress)}
+      style={pressStyle(
+        [styles.button, label && styles.buttonWithLabel],
+        "surface",
+      )}
+    >
       <AppIcon
         source={icon}
         style={styles.buttonIcon}
         resizeMode="contain"
         tintColor={Colors.textPrimary}
       />
+      {label && <Text style={styles.buttonText}>{label}</Text>}
     </Pressable>
   );
 }
@@ -215,8 +250,17 @@ const makeStyles = (Colors: ThemeColors) =>
       justifyContent: "center",
       alignItems: "center",
     },
+    buttonWithLabel: {
+      paddingHorizontal: Spacing.lg2,
+      gap: Spacing.md,
+    },
     buttonIcon: {
       width: 18,
       height: 18,
+    },
+    buttonText: {
+      fontSize: FontSizes.bodyMd,
+      fontFamily: Fonts.mono,
+      color: Colors.textSecondary,
     },
   });

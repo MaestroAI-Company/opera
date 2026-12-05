@@ -80,9 +80,19 @@ export interface ToolWidget<T = any> {
   component: React.ComponentType<{ data: T; incognito?: boolean }>;
 }
 
+//boolean setting shown on the tool page
+export interface ToolOption {
+  id: string;
+  label: TranslationKey;
+  help: TranslationKey;
+  default: boolean;
+}
+
 //interface for all tools
 export interface ITool {
   definition: ToolDefinition;
+  //toggles shown on the tool page
+  options?: ToolOption[];
   displayName?: string;
   displayDescription?: string;
   enabledByDefault?: boolean;

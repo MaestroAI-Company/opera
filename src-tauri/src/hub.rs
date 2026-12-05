@@ -35,6 +35,8 @@ pub struct HostStatus {
     running: bool,
     //it starts with the session
     installed: bool,
+    //runs inside the app
+    embedded: bool,
     //none until a hub ever ran here
     id: Option<String>,
 }
@@ -199,9 +201,13 @@ pub async fn hub_check_update(
 
 //false where the hub swaps its own binaries
 #[tauri::command]
-pub async fn hub_install_update(version: String) -> Result<bool, String> {
+pub async fn hub_install_update(state: State<'_, HubState>, version: String) -> Result<bool, String> {
     if !cfg!(windows) {
         return Ok(false);
+    }
+    //installer would add a second hub
+    if state.hosted.lock().await.as_ref().is_some_and(|h| !h.thread.is_finished()) {
+        return Err("this hub is built into Opera, it updates with the next Opera update".into());
     }
     //the version ends up in the url
     let numbers = version.strip_prefix('v').unwrap_or(&version);
@@ -224,9 +230,10 @@ pub async fn hub_models_catalog(
     state: State<'_, HubState>,
     device_key: String,
     hub: PairedHub,
+    refresh: bool,
 ) -> Result<Vec<CatalogModel>, HubError> {
     let client = state.client(&device_key).await?;
-    client.models_catalog(hub).await
+    client.models_catalog(hub, refresh).await
 }
 
 #[tauri::command]
@@ -261,6 +268,25 @@ pub async fn hub_models_download(
 ) -> Result<LlamaStatus, HubError> {
     let client = state.client(&device_key).await?;
     client.models_download(hub, repo, file).await
+}
+
+#[tauri::command]
+pub async fn hub_logs(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+    limit: u32,
+) -> Result<Vec<String>, HubError> {
+    state.client(&device_key).await?.hub_logs(hub, limit).await
+}
+
+#[tauri::command]
+pub async fn hub_models_check(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+) -> Result<LlamaStatus, HubError> {
+    state.client(&device_key).await?.models_check(hub).await
 }
 
 #[tauri::command]
@@ -701,9 +727,11 @@ pub async fn hub_host_status(state: State<'_, HubState>) -> Result<HostStatus, S
         .await
         .map_err(host_error)?
         .map_err(host_error)?;
+    let embedded = state.hosted.lock().await.as_ref().is_some_and(|h| !h.thread.is_finished());
     Ok(HostStatus {
         running: hub::is_running(&data_dir),
-        installed: state.hosted.lock().await.is_some() || sidecar != service::Status::NotInstalled,
+        installed: embedded || sidecar != service::Status::NotInstalled,
+        embedded,
         id,
     })
 }
@@ -757,6 +785,8 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
                 Ok(runtime) => runtime,
                 Err(e) => return log::error!("hub not started: {e}"),
             };
+            //hosted hub lines stay readable
+            hub::init_embedded_logging();
             let result = runtime.block_on(hub::run_with_llama(
                 &data_dir,
                 async {

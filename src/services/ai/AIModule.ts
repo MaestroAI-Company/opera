@@ -299,7 +299,7 @@ class CentralAIModule {
   }
 
     //append context lines when present
-  buildContextBlock(): string {
+  buildContextBlock(modelName?: string): string {
     //use cached location refresh async
     if (!LocationService.getCached()) {
       LocationService.hasPermission().then((granted) => {
@@ -308,6 +308,8 @@ class CentralAIModule {
     }
 
     const lines: string[] = [];
+    //lets maestro answer which model it runs on
+    if (modelName) lines.push(`Underlying Model: ${modelName}`);
     if (Settings.getCached().includeDateTime) {
       lines.push(`Current Date and Time: ${new Date().toLocaleString()}`);
     }
@@ -332,7 +334,7 @@ class CentralAIModule {
     await this.failoverIfUnreachable(modelName);
     const provider = this.getActiveProvider();
     const processedMessages = await this.processImages(messages);
-    const enhancedPrompt = systemPrompt + this.buildContextBlock();
+    const enhancedPrompt = systemPrompt + this.buildContextBlock(modelName);
     await provider.sendMessage(modelName, enhancedPrompt, processedMessages, onChunk, signal, options, onMetrics);
   }
 
@@ -350,7 +352,7 @@ class CentralAIModule {
       : this.getActiveProvider();
     if (!provider) throw new Error(`No AI provider for quick flow source: ${target.service}`);
     const processedMessages = await this.processImages(messages);
-    const enhancedPrompt = systemPrompt + this.buildContextBlock();
+    const enhancedPrompt = systemPrompt + this.buildContextBlock(target.model);
     await provider.sendMessage(target.model, enhancedPrompt, processedMessages, onChunk, signal, options);
   }
 
@@ -384,7 +386,7 @@ class CentralAIModule {
 
     const tools = useTools ? ToolManager.getDefinitions(toolFilter, canSeeImages) : [];
     const processedMessages = await this.processImages(messages);
-    const enhancedPrompt = systemPrompt + this.buildContextBlock();
+    const enhancedPrompt = systemPrompt + this.buildContextBlock(modelName);
 
     if (tools.length === 0) {
       await provider.sendMessage(modelName, enhancedPrompt, processedMessages, onChunk, signal, options, onMetrics);

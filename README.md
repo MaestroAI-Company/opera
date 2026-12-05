@@ -17,11 +17,13 @@
   </p>
 </div>
 
-Opera is a privacy-first AI assistant. Run a model on the device itself, on your own Ollama server, or on any OpenAI-compatible endpoint - no account, and nothing leaves your device unless you pick an online model, a cloud sync or a web search.
+Maestro Opera is a privacy-first AI assistant. Run a model on the device itself, on your own Ollama server, on Ollama Cloud, or on any OpenAI-compatible endpoint. No account, and nothing leaves your device unless you pick an online model, a cloud sync or a web search.
+
+With [Sampler](https://github.com/MaestroAI-Company/sampler-hub), models run on your own computer or server and are available on your phone, tablet or any other paired device, at home or away.
 
 ## One assistant, every device
 
-Pair your phone, tablet and computer with your own [Sampler Hub](https://github.com/MaestroAI-Company/sampler-hub) in a few seconds: scan a QR code, share your models and your voice, and pick up any conversation anywhere.
+Pair your phone, tablet and computer with your own [Sampler Hub](https://github.com/MaestroAI-Company/sampler-hub) in a few seconds: scan a QR code, or let Opera find the hub when it is on your local network. Share your models, and pick up any conversation anywhere.
 
 <div align="center">
   <img src="./docs/readme/sampler-pairing.webp" alt="Pairing devices with Sampler Hub" width="800" />
@@ -48,7 +50,7 @@ Pair your phone, tablet and computer with your own [Sampler Hub](https://github.
   </tr>
   <tr>
     <td><img src="./docs/readme/desktop.png" alt="Opera on desktop" width="300" /></td>
-    <td valign="middle"><b>Desktop and Sampler Hub</b><br /><br />Native on Windows, macOS and Linux, with every paired device visible at a glance.</td>
+    <td valign="middle"><b>Desktop and Sampler Hub</b><br /><br />Native on Windows, macOS and Linux, with every paired device visible at a glance, found automatically when it is on your local network.</td>
   </tr>
 </table>
 
@@ -56,19 +58,20 @@ Pair your phone, tablet and computer with your own [Sampler Hub](https://github.
 
 | | |
 |---|---|
-| Model providers | **Built-in** (Gemini Nano via Android AICore, Apple Foundation Models on iOS and macOS, or the browser's built-in model on web), **On-Device** (Hugging Face `.litertlm` models run with LiteRT-LM), **Ollama**, **OpenAI-compatible** (Mistral, LM Studio…) |
-| Tools | web search (DuckDuckGo), page fetching, math, clipboard, opening apps, sending messages, contacts, calendar, alarms, Android settings panels - each can be toggled on or off |
-| MCP support | any OAuth-aware [Model Context Protocol](https://modelcontextprotocol.io) server plugs in and its tools show up in chat; tools can be `@mentioned` |
+| Model providers | **Built-in** (Gemini Nano via Android AICore, Apple Foundation Models on iOS and macOS, or the browser's built-in model on web), **On-Device** (Hugging Face `.litertlm` models run with LiteRT-LM), **Ollama** (local or Ollama Cloud), **OpenAI-compatible** (Mistral, LM Studio…), **Sampler Hub** (models running on your own computer or server) |
+| Tools | web search (DuckDuckGo), page fetching, math, clipboard, opening apps, sending messages, contacts, calendar, alarms, Android settings panels - each can be toggled on or off; native tool calling by default, with a prompt-based fallback you can force on models that lack it |
+| MCP support | any OAuth-aware [Model Context Protocol](https://modelcontextprotocol.io) server plugs in and its tools show up in chat; tools can be `@mentioned`, and Opera asks before each MCP tool runs |
 | Attachments | camera, photos, and documents (PDF, DOCX, plain text) |
 | Voice | dictation through the system speech recognizer, or raw audio sent to models that accept it; Whisper runs in the browser on web; replies read aloud by the system voice or an on-device neural voice (Supertonic); "Maestro" wake word on Android and web |
-| Live call | talk to Maestro in real time with OpenAI Realtime, Gemini Live or llama.cpp, camera included |
+| Live call | talk to Maestro in real time with OpenAI Realtime, Gemini Live or llama.cpp, camera included; the call runs inside the chat bar, which reacts while you speak and Maestro replies |
 | Android integration | default assistant role, overlay over any app, screen capture with on-screen text selection and object detection, screen saver, home-screen quick actions |
 | Widgets | home-screen widgets on Android and iOS, Live Activities on iOS |
-| Desktop | Windows, macOS and Linux |
-| Rich replies | Markdown with KaTeX math and code highlighting, citations, reply suggestions; weather, maps, HTML and Mermaid widgets |
+| Desktop | Windows, macOS and Linux; the Mac App Store build bundles llama.cpp so models downloaded for Sampler Hub run locally; docked layout on Chromebooks, Android laptops and tablets |
+| Rich replies | Markdown with KaTeX math and code highlighting, citations, reply suggestions; weather, maps, HTML and Mermaid widgets, isolated from the app |
 | Sync & backup |Nextcloud/Google Drive sync encrypted with a PIN, local JSON export / import |
-| Sampler Hub | pair with your own [Sampler Hub](https://github.com/MaestroAI-Company/sampler-hub) by QR code or one-time code, share its models and live voice across your devices, hub profiles that follow you on every device |
+| Sampler Hub | run models on your own computer or server and use them from your phone, tablet or any other device, on your local network or from anywhere; pair with your own [Sampler Hub](https://github.com/MaestroAI-Company/sampler-hub) by QR code or one-time code, or let Opera find it on your local network; share its models and live voice across your devices, hub profiles and a customizable Sampler home that follow you on every device |
 | Sharing | conversations shared as encrypted [PrivateBin](https://privatebin.info) links, key kept in the URL fragment, instance configurable |
+| Settings search | find any setting, with shortcuts to pages and recent cards |
 | Incognito mode | conversations that are never written to history |
 | Bug reports | crash screen and in-app bug reports sent as GitHub issues, logs cleaned and masked |
 | Languages | English, French, German, Spanish, Italian, Portuguese |
@@ -197,15 +200,6 @@ npm run lint            # ESLint
 ```
 
 Coding conventions for this repo are in [AGENTS.md](./AGENTS.md); the visual language - colors, type, spacing, component specs - is documented separately in [DESIGN.md](./DESIGN.md).
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-Windows installers are built from this repository by GitHub Actions and signed only after manual approval of each release.
-
-- **Committers and reviewers**: [MaestroAI-Company members](https://github.com/orgs/MaestroAI-Company/people). Ethan Caillat, Charly Charteux
-- **Approvers**: Ethan Caillat, Charly Charteux
 
 ## Privacy policy
 

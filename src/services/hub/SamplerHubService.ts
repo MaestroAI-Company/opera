@@ -52,7 +52,8 @@ export type PullPage = { records: SyncRecord[]; cursor: number; more: boolean };
 export type HubProvider = { id: string; name: string; kind: 'ollama' | 'openai' | 'mcp' };
 //a hub on this computer, desktop only
 //installed means it starts with the session
-export type HostStatus = { running: boolean; installed: boolean; id: string | null };
+//embedded runs inside the app
+export type HostStatus = { running: boolean; installed: boolean; embedded: boolean; id: string | null };
 //a one time code and the link its qr shows
 export type HubInvite = { code: string; link: string };
 export type HubSettings = {
@@ -62,6 +63,8 @@ export type HubSettings = {
   models: boolean;
   //newest llama.cpp nightly instead of stable
   modelsNightly: boolean;
+  //agreed to query hugging face
+  modelsHuggingface: boolean;
   //llama.cpp options, 0 keeps its default
   ctxSize: number;
   keepAlive: number;
@@ -93,6 +96,10 @@ export type LlamaStatus = {
   //llama-server with its model processes
   cpu?: number | null;
   memory?: number | null;
+  //null when unknown
+  totalMemory?: number | null;
+  //room left for downloads
+  diskRoom?: number | null;
 };
 export type HubErrorCode =
   | 'InvalidLink'
@@ -133,7 +140,7 @@ type NativeHub = {
   //null when up to date
   checkHubUpdate?(deviceKey: string, hub: PairedHub): Promise<string | null>;
   //admin profiles only, older clients lack it
-  modelsCatalog?(deviceKey: string, hub: PairedHub): Promise<CatalogModel[]>;
+  modelsCatalog?(deviceKey: string, hub: PairedHub, refresh: boolean): Promise<CatalogModel[]>;
   modelsSearch?(deviceKey: string, hub: PairedHub, query: string): Promise<ModelRepo[]>;
   modelsFiles?(deviceKey: string, hub: PairedHub, repo: string): Promise<ModelFile[]>;
   modelsDownload?(deviceKey: string, hub: PairedHub, repo: string, file: string): Promise<LlamaStatus>;
@@ -141,6 +148,9 @@ type NativeHub = {
   modelsDelete?(deviceKey: string, hub: PairedHub, file: string): Promise<LlamaStatus>;
   modelsStatus?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
   modelsUpdate?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
+  modelsCheck?(deviceKey: string, hub: PairedHub): Promise<LlamaStatus>;
+  //hub 0.16 and later
+  hubLogs?(deviceKey: string, hub: PairedHub, limit: number): Promise<string[]>;
   mcpJson?(deviceKey: string, hub: PairedHub, request: string): Promise<string>;
   //admin only, every profile's servers
   mcpOverview?(deviceKey: string, hub: PairedHub): Promise<McpServerSummary[]>;
@@ -259,7 +269,8 @@ export type HubMcp = {
 };
 
 export type HubModels = {
-  catalog(): Promise<CatalogModel[]>;
+  //refresh looks up when stale
+  catalog(refresh?: boolean): Promise<CatalogModel[]>;
   search(query: string): Promise<ModelRepo[]>;
   files(repo: string): Promise<ModelFile[]>;
   download(repo: string, file: string): Promise<LlamaStatus>;
@@ -267,6 +278,7 @@ export type HubModels = {
   remove(file: string): Promise<LlamaStatus>;
   status(): Promise<LlamaStatus>;
   update(): Promise<LlamaStatus>;
+  check(): Promise<LlamaStatus>;
 };
 
 type HubHost = {
@@ -302,7 +314,7 @@ const tauriHub: NativeHub = {
     invoke('hub_sign_in', { deviceKey, hub, profileId, password, deviceName, kind }),
   updateHub: (deviceKey, hub) => invoke('hub_update', { deviceKey, hub }),
   checkHubUpdate: (deviceKey, hub) => invoke('hub_check_update', { deviceKey, hub }),
-  modelsCatalog: (deviceKey, hub) => invoke('hub_models_catalog', { deviceKey, hub }),
+  modelsCatalog: (deviceKey, hub, refresh) => invoke('hub_models_catalog', { deviceKey, hub, refresh }),
   modelsSearch: (deviceKey, hub, query) => invoke('hub_models_search', { deviceKey, hub, query }),
   modelsFiles: (deviceKey, hub, repo) => invoke('hub_models_files', { deviceKey, hub, repo }),
   modelsDownload: (deviceKey, hub, repo, file) => invoke('hub_models_download', { deviceKey, hub, repo, file }),
@@ -310,6 +322,8 @@ const tauriHub: NativeHub = {
   modelsDelete: (deviceKey, hub, file) => invoke('hub_models_delete', { deviceKey, hub, file }),
   modelsStatus: (deviceKey, hub) => invoke('hub_models_status', { deviceKey, hub }),
   modelsUpdate: (deviceKey, hub) => invoke('hub_models_update', { deviceKey, hub }),
+  modelsCheck: (deviceKey, hub) => invoke('hub_models_check', { deviceKey, hub }),
+  hubLogs: (deviceKey, hub, limit) => invoke('hub_logs', { deviceKey, hub, limit }),
   mcpJson: (deviceKey, hub, request) => invoke('hub_mcp_json', { deviceKey, hub, request }),
   mcpOverview: (deviceKey, hub) => invoke('hub_mcp_overview', { deviceKey, hub }),
   mcpManage: (deviceKey, hub, id, action) => invoke('hub_mcp_manage', { deviceKey, hub, id, action }),
@@ -384,7 +398,7 @@ type WebClient = {
   setProfileRole(hub: PairedHub, id: string, role: string): Promise<void>;
   mcpOverview(hub: PairedHub): Promise<McpServerSummary[]>;
   mcpManage(hub: PairedHub, id: string, action: McpAction): Promise<McpServerSummary[]>;
-  modelsCatalog(hub: PairedHub): Promise<CatalogModel[]>;
+  modelsCatalog(hub: PairedHub, refresh: boolean): Promise<CatalogModel[]>;
   modelsSearch(hub: PairedHub, query: string): Promise<ModelRepo[]>;
   modelsFiles(hub: PairedHub, repo: string): Promise<ModelFile[]>;
   modelsDownload(hub: PairedHub, repo: string, file: string): Promise<LlamaStatus>;
@@ -392,6 +406,8 @@ type WebClient = {
   modelsDelete(hub: PairedHub, file: string): Promise<LlamaStatus>;
   modelsStatus(hub: PairedHub): Promise<LlamaStatus>;
   modelsUpdate(hub: PairedHub): Promise<LlamaStatus>;
+  modelsCheck(hub: PairedHub): Promise<LlamaStatus>;
+  hubLogs(hub: PairedHub, limit: number): Promise<string[]>;
   push(hub: PairedHub, collection: string, records: SyncRecord[]): Promise<void>;
   pull(hub: PairedHub, collection: string, since: number): Promise<PullPage>;
   watch(hub: PairedHub, since: number): Promise<number>;
@@ -550,7 +566,7 @@ const webHub: NativeHub = {
   setProfileRole: async (deviceKey, hub, id, role) => (await loadWebClient(deviceKey)).setProfileRole(hub, id, role),
   mcpOverview: async (deviceKey, hub) => (await loadWebClient(deviceKey)).mcpOverview(hub),
   mcpManage: async (deviceKey, hub, id, action) => (await loadWebClient(deviceKey)).mcpManage(hub, id, action),
-  modelsCatalog: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsCatalog(hub),
+  modelsCatalog: async (deviceKey, hub, refresh) => (await loadWebClient(deviceKey)).modelsCatalog(hub, refresh),
   modelsSearch: async (deviceKey, hub, query) => (await loadWebClient(deviceKey)).modelsSearch(hub, query),
   modelsFiles: async (deviceKey, hub, repo) => (await loadWebClient(deviceKey)).modelsFiles(hub, repo),
   modelsDownload: async (deviceKey, hub, repo, file) =>
@@ -559,6 +575,8 @@ const webHub: NativeHub = {
   modelsDelete: async (deviceKey, hub, file) => (await loadWebClient(deviceKey)).modelsDelete(hub, file),
   modelsStatus: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsStatus(hub),
   modelsUpdate: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsUpdate(hub),
+  modelsCheck: async (deviceKey, hub) => (await loadWebClient(deviceKey)).modelsCheck(hub),
+  hubLogs: async (deviceKey, hub, limit) => (await loadWebClient(deviceKey)).hubLogs(hub, limit),
   push: async (deviceKey, hub, collection, records) =>
     (await loadWebClient(deviceKey)).push(hub, collection, records),
   pull: async (deviceKey, hub, collection, since) => (await loadWebClient(deviceKey)).pull(hub, collection, since),
@@ -888,7 +906,7 @@ class SamplerHubServiceImpl {
     const hub = await this.getPairedHub();
     if (!hub || !native.modelsStatus) throw Object.assign(new Error('No Sampler paired'), { code: 'Unauthorized' });
     return {
-      catalog: () => native.modelsCatalog!(key, hub),
+      catalog: (refresh = false) => native.modelsCatalog!(key, hub, refresh),
       search: (query) => native.modelsSearch!(key, hub, query),
       files: (repo) => native.modelsFiles!(key, hub, repo),
       download: (repo, file) => native.modelsDownload!(key, hub, repo, file),
@@ -896,6 +914,7 @@ class SamplerHubServiceImpl {
       remove: (file) => native.modelsDelete!(key, hub, file),
       status: () => native.modelsStatus!(key, hub),
       update: () => native.modelsUpdate!(key, hub),
+      check: () => native.modelsCheck!(key, hub),
     };
   }
 
@@ -945,10 +964,23 @@ class SamplerHubServiceImpl {
     return !!native?.checkHubUpdate;
   }
 
+  //older clients lack it
+  canReadHubLogs(): boolean {
+    return !!native?.hubLogs;
+  }
+
+  //admins only, newest last
+  async hubLogs(hub: PairedHub, limit: number): Promise<string[]> {
+    const read = this.native().hubLogs;
+    if (!read) throw Object.assign(new Error('Hub logs need the app'), { code: 'Outdated' });
+    return read(await this.deviceKey(), hub, limit);
+  }
+
   //null when up to date
   async checkHubUpdate(hub: PairedHub): Promise<string | null> {
     const check = this.native().checkHubUpdate;
     if (!check) throw Object.assign(new Error('Hub updates need the app'), { code: 'Unauthorized' });
+    if (await this.isEmbedded(hub)) return null;
     return check(await this.deviceKey(), hub);
   }
 
@@ -1028,7 +1060,14 @@ class SamplerHubServiceImpl {
     }
     //hub may be renamed elsewhere
     if (status.name && status.name !== hub.name) await this.keepHubName(hub, status.name);
+    //updates with the app only
+    if (await this.isEmbedded(hub)) return { ...status, update: undefined };
     return status;
+  }
+
+  private async isEmbedded(hub: PairedHub): Promise<boolean> {
+    const local = await host?.status().catch(() => null);
+    return !!local?.embedded && local.id === hub.id;
   }
 
   async devices(hub: PairedHub): Promise<HubDevice[]> {

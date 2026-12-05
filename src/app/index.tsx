@@ -66,6 +66,7 @@ import {
   samplerDrawerProgress,
   settingsProgress,
   settleDrawer,
+  settleLayoutDrawer,
   useDockedWidth,
 } from "../components/features/drawerAnimation";
 import { sheetTravel } from "../components/features/DrawerSheet";
@@ -408,7 +409,9 @@ export default function Index() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { width, isLargeScreen, isDesktop } = useResponsive();
+  const { width, isTablet, isLargeScreen, isDesktop } = useResponsive();
+  //tablets dock the sidebar like desktop
+  const sidebarDocked = isLargeScreen;
   const { dockedWidth } = useDockedWidth();
   const settingsShadowShift = useShadowShift();
   //edge drag maps to drawer progress
@@ -463,20 +466,36 @@ export default function Index() {
       }),
     [samplerAnim, width],
   );
+  //desktop sidebar, shared by chat and sampler
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const sidebarAnim = useAnimatedValue(1);
+  useEffect(() => {
+    settleLayoutDrawer(sidebarAnim, sidebarOpen);
+  }, [sidebarOpen, sidebarAnim]);
   //sampler onboarding has no sidebar
   const topBarLeft = useMemo(
     () =>
-      !isDesktop
+      !sidebarDocked
         ? 0
-        : Platform.OS === "web"
-          ? samplerAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [dockedWidth, samplerReady ? dockedWidth : 0],
-            })
-          : !inSampler || samplerReady
-            ? dockedWidth
-            : 0,
-    [isDesktop, samplerAnim, dockedWidth, samplerReady, inSampler],
+        : Animated.multiply(
+            sidebarAnim,
+            Platform.OS === "web"
+              ? samplerAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [dockedWidth, samplerReady ? dockedWidth : 0],
+                })
+              : !inSampler || samplerReady
+                ? dockedWidth
+                : 0,
+          ),
+    [
+      sidebarDocked,
+      sidebarAnim,
+      samplerAnim,
+      dockedWidth,
+      samplerReady,
+      inSampler,
+    ],
   );
   const [incognitoMode, setIncognitoMode] = useState(false);
   const samplerSwitchOptions = useMemo(
@@ -1041,6 +1060,8 @@ export default function Index() {
   //grant resets dx and dy, so the axis is picked before it
   const swipeAxisRef = useRef<"x" | "y">("x");
 
+  const settingsDragWidth = isLargeScreen ? width : dragWidth;
+
   //state read lets compiler memoize
   const panResponder = useMemo(
     () =>
@@ -1060,6 +1081,9 @@ export default function Index() {
           if (Math.abs(gestureState.dx) > Math.abs(gestureState.dy)) {
             swipeAxisRef.current = "x";
             if (Math.abs(gestureState.dx) <= 10) return false;
+            if (isLargeScreen) {
+              return gestureState.dx < 0 || !sidebarOpen;
+            }
             const isLeftEdge = gestureState.x0 < 40;
             return gestureState.dx < 0 || isLeftEdge;
           }
@@ -1077,11 +1101,34 @@ export default function Index() {
         onPanResponderMove: (evt, gestureState) => {
           if (swipeAxisRef.current === "x") {
             //clamp keeps the other panel out
-            dragDrawer(
-              inSampler ? samplerDrawerProgress : conversationsProgress,
-              gestureState.dx / dragWidth,
-            );
-            dragDrawer(settingsProgress, -gestureState.dx / dragWidth);
+            if (isLargeScreen) {
+              if (sidebarOpen) {
+                if (gestureState.dx < 0) {
+                  sidebarAnim.setValue(
+                    Math.max(0, Math.min(1, 1 + gestureState.dx / dockedWidth)),
+                  );
+                }
+              } else {
+                if (gestureState.dx > 0) {
+                  sidebarAnim.setValue(
+                    Math.max(0, Math.min(1, gestureState.dx / dockedWidth)),
+                  );
+                }
+                dragDrawer(
+                  settingsProgress,
+                  -gestureState.dx / settingsDragWidth,
+                );
+              }
+            } else {
+              dragDrawer(
+                inSampler ? samplerDrawerProgress : conversationsProgress,
+                gestureState.dx / dragWidth,
+              );
+              dragDrawer(
+                settingsProgress,
+                -gestureState.dx / settingsDragWidth,
+              );
+            }
           } else {
             //carries the model selector up with the finger, same as the horizontal drawers
             dragDrawer(
@@ -1110,8 +1157,43 @@ export default function Index() {
             ? samplerDrawerProgress
             : conversationsProgress;
           const velocity = gestureVelocity(gestureState.vx, dragWidth);
+          const settingsVelocity = gestureVelocity(
+            gestureState.vx,
+            settingsDragWidth,
+          );
           //same release rule as the drawers
-          if (
+          if (isLargeScreen) {
+            if (sidebarOpen) {
+              if (gestureState.dx < 0) {
+                const remainsOpen = releaseOpens(
+                  1 + gestureState.dx / dockedWidth,
+                  gestureState.vx,
+                );
+                settleLayoutDrawer(sidebarAnim, remainsOpen);
+                if (!remainsOpen) setSidebarOpen(false);
+              } else {
+                settleLayoutDrawer(sidebarAnim, true);
+              }
+              settleDrawer(settingsProgress, false, -settingsVelocity);
+            } else if (gestureState.dx > 0) {
+              const opens = releaseOpens(
+                gestureState.dx / dockedWidth,
+                gestureState.vx,
+              );
+              settleLayoutDrawer(sidebarAnim, opens);
+              if (opens) setSidebarOpen(true);
+              settleDrawer(settingsProgress, false, -settingsVelocity);
+            } else if (
+              gestureState.dx < 0 &&
+              releaseOpens(-gestureState.dx / settingsDragWidth, -gestureState.vx)
+            ) {
+              settleDrawer(settingsProgress, true, -settingsVelocity);
+              setSettingsDrawerVisible(true);
+            } else {
+              settleLayoutDrawer(sidebarAnim, false);
+              settleDrawer(settingsProgress, false, -settingsVelocity);
+            }
+          } else if (
             gestureState.dx > 0 &&
             releaseOpens(gestureState.dx / dragWidth, gestureState.vx)
           ) {
@@ -1120,21 +1202,25 @@ export default function Index() {
             else setDrawerVisible(true);
           } else if (
             gestureState.dx < 0 &&
-            releaseOpens(-gestureState.dx / dragWidth, -gestureState.vx)
+            releaseOpens(-gestureState.dx / settingsDragWidth, -gestureState.vx)
           ) {
-            settleDrawer(settingsProgress, true, -velocity);
+            settleDrawer(settingsProgress, true, -settingsVelocity);
             setSettingsDrawerVisible(true);
           } else {
             //send peeked panel back off
             settleDrawer(leftProgress, false, velocity);
-            settleDrawer(settingsProgress, false, -velocity);
+            settleDrawer(settingsProgress, false, -settingsVelocity);
           }
         },
         onPanResponderTerminate: () => {
-          settleDrawer(
-            inSampler ? samplerDrawerProgress : conversationsProgress,
-            false,
-          );
+          if (isLargeScreen) {
+            settleLayoutDrawer(sidebarAnim, sidebarOpen);
+          } else {
+            settleDrawer(
+              inSampler ? samplerDrawerProgress : conversationsProgress,
+              false,
+            );
+          }
           settleDrawer(settingsProgress, false);
           settleDrawer(modelSelectorProgress, false);
         },
@@ -1146,6 +1232,11 @@ export default function Index() {
       modelSelectorVisible,
       inSampler,
       dragWidth,
+      settingsDragWidth,
+      dockedWidth,
+      sidebarOpen,
+      sidebarAnim,
+      isLargeScreen,
       activeConversation,
       modelSelectorProgress,
     ],
@@ -1181,15 +1272,17 @@ export default function Index() {
       if (total >= SWIPE_THRESHOLD) {
         if (settingsDrawerVisibleRef.current) {
           closeSettings();
+        } else if (sidebarDocked) {
+          setSidebarOpen(true);
         } else if (inSamplerRef.current) {
-          if (!isDesktop) openDrawerSafely(() => setSamplerDrawerVisible(true));
+          openDrawerSafely(() => setSamplerDrawerVisible(true));
         } else {
           openDrawerSafely(() => setDrawerVisible(true));
         }
       } else if (total <= -SWIPE_THRESHOLD) {
-        if (!isDesktop && drawerVisibleRef.current) {
+        if (!sidebarDocked && drawerVisibleRef.current) {
           setDrawerVisible(false);
-        } else if (!isDesktop && samplerDrawerVisibleRef.current) {
+        } else if (!sidebarDocked && samplerDrawerVisibleRef.current) {
           setSamplerDrawerVisible(false);
         } else {
           openDrawerSafely(() => setSettingsDrawerVisible(true));
@@ -1250,7 +1343,7 @@ export default function Index() {
       window.removeEventListener("wheel", handleWheel);
       if (resetTimer) clearTimeout(resetTimer);
     };
-  }, [openDrawerSafely, closeSettings]);
+  }, [openDrawerSafely, closeSettings, sidebarDocked]);
 
   const processQueue = async () => {
     if (isProcessingRef.current) return;
@@ -2721,9 +2814,10 @@ export default function Index() {
 
   const conversationsDrawer = (
     <ConversationsDrawer
-      isDesktop={isDesktop}
-      visible={isDesktop ? true : drawerVisible}
+      isDesktop={sidebarDocked}
+      visible={sidebarDocked ? true : drawerVisible}
       transitionProgress={samplerAnim}
+      collapseProgress={sidebarAnim}
       onClose={closeConversationsDrawer}
       conversations={conversations}
       selectedConversationId={activeConversation?.id ?? null}
@@ -2799,7 +2893,7 @@ export default function Index() {
           { backgroundColor: "transparent" },
           keyboardLiftStyle,
         ]}
-        {...(isLargeScreen ? {} : panResponder.panHandlers)}
+        {...(isDesktop ? {} : panResponder.panHandlers)}
       >
         <View style={styles.pagesContainer} pointerEvents="box-none">
           <View
@@ -2811,7 +2905,7 @@ export default function Index() {
           >
             {/* only the desktop panels take part in layout, the overlay ones live outside the
                 keyboard avoiding view or they get clipped to its shrunken height */}
-            {isDesktop ? conversationsDrawer : null}
+            {sidebarDocked ? conversationsDrawer : null}
 
             <Animated.View
               style={{
@@ -2974,6 +3068,9 @@ export default function Index() {
                 ) : (
                   <ChatBar
                     ref={chatBarRef}
+                    onFocus={
+                      isTablet ? () => setSidebarOpen(false) : undefined
+                    }
                     onSend={(text, images, viaVoice) =>
                       editSession
                         ? confirmEdit(text, images)
@@ -3084,10 +3181,12 @@ export default function Index() {
               mainTranslateX={samplerTranslateX}
               isLargeScreen={isLargeScreen}
               isDesktop={isDesktop}
+              docked={sidebarDocked}
               drawerVisible={samplerDrawerVisible}
               onCloseDrawer={() => setSamplerDrawerVisible(false)}
               onOpenChat={() => setSamplerMode(false)}
               onReadyChange={setSamplerReady}
+              collapseProgress={sidebarAnim}
             />
           )}
 
@@ -3118,6 +3217,7 @@ export default function Index() {
               onNewPress={startNewConversation}
               showNewButton={!inSampler && !!activeConversation}
               isDesktop={isDesktop}
+              docked={sidebarDocked}
               middleElement={samplerSwitch}
               middleOnly={inSampler && !isDesktop && !samplerReady}
               rightElement={settingsButton}
@@ -3129,12 +3229,17 @@ export default function Index() {
                 vibrate(10);
                 setIncognitoMode((prev) => !prev);
               }}
+              onSidebarPress={
+                !inSampler || samplerReady
+                  ? () => setSidebarOpen((prev) => !prev)
+                  : undefined
+              }
             />
           </Animated.View>
         </View>
       </Reanimated.View>
 
-      {isDesktop ? null : conversationsDrawer}
+      {sidebarDocked ? null : conversationsDrawer}
       {settingsDrawer}
 
       <AttachmentSheet

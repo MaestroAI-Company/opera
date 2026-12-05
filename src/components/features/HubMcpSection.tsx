@@ -59,6 +59,10 @@ export function useMcpStateLabel() {
   };
 }
 
+//red when running, muted when off, error color on failure
+export const mcpActive = (state: string) =>
+  state === "failed" ? undefined : state === "running";
+
 type FieldRowsProps = {
   fields: McpField[];
   drafts: Record<string, string>;
@@ -169,6 +173,7 @@ export default function HubMcpSection({ onOpenServer }: HubMcpSectionProps) {
               title: server.listing.title,
               status: stateLabel(server),
               error: server.state === "failed",
+              active: mcpActive(server.state),
               onPress: () => onOpenServer(server.id, server.listing.title),
             }))}
           />

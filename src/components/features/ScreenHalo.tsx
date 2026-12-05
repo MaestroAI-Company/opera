@@ -7,10 +7,12 @@ import { ScreenCapture, ScreenCorners } from '../../services/overlay/screenCaptu
 
 //rim lights up around the screen
 const HALO_IN_MS = 180;
+//bars land first, light waits for a smooth start
+const HALO_DELAY_MS = 200;
 //rim climb then the waves shine
 const HALO_SWELL_MS = 2200;
 //fade starts once the swells are faint
-const HALO_HOLD_MS = 1600;
+const HALO_HOLD_MS = 1800;
 const HALO_FADE_MS = 450;
 
 //rim depth from the screen edge
@@ -51,14 +53,14 @@ type Side = 'top' | 'right' | 'bottom' | 'left';
 //at is where the crest sits on its side, read clockwise
 const WAVES: { side: Side; at: number; delay: number; span: number; glow: number; band: number; depth: number; fade: number }[] = [
   //bottom left corner, almost right away
-  { side: 'left', at: 0.05, delay: 0.03, span: 0.72, glow: 1, band: 0.85, depth: 220, fade: 0.6 },
+  { side: 'left', at: 0.05, delay: 0.03, span: 0.81, glow: 1, band: 0.85, depth: 220, fade: 0.6 },
   //right side center, a bit later
-  { side: 'right', at: 0.5, delay: 0.12, span: 0.65, glow: 0.6, band: 0.6, depth: 185, fade: 1 },
+  { side: 'right', at: 0.5, delay: 0.12, span: 0.74, glow: 0.6, band: 0.6, depth: 185, fade: 1 },
   //top left, last
-  { side: 'top', at: 0.05, delay: 0.21, span: 0.55, glow: 0.35, band: 0.9, depth: 125, fade: 1.3 },
+  { side: 'top', at: 0.05, delay: 0.21, span: 0.64, glow: 0.35, band: 0.9, depth: 125, fade: 1.3 },
 ];
 //slight clockwise drift over a wave life
-const WAVE_DRIFT = 72;
+const WAVE_DRIFT = 82;
 //crest sits this far along the band
 const WAVE_CREST = 0.3;
 //soft front, long fading tail
@@ -191,13 +193,13 @@ function ScreenHalo({ ref }: { ref?: Ref<ScreenHaloHandle> }) {
     play() {
       //each wave eases itself, keep time linear
       swell.set(0);
-      swell.set(withTiming(1, { duration: HALO_SWELL_MS, easing: Easing.linear }));
+      swell.set(withDelay(HALO_DELAY_MS, withTiming(1, { duration: HALO_SWELL_MS, easing: Easing.linear })));
       //rim shows then fades with the last swell
       glow.set(0);
-      glow.set(withSequence(
+      glow.set(withDelay(HALO_DELAY_MS, withSequence(
         withTiming(1, { duration: HALO_IN_MS, easing: Easing.out(Easing.sin) }),
         withDelay(HALO_HOLD_MS - HALO_IN_MS, withTiming(0, { duration: HALO_FADE_MS, easing: Easing.inOut(Easing.sin) })),
-      ));
+      )));
     },
   }), [glow, swell]);
 

@@ -4,13 +4,14 @@ import { es } from './es';
 import { de } from './de';
 import { it } from './it';
 import { pt } from './pt';
+import { tr } from './tr';
 
 export type { TranslationKey, Translations } from './en';
 
 export const FALLBACK_LOCALE = 'en';
 
 //register new locales here
-export const CATALOGS = { en, fr, es, de, it, pt } satisfies Record<string, Translations>;
+export const CATALOGS = { en, fr, es, de, it, pt, tr } satisfies Record<string, Translations>;
 
 export type SupportedLocale = keyof typeof CATALOGS;
 

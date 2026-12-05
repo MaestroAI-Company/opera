@@ -5,6 +5,7 @@ import {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
 import {
@@ -31,21 +32,20 @@ import add2Icon from "../../../assets/icons/add2.svg";
 import rightArrowIcon from "../../../assets/icons/arrow2.svg";
 import botIcon from "../../../assets/icons/bot.svg";
 import bot2Icon from "../../../assets/icons/bot2.svg";
+import adminAddIcon from "../../../assets/icons/admin_add2.svg";
 import activateIcon from "../../../assets/icons/check2.svg";
 import binIcon from "../../../assets/icons/delete2.svg";
 import editIcon from "../../../assets/icons/edit2.svg";
 import homeIcon from "../../../assets/icons/home.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
+import keyIcon from "../../../assets/icons/key2.svg";
 import exportIcon from "../../../assets/icons/export2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import parallelIcon from "../../../assets/icons/parallel2.svg";
 import person2Icon from "../../../assets/icons/person2.svg";
-import {
-    default as profil2Icon,
-    default as profilAddIcon,
-} from "../../../assets/icons/person_add2.svg";
+import profil2Icon from "../../../assets/icons/person_add2.svg";
 import profilIcon from "../../../assets/icons/profile.svg";
 import quickIcon from "../../../assets/icons/quick.svg";
 import quick2Icon from "../../../assets/icons/quick2.svg";
@@ -189,7 +189,8 @@ const CONTENT_TOP = (isTauri ? 32 : 0) + 60 + Spacing.xl2;
 const HOME_SECTIONS = [
   "orbit",
   "profiles",
-  "performance",
+  "processor",
+  "memory",
   "models",
   "mcp",
   "hub",
@@ -313,11 +314,21 @@ export default function SamplerScreen({
   const [usageHistory, setUsageHistory] = useState<{
     cpu: number[];
     memory: number[];
-    received: number;
+    //hub, llama and mcp share of each sample
+    cpuParts: number[][];
+    memoryParts: number[][];
   }>({
     cpu: [],
     memory: [],
-    received: 0,
+    cpuParts: [],
+    memoryParts: [],
+  });
+  //latest llama and mcp usage
+  const usagePartsRef = useRef({
+    llamaCpu: 0,
+    llamaMemory: 0,
+    mcpCpu: 0,
+    mcpMemory: 0,
   });
   const [devices, setDevices] = useState<HubDevice[] | null>(null);
   //when the device list was read, for the inactive flag
@@ -371,7 +382,6 @@ export default function SamplerScreen({
   //nearby hub the profile sheet signs into
   const [signInHub, setSignInHub] = useState<NearbyHub | null>(null);
   const [qrMode, setQrMode] = useState<"invite" | "link" | null>(null);
-  const [deviceAddSheetVisible, setDeviceAddSheetVisible] = useState(false);
   const [hubSheetVisible, setHubSheetVisible] = useState(false);
   const [homeSections, setHomeSections] = useState<HomeSection[]>(
     DEFAULT_HOME_SECTIONS,
@@ -405,11 +415,15 @@ export default function SamplerScreen({
       try {
         const saved: unknown = JSON.parse(raw);
         if (!Array.isArray(saved)) return;
+        //older layouts held both charts in one card
+        const ids = saved.flatMap((id) =>
+          id === "performance" ? ["processor", "memory"] : [id],
+        );
         //unknown ids come from another version
         setHomeSections(
-          saved.filter(
+          ids.filter(
             (id, index): id is HomeSection =>
-              HOME_SECTIONS.includes(id) && saved.indexOf(id) === index,
+              HOME_SECTIONS.includes(id) && ids.indexOf(id) === index,
           ),
         );
       } catch {}
@@ -447,10 +461,28 @@ export default function SamplerScreen({
     setStatus(next);
     setLastSeen(Date.now());
     if (next.memory == null) return;
+    const known = usagePartsRef.current;
+    const cpu = next.cpu ?? 0;
+    const memory = next.memory;
     setUsageHistory((prev) => ({
-      cpu: [...prev.cpu, next.cpu ?? 0].slice(-CHART_POINTS),
-      memory: [...prev.memory, next.memory ?? 0].slice(-CHART_POINTS),
-      received: prev.received + 1,
+      cpu: [...prev.cpu, cpu].slice(-CHART_POINTS),
+      memory: [...prev.memory, memory].slice(-CHART_POINTS),
+      cpuParts: [
+        ...prev.cpuParts,
+        [
+          Math.max(0, cpu - known.llamaCpu - known.mcpCpu),
+          known.llamaCpu,
+          known.mcpCpu,
+        ],
+      ].slice(-CHART_POINTS),
+      memoryParts: [
+        ...prev.memoryParts,
+        [
+          Math.max(0, memory - known.llamaMemory - known.mcpMemory),
+          known.llamaMemory,
+          known.mcpMemory,
+        ],
+      ].slice(-CHART_POINTS),
     }));
   }, []);
 
@@ -562,9 +594,24 @@ export default function SamplerScreen({
       (page === "performance" ||
         page === "models" ||
         (page === "home" &&
-          homeSections.includes("performance") &&
+          (homeSections.includes("processor") ||
+            homeSections.includes("memory")) &&
           !homePaused)),
   );
+  const runningServers = overview?.filter(
+    (server) => server.state === "running",
+  );
+  //the hub total includes llama and mcp
+  const usageParts = {
+    llamaCpu: modelsStatus?.cpu ?? 0,
+    llamaMemory: modelsStatus?.memory ?? 0,
+    mcpCpu:
+      runningServers?.reduce((sum, server) => sum + (server.cpu ?? 0), 0) ?? 0,
+    mcpMemory:
+      runningServers?.reduce((sum, server) => sum + (server.memory ?? 0), 0) ??
+      0,
+  };
+  usagePartsRef.current = usageParts;
   //every profile's servers on desktop, personal servers on mobile
   const showMcpOverview = isAdmin && SamplerHub.canSeeMcpServers();
   const canManageMcp = SamplerHub.canManageMcp();
@@ -1149,9 +1196,6 @@ export default function SamplerScreen({
                   />
                 </Pressable>
               ))}
-              {row.length === 1 && (
-                <View style={styles.profileTilePlaceholder} />
-              )}
             </View>
           ))}
         </View>
@@ -1159,44 +1203,124 @@ export default function SamplerScreen({
     </View>
   );
 
-  const deviceTiles: GridCard[] = (devices ?? []).map((device) => {
-    const seen =
-      device.id === thisDeviceId
-        ? t("settings.hub.thisDevice")
-        : device.lastSeen && devicesAt - device.lastSeen > HUB_INACTIVE_AFTER_S
-          ? t("settings.hub.inactive")
-          : null;
-    return {
-      key: device.id,
-      icon: HUB_DEVICE_ICONS[device.kind] ?? operaIcon,
-      title: device.name,
-      status: [ownerName(device.profile), seen].filter(Boolean).join(" · "),
-      onPress:
-        isAdmin || device.id === thisDeviceId
-          ? () => setSelectedDeviceId(device.id)
-          : undefined,
-    };
-  });
+  //profile card beside its devices
+  const renderProfileDevices = (target: HubProfile) => {
+    const isSelf = target.id === profile?.id;
+    const targetDevices = (devices ?? []).filter(
+      (d) => d.profile === target.id,
+    );
+    //same rule as the orbit
+    const connectedIds = new Set(
+      hubDeviceNodes(targetDevices, thisDeviceId, devicesAt)
+        .filter((node) => node.connected)
+        .map((node) => node.key),
+    );
+    const deviceTiles: GridCard[] = targetDevices.map((d) => ({
+      key: d.id,
+      icon: HUB_DEVICE_ICONS[d.kind] ?? operaIcon,
+      title: d.name,
+      status: [
+        d.id === thisDeviceId ? t("settings.hub.thisDevice") : null,
+        connectedIds.has(d.id)
+          ? t("settings.hub.deviceConnected")
+          : t("settings.hub.deviceDisconnected"),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      onPress: () => setSelectedDeviceId(d.id),
+    }));
 
-  const renderDevicesCard = () => (
-    <View style={styles.contentCard}>
-      <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-        <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-          {t("settings.hub.devices")}
-        </Text>
-        {devices ? (
-          <CardGrid
-            cards={deviceTiles}
-            minCardWidth={TILE_MIN_WIDTH}
-          />
+    const devicesLabel = (
+      <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+        {isSelf
+          ? t("sampler.myDevices")
+          : t("sampler.devicesOf", { name: target.name })}
+      </Text>
+    );
+    const devicesColumn = (
+      <View style={isDesktop && styles.ownerDevices}>
+        {!isDesktop && devicesLabel}
+        {deviceTiles.length > 0 ? (
+          <CardGrid cards={deviceTiles} minCardWidth={TILE_MIN_WIDTH} />
         ) : (
-          <Text style={styles.helpText}>
-            {t("settings.hub.devicesEmpty")}
-          </Text>
+          <Text style={styles.helpText}>{t("hubProfile.noDevices")}</Text>
         )}
       </View>
-    </View>
-  );
+    );
+
+    const userCard = (
+      <ProfileCard
+        name={target.name}
+        butterfly={target.butterfly}
+        createdAt={target.createdAt * 1000}
+        compact={!isDesktop}
+        active={visible}
+      />
+    );
+    const actions = isSelf ? (
+      <Group>
+        <ActionButton
+          icon={add2Icon}
+          label={t("settings.hub.addMyDevice")}
+          onPress={() => setQrMode("link")}
+        />
+        <ActionButton
+          icon={keyIcon}
+          label={t("hubProfile.changeMyPassword")}
+          onPress={() => setProfileSheet("password")}
+        />
+      </Group>
+    ) : isAdmin && pairedHub ? (
+      <Group>
+        <ActionButton
+          icon={adminAddIcon}
+          label={
+            target.role === "admin"
+              ? t("sampler.profile.makeMember")
+              : t("sampler.profile.makeAdmin")
+          }
+          onPress={() =>
+            runAdmin(() =>
+              SamplerHub.setProfileRole(
+                pairedHub,
+                target.id,
+                target.role === "admin" ? "member" : "admin",
+              ),
+            )
+          }
+        />
+        <ActionButton
+          icon={binIcon}
+          label={t("sampler.profile.remove")}
+          onPress={() => confirmRemoveProfile(target)}
+        />
+      </Group>
+    ) : null;
+
+    //mobile stacks everything
+    if (!isDesktop)
+      return (
+        <View key={target.id} style={[styles.contentCard, styles.ownerStack]}>
+          {userCard}
+          {actions}
+          {devicesColumn}
+        </View>
+      );
+
+    return (
+      <View key={target.id} style={styles.contentCard}>
+        {/* label above the row so the user card meets the tiles */}
+        {devicesLabel}
+        <View style={styles.ownerRow}>
+          {devicesColumn}
+          <View style={[styles.ownerStack, styles.ownerColumn]}>
+            {userCard}
+            {actions}
+          </View>
+        </View>
+      </View>
+    );
+  };
 
   const modelsSection = () => (
     <HubModelsSection onOpenModel={(selection) => setDetail(selection)} />
@@ -1427,7 +1551,7 @@ export default function SamplerScreen({
         <View style={styles.contentCard}>
           <Group>
             <ActionButton
-              icon={profil2Icon}
+              icon={adminAddIcon}
               label={
                 nextRole === "admin"
                   ? t("sampler.profile.makeAdmin")
@@ -1518,94 +1642,93 @@ export default function SamplerScreen({
   const modelsOn = settings?.models !== false;
   const mcpOn = settings?.mcpServers !== false;
 
-  //live graph of the hub processor and memory
-  const renderPerformance = () => {
+  //live graph of the hub processor or memory
+  const renderUsageChart = (kind: "processor" | "memory") => {
     if (status?.memory == null) return null;
     const cpuText = (value: number) =>
       t("hubMcp.cpuValue", { value: Math.round(value) });
-    //the hub total holds llama.cpp and the servers, so the hub alone is what is left
-    const running = overview?.filter((server) => server.state === "running");
-    const parts =
-      modelsStatus && running
-        ? {
-            llamaCpu: modelsStatus.cpu ?? 0,
-            llamaMemory: modelsStatus.memory ?? 0,
-            mcpCpu: running.reduce((sum, server) => sum + (server.cpu ?? 0), 0),
-            mcpMemory: running.reduce(
-              (sum, server) => sum + (server.memory ?? 0),
-              0,
-            ),
-          }
-        : null;
+    const parts = modelsStatus && runningServers ? usageParts : null;
     const average = (samples: number[]) =>
       samples.reduce((sum, sample) => sum + sample, 0) /
       Math.max(1, samples.length);
     const peak = (samples: number[]) => Math.max(0, ...samples);
-    const { cpu, memory } = usageHistory;
+    const { cpu, memory, cpuParts, memoryParts } = usageHistory;
     const cpuNow = status.cpu ?? 0;
-    const rows = [
-      {
-        label: t("sampler.usageNow"),
-        values: [cpuText(cpuNow), formatBytes(status.memory)],
-      },
-      {
-        label: t("sampler.usageAverage"),
-        values: [cpuText(average(cpu)), formatBytes(average(memory))],
-      },
-      {
-        label: t("sampler.usagePeak"),
-        values: [cpuText(peak(cpu)), formatBytes(peak(memory))],
-      },
-      ...(parts
-        ? [
-            {
-              label: `- ${t("sampler.usageHub")}`,
-              values: [
-                cpuText(Math.max(0, cpuNow - parts.llamaCpu - parts.mcpCpu)),
-                formatBytes(
-                  Math.max(
-                    0,
-                    status.memory - parts.llamaMemory - parts.mcpMemory,
-                  ),
-                ),
-              ],
-            },
-            {
-              label: `- ${t("sampler.usageLlama")}`,
-              values: [cpuText(parts.llamaCpu), formatBytes(parts.llamaMemory)],
-            },
-            {
-              label: `- ${t("sampler.usageMcp")}`,
-              values: [cpuText(parts.mcpCpu), formatBytes(parts.mcpMemory)],
-            },
-          ]
-        : []),
-    ];
-    //memory scales on its own peak
+    const split = (
+      hub: number,
+      llama: number,
+      mcp: number,
+      text: (value: number) => string,
+      history: number[][],
+    ) =>
+      [
+        { label: t("sampler.usageHub"), value: hub },
+        { label: t("sampler.usageLlama"), value: llama },
+        { label: t("sampler.usageMcp"), value: mcp },
+      ].map((part, i) => ({
+        ...part,
+        text: text(part.value),
+        samples: history.map((sample) => sample[i]),
+      }));
+    if (kind === "processor")
+      return (
+        <MetricChart
+          label={t("sampler.usageCpu")}
+          now={cpuText(cpuNow)}
+          series={{ samples: cpu, max: 100 }}
+          stats={[
+            { label: t("sampler.usageAverage"), value: cpuText(average(cpu)) },
+            { label: t("sampler.usagePeak"), value: cpuText(peak(cpu)) },
+          ]}
+          parts={
+            parts
+              ? split(
+                  Math.max(0, cpuNow - parts.llamaCpu - parts.mcpCpu),
+                  parts.llamaCpu,
+                  parts.mcpCpu,
+                  cpuText,
+                  cpuParts,
+                )
+              : undefined
+          }
+        />
+      );
     return (
       <MetricChart
-        title={t("sampler.usageChart")}
-        series={[
+        label={t("sampler.usageMemory")}
+        now={formatBytes(status.memory)}
+        series={{ samples: memory }}
+        stats={[
           {
-            label: t("sampler.usageCpu"),
-            samples: cpu,
-            color: Colors.primary,
-            max: 100,
+            label: t("sampler.usageAverage"),
+            value: formatBytes(average(memory)),
           },
-          {
-            label: t("sampler.usageMemory"),
-            samples: memory,
-            color: Colors.textPrimary,
-          },
+          { label: t("sampler.usagePeak"), value: formatBytes(peak(memory)) },
         ]}
-        received={usageHistory.received}
-        table={{
-          columns: [t("sampler.usageCpu"), t("sampler.usageMemory")],
-          rows,
-        }}
+        parts={
+          parts
+            ? split(
+                Math.max(
+                  0,
+                  status.memory - parts.llamaMemory - parts.mcpMemory,
+                ),
+                parts.llamaMemory,
+                parts.mcpMemory,
+                formatBytes,
+                memoryParts,
+              )
+            : undefined
+        }
       />
     );
   };
+
+  const renderPerformance = () => (
+    <>
+      {renderUsageChart("processor")}
+      {renderUsageChart("memory")}
+    </>
+  );
 
   //feature switch above its content
   const renderFeatureToggle = (
@@ -1784,11 +1907,17 @@ export default function SamplerScreen({
       available: true,
       render: renderProfilesCard,
     },
-    performance: {
+    processor: {
       icon: quick2Icon,
-      label: t("sampler.performance"),
+      label: t("sampler.usageCpu"),
       available: isAdmin && status?.memory != null,
-      render: renderPerformance,
+      render: () => renderUsageChart("processor"),
+    },
+    memory: {
+      icon: quick2Icon,
+      label: t("sampler.usageMemory"),
+      available: isAdmin && status?.memory != null,
+      render: () => renderUsageChart("memory"),
     },
     models: {
       icon: bot2Icon,
@@ -1850,10 +1979,14 @@ export default function SamplerScreen({
     />
   );
 
+  //my profile first
   const renderProfiles = () => (
     <>
-      {renderProfilesCard()}
-      {renderDevicesCard()}
+      {[...shownProfiles]
+        .sort(
+          (a, b) => Number(b.id === profile?.id) - Number(a.id === profile?.id),
+        )
+        .map(renderProfileDevices)}
     </>
   );
 
@@ -1952,16 +2085,14 @@ export default function SamplerScreen({
     </View>
   );
 
-  const renderDevicesAddButton = () => (
+  //only admins invite a new profile
+  const renderInviteButton = () => (
     <IconButton
-      icon={add2Icon}
-      label={t("settings.hub.addMyDevice")}
+      icon={profil2Icon}
+      label={t("settings.hub.pairDevice")}
       containerSize={40}
       tintColor={Colors.textPrimary}
-      onPress={() => {
-        if (isAdmin) setDeviceAddSheetVisible(true);
-        else setQrMode("link");
-      }}
+      onPress={() => setQrMode("invite")}
     />
   );
 
@@ -2402,7 +2533,6 @@ export default function SamplerScreen({
   const sheetOpen =
     helpVisible ||
     homeSheetVisible ||
-    deviceAddSheetVisible ||
     pairingVisible ||
     profileSheet !== null ||
     qrMode !== null ||
@@ -2539,8 +2669,8 @@ export default function SamplerScreen({
               ? renderHelpButton(shown)
               : shown === "home"
                 ? renderHomeEditButton()
-                : shown === "profiles"
-                  ? renderDevicesAddButton()
+                : shown === "profiles" && isAdmin
+                  ? renderInviteButton()
                   : undefined,
           )}
           {renderPageContent(shown)}
@@ -2827,47 +2957,6 @@ export default function SamplerScreen({
 
   const selectedMcpServer =
     overview?.find((s) => s.id === selectedMcpServerId) ?? null;
-
-  const deviceAddSheet = (
-    <DrawerSheet
-      visible={deviceAddSheetVisible}
-      onClose={() => setDeviceAddSheetVisible(false)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.sheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.desktopCard}
-    >
-      <SheetScrollView contentContainerStyle={styles.sheetContent}>
-        <View style={styles.sheetCard}>
-          <Group>
-            <ActionButton
-              icon={profilAddIcon}
-              label={t("settings.hub.pairDevice")}
-              onPress={() => {
-                setDeviceAddSheetVisible(false);
-                setQrMode("invite");
-              }}
-            />
-            <ActionButton
-              icon={add2Icon}
-              label={t("settings.hub.addMyDevice")}
-              onPress={() => {
-                setDeviceAddSheetVisible(false);
-                setQrMode("link");
-              }}
-            />
-          </Group>
-        </View>
-      </SheetScrollView>
-    </DrawerSheet>
-  );
 
   //installed model detail sheet
   const hubModelSheet = (
@@ -3367,7 +3456,6 @@ export default function SamplerScreen({
         isDesktop={isDesktop}
       />
       {hubModelSheet}
-      {deviceAddSheet}
       <LogsSheet
         visible={hubLogsSheet}
         onClose={() => setHubLogsSheet(false)}
@@ -3717,6 +3805,22 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.body,
       fontSize: FontSizes.label,
     },
+    //same gap as between the device tiles
+    ownerRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: Spacing.md,
+    },
+    ownerDevices: {
+      flex: 1,
+      minWidth: 0,
+    },
+    ownerStack: {
+      gap: Spacing.md,
+    },
+    ownerColumn: {
+      width: 200,
+    },
     profileTiles: {
       gap: Spacing.md,
     },
@@ -3727,9 +3831,6 @@ const makeStyles = (Colors: ThemeColors) =>
     profileTile: {
       flex: 1,
       borderRadius: Radius.xl,
-    },
-    profileTilePlaceholder: {
-      flex: 1,
     },
     hostIcon: {
       width: 120,

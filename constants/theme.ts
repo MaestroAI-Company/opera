@@ -14,7 +14,7 @@ export const LightColors = {
   surfaceCode: "#F0F0F0",
 
   //borders & outlines
-  border: "#0000000D",
+  border: "#00000008",
   borderOnPrimary: "#FFFFFF52",
   shadowInk: "#00000013",
 
@@ -54,9 +54,9 @@ export const LightColors = {
   //same rgb as background
   backgroundFade: "rgba(254,251,246,0.9)",
   backgroundClear: "rgba(254,251,246,0)",
-  groupedBackground: "#FAF9F6",
-  groupedBackgroundFade: "rgba(250,249,246,0.9)",
-  groupedBackgroundClear: "rgba(250,249,246,0)",
+  groupedBackground: "#F9F9F7",
+  groupedBackgroundFade: "rgba(249,249,247,0.9)",
+  groupedBackgroundClear: "rgba(249,249,247,0)",
   whiteFaint: "rgba(255,255,255,0.2)",
   whiteDim: "rgba(255,255,255,0.4)",
   whiteSoft: "rgba(255,255,255,0.6)",
@@ -109,7 +109,7 @@ export const DarkColors: ThemeColors = {
   surfaceCode: "#242424",
 
   //outlines stay invisible, surface contrast carries the separation
-  border: "rgba(255,255,255,0.07)",
+  border: "rgba(255,255,255,0.04)",
   shadowInk: "#00000080",
 
   //text ramp

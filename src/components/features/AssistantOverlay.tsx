@@ -73,13 +73,15 @@ import { vibrate } from "@/services/haptics";
 const BAR_ENTRY = 120;
 //rim lights up around the screen
 const HALO_IN_MS = 180;
-//bright wave climbs the lit rim
-const HALO_RISE_MS = 850;
-//boost settles from 120 to 100 percent
-const HALO_SETTLE_MS = 250;
-//held lit once the wave has passed
-const HALO_HOLD_MS = 620;
-const HALO_FADE_MS = 600;
+//rim reaches 100 percent as the first wave peaks
+const HALO_RAMP_MS = 300;
+//slow swells rise from the bottom
+const HALO_SWELL_MS = 3400;
+//fade starts once the swells are faint
+const HALO_HOLD_MS = 2500;
+const HALO_FADE_MS = 700;
+//top bar lands just after the bottom
+const TOP_BAR_LAG_MS = 70;
 
 //screen analyses wait for the bars to land
 const ENTRY_SETTLE_MS = 500;
@@ -246,9 +248,9 @@ function AssistantOverlay() {
   const responseOpacity = useAnimatedValue(0);
 
   //activation rim rises then fades
-  const haloRise = useSharedValue(0);
   const haloGlow = useSharedValue(0);
-  const haloBoost = useSharedValue(1);
+  const haloBoost = useSharedValue(0);
+  const haloSwell = useSharedValue(0);
   //exit runs once, a second dismiss must not cut it short
   const closingRef = useRef(false);
   //bumped on each close
@@ -264,23 +266,26 @@ function AssistantOverlay() {
     topBarEntry.setValue(-BAR_ENTRY);
     bottomBarEntry.value = BAR_ENTRY;
     Animated.spring(mountOpacity, { toValue: 1, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
-    //bars return to their edges
-    Animated.spring(topBarEntry, { toValue: 0, useNativeDriver: true, bounciness: 9, speed: 14 }).start(() => console.log('[OpenTiming] entry end'));
+    //top bar follows the bottom one, softer
+    Animated.sequence([
+      Animated.delay(TOP_BAR_LAG_MS),
+      Animated.spring(topBarEntry, { toValue: 0, useNativeDriver: true, bounciness: 5, speed: 11 }),
+    ]).start(() => console.log('[OpenTiming] entry end'));
     //bar slides up from the bottom, same feel as ModelSelector's sheet
     bottomBarEntry.value = withSpring(0, { duration: 500, dampingRatio: 0.65 });
-    //light rises from the bottom like a wave
-    haloRise.set(0);
-    haloRise.set(withTiming(1, { duration: HALO_RISE_MS, easing: Easing.inOut(Easing.sin) }));
-    //wave leaves 120 percent then settles to 100
-    haloBoost.set(1);
-    haloBoost.set(withDelay(HALO_RISE_MS, withTiming(SETTLED_BOOST, { duration: HALO_SETTLE_MS, easing: Easing.inOut(Easing.sin) })));
-    //rim shows at 80 percent then fades after the settle
+    //each wave eases itself, keep time linear
+    haloSwell.set(0);
+    haloSwell.set(withTiming(1, { duration: HALO_SWELL_MS, easing: Easing.linear }));
+    //first wave lifts the rim to 100 percent
+    haloBoost.set(0);
+    haloBoost.set(withTiming(SETTLED_BOOST, { duration: HALO_RAMP_MS, easing: Easing.out(Easing.sin) }));
+    //rim shows at 80 percent then fades with the last swell
     haloGlow.set(0);
     haloGlow.set(withSequence(
       withTiming(1, { duration: HALO_IN_MS, easing: Easing.out(Easing.sin) }),
-      withDelay(HALO_RISE_MS - HALO_IN_MS + HALO_SETTLE_MS + HALO_HOLD_MS, withTiming(0, { duration: HALO_FADE_MS, easing: Easing.inOut(Easing.sin) })),
+      withDelay(HALO_HOLD_MS - HALO_IN_MS, withTiming(0, { duration: HALO_FADE_MS, easing: Easing.inOut(Easing.sin) })),
     ));
-  }, [mountOpacity, topBarEntry, bottomBarEntry, haloRise, haloBoost, haloGlow]);
+  }, [mountOpacity, topBarEntry, bottomBarEntry, haloBoost, haloGlow, haloSwell]);
 
   //same springs as the entry, played back toward the offscreen start
   const playExit = useCallback((done: () => void) => {
@@ -1001,7 +1006,7 @@ function AssistantOverlay() {
           </Reanimated.View>
         </Animated.View>
 
-        <ScreenHalo rise={haloRise} boost={haloBoost} glow={haloGlow} />
+        <ScreenHalo boost={haloBoost} glow={haloGlow} swell={haloSwell} />
 
         <NotificationModal
           visible={modalVisible}

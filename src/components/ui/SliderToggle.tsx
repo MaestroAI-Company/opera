@@ -108,6 +108,13 @@ export default function SliderToggle({
     }
   };
 
+  const armPill = () => {
+    armedRef.current = true;
+    lift();
+    scale.value = withTiming(1.35, LIFT_IN);
+    pillLit.value = withTiming(1, { duration: 120 });
+  };
+
   useEffect(() => clearLongPressTimer, []);
 
   //park pill on selected slot
@@ -136,21 +143,14 @@ export default function SliderToggle({
         startXRef.current = pillX.value;
         previewIndexRef.current = selectedIndexRef.current;
         clearLongPressTimer();
-        longPressTimerRef.current = setTimeout(() => {
-          armedRef.current = true;
-          lift();
-          scale.value = withTiming(1.35, LIFT_IN);
-          pillLit.value = withTiming(1, { duration: 120 });
-        }, LONG_PRESS_DELAY);
+        longPressTimerRef.current = setTimeout(armPill, LONG_PRESS_DELAY);
       },
       onPanResponderMove: (_e, gestureState) => {
         if (!armedRef.current) {
           //arm on drag, skip long press
           if (Math.abs(gestureState.dx) < DRAG_ARM_THRESHOLD) return;
           clearLongPressTimer();
-          armedRef.current = true;
-          scale.value = withTiming(1.2, { duration: 120 });
-          pillLit.value = withTiming(1, { duration: 120 });
+          armPill();
         }
         const bw = buttonWidthRef.current;
         const slot = bw + GAP;

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Easing } from "react-native-reanimated";
 
 //overshoot sells the pop toward the finger
-export const LIFT_IN = { duration: 200, easing: Easing.out(Easing.back(4)) };
+export const LIFT_IN = { duration: 200, easing: Easing.out(Easing.back(2.5)) };
 export const LIFT_OUT = { duration: 150 };
 
 //lets a held control pop out of its clipping frame

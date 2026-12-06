@@ -22,6 +22,7 @@ const LOCALES: Record<string, string> = {
   es: 'es-ES',
   it: 'it-IT',
   pt: 'pt-PT',
+  tr: 'tr-TR',
   nl: 'nl-NL',
   ru: 'ru-RU',
   zh: 'zh-CN',
@@ -43,6 +44,7 @@ const STOPWORDS: Record<string, string[]> = {
   it: ['il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'una', 'e', 'o', 'è', 'sono', 'era', 'di', 'a', 'in', 'per', 'con', 'da', 'che', 'come', 'del', 'al', 'se', 'non', 'si', 'ma', 'più', 'questo', 'questa'],
   pt: ['o', 'a', 'os', 'as', 'um', 'uma', 'e', 'ou', 'é', 'são', 'foi', 'de', 'em', 'para', 'com', 'por', 'que', 'como', 'do', 'da', 'no', 'na', 'se', 'não', 'mas', 'mais', 'este', 'esta', 'ser'],
   nl: ['de', 'het', 'een', 'en', 'of', 'maar', 'is', 'zijn', 'was', 'waren', 'van', 'te', 'voor', 'met', 'op', 'bij', 'ik', 'jij', 'hij', 'zij', 'wij', 'niet', 'dat', 'die', 'dan', 'ook', 'als'],
+  tr: ['ve', 'veya', 'ile', 'için', 'ama', 'fakat', 'ancak', 'bu', 'şu', 'o', 'bir', 'da', 'de', 'ki', 'mi', 'mı', 'mu', 'mü', 'ne', 'nasıl', 'neden', 'niçin', 'gibi', 'kadar', 'daha', 'en', 'çok', 'az', 'var', 'yok', 'olan', 'olarak', 'ben', 'sen', 'biz', 'siz', 'onlar', 'değil', 'evet', 'hayır'],
 };
 
 type SpeakOptions = { onDone?: () => void; language?: string; id?: string };
@@ -312,7 +314,7 @@ class TextToSpeechService {
     if (/[\u0E00-\u0E7F]/.test(sample)) return 'th';
     if (/[\u0370-\u03FF]/.test(sample)) return 'el';
 
-    const words = sample.toLowerCase().match(/[a-zà-ÿ'-]+/g) || [];
+    const words = sample.toLowerCase().replace(/\u0307/g, '').match(/[a-zà-ÿğış'-]+/g) || [];
     let best = { lang: '', score: 0 };
     for (const [lang, stopwords] of Object.entries(STOPWORDS)) {
       let score = 0;

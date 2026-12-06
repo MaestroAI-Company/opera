@@ -74,7 +74,7 @@ Pair your phone, tablet and computer with your own [Sampler Hub](https://github.
 | Settings search | find any setting, with shortcuts to pages and recent cards |
 | Incognito mode | conversations that are never written to history |
 | Bug reports | crash screen and in-app bug reports sent as GitHub issues, logs cleaned and masked |
-| Languages | English, French, German, Spanish, Italian, Portuguese |
+| Languages | English, French, German, Spanish, Italian, Portuguese, Turkish |
 
 ## Stack
 

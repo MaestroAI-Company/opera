@@ -54,9 +54,7 @@ export function useScreenSelection(session: number, enabled: boolean) {
         return;
       }
       //warm cache once capture lands
-      console.log('[OpenTiming] crop start');
       return ScreenCapture.crop(FULL_SCREEN).then(uri => {
-        console.log('[OpenTiming] crop end');
         if (!cancelled && uri) fullScreenUri.current = uri;
       });
     });

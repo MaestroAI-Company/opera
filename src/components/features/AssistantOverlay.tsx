@@ -80,7 +80,6 @@ const assistantInfoImage = require('../../../assets/images/ImageCard/AssistantIn
 
 //the router layout never mounts here
 initI18n();
-console.log('[OpenTiming] module eval');
 
 //skip re-render per streamed token
 const OverlayChatBar = memo(ChatBar);
@@ -99,7 +98,6 @@ export default function AssistantOverlayWrapper() {
 }
 
 function AssistantOverlay() {
-  useState(() => console.log('[OpenTiming] first render'));
   const t = useT();
   const insets = useSafeAreaInsets();
   const themeColors = useColors();
@@ -247,8 +245,6 @@ function AssistantOverlay() {
 
   //replayed when the activity is reused instead of remounted
   const playEntry = useCallback(() => {
-    console.log('[OpenTiming] entry start');
-    requestAnimationFrame(() => console.log('[OpenTiming] entry first frame'));
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(() => setEntrySettled(true), ENTRY_SETTLE_MS);
     mountOpacity.setValue(0);
@@ -259,7 +255,7 @@ function AssistantOverlay() {
     Animated.sequence([
       Animated.delay(TOP_BAR_LAG_MS),
       Animated.spring(topBarEntry, { toValue: 0, useNativeDriver: true, bounciness: 5, speed: 11 }),
-    ]).start(() => console.log('[OpenTiming] entry end'));
+    ]).start();
     //bar slides up from the bottom, same feel as ModelSelector's sheet
     bottomBarEntry.value = withSpring(0, { duration: 500, dampingRatio: 0.65 });
     haloRef.current?.play();
@@ -290,7 +286,6 @@ function AssistantOverlay() {
       if (cancelled) return;
       setAppIconInfo(null);
       setAppContextDismissed(false);
-      console.log('[OpenTiming] app context start');
       ScreenCapture.getAppContext()
         .then(async ctx => {
           if (cancelled) return;
@@ -298,7 +293,6 @@ function AssistantOverlay() {
           if (ctx?.appPackage) {
             const info = await ScreenCapture.getAppIcon(ctx.appPackage);
             if (!cancelled && info) setAppIconInfo(info);
-            console.log('[OpenTiming] app icon set');
           }
         })
         .catch(() => { });
@@ -359,7 +353,6 @@ function AssistantOverlay() {
         //parallel db and settings connections
         await Promise.all([DB.init(), Settings.init()]);
         const s = await Settings.load();
-        console.log('[OpenTiming] settings loaded');
         applySettings(s);
         //app already took over
         if (!s.hasSeenOnboarding) return;

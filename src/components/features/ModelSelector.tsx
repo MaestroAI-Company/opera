@@ -537,7 +537,6 @@ export function ModelSelectorDrawer({
       return;
     }
     const key = source.key;
-    console.log('[OpenTiming] fetch models', key);
     pendingKey.current = key;
     setLoading(true);
     //stale result must not blank the list

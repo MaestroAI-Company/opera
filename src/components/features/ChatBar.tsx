@@ -754,7 +754,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   useEffect(() => {
     if (autoStartMic && !autoStartedRef.current) {
       autoStartedRef.current = true;
-      setTimeout(() => { console.log('[OpenTiming] mic autostart'); startSTT(); }, 150);
+      setTimeout(() => startSTT(), 150);
     }
     //fires once, guarded by autoStartedRef
     // eslint-disable-next-line react-hooks/exhaustive-deps

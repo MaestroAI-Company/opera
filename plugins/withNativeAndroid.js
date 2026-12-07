@@ -255,6 +255,7 @@ function withNativeAndroid(config) {
       copyTemplate('src/ScreenCaptureModule.kt', path.join(javaDir, 'ScreenCaptureModule.kt'), packageName);
       copyTemplate('src/TextSelectionLayer.kt', path.join(javaDir, 'TextSelectionLayer.kt'), packageName);
       copyTemplate('src/TextSelectionView.kt', path.join(javaDir, 'TextSelectionView.kt'), packageName);
+      copyTemplate('src/ScreenHaloView.kt', path.join(javaDir, 'ScreenHaloView.kt'), packageName);
       copyTemplate('src/MaestroOverlayPackage.kt', path.join(javaDir, 'MaestroOverlayPackage.kt'), packageName);
       copyTemplate('src/AssistantModule.kt', path.join(javaDir, 'AssistantModule.kt'), packageName);
       copyTemplate('src/PredictiveBackModule.kt', path.join(javaDir, 'PredictiveBackModule.kt'), packageName);

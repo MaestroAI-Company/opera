@@ -10,5 +10,5 @@ class MaestroOverlayPackage : ReactPackage {
     listOf(ScreenCaptureModule(reactContext), AssistantModule(reactContext), PredictiveBackModule(reactContext), WakeWordModule(reactContext), LiveCallModule(reactContext), WindowModeModule(reactContext))
 
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
-    emptyList()
+    listOf(ScreenHaloViewManager())
 }

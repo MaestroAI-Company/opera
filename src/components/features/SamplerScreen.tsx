@@ -334,6 +334,10 @@ export default function SamplerScreen({
   //when the device list was read, for the inactive flag
   const [devicesAt, setDevicesAt] = useState(0);
   const [profiles, setProfiles] = useState<HubProfile[] | null>(null);
+  //measured card heights to fill the shorter column first
+  const [profileHeights, setProfileHeights] = useState<
+    Record<string, number>
+  >({});
   //this device's profile
   const [profile, setProfile] = useState<HubProfile | null>(null);
   //null without the admin scope
@@ -593,9 +597,11 @@ export default function SamplerScreen({
       showModels &&
       (page === "performance" ||
         page === "models" ||
+        page === "preferences" ||
         (page === "home" &&
           (homeSections.includes("processor") ||
-            homeSections.includes("memory")) &&
+            homeSections.includes("memory") ||
+            homeSections.includes("hub")) &&
           !homePaused)),
   );
   const runningServers = overview?.filter(
@@ -1203,8 +1209,17 @@ export default function SamplerScreen({
     </View>
   );
 
-  //profile card beside its devices
-  const renderProfileDevices = (target: HubProfile) => {
+  //profile card with its devices, also inside the profile sheet
+  const renderProfileDevices = (
+    target: HubProfile,
+    sheet?: { showPassword: () => void },
+  ) => {
+    //another sheet opens over this one, so close it first
+    const leaveSheet = () => {
+      if (!sheet) return;
+      setProfileSheet(null);
+      setSelectedProfile(null);
+    };
     const isSelf = target.id === profile?.id;
     const targetDevices = (devices ?? []).filter(
       (d) => d.profile === target.id,
@@ -1227,7 +1242,12 @@ export default function SamplerScreen({
       ]
         .filter(Boolean)
         .join(" · "),
-      onPress: () => setSelectedDeviceId(d.id),
+      //green status, others stay unmuted
+      active: connectedIds.has(d.id) || undefined,
+      onPress: () => {
+        leaveSheet();
+        setSelectedDeviceId(d.id);
+      },
     }));
 
     const devicesLabel = (
@@ -1238,8 +1258,8 @@ export default function SamplerScreen({
       </Text>
     );
     const devicesColumn = (
-      <View style={isDesktop && styles.ownerDevices}>
-        {!isDesktop && devicesLabel}
+      <View>
+        {devicesLabel}
         {deviceTiles.length > 0 ? (
           <CardGrid cards={deviceTiles} minCardWidth={TILE_MIN_WIDTH} />
         ) : (
@@ -1253,7 +1273,7 @@ export default function SamplerScreen({
         name={target.name}
         butterfly={target.butterfly}
         createdAt={target.createdAt * 1000}
-        compact={!isDesktop}
+        compact
         active={visible}
       />
     );
@@ -1262,12 +1282,17 @@ export default function SamplerScreen({
         <ActionButton
           icon={add2Icon}
           label={t("settings.hub.addMyDevice")}
-          onPress={() => setQrMode("link")}
+          onPress={() => {
+            leaveSheet();
+            setQrMode("link");
+          }}
         />
         <ActionButton
           icon={keyIcon}
           label={t("hubProfile.changeMyPassword")}
-          onPress={() => setProfileSheet("password")}
+          onPress={() =>
+            sheet ? sheet.showPassword() : setProfileSheet("password")
+          }
         />
       </Group>
     ) : isAdmin && pairedHub ? (
@@ -1292,32 +1317,39 @@ export default function SamplerScreen({
         <ActionButton
           icon={binIcon}
           label={t("sampler.profile.remove")}
-          onPress={() => confirmRemoveProfile(target)}
+          onPress={() => {
+            leaveSheet();
+            confirmRemoveProfile(target);
+          }}
         />
       </Group>
     ) : null;
 
-    //mobile stacks everything
-    if (!isDesktop)
-      return (
-        <View key={target.id} style={[styles.contentCard, styles.ownerStack]}>
-          {userCard}
-          {actions}
-          {devicesColumn}
-        </View>
-      );
-
+    //desktop keeps the stacked card
     return (
-      <View key={target.id} style={styles.contentCard}>
-        {/* label above the row so the user card meets the tiles */}
-        {devicesLabel}
-        <View style={styles.ownerRow}>
-          {devicesColumn}
-          <View style={[styles.ownerStack, styles.ownerColumn]}>
-            {userCard}
-            {actions}
-          </View>
-        </View>
+      <View
+        key={target.id}
+        style={[
+          styles.contentCard,
+          styles.ownerStack,
+          sheet && { marginBottom: 0 },
+        ]}
+        onLayout={
+          isDesktop && !sheet
+            ? (e) => {
+                const height = e.nativeEvent.layout.height;
+                setProfileHeights((prev) =>
+                  Math.abs((prev[target.id] ?? 0) - height) < 1
+                    ? prev
+                    : { ...prev, [target.id]: height },
+                );
+              }
+            : undefined
+        }
+      >
+        {userCard}
+        {actions}
+        {devicesColumn}
       </View>
     );
   };
@@ -1750,19 +1782,6 @@ export default function SamplerScreen({
       </View>
     );
 
-  const hostHero = (
-    <>
-      <AppIcon
-        source={HUB_DEVICE_ICONS.desktop}
-        style={styles.hostIcon}
-        tintColor={Colors.textPrimary}
-      />
-      <Text style={styles.hostName} numberOfLines={1}>
-        {status?.name ?? pairedHub?.name ?? ""}
-      </Text>
-    </>
-  );
-
   //hub info, then its actions
   const hubRows = () => {
     const connection = {
@@ -1793,60 +1812,124 @@ export default function SamplerScreen({
     return rows;
   };
 
-  const renderHubCard = () => {
-    const rows = hubRows();
+  const canInstall =
+    online && !!status?.update && isAdmin && SamplerHub.canUpdateHub();
+
+  //shared card, rename and update controls only in preferences
+  const renderHubCard = (inPreferences = false) => {
+    const canRename = inPreferences && online && isAdmin;
+    const canCheck = online && isAdmin && SamplerHub.canCheckHubUpdate();
+    //the build serving the hub models
+    const llamaBuild = showModels && modelsOn ? modelsStatus?.build : null;
+    const infoRows = [
+      hubRows()[0],
+      ...(status ? [{ label: "Sampler Hub", value: status.version }] : []),
+      ...(llamaBuild ? [{ label: "llama.cpp", value: llamaBuild }] : []),
+    ];
     return (
       <View style={styles.contentCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          {hostHero}
-          <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
-            {rows.map((row) => (
-              <ActionButton
-                key={row.label}
-                label={row.label}
-                rightElement={
-                  <Text
-                    style={styles.infoValue}
-                    numberOfLines={1}
-                    ellipsizeMode="middle"
-                  >
-                    {row.value}
-                  </Text>
-                }
-              />
-            ))}
-          </Group>
-          <Group>
-            {isAdmin && SamplerHub.canCheckHubUpdate() && (
-              <ActionButton
-                icon={reconnectIcon}
-                label={t("settings.hub.checkUpdate")}
-                onPress={checkUpdate}
-              />
+        {/* side by side on desktop, stacked up to tablets */}
+        <View
+          style={[
+            styles.settingRowVertical,
+            { marginBottom: 0 },
+            isDesktop && styles.hubIdentityRow,
+          ]}
+        >
+          <View
+            style={
+              isDesktop && [styles.hubIdentitySide, styles.hubIdentityHero]
+            }
+          >
+            <AppIcon
+              source={HUB_DEVICE_ICONS.desktop}
+              style={[styles.hostIcon, styles.hostIconLarge]}
+              tintColor={Colors.textPrimary}
+            />
+            <View style={styles.hostNameRow}>
+              {canRename && (
+                <IconButton
+                  icon={editIcon}
+                  label={t("settings.hub.rename")}
+                  size={18}
+                  containerSize={32}
+                  tintColor={Colors.textPrimary}
+                  onPress={() => setHubNameSheet(true)}
+                />
+              )}
+              <Text
+                style={[styles.hostName, styles.hostNameInRow]}
+                numberOfLines={1}
+              >
+                {status?.name ?? pairedHub?.name ?? ""}
+              </Text>
+            </View>
+          </View>
+          <View style={isDesktop && styles.hubIdentitySide}>
+            <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
+              {infoRows.map((row) => (
+                <ActionButton
+                  key={row.label}
+                  label={row.label}
+                  rightElement={
+                    <Text
+                      style={styles.infoValue}
+                      numberOfLines={1}
+                      ellipsizeMode="middle"
+                    >
+                      {row.value}
+                    </Text>
+                  }
+                />
+              ))}
+            </Group>
+            {inPreferences && settings && (
+              <View style={[styles.toggleGroupRow, styles.hubToggleRow]}>
+                <Text style={styles.hubToggleLabel}>
+                  {t("settings.hub.updateChecks")}
+                </Text>
+                <Toggle
+                  checked={settings.updateChecks}
+                  onToggle={(value) => changeSettings({ updateChecks: value })}
+                />
+              </View>
             )}
-            {status?.update && isAdmin && SamplerHub.canUpdateHub() && (
-              <ActionButton
-                icon={downloadIcon}
-                label={t("settings.hub.installUpdate")}
-                onPress={() => installUpdate(status.update!)}
-              />
+            {inPreferences && canCheck && (
+              <Group style={styles.groupSpacingTight}>
+                <ActionButton
+                  icon={reconnectIcon}
+                  label={t("settings.hub.checkUpdate")}
+                  onPress={checkUpdate}
+                />
+              </Group>
             )}
-            {hostsHub && !hubStopped && (
-              <ActionButton
-                icon={disconnectIcon}
-                label={t("settings.hub.stopHosting")}
-                disabled={hostBusy}
-                onPress={confirmStop}
-              />
-            )}
-            {!hostedHere && (
-              <ActionButton
-                icon={disconnectIcon}
-                label={t("settings.hub.unpair")}
-                onPress={unpair}
-              />
-            )}
-          </Group>
+            {/* own group so it stands out */}
+            <View style={isDesktop && styles.hubActionsBottom}>
+              <Group
+                style={[
+                  styles.highlightGroup,
+                  hostBusy && styles.highlightGroupDisabled,
+                ]}
+              >
+                {hostsHub && !hubStopped ? (
+                  <ActionButton
+                    icon={disconnectIcon}
+                    label={t("settings.hub.stopHosting")}
+                    variant="highlight"
+                    disabled={hostBusy}
+                    onPress={confirmStop}
+                  />
+                ) : (
+                  <ActionButton
+                    icon={disconnectIcon}
+                    label={t("settings.hub.unpair")}
+                    variant="highlight"
+                    onPress={unpair}
+                  />
+                )}
+              </Group>
+            </View>
+          </View>
         </View>
       </View>
     );
@@ -1980,15 +2063,33 @@ export default function SamplerScreen({
   );
 
   //my profile first
-  const renderProfiles = () => (
-    <>
-      {[...shownProfiles]
-        .sort(
-          (a, b) => Number(b.id === profile?.id) - Number(a.id === profile?.id),
-        )
-        .map(renderProfileDevices)}
-    </>
-  );
+  const renderProfiles = () => {
+    const sorted = [...shownProfiles].sort(
+      (a, b) => Number(b.id === profile?.id) - Number(a.id === profile?.id),
+    );
+    //a lone profile spans the page
+    if (!isDesktop || sorted.length === 1)
+      return <>{sorted.map((p) => renderProfileDevices(p))}</>;
+    //each card goes under the shorter column, a guess until measured
+    const columns: HubProfile[][] = [[], []];
+    const heights = [0, 0];
+    for (const p of sorted) {
+      const guess =
+        260 + 90 * Math.ceil((devices ?? []).filter((d) => d.profile === p.id).length / 2);
+      const next = heights[1] < heights[0] ? 1 : 0;
+      columns[next].push(p);
+      heights[next] += profileHeights[p.id] ?? guess;
+    }
+    return (
+      <View style={styles.ownerRowDesktop}>
+        {columns.map((column, index) => (
+          <View key={index} style={styles.ownerColumnDesktop}>
+            {column.map((p) => renderProfileDevices(p))}
+          </View>
+        ))}
+      </View>
+    );
+  };
 
   //llama.cpp options for every device, a change restarts it
   const renderModelOptions = () => {
@@ -2367,63 +2468,64 @@ export default function SamplerScreen({
   };
 
   const renderPreferences = () => {
+    const hasRelays = !!status?.relays?.length;
     return (
       <>
-        {/* what devices call this hub */}
-        {online && isAdmin && (
+        {/* a pending update comes first */}
+        {canInstall && (
           <View style={styles.contentCard}>
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
               <Text style={styles.settingLabel}>
-                {t("settings.hub.renameLabel")}
+                {t("settings.hub.updateReady")}
               </Text>
               <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                {t("settings.hub.renameHelp")}
+                {t("hubUpdate.message", {
+                  version: status!.update!,
+                  hub: hubName,
+                  current: status!.version,
+                })}
               </Text>
-              <Group>
+              <Group style={styles.highlightGroup}>
                 <ActionButton
-                  icon={editIcon}
-                  label={status?.name || t("settings.hub.name")}
-                  onPress={() => setHubNameSheet(true)}
+                  icon={downloadIcon}
+                  label={t("settings.hub.installUpdate")}
+                  variant="highlight"
+                  onPress={() => installUpdate(status!.update!)}
                 />
               </Group>
             </View>
           </View>
         )}
 
-        {online && settings && (
-          <View style={styles.contentCard}>
-            {renderToggleRow(
-              t("settings.hub.lanDiscovery"),
-              t("settings.hub.lanDiscoveryHelp", { hub: hubName }),
-              settings.lanDiscovery,
-              (value) => changeSettings({ lanDiscovery: value }),
-              false,
-            )}
-            {renderToggleRow(
-              t("settings.hub.updateChecks"),
-              t("settings.hub.updateChecksHelp"),
-              settings.updateChecks,
-              (value) => changeSettings({ updateChecks: value }),
-            )}
-          </View>
-        )}
+        {renderHubCard(true)}
 
-        {/* only when not the public n0 relays */}
-        {online && !!status?.relays?.length && (
+        {/* what the hub does on its own */}
+        {online && (!!settings || hasRelays) && (
           <View style={styles.contentCard}>
-            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Text style={styles.settingLabel}>
-                {t("settings.hub.customRelay")}
-              </Text>
-              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                {t("settings.hub.customRelayHelp", { hub: hubName })}
-              </Text>
-              <Group style={styles.infoGroup}>
-                {status.relays.map((url) => (
-                  <ActionButton key={url} label={url} />
-                ))}
-              </Group>
-            </View>
+            {settings &&
+              renderToggleRow(
+                t("settings.hub.lanDiscovery"),
+                t("settings.hub.lanDiscoveryHelp", { hub: hubName }),
+                settings.lanDiscovery,
+                (value) => changeSettings({ lanDiscovery: value }),
+                !hasRelays,
+              )}
+            {/* only when not the public n0 relays */}
+            {hasRelays && (
+              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.hub.customRelay")}
+                </Text>
+                <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                  {t("settings.hub.customRelayHelp", { hub: hubName })}
+                </Text>
+                <Group style={styles.infoGroup}>
+                  {status!.relays!.map((url) => (
+                    <ActionButton key={url} label={url} />
+                  ))}
+                </Group>
+              </View>
+            )}
           </View>
         )}
 
@@ -2490,7 +2592,6 @@ export default function SamplerScreen({
           </View>
         )}
 
-        {renderHubCard()}
       </>
     );
   };
@@ -3371,6 +3472,14 @@ export default function SamplerScreen({
           setSelectedProfile(null);
         }}
         onDone={handleProfileDone}
+        renderView={(showPassword) => {
+          //the list holds the current role
+          const shown =
+            profiles?.find((p) => p.id === (selectedProfile ?? profile)?.id) ??
+            selectedProfile ??
+            profile;
+          return shown ? renderProfileDevices(shown, { showPassword }) : null;
+        }}
         onSelectDevice={(device) => {
           setProfileSheet(null);
           setSelectedDeviceId(device.id);
@@ -3806,20 +3915,17 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.label,
     },
     //same gap as between the device tiles
-    ownerRow: {
+    ownerRowDesktop: {
       flexDirection: "row",
       alignItems: "flex-start",
-      gap: Spacing.md,
+      gap: Spacing.xxl2,
     },
-    ownerDevices: {
+    ownerColumnDesktop: {
       flex: 1,
       minWidth: 0,
     },
     ownerStack: {
       gap: Spacing.md,
-    },
-    ownerColumn: {
-      width: 200,
     },
     profileTiles: {
       gap: Spacing.md,
@@ -3838,12 +3944,53 @@ const makeStyles = (Colors: ThemeColors) =>
       alignSelf: "center",
       marginVertical: Spacing.xl2,
     },
+    hubIdentityRow: {
+      flexDirection: "row",
+      gap: Spacing.md,
+    },
+    hubIdentitySide: {
+      flex: 1,
+    },
+    hubIdentityHero: {
+      justifyContent: "center",
+    },
+    //info on top, action at the bottom
+    hubActionsBottom: {
+      marginTop: "auto",
+    },
     hostName: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.lg,
       color: Colors.textPrimary,
       textAlign: "center",
       marginBottom: Spacing.md,
+    },
+    hostIconLarge: {
+      width: 160,
+      height: 160,
+    },
+    hostNameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: Spacing.xs,
+      marginBottom: Spacing.md,
+    },
+    hostNameInRow: {
+      flexShrink: 1,
+      marginBottom: 0,
+    },
+    //lines up with the info rows above
+    hubToggleRow: {
+      paddingHorizontal: Spacing.lg2,
+      marginBottom: Spacing.lg2,
+    },
+    hubToggleLabel: {
+      flex: 1,
+      marginRight: Spacing.lg2,
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.body,
+      color: Colors.textPrimary,
     },
     sheet: {
       position: "absolute",

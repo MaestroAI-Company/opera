@@ -6,6 +6,15 @@ export const conversationsProgress = new Animated.Value(0);
 export const samplerDrawerProgress = new Animated.Value(0);
 export const settingsProgress = new Animated.Value(0);
 
+//sheets currently open, side drawers stay shut meanwhile
+let openSheets = 0;
+export function setSheetOpen(open: boolean) {
+  openSheets += open ? 1 : -1;
+}
+export function isSheetOpen() {
+  return openSheets > 0;
+}
+
 export const DRAWER_NATIVE_DRIVER = Platform.OS !== "web";
 
 const DOCKED_WIDTH = 320;

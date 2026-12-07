@@ -5,6 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import linkIcon from '../../../assets/icons/hyperlink2.svg';
 import { Colors, Fonts, FontSizes, Radius, Spacing } from '../../../constants/theme';
 import { useColors } from '../../hooks/useTheme';
+import { useTurningGlow } from '../../hooks/useTurningGlow';
 import { ScreenCode } from '../../services/overlay/screenCapture';
 import AppIcon from '../ui/AppIcon';
 
@@ -43,7 +44,8 @@ function truncate(value: string) {
 
 //selection box look without handles
 function CodeBox() {
-  const { selectionFill, selectionGlow } = useColors();
+  const { selectionFill } = useColors();
+  const turningGlow = useTurningGlow();
   const scale = useSharedValue(0.6);
   const glow = useSharedValue(0);
 
@@ -59,7 +61,7 @@ function CodeBox() {
 
   return (
     <Animated.View
-      style={[styles.box, { backgroundColor: selectionFill, boxShadow: `0px 0px 24px 2px ${selectionGlow}` }, popStyle]}
+      style={[styles.box, { backgroundColor: selectionFill }, turningGlow, popStyle]}
       pointerEvents="none"
     />
   );

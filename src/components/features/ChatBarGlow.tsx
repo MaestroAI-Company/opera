@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Reanimated, {
   Easing,
@@ -46,6 +46,10 @@ const WAVE_PEAK = 0.55;
 const LIVE_SWEEP_WIDTH = 5.5;
 const LIVE_SWEEP_DURATION_MS = 1400;
 const LIVE_SWEEP_PEAK = 0.6;
+//lighter light circling the bar, out of step with the orbit
+const SPIN_LAP_MS = 5000;
+//cells on each side of the lighter crest
+const SPIN_SPAN = 7;
 
 type ChatBarGlowProps = {
   isRecording: boolean;
@@ -108,16 +112,36 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
     head.value = (head.value + (dt / ORBIT_LAP_MS) * CELLS) % CELLS;
   }, false);
 
+  const modeRef = useRef(mode);
+  const framesUntil = useRef(0);
+  const framesTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  //entry waves need frames too, the lighter light circles them
+  const holdFrames = useCallback(
+    (ms: number) => {
+      framesUntil.current = Math.max(framesUntil.current, Date.now() + ms);
+      frameCallback.setActive(true);
+      clearTimeout(framesTimer.current);
+      const stop = () => {
+        const left = framesUntil.current - Date.now();
+        if (left > 0) framesTimer.current = setTimeout(stop, left);
+        else if (modeRef.current === 0) frameCallback.setActive(false);
+      };
+      framesTimer.current = setTimeout(stop, framesUntil.current - Date.now());
+    },
+    [frameCallback],
+  );
+  useEffect(() => () => clearTimeout(framesTimer.current), []);
+
   useEffect(() => {
     modeShared.set(mode);
+    modeRef.current = mode;
     if (mode !== 0) {
       frameCallback.setActive(true);
       return;
     }
     //let the fade out finish before stopping frames
-    const timer = setTimeout(() => frameCallback.setActive(false), GLOW_IDLE_OFF_MS);
-    return () => clearTimeout(timer);
-  }, [mode, modeShared, frameCallback]);
+    holdFrames(GLOW_IDLE_OFF_MS);
+  }, [mode, modeShared, frameCallback, holdFrames]);
 
   useEffect(() => {
     if (!isRecording) {
@@ -139,6 +163,7 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
     }
     if (wasHomeRef.current) return;
     wasHomeRef.current = true;
+    holdFrames(WAVE_DELAY_MS + WAVE_DURATION_MS);
     wavePos.set(
       withSequence(
         withTiming(-WAVE_WIDTH, { duration: 0 }),
@@ -151,12 +176,13 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
         ),
       ),
     );
-  }, [isHome, wavePos]);
+  }, [isHome, wavePos, holdFrames]);
 
   useEffect(() => {
     const entered = isLive && !wasLiveRef.current;
     wasLiveRef.current = isLive;
     if (!entered) return;
+    holdFrames(LIVE_SWEEP_DURATION_MS);
     liveSweepPos.set(
       withSequence(
         withTiming(COLS - 1 + LIVE_SWEEP_WIDTH, { duration: 0 }),
@@ -166,10 +192,11 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
         }),
       ),
     );
-  }, [isLive, liveSweepPos]);
+  }, [isLive, liveSweepPos, holdFrames]);
 
   const color = incognito ? Colors.incognito : Colors.primary;
   const brightColor = incognito ? Colors.incognitoBright : Colors.primaryBright;
+  const glowColor = incognito ? Colors.incognitoBright : Colors.primaryGlow;
 
   return (
     <View pointerEvents="none" style={styles.backdrop}>
@@ -182,6 +209,7 @@ export default function ChatBarGlow({ isRecording, isGenerating, isThinking, inc
             row={i < COLS ? 0 : 1}
             col={i % COLS}
             color={color}
+            glowColor={glowColor}
             weights={weights}
             levels={levels}
             head={head}
@@ -200,6 +228,7 @@ function GlowCell({
   row,
   col,
   color,
+  glowColor,
   weights,
   levels,
   head,
@@ -210,6 +239,7 @@ function GlowCell({
   row: 0 | 1;
   col: number;
   color: string;
+  glowColor: string;
   weights: SharedValue<number[]>;
   levels: SharedValue<number[]>;
   head: SharedValue<number>;
@@ -247,6 +277,13 @@ function GlowCell({
     return { opacity: Math.max(active, wave * WAVE_PEAK, liveWave * LIVE_SWEEP_PEAK) };
   });
 
+  const glowStyle = useAnimatedStyle(() => {
+    const crest = (((phase.value * 1000) / SPIN_LAP_MS) * CELLS) % CELLS;
+    const d = Math.abs(index - crest);
+    const dist = Math.min(d, CELLS - d);
+    return { opacity: dist < SPIN_SPAN ? 0.5 * (1 + Math.cos((Math.PI * dist) / SPIN_SPAN)) : 0 };
+  });
+
   return (
     <Reanimated.View
       style={[
@@ -255,7 +292,9 @@ function GlowCell({
         { left: `${col * (100 / COLS)}%`, backgroundColor: color, boxShadow: `0px ${row === 0 ? 0 : 4}px 24px 7px ${color}` },
         animatedStyle,
       ]}
-    />
+    >
+      <Reanimated.View style={[styles.cellGlow, { backgroundColor: glowColor, boxShadow: `0px ${row === 0 ? 0 : 4}px 24px 7px ${glowColor}` }, glowStyle]} />
+    </Reanimated.View>
   );
 }
 
@@ -316,6 +355,14 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: `${100 / COLS}%`,
     height: 8,
+    borderRadius: 3,
+  },
+  cellGlow: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderRadius: 3,
   },
   //bodies stay under the bar, only the glow leaks out

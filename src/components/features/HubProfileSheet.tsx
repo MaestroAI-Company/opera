@@ -92,6 +92,8 @@ type HubProfileSheetProps = {
   isSelf?: boolean;
   //admins can manage other profiles
   canManage?: boolean;
+  //the parent draws the profile view itself
+  renderView?: (showPassword: () => void) => ReactNode;
   onClose: () => void;
   onDone: (profile: HubProfile) => void;
   onSelectDevice?: (device: HubDevice) => void;
@@ -123,6 +125,7 @@ export default function HubProfileSheet({
   thisDeviceId: thisDeviceIdProp = null,
   isSelf: isSelfProp,
   canManage = false,
+  renderView,
   onClose,
   onDone,
   onSelectDevice,
@@ -585,6 +588,7 @@ export default function HubProfileSheet({
   );
 
   const renderProfileView = () => {
+    if (renderView) return <>{renderView(() => showPage("password"))}</>;
     const target = effectiveProfile;
     if (!target) return null;
 

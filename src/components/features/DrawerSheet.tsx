@@ -47,6 +47,7 @@ import {
     dragDrawer,
     gestureVelocity,
     releaseOpens,
+    setSheetOpen,
     settleDrawer,
 } from "./drawerAnimation";
 
@@ -338,6 +339,13 @@ export default function DrawerSheet({
   //desktop card only fades, no height needed
   const slides = isLift || !isDesktop;
 
+  //registers while open, lift sheets are inline
+  useEffect(() => {
+    if (!visible || isLift) return;
+    setSheetOpen(true);
+    return () => setSheetOpen(false);
+  }, [visible, isLift]);
+
   useEffect(() => {
     sheetTravels.set(progress, travel);
   }, [progress, travel]);
@@ -504,7 +512,7 @@ export default function DrawerSheet({
   });
   const translateYDesktop = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [-10, 0],
+    outputRange: [10, 0],
   });
 
   return (

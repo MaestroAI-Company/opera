@@ -4,6 +4,8 @@ export const LightColors = {
   primary: "#FF1A1A",
   //pressed state goes lighter
   primaryBright: "#FF4D4D",
+  //glow light, 40% toward white
+  primaryGlow: "#FF7676",
 
   //canvas & surfaces
   background: "#FEFBF6",
@@ -101,12 +103,12 @@ export const DarkColors: ThemeColors = {
   ...LightColors,
 
   //canvas & surfaces
-  background: "#0F0F0E",
-  surface: "#1A1A1A",
-  surfaceMuted: "#1F1F1F",
-  surfaceSubtle: "#242424",
-  surfacePressed: "#2C2C2C",
-  surfaceCode: "#242424",
+  background: "#0A0A09",
+  surface: "#141414",
+  surfaceMuted: "#181818",
+  surfaceSubtle: "#1D1D1D",
+  surfacePressed: "#252525",
+  surfaceCode: "#1D1D1D",
 
   //outlines stay invisible, surface contrast carries the separation
   border: "rgba(255,255,255,0.04)",
@@ -119,7 +121,7 @@ export const DarkColors: ThemeColors = {
   success: "#26B35E",
 
   //code blocks must stay recessed against the dark canvas
-  codeBlockBg: "#0A0A0A",
+  codeBlockBg: "#050505",
   codeInlineText: "#FF7AB6",
 
   //tints flip to white, scrims stay black
@@ -128,13 +130,13 @@ export const DarkColors: ThemeColors = {
   snackbarBg: "#2E2E2E",
   scrimDrawer: "rgba(0,0,0,0.5)",
   scrimModal: "rgba(0,0,0,0.6)",
-  backgroundFade: "rgba(15,15,14,0.9)",
-  backgroundClear: "rgba(15,15,14,0)",
-  groupedBackground: "#0B0B0A",
-  groupedBackgroundFade: "rgba(11,11,10,0.9)",
-  groupedBackgroundClear: "rgba(11,11,10,0)",
+  backgroundFade: "rgba(10,10,9,0.9)",
+  backgroundClear: "rgba(10,10,9,0)",
+  groupedBackground: "#060605",
+  groupedBackgroundFade: "rgba(6,6,5,0.9)",
+  groupedBackgroundClear: "rgba(6,6,5,0)",
   screensaverBackground: "#000000",
-  overlayShell: "rgba(28,28,28,0.72)",
+  overlayShell: "rgba(20,20,20,0.72)",
 };
 
 //light stays the module default so non-react code keeps working
@@ -162,8 +164,8 @@ function toRgb(hex: string): number[] {
 }
 
 //pressed state goes lighter, 22% toward white turns #FF1A1A into primaryBright
-function lighten(hex: string): string {
-  const mixed = toRgb(hex).map((c) => Math.round(c + (255 - c) * 0.223));
+function lighten(hex: string, amount = 0.223): string {
+  const mixed = toRgb(hex).map((c) => Math.round(c + (255 - c) * amount));
   return `#${mixed
     .map((c) => c.toString(16).padStart(2, "0"))
     .join("")
@@ -179,6 +181,7 @@ export function withAccent(base: ThemeColors, accent: string): ThemeColors {
     ...base,
     primary: accent,
     primaryBright: lighten(accent),
+    primaryGlow: lighten(accent, 0.4),
     primarySelection: `rgba(${rgb},0.4)`,
     primaryHeader: `rgba(${rgb},0.07)`,
     selectionGlow: `rgba(${rgb},0.8)`,

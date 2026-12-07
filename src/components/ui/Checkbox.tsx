@@ -1,10 +1,8 @@
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
-import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
+import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
-import AppIcon from "./AppIcon";
 import { pressStyle } from "./pressStyle";
 import { vibrate } from "@/services/haptics";
-import checkIcon from "../../../assets/icons/check2.svg";
 
 type CheckboxProps = {
   label?: string;
@@ -20,8 +18,8 @@ export default function Checkbox({ label, checked, onToggle, disabled = false, l
   const box = (
     <Pressable
       style={pressStyle(
-        [styles.box, checked && styles.boxChecked, disabled && { opacity: 0.5 }],
-        !disabled && (checked ? styles.boxCheckedActive : styles.boxActive)
+        [styles.box, disabled && { opacity: 0.5 }],
+        !disabled && !checked && styles.boxActive
       )}
       onPress={() => {
         if (!disabled) {
@@ -31,12 +29,12 @@ export default function Checkbox({ label, checked, onToggle, disabled = false, l
       }}
       disabled={disabled}
     >
-      {checked ? (
-        <AppIcon
-          source={checkIcon}
-          style={styles.check}
-        />
-      ) : null}
+      {/* hovered only exists on web and desktop */}
+      {({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
+        checked ? (
+          <View style={[styles.fill, !disabled && (pressed || hovered) && styles.fillActive]} />
+        ) : null
+      }
     </Pressable>
   );
 
@@ -67,29 +65,29 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     gap: 10,
   },
   box: {
-    width: 20,
-    height: 20,
-    borderRadius: Radius.sm,
+    width: 24,
+    height: 24,
+    padding: Spacing.xs2,
+    borderRadius: Radius.xl,
     borderWidth: 2,
     borderColor: Colors.border,
     backgroundColor: Colors.surface,
     justifyContent: "center",
     alignItems: "center",
   },
-  boxChecked: {
-    backgroundColor: Colors.primary,
+  fill: {
+    flex: 1,
+    alignSelf: "stretch",
+    borderRadius: Radius.sm,
+    borderWidth: 2,
     borderColor: Colors.borderOnPrimary,
+    backgroundColor: Colors.primary,
   },
-  check: {
-    width: 20,
-    height: 20,
-    tintColor: Colors.textOnPrimary,
+  fillActive: {
+    backgroundColor: Colors.primaryBright,
   },
   boxActive: {
     backgroundColor: Colors.surfacePressed,
-  },
-  boxCheckedActive: {
-    backgroundColor: Colors.primaryBright,
   },
   label: {
     fontSize: FontSizes.body,

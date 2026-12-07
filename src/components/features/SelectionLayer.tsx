@@ -5,6 +5,7 @@ import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useDerivedValue, 
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Radius, ThemeColors } from '../../../constants/theme';
 import { useColors, useThemedStyles } from '../../hooks/useTheme';
+import { useTurningGlow } from '../../hooks/useTurningGlow';
 import { pickRegion } from '../../services/overlay/selectionPick';
 import { FULL_SCREEN, Selection, SelectionRegion } from '../../services/overlay/useScreenSelection';
 
@@ -558,6 +559,7 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     height: bounds.value.y2 - bounds.value.y1,
   }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+  const turningGlow = useTurningGlow();
   //no react render between touch and ink
   const boxLayer = useAnimatedStyle(() => ({ opacity: drawingSV.value ? 0 : 1 }));
   const strokeLayer = useAnimatedStyle(() => ({ opacity: drawingSV.value ? 1 : 0 }));
@@ -597,7 +599,7 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
         </View>
 
         <Animated.View style={[styles.group, groupStyle, !showBox && styles.hidden]} pointerEvents="none">
-          <Animated.View style={[styles.box, glowStyle]} pointerEvents="none" />
+          <Animated.View style={[styles.box, turningGlow, glowStyle]} pointerEvents="none" />
           {CORNERS.map(corner => (
             <Animated.View
               key={corner}
@@ -684,7 +686,6 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     backgroundColor: Colors.selectionFill,
     borderColor: Colors.selectionOutline,
     borderRadius: Radius.xxl,
-    boxShadow: `0px 0px 24px 2px ${Colors.selectionGlow}`,
   },
   fingerLight: {
     position: 'absolute',

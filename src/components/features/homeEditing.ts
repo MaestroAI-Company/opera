@@ -17,6 +17,8 @@ export const setHomeEditing = (next: boolean) => {
   listeners.forEach((listener) => listener());
 };
 
+export const isHomeEditing = () => editing;
+
 export const useHomeEditing = () =>
   useSyncExternalStore(
     subscribe,

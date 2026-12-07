@@ -60,6 +60,7 @@ import ConversationsDrawer, {
 import {
   conversationsProgress,
   dragDrawer,
+  isSheetOpen,
   drawerWidthFor,
   gestureVelocity,
   releaseOpens,
@@ -83,6 +84,7 @@ import {
   truncateModel,
 } from "../components/features/ModelSelector";
 import SamplerScreen from "../components/features/SamplerScreen";
+import { isHomeEditing, useHomeEditing } from "../components/features/homeEditing";
 import SettingsDrawer, { SubPage } from "../components/features/SettingsDrawer";
 import TopBar from "../components/features/TopBar";
 import WhatsNewSheet from "../components/features/WhatsNewSheet";
@@ -439,6 +441,7 @@ export default function Index() {
     !isDesktop || SamplerHub.canHost() || SamplerHub.isSupported();
   const inSampler = samplerMode && (!isDesktop || showSamplerSwitch);
   //slide between chat and sampler
+  const homeEditing = useHomeEditing();
   const samplerAnim = useAnimatedValue(inSampler ? 1 : 0);
 
   useEffect(() => {
@@ -557,6 +560,32 @@ export default function Index() {
   useEffect(() => {
     settingsDrawerVisibleRef.current = settingsDrawerVisible;
   }, [settingsDrawerVisible]);
+
+  //drawers open before the edit come back after it
+  const sidebarOpenRef = useRef(sidebarOpen);
+  useEffect(() => {
+    sidebarOpenRef.current = sidebarOpen;
+  });
+  const reopenAfterEditRef = useRef<{ drawer: boolean; sidebar: boolean } | null>(
+    null,
+  );
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- closes then restores both drawers around the edit */
+    if (homeEditing) {
+      reopenAfterEditRef.current = {
+        drawer: samplerDrawerVisibleRef.current,
+        sidebar: sidebarOpenRef.current,
+      };
+      setSamplerDrawerVisible(false);
+      setSidebarOpen(false);
+    } else if (reopenAfterEditRef.current) {
+      const before = reopenAfterEditRef.current;
+      reopenAfterEditRef.current = null;
+      setSamplerDrawerVisible(before.drawer);
+      setSidebarOpen(before.sidebar);
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [homeEditing]);
 
   //desktop: opening discussions or settings closes the model dropdown behind it
   useEffect(() => {
@@ -1067,6 +1096,8 @@ export default function Index() {
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (evt, gestureState) => {
+          //a sheet blocks the side drawers
+          if (isSheetOpen() || isHomeEditing()) return false;
           //an open panel covers the screen and owns its gestures
           if (
             drawerVisible ||
@@ -1269,6 +1300,7 @@ export default function Index() {
 
     const commitSwipe = (total: number) => {
       handled = true;
+      if (isSheetOpen() || isHomeEditing()) return;
       if (total >= SWIPE_THRESHOLD) {
         if (settingsDrawerVisibleRef.current) {
           closeSettings();
@@ -3202,9 +3234,11 @@ export default function Index() {
                     ? 32
                     : 0),
                 zIndex: 100,
+                //done lives in the page while editing
+                opacity: inSampler && homeEditing ? 0 : 1,
               },
             ]}
-            pointerEvents="box-none"
+            pointerEvents={inSampler && homeEditing ? "none" : "box-none"}
           >
             <TopBar
               onMenuPress={() => {

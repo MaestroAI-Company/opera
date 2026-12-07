@@ -8194,9 +8194,11 @@ export default function SettingsDrawer({
             }
             scrollEventThrottle={16}
           >
-            <View style={[styles.sheetCard, styles.litertSearchWithBack]}>
-              {renderOpenAISearchField(page)}
-            </View>
+            {page === "list" && (
+              <View style={[styles.sheetCard, styles.litertSearchWithBack]}>
+                {renderOpenAISearchField(page)}
+              </View>
+            )}
             {page === "list" ? (
               <ModelToggleList
                 key={url}
@@ -8219,6 +8221,7 @@ export default function SettingsDrawer({
                   service={OPENAI_PROVIDER_ID}
                   url={url}
                   enabled={!disabled.includes(model)}
+                  withBackOffset
                   onToggle={(on) =>
                     patchOpenAIServer(index, {
                       disabledModels: on

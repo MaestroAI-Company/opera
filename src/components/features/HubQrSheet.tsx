@@ -71,7 +71,7 @@ export default function HubQrSheet({
           onClose={onClose}
           hub={hub}
           mode={mode}
-          horizontal={isLargeScreen || isDesktop}
+          horizontal={isDesktop}
         />
       </SheetScrollView>
     </DrawerSheet>

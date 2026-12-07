@@ -5,6 +5,7 @@ description: Warm editorial privacy-first design system for Opera, a local on-de
 colors:
   primary: "#FF1A1A"
   primary-bright: "#FF4D4D"
+  primary-glow: "#FF7676"
   background: "#FEFBF6"
   surface: "#FFFFFF"
   surface-muted: "#F9F9F9"
@@ -183,7 +184,7 @@ The palette is rooted in a warm cream foundation, a single red accent, and a ful
 - **Primary — Opera Red (#FF1A1A):** The sole interaction color. Drives primary actions, the chat composer, user chat bubbles, CTAs, and text selection. It also marks the active state of controls (checked Toggle and Checkbox, selected pill, selected IconSelector tile, granted permission badge) and the icon badges of top-level navigation (settings home, conversations quick actions). Use it for the single most important action per screen; never for decoration.
 - **Primary bright (#FF4D4D):** The pressed color. Every pressed, hovered or lit red surface goes to this lighter red, never to a darker one. Incognito does the same with its own bright tone (#70748E). With a Maestro accent it is derived, never picked by hand (see Maestro accent).
 - **Maestro accent (optional):** Each Maestro voice owns a color: F1 red `#FF1A1A`, F2 pink `#EE8695`, M1 amber `#E49D22`, M2 blue `#1A6DD2` (`VoiceColors` and `VoiceAccents` in `constants/theme.ts`, shown as `voice-*` above). Settings › Maestro › Preferences has a toggle, "Apply the Maestro color across the app" (`applyMaestroColor`, off by default). When it is on, the primary family takes the color of the selected voice on every screen, window, notification and overlay. The default voice is red, so it looks the same as off.
-  - **What follows:** `primary`, `primaryBright` (the accent mixed 22% toward white, which gives exactly `#FF4D4D` for red), `primarySelection` (40% alpha), `primaryHeader` (7%), `overlayHalo` (45%) and `overlayHaloClear` (0%). `withAccent` in `constants/theme.ts` builds them. The accent layer of every Maestro butterfly follows too (`useAccent()`), as it always did on the Maestro card.
+  - **What follows:** `primary`, `primaryBright` (the accent mixed 22% toward white, which gives exactly `#FF4D4D` for red), `primaryGlow` (40% toward white, `#FF7676` for red, the light circling the Sampler waves), `primarySelection` (40% alpha), `primaryHeader` (7%), `overlayHalo` (45%) and `overlayHaloClear` (0%). `withAccent` in `constants/theme.ts` builds them. The accent layer of every Maestro butterfly follows too (`useAccent()`), as it always did on the Maestro card.
   - **What stays:** every neutral, `error` (a failure is never pink or blue), `window-close`, and the incognito family, which wins over the accent. The native splash screen stays red, it is baked at build time.
   - **Launcher icon:** the same toggle swaps the home-screen icon on Android and iOS. The voice color becomes the icon background and the accent pixels of the butterfly take the same color; red keeps the default icon. `app.json` declares one alternate icon per non-red voice (Pink, Amber, Blue, through `expo-alternate-app-icons`) and `src/services/appIcon.ts` switches it once the setting settles. Never export the icons by hand: after changing a voice color or the butterfly art, run `node scripts/generate-app-icons.mjs`. A native rebuild is needed when an icon is added.
   - **In code:** `useTheme.ts` keeps one palette object per base palette and accent, so style caches still hit. Read `primary*` through `useColors()`, `useThemedStyles()` or `getColors()`, never from a static `Colors` import, and test dark with `useIsDark()` instead of comparing palettes. A screen pinned to the dark palette (Standby) uses `useDarkColors()` to keep the accent.
@@ -225,7 +226,7 @@ Depth comes from **2px sticker outlines and hard-offset shadows**, not heavy blu
 
 The shape language is **sticker-like**: 2px outlines on nearly every interactive element, with a **10px default radius** for cards, inputs and buttons.
 
-- `sm` 4px — checkboxes, inline code; `lg` 6px — code blocks; `xl` 8px — message images, dropdown options.
+- `sm` 4px — inline code, the checkbox fill; `lg` 6px — code blocks; `xl` 8px — checkboxes, message images, dropdown options.
 - `window` 15px — confirmation/info modal windows, the chat composer, sent message bubbles, markdown tables and widget cards (`WidgetWrapper`). Nested tiles inside widgets adapt to 10px (`Radius.xxl`) to match the 5px card padding. Buttons and inputs inside a modal stay at the 10px default.
 - `huge` 16px — 32×32 icon buttons and audio bubbles; `pill` 20px — toggles, snackbars, avatars.
 - Don't mix sharp and rounded corners in the same view.
@@ -601,6 +602,7 @@ Model detail sheet (`ProviderModelDetail`, a DrawerSheet opened from a provider'
 ### Checkbox
 
 - Never in a Group.
+- A 24×24 box (`Radius.xl`) with a 2px `border` outline. Checked, it shows a `primary` square inset by `Spacing.xs2` from the outline, like the Toggle thumb (`Radius.sm`, own 2px `borderOnPrimary` outline), which goes to `primaryBright` while pressed.
 - With `label` and `labelFirst`, in a `toggleRow` with the `checkboxRow` style: label on the left, box on the right.
 - Without `label`, at the end of a list row that renders its own text (model lists).
 - List rows look like the capability rows of the model detail sheet: an optional 14×14 icon tinted `textSecondary`, the name in Figtree `FontSizes.caption` `textSecondary` (line height 20), `Spacing.xs` of vertical padding. A model row also opens the model's sheet on press, and its `:tag` suffix stays `textMuted`.

@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient, Mask, RadialGradient, Stop } from "react-native-svg";
 import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
@@ -51,6 +51,16 @@ const RING_COUNT = 2;
 const RING_BLUR = 15;
 //room around the ring so blur never clips
 const RING_BLUR_PAD = Math.ceil(RING_BLUR * 2.5);
+//lighter light circling each wave
+const RING_SPIN_MS = 7000;
+//lighter side fades into the main color
+const RING_HOT_STOPS = [
+  { offset: 0, opacity: 1 },
+  { offset: 0.5, opacity: 0.4 },
+  { offset: 0.8, opacity: 0 },
+];
+//lighter side shines above the faint blurred ring
+const RING_HOT_GAIN = 3;
 //node entrance bounce and one-shot arrival light
 const ENTER_MS = 160;
 const FLASH_MS = 750;
@@ -136,30 +146,50 @@ type BlurredRingProps = {
   blur: number;
   pad: number;
   color: string;
+  //second color on one side, turned by the parent
+  hotColor?: string;
 };
 
 //svg radial gradient ring so blur works on ios too
-function BlurredRing({ size, stroke, blur, pad, color }: BlurredRingProps) {
+function BlurredRing({ size, stroke, blur, pad, color, hotColor }: BlurredRingProps) {
   const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const hotId = `${gradId}hot`;
   const frame = size + pad * 2;
   const rMax = frame / 2;
   const rMid = size / 2 - stroke / 2;
   //effective sigma and peak of a stroke convolved with gaussian blur
   const sigma = Math.hypot(blur, stroke / Math.sqrt(12));
   const peak = Math.min(1, stroke / (Math.sqrt(2 * Math.PI) * sigma));
+  const ringStops = (stopColor: string, gain = 1) =>
+    BLUR_STOPS.map((z, i) => {
+      const offset = Math.max(0, Math.min(1, (rMid + z * sigma) / rMax));
+      const opacity = i === 0 || i === BLUR_STOPS.length - 1 ? 0 : Math.min(1, gain * peak) * Math.exp(-(z * z) / 2);
+      return <Stop key={i} offset={`${(offset * 100).toFixed(2)}%`} stopColor={stopColor} stopOpacity={opacity} />;
+    });
 
   return (
     <Svg width={frame} height={frame} viewBox={`0 0 ${frame} ${frame}`}>
       <Defs>
         <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
-          {BLUR_STOPS.map((z, i) => {
-            const offset = Math.max(0, Math.min(1, (rMid + z * sigma) / rMax));
-            const opacity = i === 0 || i === BLUR_STOPS.length - 1 ? 0 : peak * Math.exp(-(z * z) / 2);
-            return <Stop key={i} offset={`${(offset * 100).toFixed(2)}%`} stopColor={color} stopOpacity={opacity} />;
-          })}
+          {ringStops(color)}
         </RadialGradient>
+        {hotColor && (
+          <>
+            <RadialGradient id={`${hotId}Ring`} cx="50%" cy="50%" r="50%">
+              {ringStops(hotColor, RING_HOT_GAIN)}
+            </RadialGradient>
+            <LinearGradient id={`${hotId}Side`} x1="0%" y1="0%" x2="100%" y2="0%">
+              {/* mask luminance not a theme color */}
+              {RING_HOT_STOPS.map((s) => <Stop key={s.offset} offset={s.offset} stopColor="white" stopOpacity={s.opacity} />)}
+            </LinearGradient>
+            <Mask id={`${hotId}Mask`} maskUnits="userSpaceOnUse" x={0} y={0} width={frame} height={frame}>
+              <Circle cx={rMax} cy={rMax} r={rMax} fill={`url(#${hotId}Side)`} />
+            </Mask>
+          </>
+        )}
       </Defs>
       <Circle cx={rMax} cy={rMax} r={rMax} fill={`url(#${gradId})`} />
+      {hotColor && <Circle cx={rMax} cy={rMax} r={rMax} fill={`url(#${hotId}Ring)`} mask={`url(#${hotId}Mask)`} />}
     </Svg>
   );
 }
@@ -169,23 +199,21 @@ function Ripples({ from, maxSize, active, inward }: RipplesProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
   const clock = useAnimatedValue(0);
+  const spin = useAnimatedValue(0);
 
   useEffect(() => {
     if (!active) {
       clock.setValue(0);
       return;
     }
-    const loop = Animated.loop(
-      Animated.timing(clock, {
-        toValue: 1,
-        duration: RING_MS,
-        easing: Easing.linear,
-        useNativeDriver: Platform.OS !== "web",
-      }),
-    );
+    const useNativeDriver = Platform.OS !== "web";
+    const loop = Animated.parallel([
+      Animated.loop(Animated.timing(clock, { toValue: 1, duration: RING_MS, easing: Easing.linear, useNativeDriver })),
+      Animated.loop(Animated.timing(spin, { toValue: 1, duration: RING_SPIN_MS, easing: Easing.linear, useNativeDriver })),
+    ]);
     loop.start();
     return () => loop.stop();
-  }, [active, clock]);
+  }, [active, clock, spin]);
 
   const minScale = from / maxSize;
   const rings = useMemo(
@@ -200,6 +228,8 @@ function Ripples({ from, maxSize, active, inward }: RipplesProps) {
             })
           : clock;
         const progress = inward ? Animated.subtract(1, outward) : outward;
+        //each wave carries its light from its own angle
+        const start = shift * 360;
         return {
           opacity: progress.interpolate({
             inputRange: [0, 0.08, 0.35, 1],
@@ -213,10 +243,11 @@ function Ripples({ from, maxSize, active, inward }: RipplesProps) {
                 easing: Easing.out(Easing.quad),
               }),
             },
+            { rotate: spin.interpolate({ inputRange: [0, 1], outputRange: [`${start}deg`, `${start + 360}deg`] }) },
           ],
         };
       }),
-    [clock, inward, minScale],
+    [clock, spin, inward, minScale],
   );
 
   if (!active) return null;
@@ -232,7 +263,7 @@ function Ripples({ from, maxSize, active, inward }: RipplesProps) {
     >
       {rings.map((animStyle, k) => (
         <Animated.View key={k} style={[styles.rippleFrame, animStyle]}>
-          <BlurredRing size={maxSize} stroke={RING_STROKE} blur={RING_BLUR} pad={RING_BLUR_PAD} color={Colors.primary} />
+          <BlurredRing size={maxSize} stroke={RING_STROKE} blur={RING_BLUR} pad={RING_BLUR_PAD} color={Colors.primary} hotColor={Colors.primaryGlow} />
         </Animated.View>
       ))}
     </View>
@@ -731,13 +762,9 @@ const makeStyles = (Colors: ThemeColors) =>
       width: NODE_SIZE,
       height: NODE_SIZE,
       borderRadius: NODE_SIZE / 2,
-      backgroundColor: Colors.surfacePressed,
-      borderWidth: 2,
-      borderColor: Colors.border,
     },
     nodeConnected: {
       backgroundColor: Colors.primary,
-      borderColor: Colors.borderOnPrimary,
     },
     nodeIcon: {
       width: ICON_SIZE,

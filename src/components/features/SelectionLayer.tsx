@@ -21,6 +21,8 @@ const HANDLE_ARM = 26;
 const HANDLE_STROKE = 5;
 const MIN_BOX = 70;
 const MIN_DRAW_DIST = 4;
+//segments before the live path is frozen
+const FREEZE_EVERY = 32;
 const PATH_INFLATE = 1.15;
 //edge distance for element snap
 const SNAP_DIST = 24;
@@ -248,6 +250,9 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
   //lasso path, committed Q segments plus the point waiting for its pair
   const strokeD = useSharedValue('');
   const committedPath = useSharedValue('');
+  //older segments reparsed only when frozen
+  const frozenD = useSharedValue('');
+  const liveSegments = useSharedValue(0);
   const pendingX = useSharedValue(0);
   const pendingY = useSharedValue(0);
   const lastX = useSharedValue(0);
@@ -446,6 +451,8 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
       }
       mode.value = 'draw';
       committedPath.value = `M ${x} ${y}`;
+      frozenD.value = '';
+      liveSegments.value = 0;
       pendingX.value = x;
       pendingY.value = y;
       lastX.value = x;
@@ -512,7 +519,15 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
       };
       //extend path by one point without rebuilding it
       if (pointCount.value > 2) {
-        committedPath.value += ` Q ${pendingX.value} ${pendingY.value} ${(pendingX.value + e.x) / 2} ${(pendingY.value + e.y) / 2}`;
+        const midX = (pendingX.value + e.x) / 2;
+        const midY = (pendingY.value + e.y) / 2;
+        committedPath.value += ` Q ${pendingX.value} ${pendingY.value} ${midX} ${midY}`;
+        liveSegments.value += 1;
+        if (liveSegments.value >= FREEZE_EVERY) {
+          frozenD.value += ` ${committedPath.value}`;
+          committedPath.value = `M ${midX} ${midY}`;
+          liveSegments.value = 0;
+        }
       }
       pendingX.value = e.x;
       pendingY.value = e.y;
@@ -528,6 +543,7 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
         return;
       }
       strokeD.value = '';
+      frozenD.value = '';
       if (!drawingSV.value) return;
       drawingSV.value = false;
       fingerLight.value = withTiming(0, { duration: FINGER_LIGHT_MS });
@@ -568,6 +584,7 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
     transform: [{ translateX: fingerX.value - FINGER_LIGHT / 2 }, { translateY: fingerY.value - FINGER_LIGHT / 2 }],
   }));
   const strokePathProps = useAnimatedProps(() => ({ d: strokeD.value }));
+  const frozenPathProps = useAnimatedProps(() => ({ d: frozenD.value }));
 
   //positions relative to the group, so they always sit right on its corners
   const cornerStyles = {
@@ -631,6 +648,14 @@ export default function SelectionLayer({ selection, onChange, onVibrate, onDrawi
 
       <Animated.View style={[StyleSheet.absoluteFill, strokeLayer]} pointerEvents="none">
         <Svg style={StyleSheet.absoluteFill}>
+          <AnimatedPath
+            animatedProps={frozenPathProps}
+            stroke={Colors.selectionOutline}
+            strokeWidth={STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
           <AnimatedPath
             animatedProps={strokePathProps}
             stroke={Colors.selectionOutline}

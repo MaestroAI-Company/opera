@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
@@ -8,9 +8,10 @@ import { getHubLabel } from "../../services/ai/providers/sources";
 import { HubDevice, SamplerHub, PairedHub } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
+import AutoWidthInput from "../ui/AutoWidthInput";
 import Group from "../ui/Group";
+import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
-import TextInputField from "../ui/TextInputField";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 import pencilIcon from "../../../assets/icons/edit2.svg";
 import binIcon from "../../../assets/icons/delete2.svg";
@@ -69,13 +70,18 @@ export default function HubDeviceSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [nameWidth, setNameWidth] = useState(0);
+  //blur saves before the button press lands
+  const blurSavedAt = useRef(0);
+  const [editing, setEditing] = useState(false);
 
   //a newly opened device starts from its own name
-  const [prevDevice, setPrevDevice] = useState(device);
-  if (device !== prevDevice) {
-    setPrevDevice(device);
+  const [prevDeviceId, setPrevDeviceId] = useState(device?.id);
+  if (device?.id !== prevDeviceId) {
+    setPrevDeviceId(device?.id);
     setName(device?.name ?? "");
     setError(null);
+    setEditing(false);
   }
 
   const run = async (action: () => Promise<void>) => {
@@ -92,8 +98,16 @@ export default function HubDeviceSheet({
   };
 
   const rename = () => {
-    if (!device || !hub || !name.trim()) return;
-    run(() => SamplerHub.renameDevice(hub, device.id, name.trim()));
+    if (!device || !hub) return;
+    if (unchanged) {
+      setName(device.name);
+      setEditing(false);
+      return;
+    }
+    run(async () => {
+      await SamplerHub.renameDevice(hub, device.id, name.trim());
+      setEditing(false);
+    });
   };
 
   const remove = () => {
@@ -142,39 +156,52 @@ export default function HubDeviceSheet({
       <SheetScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* device header */}
         <View style={styles.header}>
-          <Text style={styles.headerName} numberOfLines={2}>
-            {device?.name}
-          </Text>
-          <AppIcon source={KIND_ICONS[kind]} style={styles.headerIcon} tintColor={Colors.textPrimary} />
-        </View>
-
-        {/* name */}
-        <View style={styles.contentCard}>
-          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Text style={styles.settingLabel}>{t("hubDevice.name")}</Text>
-            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-              {error ?? t("hubDevice.nameHelp")}
-            </Text>
-            <Group style={styles.groupSpacingTight}>
-              <TextInputField
-                icon={pencilIcon}
+          <View style={styles.headerNameRow}>
+            {editing ? (
+              <AutoWidthInput
+                initialWidth={nameWidth}
+                style={[styles.headerName, styles.headerInput]}
                 value={name}
                 onChangeText={setName}
-                onSubmitEditing={rename}
+                onBlur={() => {
+                  blurSavedAt.current = Date.now();
+                  rename();
+                }}
                 maxLength={64}
-                clearable
+                autoCorrect={false}
+                autoFocus
               />
-            </Group>
-            <Group style={[styles.highlightGroup, (busy || unchanged) && styles.highlightGroupDisabled]}>
-              <ActionButton
-                icon={activateIcon}
+            ) : (
+              <Text
+                style={styles.headerName}
+                numberOfLines={2}
+                onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
+              >
+                {device?.name}
+              </Text>
+            )}
+            <View style={styles.headerEdit}>
+              <IconButton
+                icon={editing ? activateIcon : pencilIcon}
                 label={t("hubDevice.rename")}
-                variant="highlight"
-                disabled={busy || unchanged}
-                onPress={rename}
+                size={18}
+                containerSize={32}
+                tintColor={Colors.textPrimary}
+                disabled={busy}
+                onPress={() => {
+                  if (Date.now() - blurSavedAt.current < 300) return;
+                  if (editing) rename();
+                  else {
+                    setName(device?.name ?? "");
+                    setError(null);
+                    setEditing(true);
+                  }
+                }}
               />
-            </Group>
+            </View>
           </View>
+          {editing && error && <Text style={styles.headerError}>{error}</Text>}
+          <AppIcon source={KIND_ICONS[kind]} style={styles.headerIcon} tintColor={Colors.textPrimary} />
         </View>
 
         {/* details */}
@@ -197,7 +224,11 @@ export default function HubDeviceSheet({
         {/* actions section */}
         {hasActions && (
           <View style={styles.contentCard}>
-            <Group>
+            <Group
+              style={
+                !isSelf && [styles.highlightGroup, busy && styles.highlightGroupDisabled]
+              }
+            >
               {isSelf ? (
                 <ActionButton
                   icon={disconnectIcon}
@@ -209,6 +240,7 @@ export default function HubDeviceSheet({
                 <ActionButton
                   icon={binIcon}
                   label={t("hubDevice.remove")}
+                  variant="highlight"
                   disabled={busy}
                   onPress={() => setConfirmRemove(true)}
                 />
@@ -305,6 +337,29 @@ const makeStyles = (Colors: ThemeColors) =>
       alignItems: "center",
       gap: Spacing.xl2,
       paddingTop: Spacing.lg2,
+    },
+    headerNameRow: {
+      //name alone sets the center, the button hangs on its left
+      alignSelf: "center",
+      maxWidth: "80%",
+      justifyContent: "center",
+    },
+    headerInput: {
+      padding: 0,
+    },
+    headerError: {
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textMuted,
+      fontFamily: Fonts.body,
+      textAlign: "center",
+    },
+    headerEdit: {
+      position: "absolute",
+      right: "100%",
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+      marginRight: Spacing.xs,
     },
     headerName: {
       fontFamily: Fonts.mono,

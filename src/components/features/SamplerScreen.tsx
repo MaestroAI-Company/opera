@@ -116,6 +116,7 @@ import MetricChart, { CHART_POINTS } from "../ui/MetricChart";
 import NotificationModal, { type ModalButton } from "../ui/NotificationModal";
 import Slider from "../ui/Slider";
 import { useSliderDragging } from "../ui/lockTextSelection";
+import AutoWidthInput from "../ui/AutoWidthInput";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import { pressStyle } from "../ui/pressStyle";
@@ -406,9 +407,11 @@ export default function SamplerScreen({
   const [modal, setModal] = useState<Modal | null>(null);
   //hub first run shows its setup
   const [onboarding, setOnboarding] = useState<"admin" | "member" | null>(null);
+  //blur saves before the button press lands
+  const hubNameBlurAt = useRef(0);
+  const [hubNameWidth, setHubNameWidth] = useState(0);
   const [hubNameDraft, setHubNameDraft] = useState<string | null>(null);
   const [hubNameError, setHubNameError] = useState<string | null>(null);
-  const [hubNameSheet, setHubNameSheet] = useState(false);
   const [llamaChecking, setLlamaChecking] = useState(false);
   const [llamaSwitchFrom, setLlamaSwitchFrom] = useState<string | null>(null);
   const [hubLogsSheet, setHubLogsSheet] = useState(false);
@@ -766,11 +769,16 @@ export default function SamplerScreen({
 
   const saveHubName = async () => {
     if (!pairedHub || hubNameDraft === null) return;
+    //nothing to send when the name is unchanged
+    if (!hubNameDraft.trim() || hubNameDraft.trim() === status?.name) {
+      setHubNameDraft(null);
+      setHubNameError(null);
+      return;
+    }
     try {
       await SamplerHub.renameHub(pairedHub, hubNameDraft.trim());
       setHubNameDraft(null);
       setHubNameError(null);
-      setHubNameSheet(false);
       refresh();
     } catch (e) {
       setHubNameError(t("settings.hub.renameFailed", { error: message(e) }));
@@ -1847,23 +1855,53 @@ export default function SamplerScreen({
               tintColor={Colors.textPrimary}
             />
             <View style={styles.hostNameRow}>
-              {canRename && (
-                <IconButton
-                  icon={editIcon}
-                  label={t("settings.hub.rename")}
-                  size={18}
-                  containerSize={32}
-                  tintColor={Colors.textPrimary}
-                  onPress={() => setHubNameSheet(true)}
+              {hubNameDraft !== null ? (
+                <AutoWidthInput
+                  initialWidth={hubNameWidth}
+                  style={[styles.hostName, styles.hostNameInRow, styles.hostNameInput]}
+                  value={hubNameDraft}
+                  onChangeText={setHubNameDraft}
+                  onBlur={() => {
+                    hubNameBlurAt.current = Date.now();
+                    saveHubName();
+                  }}
+                  placeholder={t("settings.hub.name")}
+                  placeholderTextColor={Colors.textMuted}
+                  autoCorrect={false}
+                  autoFocus
+                  maxLength={64}
                 />
+              ) : (
+                <Text
+                  style={[styles.hostName, styles.hostNameInRow]}
+                  numberOfLines={1}
+                  onLayout={(e) => setHubNameWidth(e.nativeEvent.layout.width)}
+                >
+                  {status?.name ?? pairedHub?.name ?? ""}
+                </Text>
               )}
-              <Text
-                style={[styles.hostName, styles.hostNameInRow]}
-                numberOfLines={1}
-              >
-                {status?.name ?? pairedHub?.name ?? ""}
-              </Text>
+              {canRename && (
+                <View style={styles.hostEdit}>
+                  <IconButton
+                    icon={hubNameDraft !== null ? activateIcon : editIcon}
+                    label={
+                      hubNameDraft !== null
+                        ? t("settings.hub.renameSave")
+                        : t("settings.hub.rename")
+                    }
+                    size={18}
+                    containerSize={32}
+                    tintColor={Colors.textPrimary}
+                    onPress={() => {
+                      if (Date.now() - hubNameBlurAt.current < 300) return;
+                      if (hubNameDraft !== null) saveHubName();
+                      else setHubNameDraft(status?.name ?? "");
+                    }}
+                  />
+                </View>
+              )}
             </View>
+            {hubNameError && <Text style={styles.hostNameError}>{hubNameError}</Text>}
           </View>
           <View style={isDesktop && styles.hubIdentitySide}>
             <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
@@ -3147,75 +3185,6 @@ export default function SamplerScreen({
     </DrawerSheet>
   );
 
-  //hub name edit sheet
-  const closeHubNameSheet = () => {
-    setHubNameSheet(false);
-    setHubNameDraft(null);
-    setHubNameError(null);
-  };
-  const hubNameEditSheet = (
-    <DrawerSheet
-      visible={hubNameSheet}
-      onClose={closeHubNameSheet}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.sheet,
-        {
-          maxHeight: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.desktopCard}
-    >
-      <SheetScrollView
-        contentContainerStyle={styles.sheetContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.sheetCard}>
-          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Text style={styles.settingLabel}>
-              {t("settings.hub.renameLabel")}
-            </Text>
-            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-              {hubNameError ?? t("settings.hub.renameHelp")}
-            </Text>
-            <Group style={styles.groupSpacingTight}>
-              <TextInputField
-                icon={editIcon}
-                placeholder={t("settings.hub.name")}
-                value={hubNameDraft ?? status?.name ?? ""}
-                onChangeText={setHubNameDraft}
-                onSubmitEditing={saveHubName}
-                autoCorrect={false}
-                autoFocus
-              />
-            </Group>
-            <Group
-              style={[
-                styles.highlightGroup,
-                (hubNameDraft === null || hubNameDraft === status?.name) &&
-                  styles.highlightGroupDisabled,
-              ]}
-            >
-              <ActionButton
-                icon={activateIcon}
-                label={t("settings.hub.renameSave")}
-                variant="highlight"
-                disabled={
-                  hubNameDraft === null || hubNameDraft === status?.name
-                }
-                onPress={saveHubName}
-              />
-            </Group>
-          </View>
-        </View>
-      </SheetScrollView>
-    </DrawerSheet>
-  );
-
   //add mcp registry sheet
   const closeRegistrySheet = () => {
     setRegistrySheet(false);
@@ -3582,7 +3551,6 @@ export default function SamplerScreen({
       />
       {mcpServerSheet}
       {myMcpServerSheet}
-      {hubNameEditSheet}
       {registrySheetView}
       <HubFolderSheet
         visible={folderPick !== null}
@@ -3970,10 +3938,28 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 160,
     },
     hostNameRow: {
-      flexDirection: "row",
-      alignItems: "center",
+      //name alone sets the center, the button hangs on its left
+      alignSelf: "center",
+      maxWidth: "80%",
       justifyContent: "center",
-      gap: Spacing.xs,
+      marginBottom: Spacing.md,
+    },
+    hostEdit: {
+      position: "absolute",
+      right: "100%",
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+      marginRight: Spacing.xs,
+    },
+    hostNameInput: {
+      padding: 0,
+    },
+    hostNameError: {
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textMuted,
+      fontFamily: Fonts.body,
+      textAlign: "center",
       marginBottom: Spacing.md,
     },
     hostNameInRow: {

@@ -328,7 +328,7 @@ function OrbitLabel({ name, angle, turn, nodeSize, gap, width, maxWidth, fontSiz
       ]}
     >
       <Text style={[styles.label, { maxWidth, fontSize }, idle && styles.labelIdle]} numberOfLines={1}>
-        {name.toUpperCase()}
+        {name}
       </Text>
     </Animated.View>
   );

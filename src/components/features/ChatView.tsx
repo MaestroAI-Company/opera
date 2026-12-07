@@ -1247,6 +1247,7 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   sourceFavicon: {
     width: 20,
     height: 20,
+    flexShrink: 0,
     borderRadius: Radius.xs,
   },
   sourceLabel: {

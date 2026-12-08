@@ -613,6 +613,7 @@ export default function HubMcpSheet({
               <Group>
                 <TextInputField
                   icon={linkIcon}
+                  clearable
                   value={manualId}
                   onChangeText={setManualId}
                   autoCapitalize="none"

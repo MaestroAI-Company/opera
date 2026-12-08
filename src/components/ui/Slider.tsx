@@ -26,6 +26,12 @@ const GAP = 4;
 const LONG_PRESS_DELAY = 180;
 const BREAK_RATIO = 0.85;
 const PILL_MIN_WIDTH = 64;
+const PILL_HEIGHT = 36;
+//how far the held pill pops out, right edge stays put
+const PRESS_GROW_X = 8;
+const PRESS_GROW_Y = 11;
+//border plus padding on both sides of the pill
+const PILL_INSET = 16;
 
 //rubber-band curve resists further pull
 const rubberBand = (d: number, dim: number) => {
@@ -67,7 +73,7 @@ export default function Slider({
   const { lift, drop } = useHoldLift({ unclipFrame: true });
 
   const pillX = useSharedValue(0);
-  const scale = useSharedValue(1);
+  const press = useSharedValue(0);
   const pillLit = useSharedValue(0);
   const labelPulse = useSharedValue(0);
 
@@ -124,7 +130,7 @@ export default function Slider({
         longPressTimerRef.current = setTimeout(() => {
           armedRef.current = true;
           lift();
-          scale.value = withTiming(1.4, LIFT_IN);
+          press.value = withTiming(1, LIFT_IN);
           pillLit.value = withTiming(1, { duration: 120 });
         }, LONG_PRESS_DELAY);
       },
@@ -166,7 +172,7 @@ export default function Slider({
           const currentOptions = optionsRef.current;
           const idx = previewIndexRef.current ?? selectedIndexRef.current;
           const targetX = getPillX(idx, bw, pw, tw, currentOptions.length);
-          scale.value = withTiming(1, LIFT_OUT);
+          press.value = withTiming(0, LIFT_OUT);
           pillLit.value = withTiming(0, { duration: 150 });
           pillX.value = withTiming(targetX, { duration: 150 });
           drop();
@@ -185,7 +191,7 @@ export default function Slider({
           const pw = pillWidthRef.current;
           const tw = trackWidthRef.current;
           const targetX = getPillX(selectedIndexRef.current, bw, pw, tw, optionsRef.current.length);
-          scale.value = withTiming(1, LIFT_OUT);
+          press.value = withTiming(0, LIFT_OUT);
           pillLit.value = withTiming(0, { duration: 150 });
           pillX.value = withTiming(targetX, { duration: 150 });
           drop();
@@ -197,10 +203,19 @@ export default function Slider({
     })
   ).current;
 
-  const pillAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: pillX.value }, { scale: scale.value }],
-    backgroundColor: interpolateColor(pillLit.value, [0, 1], [Colors.primary, Colors.primaryBright]),
-  }));
+  //left edge sits on the track start, right edge on the slot and never moves when held
+  const pillAnimatedStyle = useAnimatedStyle(() => {
+    const fill = Math.max(0, pillX.value);
+    const growX = PRESS_GROW_X * press.value;
+    const growY = PRESS_GROW_Y * press.value;
+    return {
+      width: pillWidth + fill + growX,
+      height: PILL_HEIGHT + growY,
+      marginTop: -(PILL_HEIGHT + growY) / 2,
+      transform: [{ translateX: pillX.value - fill - growX }],
+      backgroundColor: interpolateColor(pillLit.value, [0, 1], [Colors.primary, Colors.primaryBright]),
+    };
+  });
 
   const labelPulseStyle = useAnimatedStyle(() => ({
     opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
@@ -239,8 +254,8 @@ export default function Slider({
           </Pressable>
         ))}
         {pillWidth > 0 && activeOption && (
-          <Animated.View style={[styles.pill, { width: pillWidth }, pillAnimatedStyle]} {...panResponder.panHandlers}>
-            <Animated.Text style={[styles.pillText, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>{activeOption.label}</Animated.Text>
+          <Animated.View style={[styles.pill, pillAnimatedStyle]} {...panResponder.panHandlers}>
+            <Animated.Text style={[styles.pillText, { width: pillWidth - PILL_INSET }, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>{activeOption.label}</Animated.Text>
           </Animated.View>
         )}
       </View>
@@ -309,5 +324,8 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontFamily: Fonts.mono,
     fontSize: FontSizes.bodyMd,
     color: Colors.textOnPrimary,
+    //stays on the right edge when the pill stretches
+    alignSelf: "flex-end",
+    textAlign: "center",
   },
 });

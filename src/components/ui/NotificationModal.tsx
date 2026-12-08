@@ -218,7 +218,7 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   container: {
     backgroundColor: Colors.surface,
-    borderRadius: Radius.window,
+    borderRadius: Radius.huge2,
     padding: 24,
     width: "100%",
     maxWidth: 400,

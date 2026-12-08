@@ -83,6 +83,7 @@ export default function NextcloudSetup({ onDone }: NextcloudSetupProps) {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
+            clearable
             autoFocus
             editable={!connecting}
           />

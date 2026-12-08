@@ -9,170 +9,173 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import {
-    memo,
-    ReactNode,
-    useCallback,
-    useDeferredValue,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
+  memo,
+  ReactNode,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 import {
-    Animated,
-    AppState,
-    BackHandler,
-    DeviceEventEmitter,
-    Image,
-    ImageSourcePropType,
-    Keyboard,
-    Linking,
-    NativeScrollEvent,
-    NativeSyntheticEvent,
-    PanResponder,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleProp,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
-    ViewStyle,
+  Animated,
+  AppState,
+  BackHandler,
+  DeviceEventEmitter,
+  Image,
+  ImageSourcePropType,
+  Keyboard,
+  Linking,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import {
-    MODEL_CAPABILITY_KEYS,
-    type ModelCapabilityId,
+  MODEL_CAPABILITY_KEYS,
+  type ModelCapabilityId,
 } from "../../../constants/modelCapabilities";
 import {
-    Fonts,
-    FontSizes,
-    Radius,
-    Spacing,
-    ThemeColors,
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import { AIModule } from "../../services/ai/AIModule";
 import {
-    autoPromptTier,
-    contextFloorTokens,
+  autoPromptTier,
+  contextFloorTokens,
 } from "../../services/ai/generation/chatGeneration";
 import {
-    CatalogEntry,
-    familyPublisher,
-    fetchCatalogEntry,
-    fetchFamilies,
-    fetchModelDescription,
-    formatBytes,
-    getCachedFamilies,
-    getCatalogEntry,
-    hydrateLiteRTCatalog,
-    MIN_SEARCH_LENGTH,
-    modelAvatarUrl,
-    ModelFamily,
-    OTHER_FAMILY_ID,
-    sameFamilyModels,
-    searchModels,
-    similarModels,
+  CatalogEntry,
+  familyPublisher,
+  fetchCatalogEntry,
+  fetchFamilies,
+  fetchModelDescription,
+  formatBytes,
+  getCachedFamilies,
+  getCatalogEntry,
+  hydrateLiteRTCatalog,
+  MIN_SEARCH_LENGTH,
+  modelAvatarUrl,
+  ModelFamily,
+  OTHER_FAMILY_ID,
+  sameFamilyModels,
+  searchModels,
+  similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-    cancelLiteRTDownload,
-    deleteLiteRTModel,
-    downloadLiteRTModel,
-    getInstalledLiteRTModels,
-    getLiteRTModelLabel,
-    getPendingLiteRTDownload,
-    isLiteRTModelDownloaded,
-    LiteRTDownloadCancelled,
-    LiteRTDownloadSnapshot,
-    LiteRTModelInfo,
-    subscribeLiteRTDownload,
+  cancelLiteRTDownload,
+  deleteLiteRTModel,
+  downloadLiteRTModel,
+  getInstalledLiteRTModels,
+  getLiteRTModelLabel,
+  getPendingLiteRTDownload,
+  isLiteRTModelDownloaded,
+  LiteRTDownloadCancelled,
+  LiteRTDownloadSnapshot,
+  LiteRTModelInfo,
+  subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
 import { LocalModelSheet } from "../../services/ai/providers/LocalProvider";
 import {
-  OpenAIProvider,
   getModelsError,
+  OpenAIProvider,
 } from "../../services/ai/providers/OpenAIProvider";
 import {
-    buildSources,
-    getEnabledProviders,
-    getHubLabel,
-    getHubServers,
-    getOllamaServers,
-    getOllamaTuning,
-    getOnDeviceDisabledModels,
-    getOpenAIApiKeyById,
-    getOpenAIServers,
-    getPromptTierOverride,
-    HUB_PROVIDER_ID,
-    hubModelKeyOf,
-    hubProviderKind,
-    isLocalUrl,
-    isProviderSupported,
-    newOpenAIServerId,
-    OllamaServer,
-    OPENAI_PROVIDER_ID,
-    openAIServerNames,
-    patchHubServer,
-    PROMPT_TIERS,
-    serializeProviders,
-    serializeServers,
-    setLitertPromptTier,
-    setOnDeviceCapabilities,
-    setOnDeviceDisabledModels,
-    setOpenAIApiKey,
-    splitHubModelKey,
-    type PromptTier,
+  buildSources,
+  getEnabledProviders,
+  getHubLabel,
+  getHubServers,
+  getOllamaServers,
+  getOllamaTuning,
+  getOnDeviceDisabledModels,
+  getOpenAIApiKeyById,
+  getOpenAIServers,
+  getPromptTierOverride,
+  HUB_PROVIDER_ID,
+  hubModelKeyOf,
+  hubProviderKind,
+  isLocalUrl,
+  isProviderSupported,
+  newOpenAIServerId,
+  OllamaServer,
+  OPENAI_PROVIDER_ID,
+  openAIServerNames,
+  patchHubServer,
+  PROMPT_TIERS,
+  serializeProviders,
+  serializeServers,
+  setLitertPromptTier,
+  setOnDeviceCapabilities,
+  setOnDeviceDisabledModels,
+  setOpenAIApiKey,
+  splitHubModelKey,
+  type PromptTier,
 } from "../../services/ai/providers/sources";
 import {
-    parseQuickFlowOptionId,
-    quickFlowOptionId,
+  parseQuickFlowOptionId,
+  quickFlowOptionId,
 } from "../../services/ai/quickFlow";
 import { ITool } from "../../services/ai/tools/ITool";
-import { ToolManager, WIDGET_OPTION } from "../../services/ai/tools/ToolManager";
+import {
+  ToolManager,
+  WIDGET_OPTION,
+} from "../../services/ai/tools/ToolManager";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
 import {
-    isDefaultAssistant,
-    openAssistantSettings,
+  isDefaultAssistant,
+  openAssistantSettings,
 } from "../../services/assistant/DefaultAssistant";
 import { BackupService } from "../../services/BackupService";
 import { CloudUserInfo } from "../../services/cloud/CloudProvider";
 import {
-    CLOUD_PROVIDERS,
-    getCloudProviderDefinition,
+  CLOUD_PROVIDERS,
+  getCloudProviderDefinition,
 } from "../../services/cloud/registry";
 import { CloudSync } from "../../services/CloudSyncService";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
 import {
-    CTX_SIZE_OPTIONS,
-    KEEP_ALIVE_OPTIONS,
-    LLAMA_SERVER_URL,
-    optionLabel,
-    PARALLEL_OPTIONS,
+  CTX_SIZE_OPTIONS,
+  KEEP_ALIVE_OPTIONS,
+  LLAMA_SERVER_URL,
+  optionLabel,
+  PARALLEL_OPTIONS,
 } from "../../services/hub/modelOptions";
 import {
-    HubProfile,
-    HubStatus,
-    PairedHub,
-    SamplerHub,
+  HubProfile,
+  HubStatus,
+  PairedHub,
+  SamplerHub,
 } from "../../services/hub/SamplerHubService";
+import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
+import { recentLogs } from "../../services/logging/Logger";
+import { getReportContext } from "../../services/logging/ReportContext";
 import { McpService } from "../../services/mcp/McpService";
 import { McpServerConfig } from "../../services/mcp/types";
 import {
-    OVERLAY_SHORTCUTS,
-    pushDesktopOverlayConfig,
+  OVERLAY_SHORTCUTS,
+  pushDesktopOverlayConfig,
 } from "../../services/overlay/desktopOverlay";
 import { hasPlatformFeature, isAppStore } from "../../services/platform";
 import { PluginRegistry } from "../../services/plugins/PluginRegistry";
 import {
-    isScreenSaverActive,
-    openScreenSaverSettings,
+  isScreenSaverActive,
+  openScreenSaverSettings,
 } from "../../services/screensaver/ScreenSaver";
-import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
-import { recentLogs } from "../../services/logging/Logger";
-import { getReportContext } from "../../services/logging/ReportContext";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
 import { collectRawLogs } from "../../services/settingsWindow";
 import { TTS_SPEEDS } from "../../services/speech/engines";
@@ -180,6 +183,7 @@ import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
+import AutoWidthInput from "../ui/AutoWidthInput";
 import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Checkbox from "../ui/Checkbox";
 import DownloadProgress, { throttleProgress } from "../ui/DownloadProgress";
@@ -198,18 +202,18 @@ import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import BugReportSheet from "./BugReportSheet";
 import DrawerSheet, {
-    SheetBody,
-    SheetKeyboardAwareScrollView,
-    SheetScrollView,
+  SheetBody,
+  SheetKeyboardAwareScrollView,
+  SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
 import LogsSheet from "./LogsSheet";
 import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
 import PersonalitySheet, {
-    personalityParts,
-    readPersonality,
-    slotWord,
+  personalityParts,
+  readPersonality,
+  slotWord,
 } from "./PersonalitySheet";
 import ProfileCard from "./ProfileCard";
 import VoiceDownloadSheet from "./VoiceDownloadSheet";
@@ -235,8 +239,8 @@ type SettingsSearchEntry = {
 };
 
 import {
-    KeyboardAwareScrollView,
-    type KeyboardAwareScrollViewRef,
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
 } from "react-native-keyboard-controller";
 import { useDesktopUpdate } from "../../hooks/useDesktopUpdate";
 import { useResponsive } from "../../hooks/useResponsive";
@@ -244,18 +248,18 @@ import { useSettingsNotices } from "../../hooks/useSettingsNotices";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useVoicePackInstalled } from "../../hooks/useVoicePackInstalled";
 import {
-    getLaunchAtStartup,
-    setLaunchAtStartup,
+  getLaunchAtStartup,
+  setLaunchAtStartup,
 } from "../../services/desktop/launchAtStartup";
 import {
-    getAvailableUpdate,
-    getBetaChannel,
-    getCurrentReleaseNotes,
-    getUpdateChecks,
-    setBetaChannel,
-    setUpdateChecks,
-    type AppRelease,
-    type ReleaseNotes,
+  getAvailableUpdate,
+  getBetaChannel,
+  getCurrentReleaseNotes,
+  getUpdateChecks,
+  setBetaChannel,
+  setUpdateChecks,
+  type AppRelease,
+  type ReleaseNotes,
 } from "../../services/updates/UpdateService";
 
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
@@ -263,13 +267,13 @@ import { setThemeMode, useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT, type TranslationKey } from "../../i18n";
 import { pressStyle } from "../ui/pressStyle";
 import {
-    dragDrawer,
-    drawerWidthFor,
-    gestureVelocity,
-    releaseOpens,
-    settingsProgress,
-    settleDrawer,
-    settleLayoutDrawer,
+  dragDrawer,
+  drawerWidthFor,
+  gestureVelocity,
+  releaseOpens,
+  settingsProgress,
+  settleDrawer,
+  settleLayoutDrawer,
 } from "./drawerAnimation";
 import DrawerBackButton from "./DrawerBackButton";
 import PageStack from "./PageStack";
@@ -354,7 +358,6 @@ const cloudInfoImage = require("../../../assets/images/ImageCard/CloudInfo.png")
 const toolInfoImage = require("../../../assets/images/ImageCard/ToolInfo.png");
 const assistantInfoImage = require("../../../assets/images/ImageCard/AssistantInfo.png");
 const standbyInfoImage = require("../../../assets/images/ImageCard/StandbyInfo.png");
-const errorImage = require("../../../assets/images/ImageCard/error.png");
 
 const DRAWER_SYNC_DELAY_MS = 1500;
 //hub entry in the account list
@@ -689,6 +692,110 @@ const hubModelIcon = (key: string) => {
   return hubProviderKind(url) === "openai" ? providerCloudIcon : ollamaIcon;
 };
 
+//centered provider title with optional inline rename
+const ServerSheetHeader = memo(function ServerSheetHeader({
+  title,
+  visible = false,
+  serverKey = 0,
+  onSave,
+}: {
+  title: string;
+  visible?: boolean;
+  serverKey?: number;
+  onSave?: (nextName: string) => void;
+}) {
+  const Colors = useColors();
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  const [nameWidth, setNameWidth] = useState(0);
+  //blur saves before the button press lands
+  const blurSavedAt = useRef(0);
+
+  //opening or switching server clears stale edit state
+  const [wasVisible, setWasVisible] = useState(visible);
+  const [prevKey, setPrevKey] = useState(serverKey);
+  if ((visible && !wasVisible) || serverKey !== prevKey) {
+    setWasVisible(visible);
+    setPrevKey(serverKey);
+    setEditing(false);
+    setDraft(title);
+  } else if (visible !== wasVisible) {
+    setWasVisible(visible);
+  }
+
+  const save = () => {
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed === title.trim()) {
+      setDraft(title);
+      setEditing(false);
+      return;
+    }
+    onSave?.(trimmed);
+    setEditing(false);
+  };
+
+  return (
+    <View style={styles.serverSheetHeader}>
+      <View style={styles.serverHeaderNameRow}>
+        {onSave && editing ? (
+          <AutoWidthInput
+            initialWidth={nameWidth}
+            style={[styles.serverHeaderName, styles.serverHeaderInput]}
+            value={draft}
+            onChangeText={setDraft}
+            onBlur={() => {
+              blurSavedAt.current = Date.now();
+              save();
+            }}
+            onSubmitEditing={save}
+            placeholder={t("settings.server.namePlaceholder")}
+            placeholderTextColor={Colors.textMuted}
+            returnKeyType="done"
+            maxLength={64}
+            autoCorrect={false}
+            autoFocus
+          />
+        ) : (
+          <Text
+            style={styles.serverHeaderName}
+            numberOfLines={2}
+            onLayout={
+              onSave
+                ? (e) => setNameWidth(e.nativeEvent.layout.width)
+                : undefined
+            }
+          >
+            {title}
+          </Text>
+        )}
+        {onSave && (
+          <View style={styles.serverHeaderEdit}>
+            <IconButton
+              icon={editing ? activateIcon : edit2Icon}
+              label={
+                editing ? t("settings.hub.renameSave") : t("hubDevice.rename")
+              }
+              size={18}
+              containerSize={32}
+              tintColor={Colors.textPrimary}
+              onPress={() => {
+                if (Date.now() - blurSavedAt.current < 300) return;
+                if (editing) save();
+                else {
+                  setDraft(title);
+                  setEditing(true);
+                }
+              }}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+});
+
 //shared detail card for server models
 const ProviderModelDetail = memo(function ProviderModelDetail({
   model,
@@ -764,6 +871,30 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   );
 });
 
+const ServerReconnectCard = memo(function ServerReconnectCard({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.sheetCard}>
+      <Group>
+        <ActionButton
+          icon={reconnectIcon}
+          label={label}
+          disabled={disabled}
+          onPress={onPress}
+        />
+      </Group>
+    </View>
+  );
+});
+
 //local search avoids drawer redraws
 const ModelToggleList = memo(function ModelToggleList({
   models,
@@ -781,11 +912,8 @@ const ModelToggleList = memo(function ModelToggleList({
   style,
   labelOf,
   iconOf,
-  reconnect,
 }: {
   models: string[];
-  //action shown under the list
-  reconnect?: { label: string; disabled?: boolean; onPress: () => void };
   //models are keys here, these show them
   labelOf?: (model: string) => string;
   iconOf?: (model: string) => IconSource | undefined;
@@ -932,18 +1060,6 @@ const ModelToggleList = memo(function ModelToggleList({
             </View>
           )}
         </>
-      )}
-      {reconnect && (
-        <Group
-          style={models.length > 0 ? styles.modelListReconnect : undefined}
-        >
-          <ActionButton
-            icon={reconnectIcon}
-            label={reconnect.label}
-            disabled={reconnect.disabled}
-            onPress={reconnect.onPress}
-          />
-        </Group>
       )}
     </View>
   );
@@ -4423,23 +4539,24 @@ export default function SettingsDrawer({
       </View>
 
       {/* overlay and screen saver links */}
-      {Platform.OS !== "ios" && (!isDesktop || isTauri || Platform.OS === "android") && (
-        <Group style={styles.groupSpacing}>
-          {(!isDesktop || isTauri || Platform.OS === "android") &&
-            renderToolsNavRow(
-              "assistantoverlay",
-              t("settings.nav.overlay.title"),
-              t("settings.nav.overlay.subtitle"),
-            )}
-          {/* standby is android dream service */}
-          {Platform.OS === "android" &&
-            renderToolsNavRow(
-              "screensaver",
-              t("settings.nav.screenSaver.title"),
-              t("settings.nav.screenSaver.subtitle"),
-            )}
-        </Group>
-      )}
+      {Platform.OS !== "ios" &&
+        (!isDesktop || isTauri || Platform.OS === "android") && (
+          <Group style={styles.groupSpacing}>
+            {(!isDesktop || isTauri || Platform.OS === "android") &&
+              renderToolsNavRow(
+                "assistantoverlay",
+                t("settings.nav.overlay.title"),
+                t("settings.nav.overlay.subtitle"),
+              )}
+            {/* standby is android dream service */}
+            {Platform.OS === "android" &&
+              renderToolsNavRow(
+                "screensaver",
+                t("settings.nav.screenSaver.title"),
+                t("settings.nav.screenSaver.subtitle"),
+              )}
+          </Group>
+        )}
     </View>
   );
 
@@ -5716,6 +5833,7 @@ export default function SettingsDrawer({
 
     return (
       <>
+        <ServerSheetHeader title={server.provider} />
         {renderProviderToggle(
           HUB_PROVIDER_ID,
           server.provider,
@@ -5724,6 +5842,12 @@ export default function SettingsDrawer({
             patchHubServerPrefs(url, { disabled }),
           ),
           styles.sheetCard,
+        )}
+        {!ollamaModelsLoading && ollamaModels.length === 0 && (
+          <ServerReconnectCard
+            label={t("settings.ollama.reconnect")}
+            onPress={loadHubModels}
+          />
         )}
 
         <ModelToggleList
@@ -5735,14 +5859,6 @@ export default function SettingsDrawer({
           iconOf={hubModelIcon}
           onChange={setHubDisabledKeys}
           onOpenModel={openHubModel}
-          reconnect={
-            !ollamaModelsLoading && ollamaModels.length === 0
-              ? {
-                  label: t("settings.ollama.reconnect"),
-                  onPress: loadHubModels,
-                }
-              : undefined
-          }
         />
 
         {/* llama.cpp options, set in the sampler screen */}
@@ -5829,6 +5945,7 @@ export default function SettingsDrawer({
 
     return (
       <>
+        <ServerSheetHeader title={t("settings.service.litert")} />
         {renderProviderToggle(
           onDeviceProviders,
           t("settings.service.litert"),
@@ -7579,6 +7696,12 @@ export default function SettingsDrawer({
       >
         {ollamaDetailServer && shownOllamaIndex !== null && (
           <>
+            <ServerSheetHeader
+              title={ollamaServerLabel(ollamaDetailServer)}
+              visible={ollamaDetailIndex !== null && !!liveOllamaServer}
+              serverKey={shownOllamaIndex}
+              onSave={(name) => patchOllamaServer(shownOllamaIndex, { name })}
+            />
             {renderProviderToggle(
               "ollama",
               ollamaServerLabel(ollamaDetailServer),
@@ -7588,25 +7711,18 @@ export default function SettingsDrawer({
               ),
               styles.sheetCard,
             )}
+            {!ollamaDetailConnected && (
+              <ServerReconnectCard
+                label={
+                  ollamaModelsLoading
+                    ? t("settings.ollama.connecting")
+                    : t("settings.ollama.reconnect")
+                }
+                disabled={ollamaModelsLoading || ollamaDetailUrl.length === 0}
+                onPress={() => reconnectOllamaServer(shownOllamaIndex)}
+              />
+            )}
             <View style={styles.sheetCard}>
-              <View style={styles.settingRowVertical}>
-                <Text
-                  style={[styles.settingLabel, { marginBottom: Spacing.md }]}
-                >
-                  {t("settings.server.name")}
-                </Text>
-                <Group>
-                  <TextInputField
-                    icon={edit2Icon}
-                    placeholder={t("settings.server.namePlaceholder")}
-                    value={ollamaDetailServer.name}
-                    onChangeText={(v) =>
-                      patchOllamaServer(shownOllamaIndex, { name: v })
-                    }
-                  />
-                </Group>
-              </View>
-
               <View style={styles.settingRowVertical}>
                 <Text
                   style={[styles.settingLabel, { marginBottom: Spacing.md }]}
@@ -7634,7 +7750,7 @@ export default function SettingsDrawer({
                         t("settings.ollama.unreachableTitle"),
                         t("settings.ollama.unreachableInfo"),
                         undefined,
-                        { image: errorImage, messageAlign: "left" },
+                        { icon: errorIcon, messageAlign: "left" },
                       )
                     }
                   />
@@ -7749,18 +7865,6 @@ export default function SettingsDrawer({
                 patchOllamaServer(shownOllamaIndex, { disabledModels: next })
               }
               onOpenModel={setOllamaModel}
-              reconnect={
-                ollamaDetailConnected
-                  ? undefined
-                  : {
-                      label: ollamaModelsLoading
-                        ? t("settings.ollama.connecting")
-                        : t("settings.ollama.reconnect"),
-                      disabled:
-                        ollamaModelsLoading || ollamaDetailUrl.length === 0,
-                      onPress: () => reconnectOllamaServer(shownOllamaIndex),
-                    }
-              }
             />
 
             <View style={styles.sheetCard}>
@@ -8060,6 +8164,14 @@ export default function SettingsDrawer({
             }
             scrollEventThrottle={16}
           >
+            <ServerSheetHeader
+              title={openAIServerLabel(index)}
+              visible={
+                openaiDetailIndex !== null && !!openaiModelsServer && active
+              }
+              serverKey={index}
+              onSave={(name) => patchOpenAIServer(index, { name })}
+            />
             {renderProviderToggle(
               OPENAI_PROVIDER_ID,
               openAIServerLabel(index),
@@ -8069,23 +8181,18 @@ export default function SettingsDrawer({
               ),
               styles.sheetCard,
             )}
+            {!openaiDetailConnected && (
+              <ServerReconnectCard
+                label={
+                  openaiModelsLoading
+                    ? t("settings.ollama.connecting")
+                    : t("settings.ollama.reconnect")
+                }
+                disabled={openaiModelsLoading || url.length === 0}
+                onPress={() => reconnectOpenAIServer(index)}
+              />
+            )}
             <View style={styles.sheetCard}>
-              <View style={styles.settingRowVertical}>
-                <Text
-                  style={[styles.settingLabel, { marginBottom: Spacing.md }]}
-                >
-                  {t("settings.server.name")}
-                </Text>
-                <Group>
-                  <TextInputField
-                    icon={edit2Icon}
-                    placeholder={t("settings.server.namePlaceholder")}
-                    value={server.name}
-                    onChangeText={(v) => patchOpenAIServer(index, { name: v })}
-                  />
-                </Group>
-              </View>
-
               <View style={styles.settingRowVertical}>
                 <Text
                   style={[styles.settingLabel, { marginBottom: Spacing.md }]}
@@ -8156,17 +8263,6 @@ export default function SettingsDrawer({
               }}
               onOpenModel={openOpenAIModelDetail}
               onOpenSearch={openOpenAISearch}
-              reconnect={
-                openaiDetailConnected
-                  ? undefined
-                  : {
-                      label: openaiModelsLoading
-                        ? t("settings.ollama.connecting")
-                        : t("settings.ollama.reconnect"),
-                      disabled: openaiModelsLoading || url.length === 0,
-                      onPress: () => reconnectOpenAIServer(index),
-                    }
-              }
             />
 
             <View style={styles.sheetCard}>
@@ -10313,6 +10409,33 @@ const makeStyles = (Colors: ThemeColors) =>
     addModelSheetContent: {
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
+    },
+    serverSheetHeader: {
+      alignItems: "center",
+      paddingTop: Spacing.lg2,
+    },
+    serverHeaderNameRow: {
+      //name alone sets the center, the button hangs on its left
+      alignSelf: "center",
+      maxWidth: "80%",
+      justifyContent: "center",
+    },
+    serverHeaderName: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.lg,
+      color: Colors.textPrimary,
+      textAlign: "center",
+    },
+    serverHeaderInput: {
+      padding: 0,
+    },
+    serverHeaderEdit: {
+      position: "absolute",
+      right: "100%",
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+      marginRight: Spacing.xs,
     },
     groupSpacing: {
       marginBottom: Spacing.xxl,

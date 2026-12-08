@@ -3225,6 +3225,7 @@ export default function SamplerScreen({
               <TextInputField
                 icon={server2Icon}
                 placeholder="https://registry.example.com"
+                clearable
                 value={registryDraft}
                 onChangeText={setRegistryDraft}
                 onSubmitEditing={addRegistry}

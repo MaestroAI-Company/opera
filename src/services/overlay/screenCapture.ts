@@ -152,6 +152,7 @@ export const ScreenCapture = {
 
   //false when the user cancels the pin
   async requestUnlock(): Promise<boolean> {
-    return (await attempt('requestUnlock', native => native.requestUnlock?.() ?? Promise.resolve(true))) ?? false;
+    if (typeof Native?.requestUnlock !== 'function') return true;
+    return (await attempt('requestUnlock', native => native.requestUnlock!())) ?? false;
   },
 };

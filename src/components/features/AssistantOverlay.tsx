@@ -484,7 +484,9 @@ function AssistantOverlay() {
   }, [closeOverlay]);
 
   //hand off conversation then close
-  const openConversationInApp = useCallback((convId: string) => {
+  const openConversationInApp = useCallback(async (convId: string) => {
+    //cancelled pin keeps the overlay
+    if (!(await ScreenCapture.requestUnlock())) return;
     //app launches while the overlay plays out
     Linking.openURL(`opera://?convId=${convId}`).catch(() => { });
     if (closingRef.current) return;

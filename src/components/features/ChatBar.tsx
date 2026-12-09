@@ -14,6 +14,7 @@ import {
 } from "react";
 import {
   BackHandler,
+  DeviceEventEmitter,
   Image,
   Keyboard,
   LayoutChangeEvent,
@@ -74,6 +75,7 @@ import {
   formatDocumentsForPrompt,
   type ExtractedDocument,
 } from "../../services/documents/DocumentService";
+import { AppEvents } from "../../services/events";
 import { isOverlayWindow } from "../../services/overlay/desktopOverlay";
 import { hasPlatformFeature } from "../../services/platform";
 import { Settings } from "../../services/settings/SettingsService";
@@ -214,6 +216,33 @@ function collapseMention(base: string, next: string): string | null {
   return span ? base.slice(0, span.start + 1) + base.slice(span.end) : null;
 }
 
+//detects a single inserted newline from native enter
+function isSingleNewlineInsert(prev: string, next: string): boolean {
+  if (next.length !== prev.length + 1) return false;
+  let i = 0;
+  while (i < prev.length && prev[i] === next[i]) i++;
+  return next[i] === "\n" && prev.slice(i) === next.slice(i + 1);
+}
+
+//wall clock helper kept outside render scope
+function nowMs(): number {
+  return Date.now();
+}
+
+//matching mention candidates at the text end
+function getMentionOptions(sourceText: string) {
+  const query =
+    sourceText.match(MENTION_QUERY_RE)?.[2]?.toLowerCase() ?? null;
+  if (query === null) return [];
+  return listMentionables()
+    .filter((m) => m.id.toLowerCase().includes(query))
+    .sort(
+      (a, b) =>
+        Number(b.id.toLowerCase().startsWith(query)) -
+        Number(a.id.toLowerCase().startsWith(query)),
+    );
+}
+
 const INPUT_PADDING_VERTICAL = 6;
 const MENTION_LIST_MAX_HEIGHT = 240;
 const INPUT_LINE_HEIGHT = 20;
@@ -344,8 +373,46 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const supportsVideo = modelCapabilities.includes("video");
   const supportsFiles = supportsImages || supportsAudio || supportsVideo;
   const [text, setText] = useState("");
+  const [enterToSend, setEnterToSend] = useState(
+    () => Settings.getCached().enterToSend,
+  );
+  const [nativeSyncTick, setNativeSyncTick] = useState(0);
   //latest text before react rerenders
   const textRef = useRef("");
+  const lastNativeSubmitAtRef = useRef(0);
+  const pendingNativeEnterRef = useRef<{ base: string; at: number } | null>(
+    null,
+  );
+  const lastNativeNewlineRef = useRef<{
+    prev: string;
+    next: string;
+    at: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const sync = () => {
+      if (!cancelled) setEnterToSend(Settings.getCached().enterToSend);
+    };
+    //overlays mount before settings finish loading
+    Settings.init()
+      .then(() => Settings.load())
+      .then(sync)
+      .catch(() => {});
+    const changedSub = DeviceEventEmitter.addListener(
+      AppEvents.settingsChanged,
+      sync,
+    );
+    const syncedSub = DeviceEventEmitter.addListener(
+      AppEvents.settingsSynced,
+      sync,
+    );
+    return () => {
+      cancelled = true;
+      changedSub.remove();
+      syncedSub.remove();
+    };
+  }, []);
   //draft loads into the composer
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- draft arrives from the message being edited
@@ -1214,6 +1281,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         voiceText != null,
       );
       setText("");
+      textRef.current = "";
+      if (Platform.OS !== "web") inputRef.current?.clear();
       if (Platform.OS === "web") setWebInputHeight(undefined);
       setSelectedFiles([]);
       documentsRef.current.clear();
@@ -1231,16 +1300,10 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     isRecording || isTranscribing
       ? null
       : (text.match(MENTION_QUERY_RE)?.[2]?.toLowerCase() ?? null);
-  const mentionOptions = useMemo(() => {
-    if (mentionQuery === null) return [];
-    return listMentionables()
-      .filter((m) => m.id.toLowerCase().includes(mentionQuery))
-      .sort(
-        (a, b) =>
-          Number(b.id.toLowerCase().startsWith(mentionQuery)) -
-          Number(a.id.toLowerCase().startsWith(mentionQuery)),
-      );
-  }, [mentionQuery]);
+  const mentionOptions = useMemo(
+    () => (isRecording || isTranscribing ? [] : getMentionOptions(text)),
+    [isRecording, isTranscribing, text],
+  );
 
   //tab cursor resets with the query
   const [mentionCursor, setMentionCursor] = useState({ query: "", index: 0 });
@@ -1278,6 +1341,29 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   //backspace inside a mention leaves @
   const handleChangeText = (next: string) => {
+    if (Platform.OS !== "web" && enterToSend) {
+      const pendingEnter = pendingNativeEnterRef.current;
+      if (
+        pendingEnter &&
+        nowMs() - pendingEnter.at < 200 &&
+        isSingleNewlineInsert(pendingEnter.base, next)
+      ) {
+        pendingNativeEnterRef.current = null;
+        if (!textRef.current) inputRef.current?.clear();
+        else setNativeSyncTick((n) => n + 1);
+        return;
+      }
+      pendingNativeEnterRef.current = null;
+      if (isSingleNewlineInsert(textRef.current, next)) {
+        lastNativeNewlineRef.current = {
+          prev: textRef.current,
+          next,
+          at: nowMs(),
+        };
+      } else {
+        lastNativeNewlineRef.current = null;
+      }
+    }
     const last = lastCollapseRef.current;
     //fast backspaces carry uncollapsed text
     if (last && collapseMention(last.from, next) === last.to) {
@@ -1342,8 +1428,31 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     );
   };
 
+  const handleNativeSubmit = (sourceText = textRef.current) => {
+    const now = nowMs();
+    //hardware enter can fire both keyPress and submitEditing
+    if (now - lastNativeSubmitAtRef.current < 100) return;
+    lastNativeSubmitAtRef.current = now;
+    const options =
+      isRecording || isTranscribing ? [] : getMentionOptions(sourceText);
+    if (options.length > 0) {
+      const query =
+        sourceText.match(MENTION_QUERY_RE)?.[2]?.toLowerCase() ?? null;
+      const index =
+        mentionCursor.query === query
+          ? mentionCursor.index % options.length
+          : 0;
+      pickMention(options[index].id);
+      return;
+    }
+    if (!isGenerating) {
+      handleSend();
+    }
+  };
+
   const handleKeyPress = (e: any) => {
     if (Platform.OS === "web") {
+      if (e.nativeEvent?.isComposing || e.nativeEvent?.keyCode === 229) return;
       const key = e.nativeEvent.key;
       if (mentionOptions.length > 0) {
         if (key === "Tab") {
@@ -1358,15 +1467,47 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         }
       }
       if (key === "Enter" && !e.nativeEvent.shiftKey) {
-        e.preventDefault();
-        if (mentionOptions.length > 0) {
+        const hasSendModifier = Boolean(
+          e.nativeEvent.ctrlKey || e.nativeEvent.metaKey,
+        );
+        if (mentionOptions.length > 0 && (!hasSendModifier || enterToSend)) {
+          e.preventDefault();
           pickMention(mentionOptions[activeMention].id);
           return;
         }
-        if (!isGenerating) {
-          handleSend();
+        if (enterToSend || hasSendModifier) {
+          e.preventDefault();
+          if (!isGenerating) {
+            handleSend();
+          }
         }
       }
+      return;
+    }
+
+    if (
+      enterToSend &&
+      e.nativeEvent?.key === "Enter" &&
+      !e.nativeEvent?.shiftKey
+    ) {
+      const recentNewline = lastNativeNewlineRef.current;
+      lastNativeNewlineRef.current = null;
+      if (
+        recentNewline &&
+        nowMs() - recentNewline.at < 100 &&
+        textRef.current === recentNewline.next
+      ) {
+        textRef.current = recentNewline.prev;
+        setText(recentNewline.prev);
+        if (!recentNewline.prev) inputRef.current?.clear();
+        handleNativeSubmit(recentNewline.prev);
+        return;
+      }
+      pendingNativeEnterRef.current = {
+        base: textRef.current,
+        at: nowMs(),
+      };
+      handleNativeSubmit(textRef.current);
     }
   };
 
@@ -2052,6 +2193,23 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                                   onTouchCancel={handlePressOut}
                                   onFocus={onFocus}
                                   onKeyPress={handleKeyPress}
+                                  returnKeyType={
+                                    Platform.OS !== "web" && enterToSend
+                                      ? "send"
+                                      : undefined
+                                  }
+                                  submitBehavior={
+                                    Platform.OS !== "web"
+                                      ? enterToSend
+                                        ? "submit"
+                                        : "newline"
+                                      : undefined
+                                  }
+                                  onSubmitEditing={
+                                    Platform.OS !== "web" && enterToSend
+                                      ? () => handleNativeSubmit()
+                                      : undefined
+                                  }
                                   {...(Platform.OS === "web" &&
                                     ({
                                       dataSet: { chatbarInput: true },
@@ -2059,7 +2217,9 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
                                 >
                                   {/* native span colors the mention */}
                                   {Platform.OS !== "web" && (
-                                    <Text>{renderInputText()}</Text>
+                                    <Text key={nativeSyncTick}>
+                                      {renderInputText()}
+                                    </Text>
                                   )}
                                 </TextInput>
                               </TextInputWrapper>

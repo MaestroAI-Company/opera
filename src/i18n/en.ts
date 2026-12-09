@@ -910,6 +910,11 @@ export const en = {
   "settings.general.editAiMessages": "Edit AI answers",
   "settings.general.editAiMessagesHelp":
     "Add an edit button below answers to correct the AI reply text.",
+  "settings.general.enterToSend": "Enter to send",
+  "settings.general.enterToSendHelp":
+    "Press the keyboard return key to send your message instead of adding a new line.",
+  "settings.general.enterToSendHelpWeb":
+    "Press Enter to send and Shift+Enter for a new line. When off, press Ctrl or Cmd+Enter to send.",
   "settings.general.detectionBoxes": "Show detection boxes",
   "settings.general.detectionBoxesHelp":
     "Outline the screen elements the overlay selection snaps to.",

@@ -889,6 +889,11 @@ export const it: Translations = {
   "settings.general.editAiMessages": "Modifica le risposte dell'IA",
   "settings.general.editAiMessagesHelp":
     "Aggiunge un pulsante di modifica sotto le risposte per correggere il testo dell'IA.",
+  "settings.general.enterToSend": "Invio per mandare",
+  "settings.general.enterToSendHelp":
+    "Premi il tasto Invio della tastiera per inviare il messaggio invece di andare a capo.",
+  "settings.general.enterToSendHelpWeb":
+    "Premi Invio per inviare e Maiusc+Invio per andare a capo. Quando è disattivato, usa Ctrl o Cmd+Invio per inviare.",
   "settings.general.detectionBoxes": "Mostra i riquadri di rilevamento",
   "settings.general.detectionBoxesHelp":
     "Evidenzia gli elementi dello schermo a cui si aggancia la selezione dell'overlay.",

@@ -1594,6 +1594,9 @@ export default function SettingsDrawer({
   const [dreamWakeWord, setDreamWakeWordState] = useState(true);
   const [showTechnicalDetails, setShowTechnicalDetailsState] = useState(false);
   const [editAiMessages, setEditAiMessagesState] = useState(false);
+  const [enterToSend, setEnterToSendState] = useState(
+    () => Settings.getCached().enterToSend,
+  );
   const [showDetectionBoxes, setShowDetectionBoxesState] = useState(false);
   const [advancedMode, setAdvancedModeState] = useState(false);
   const [useAppContext, setUseAppContextState] = useState(true);
@@ -2031,6 +2034,7 @@ export default function SettingsDrawer({
       setDreamWakeWordState(s.dreamWakeWord);
       setShowTechnicalDetailsState(s.showTechnicalDetails);
       setEditAiMessagesState(s.editAiMessages);
+      setEnterToSendState(s.enterToSend);
       setShowDetectionBoxesState(s.showDetectionBoxes);
       setAdvancedModeState(s.advancedMode);
       setUseAppContextState(s.useAppContext);
@@ -3290,6 +3294,11 @@ export default function SettingsDrawer({
     Settings.set("editAiMessages", v);
   };
 
+  const setEnterToSend = (v: boolean) => {
+    setEnterToSendState(v);
+    Settings.set("enterToSend", v);
+  };
+
   const setShowDetectionBoxes = (v: boolean) => {
     setShowDetectionBoxesState(v);
     Settings.set("showDetectionBoxes", v);
@@ -4485,6 +4494,22 @@ export default function SettingsDrawer({
               </Text>
             </View>
             <Toggle checked={showRemoteImages} onToggle={setShowRemoteImages} />
+          </View>
+        </View>
+
+        <View style={styles.settingRowVertical}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={styles.settingLabel}>
+                {t("settings.general.enterToSend")}
+              </Text>
+              <Text style={styles.helpText}>
+                {Platform.OS === "web"
+                  ? t("settings.general.enterToSendHelpWeb")
+                  : t("settings.general.enterToSendHelp")}
+              </Text>
+            </View>
+            <Toggle checked={enterToSend} onToggle={setEnterToSend} />
           </View>
         </View>
 
@@ -9411,6 +9436,15 @@ export default function SettingsDrawer({
         t("settings.privacy.remoteImagesHelp"),
         showRemoteImages,
         setShowRemoteImages,
+      ),
+      toggle(
+        "enterToSend",
+        t("settings.general.enterToSend"),
+        Platform.OS === "web"
+          ? t("settings.general.enterToSendHelpWeb")
+          : t("settings.general.enterToSendHelp"),
+        enterToSend,
+        setEnterToSend,
       ),
       toggle(
         "advancedMode",

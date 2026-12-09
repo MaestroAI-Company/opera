@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { defaultLocale } from '../../i18n/catalogs';
 
 export type AppSettings = {
@@ -41,6 +42,7 @@ export type AppSettings = {
   includeDateTime: boolean;
   showTechnicalDetails: boolean;
   editAiMessages: boolean;
+  enterToSend: boolean;
   showDetectionBoxes: boolean;
   advancedMode: boolean;
   dataWarningDismissed: boolean;
@@ -115,6 +117,7 @@ export const BASE_DEFAULTS: AppSettings = {
   includeDateTime: true,
   showTechnicalDetails: false,
   editAiMessages: false,
+  enterToSend: Platform.OS === 'web',
   showDetectionBoxes: false,
   advancedMode: false,
   dataWarningDismissed: false,
@@ -152,6 +155,7 @@ const BOOLEAN_KEYS = [
   'includeDateTime',
   'showTechnicalDetails',
   'editAiMessages',
+  'enterToSend',
   'showDetectionBoxes',
   'advancedMode',
   'dataWarningDismissed',

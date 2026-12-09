@@ -889,6 +889,11 @@ export const de: Translations = {
   "settings.general.editAiMessages": "KI-Antworten bearbeiten",
   "settings.general.editAiMessagesHelp":
     "Fügt unter den Antworten eine Bearbeiten-Schaltfläche hinzu, um den Text der KI-Antwort zu korrigieren.",
+  "settings.general.enterToSend": "Mit Eingabe senden",
+  "settings.general.enterToSendHelp":
+    "Drücke die Eingabetaste auf der Tastatur, um die Nachricht zu senden statt eine neue Zeile einzufügen.",
+  "settings.general.enterToSendHelpWeb":
+    "Drücke Eingabe zum Senden und Umschalt+Eingabe für eine neue Zeile. Ist dies aus, sende mit Strg oder Cmd+Eingabe.",
   "settings.general.detectionBoxes": "Erkennungsrahmen anzeigen",
   "settings.general.detectionBoxesHelp":
     "Umrandet die Bildschirmelemente, an denen die Overlay-Auswahl einrastet.",

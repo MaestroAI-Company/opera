@@ -889,6 +889,11 @@ export const pt: Translations = {
   "settings.general.editAiMessages": "Editar respostas da IA",
   "settings.general.editAiMessagesHelp":
     "Adiciona um botão de edição por baixo das respostas para corrigir o texto da IA.",
+  "settings.general.enterToSend": "Enter para enviar",
+  "settings.general.enterToSendHelp":
+    "Prime a tecla Enter do teclado para enviar a mensagem em vez de inserir uma nova linha.",
+  "settings.general.enterToSendHelpWeb":
+    "Prime Enter para enviar e Shift+Enter para uma nova linha. Quando desativado, usa Ctrl ou Cmd+Enter para enviar.",
   "settings.general.detectionBoxes": "Mostrar caixas de deteção",
   "settings.general.detectionBoxesHelp":
     "Destaca os elementos do ecrã a que a seleção do overlay se ajusta.",

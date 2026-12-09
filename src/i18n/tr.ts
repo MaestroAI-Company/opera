@@ -884,6 +884,11 @@ export const tr = {
   "settings.general.editAiMessages": "Yapay zeka yanıtlarını düzenle",
   "settings.general.editAiMessagesHelp":
     "Yapay zeka yanıt metnini düzeltmek için yanıtların altına bir düzenleme düğmesi ekler.",
+  "settings.general.enterToSend": "Enter ile gönder",
+  "settings.general.enterToSendHelp":
+    "Yeni satır eklemek yerine mesajınızı göndermek için klavyedeki Enter tuşuna basın.",
+  "settings.general.enterToSendHelpWeb":
+    "Göndermek için Enter, yeni satır için Shift+Enter tuşlarına basın. Kapalıyken göndermek için Ctrl veya Cmd+Enter kullanın.",
   "settings.general.detectionBoxes": "Algılama kutularını göster",
   "settings.general.detectionBoxesHelp":
     "Yüzen asistan seçiminin yapışacağı ekran öğelerini çerçeve içine alır.",

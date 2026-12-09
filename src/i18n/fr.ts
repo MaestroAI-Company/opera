@@ -915,6 +915,11 @@ export const fr: Translations = {
   "settings.general.editAiMessages": "Modifier les réponses de l'IA",
   "settings.general.editAiMessagesHelp":
     "Ajoute un bouton modifier sous les réponses pour corriger le texte de l'IA.",
+  "settings.general.enterToSend": "Entrée pour envoyer",
+  "settings.general.enterToSendHelp":
+    "Appuie sur la touche Entrée du clavier pour envoyer le message au lieu de passer à la ligne.",
+  "settings.general.enterToSendHelpWeb":
+    "Appuie sur Entrée pour envoyer et sur Maj+Entrée pour aller à la ligne. Désactivé, utilise Ctrl ou Cmd+Entrée pour envoyer.",
   "settings.general.detectionBoxes": "Afficher les boxes de détection",
   "settings.general.detectionBoxesHelp":
     "Entoure les éléments de l'écran sur lesquels la sélection de l'overlay s'aimante.",

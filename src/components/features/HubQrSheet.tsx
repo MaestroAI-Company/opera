@@ -71,7 +71,7 @@ export default function HubQrSheet({
           onClose={onClose}
           hub={hub}
           mode={mode}
-          horizontal={isDesktop}
+          horizontal={isLargeScreen || isDesktop}
         />
       </SheetScrollView>
     </DrawerSheet>
@@ -461,7 +461,8 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.lg2,
     },
     rowQr: {
-      width: HORIZONTAL_QR_WIDTH,
+      flex: 1,
+      maxWidth: HORIZONTAL_QR_WIDTH,
     },
     //text on top, buttons level with the qr
     rowSide: {

@@ -106,6 +106,7 @@ export const pt: Translations = {
   "conversations.delete.title": "Eliminar conversa",
   "conversations.delete.message":
     "Tens a certeza de que queres eliminar esta conversa? Esta ação não pode ser anulada.",
+  "conversations.options.label": "Opções",
 
   "cloudSync.setupIncomplete": "Configuração por concluir",
   "cloudSync.lastSynced": "Última sincronização",

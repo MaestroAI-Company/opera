@@ -19,7 +19,7 @@ import activateIcon from "../../../assets/icons/check2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
 import phoneIcon from "../../../assets/icons/phone2.svg";
 import laptopIcon from "../../../assets/icons/laptop2.svg";
-import webIcon from "../../../assets/icons/website2.svg";
+import webIcon from "../../../assets/icons/world2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 
 const KIND_ICONS: Record<"phone" | "desktop" | "web" | "other", IconSource> = {
@@ -157,48 +157,50 @@ export default function HubDeviceSheet({
         {/* device header */}
         <View style={styles.header}>
           <View style={styles.headerNameRow}>
-            {editing ? (
-              <AutoWidthInput
-                initialWidth={nameWidth}
-                style={[styles.headerName, styles.headerInput]}
-                value={name}
-                onChangeText={setName}
-                onBlur={() => {
-                  blurSavedAt.current = Date.now();
-                  rename();
-                }}
-                maxLength={64}
-                autoCorrect={false}
-                autoFocus
-              />
-            ) : (
-              <Text
-                style={styles.headerName}
-                numberOfLines={2}
-                onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
-              >
-                {device?.name}
-              </Text>
-            )}
-            <View style={styles.headerEdit}>
-              <IconButton
-                icon={editing ? activateIcon : pencilIcon}
-                label={t("hubDevice.rename")}
-                size={18}
-                containerSize={32}
-                tintColor={Colors.textPrimary}
-                disabled={busy}
-                onPress={() => {
-                  if (Date.now() - blurSavedAt.current < 300) return;
-                  if (editing) rename();
-                  else {
-                    setName(device?.name ?? "");
-                    setError(null);
-                    setEditing(true);
-                  }
-                }}
-              />
+            <IconButton
+              icon={editing ? activateIcon : pencilIcon}
+              label={t("hubDevice.rename")}
+              size={18}
+              containerSize={32}
+              tintColor={Colors.textPrimary}
+              disabled={busy}
+              onPress={() => {
+                if (Date.now() - blurSavedAt.current < 300) return;
+                if (editing) rename();
+                else {
+                  setName(device?.name ?? "");
+                  setError(null);
+                  setEditing(true);
+                }
+              }}
+            />
+            <View style={styles.headerNameWrap}>
+              {editing ? (
+                <AutoWidthInput
+                  initialWidth={nameWidth}
+                  style={[styles.headerName, styles.headerInput]}
+                  value={name}
+                  onChangeText={setName}
+                  onBlur={() => {
+                    blurSavedAt.current = Date.now();
+                    rename();
+                  }}
+                  maxLength={64}
+                  autoCorrect={false}
+                  autoFocus
+                />
+              ) : (
+                <Text
+                  style={styles.headerName}
+                  numberOfLines={2}
+                  onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
+                >
+                  {device?.name}
+                </Text>
+              )}
             </View>
+            {/*balances left button to center name*/}
+            <View style={styles.headerEditSpacer} />
           </View>
           {editing && error && <Text style={styles.headerError}>{error}</Text>}
           <AppIcon source={KIND_ICONS[kind]} style={styles.headerIcon} tintColor={Colors.textPrimary} />
@@ -224,15 +226,12 @@ export default function HubDeviceSheet({
         {/* actions section */}
         {hasActions && (
           <View style={styles.contentCard}>
-            <Group
-              style={
-                !isSelf && [styles.highlightGroup, busy && styles.highlightGroupDisabled]
-              }
-            >
+            <Group style={[styles.highlightGroup, busy && styles.highlightGroupDisabled]}>
               {isSelf ? (
                 <ActionButton
                   icon={disconnectIcon}
                   label={t("settings.hub.unpair")}
+                  variant="highlight"
                   disabled={busy}
                   onPress={() => onUnpairSelf?.()}
                 />
@@ -339,10 +338,16 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingTop: Spacing.lg2,
     },
     headerNameRow: {
-      //name alone sets the center, the button hangs on its left
-      alignSelf: "center",
-      maxWidth: "80%",
+      flexDirection: "row",
+      alignItems: "center",
       justifyContent: "center",
+      alignSelf: "center",
+      maxWidth: "100%",
+      gap: Spacing.xs,
+    },
+    headerNameWrap: {
+      flexShrink: 1,
+      minWidth: 0,
     },
     headerInput: {
       padding: 0,
@@ -353,13 +358,8 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.body,
       textAlign: "center",
     },
-    headerEdit: {
-      position: "absolute",
-      right: "100%",
-      top: 0,
-      bottom: 0,
-      justifyContent: "center",
-      marginRight: Spacing.xs,
+    headerEditSpacer: {
+      width: 32,
     },
     headerName: {
       fontFamily: Fonts.mono,

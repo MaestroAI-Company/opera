@@ -106,6 +106,7 @@ export const de: Translations = {
   "conversations.delete.title": "Unterhaltung löschen",
   "conversations.delete.message":
     "Möchtest du diese Unterhaltung wirklich löschen? Das kann nicht rückgängig gemacht werden.",
+  "conversations.options.label": "Optionen",
 
   "cloudSync.setupIncomplete": "Einrichtung nicht abgeschlossen",
   "cloudSync.lastSynced": "Zuletzt synchronisiert",

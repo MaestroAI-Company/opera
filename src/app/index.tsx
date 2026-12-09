@@ -54,6 +54,7 @@ import ChatView from "../components/features/ChatView";
 import CodePreviewSheet, {
   PreviewCode,
 } from "../components/features/CodePreviewSheet";
+import ConversationOptionsSheet from "../components/features/ConversationOptionsSheet";
 import ConversationsDrawer, {
   ConversationSearchSheet,
 } from "../components/features/ConversationsDrawer";
@@ -426,6 +427,8 @@ export default function Index() {
   const [samplerDrawerVisible, setSamplerDrawerVisible] = useState(false);
   const [conversationSearchVisible, setConversationSearchVisible] =
     useState(false);
+  const [optionsConversation, setOptionsConversation] =
+    useState<Conversation | null>(null);
   const [settingsDrawerVisible, setSettingsDrawerVisible] = useState(false);
   const [modelSelectorVisible, setModelSelectorVisible] = useState(false);
   //sampler holds the hub settings for everyone
@@ -1026,6 +1029,7 @@ export default function Index() {
     setDrawerVisible(false);
     setSamplerDrawerVisible(false);
     setConversationSearchVisible(false);
+    setOptionsConversation(null);
     setModelSelectorVisible(false);
     setPreviewImage(null);
     setPreviewCode(null);
@@ -2013,6 +2017,7 @@ export default function Index() {
     setSettingsDrawerVisible(false);
     setDrawerVisible(false);
     setConversationSearchVisible(false);
+    setOptionsConversation(null);
     setSamplerMode(false);
 
     resetShareIntent();
@@ -2039,6 +2044,25 @@ export default function Index() {
       if (activeConversation?.id === convId) {
         setActiveConversation((prev) =>
           prev ? { ...prev, pinned: pinned ? 1 : 0 } : prev,
+        );
+      }
+    },
+    [activeConversation],
+  );
+
+  //rename conversation
+  const renameConversation = useCallback(
+    async (convId: string, name: string) => {
+      await DB.renameConversation(convId, name);
+      const now = Date.now();
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId ? { ...c, name, updatedAt: now } : c,
+        ),
+      );
+      if (activeConversation?.id === convId) {
+        setActiveConversation((prev) =>
+          prev ? { ...prev, name, updatedAt: now } : prev,
         );
       }
     },
@@ -2855,9 +2879,8 @@ export default function Index() {
       selectedConversationId={activeConversation?.id ?? null}
       onSelectConversation={selectConversation}
       onNewConversation={startNewConversation}
-      onDeleteConversation={deleteConversation}
       onTogglePinConversation={togglePinConversation}
-      onShareConversation={askToShareConversation}
+      onOpenOptions={setOptionsConversation}
       onOpenSearch={() => setConversationSearchVisible(true)}
       onOpenSampler={() => setSamplerMode(true)}
     />
@@ -3312,6 +3335,22 @@ export default function Index() {
           //mobile drawer sits behind the sheet
           closeConversationsDrawer();
         }}
+        onDeleteConversation={deleteConversation}
+        onTogglePinConversation={togglePinConversation}
+        onShareConversation={askToShareConversation}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
+
+      <ConversationOptionsSheet
+        conversation={
+          optionsConversation
+            ? (conversations.find((c) => c.id === optionsConversation.id) ??
+              optionsConversation)
+            : null
+        }
+        onClose={() => setOptionsConversation(null)}
+        onRenameConversation={renameConversation}
         onDeleteConversation={deleteConversation}
         onTogglePinConversation={togglePinConversation}
         onShareConversation={askToShareConversation}

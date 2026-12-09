@@ -46,12 +46,13 @@ import {
 import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
-import search2Icon from "../../../assets/icons/search2.svg";
 import newIcon from "../../../assets/icons/add.svg";
 import arrowIcon from "../../../assets/icons/arrow2.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
-import shareIcon from "../../../assets/icons/share2.svg";
+import optionsIcon from "../../../assets/icons/options2.svg";
 import pinIcon from "../../../assets/icons/pin2.svg";
+import search2Icon from "../../../assets/icons/search2.svg";
+import shareIcon from "../../../assets/icons/share2.svg";
 import unpinIcon from "../../../assets/icons/unpin2.svg";
 import { buzzPress } from "../ui/buzzPress";
 
@@ -67,9 +68,8 @@ type ConversationsDrawerProps = {
   selectedConversationId: string | null;
   onSelectConversation: (conv: Conversation, highlightTerm?: string) => void;
   onNewConversation: () => void;
-  onDeleteConversation?: (id: string) => void;
   onTogglePinConversation?: (id: string, pinned: boolean) => void;
-  onShareConversation?: (conv: Conversation) => void;
+  onOpenOptions?: (conv: Conversation) => void;
   onOpenSearch?: () => void;
   onOpenSampler?: () => void;
   isDesktop?: boolean;
@@ -114,9 +114,8 @@ export default function ConversationsDrawer({
   selectedConversationId,
   onSelectConversation,
   onNewConversation,
-  onDeleteConversation,
   onTogglePinConversation,
-  onShareConversation,
+  onOpenOptions,
   onOpenSearch,
   onOpenSampler,
   isDesktop = false,
@@ -128,12 +127,11 @@ export default function ConversationsDrawer({
   const t = useT();
   const insets = useSafeAreaInsets();
   const shadowShift = useShadowShift();
-  const { width } = useResponsive();
+  const { width, isTablet } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
 
   //one value drives slide and scrim
   const progress = conversationsProgress;
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -205,6 +203,7 @@ export default function ConversationsDrawer({
     const groupMap = new Map<string, Conversation[]>();
 
     conversations.forEach((c) => {
+      if (c.pinned) return;
       const title = getGroupTitle(c.updatedAt, t);
       if (!groupMap.has(title)) {
         groupMap.set(title, []);
@@ -247,28 +246,21 @@ export default function ConversationsDrawer({
         <View style={styles.rowActions}>
           {isSelected ? (
             <>
+              {!!conv.pinned && (
+                <IconButton
+                  icon={unpinIcon}
+                  label={t("common.unpin")}
+                  onPress={() => onTogglePinConversation?.(conv.id, false)}
+                  size={18}
+                  tintColor={Colors.textOnPrimary}
+                  containerSize={28}
+                  pressedColor={Colors.overlayHover}
+                />
+              )}
               <IconButton
-                icon={shareIcon}
-                label={t("common.share")}
-                onPress={() => onShareConversation?.(conv)}
-                size={18}
-                tintColor={Colors.textOnPrimary}
-                containerSize={28}
-                pressedColor={Colors.overlayHover}
-              />
-              <IconButton
-                icon={conv.pinned ? unpinIcon : pinIcon}
-                label={conv.pinned ? t("common.unpin") : t("common.pin")}
-                onPress={() => onTogglePinConversation?.(conv.id, !conv.pinned)}
-                size={18}
-                tintColor={Colors.textOnPrimary}
-                containerSize={28}
-                pressedColor={Colors.overlayHover}
-              />
-              <IconButton
-                icon={deleteIcon}
-                label={t("common.delete")}
-                onPress={() => setDeleteConfirmId(conv.id)}
+                icon={optionsIcon}
+                label={t("conversations.options.label")}
+                onPress={() => onOpenOptions?.(conv)}
                 size={18}
                 tintColor={Colors.textOnPrimary}
                 containerSize={28}
@@ -331,18 +323,21 @@ export default function ConversationsDrawer({
               </View>
             )}
 
-            <Group style={styles.quickActionsSpacing}>
-              <ActionButton
-                icon={newIcon}
-                iconBadge
-                label={t("conversations.new")}
-                style={isDesktop && styles.desktopButton}
-                onPress={() => {
-                  onNewConversation();
-                  if (!isDesktop) onClose();
-                }}
-              />
-            </Group>
+            {/*tablet already has the new button in the top bar*/}
+            {!isTablet && (
+              <Group style={styles.quickActionsSpacing}>
+                <ActionButton
+                  icon={newIcon}
+                  iconBadge
+                  label={t("conversations.new")}
+                  style={isDesktop && styles.desktopButton}
+                  onPress={() => {
+                    onNewConversation();
+                    if (!isDesktop) onClose();
+                  }}
+                />
+              </Group>
+            )}
 
             {conversations.length === 0 && (
               <Text style={styles.emptyText}>{t("conversations.empty")}</Text>
@@ -422,32 +417,6 @@ export default function ConversationsDrawer({
     </View>
   );
 
-  const notificationModal = (
-    <NotificationModal
-      visible={!!deleteConfirmId}
-      title={t("conversations.delete.title")}
-      message={t("conversations.delete.message")}
-      onClose={() => setDeleteConfirmId(null)}
-      buttons={[
-        {
-          text: t("common.delete"),
-          style: "danger",
-          onPress: () => {
-            if (deleteConfirmId) {
-              onDeleteConversation?.(deleteConfirmId);
-            }
-            setDeleteConfirmId(null);
-          },
-        },
-        {
-          text: t("common.cancel"),
-          style: "secondary",
-          onPress: () => setDeleteConfirmId(null),
-        },
-      ]}
-    />
-  );
-
   //slides out left and fades before the sampler sidebar enters
   const desktopTranslateX = useMemo(
     () =>
@@ -504,7 +473,6 @@ export default function ConversationsDrawer({
             style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
             {...resizeResponder.panHandlers}
           />
-          {notificationModal}
         </Animated.View>
       </Animated.View>
     );
@@ -537,8 +505,6 @@ export default function ConversationsDrawer({
       >
         {innerContent}
       </Animated.View>
-
-      {notificationModal}
     </View>
   );
 
@@ -752,7 +718,9 @@ export function ConversationSearchSheet({
               })}
               {hasMore && (
                 <Pressable
-                  onPress={buzzPress(() => setVisibleCount((c) => c + SEARCH_PAGE_SIZE))}
+                  onPress={buzzPress(() =>
+                    setVisibleCount((c) => c + SEARCH_PAGE_SIZE),
+                  )}
                   style={pressStyle(styles.showMoreRow, "surface")}
                 >
                   <Text style={styles.showMoreText}>

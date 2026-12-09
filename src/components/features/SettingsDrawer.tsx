@@ -198,6 +198,7 @@ import ProgressBar from "../ui/ProgressBar";
 import Selector, { SelectorOption } from "../ui/Selector";
 import Slider from "../ui/Slider";
 import SliderToggle from "../ui/SliderToggle";
+import { useSliderDragging } from "../ui/lockTextSelection";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import BugReportSheet from "./BugReportSheet";
@@ -327,7 +328,7 @@ import tool2Icon from "../../../assets/icons/tool2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
 import videocamIcon from "../../../assets/icons/video2.svg";
 import visionIcon from "../../../assets/icons/visibility2.svg";
-import websiteIcon from "../../../assets/icons/website2.svg";
+import websiteIcon from "../../../assets/icons/world2.svg";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
 import { buzzPress } from "../ui/buzzPress";
 
@@ -515,6 +516,8 @@ const sectionOf = (page: SubPage): SubPage => {
 const DESKTOP_ENTRY_PAGE: SubPage = "general";
 //settings rows stay readable on wide screens
 const DESKTOP_WINDOW_MAX_WIDTH = 960;
+//cap right pane content width
+const DESKTOP_PAGE_MAX_WIDTH = DESKTOP_WINDOW_MAX_WIDTH - 320 - Spacing.lg2 * 2;
 //slider beside its text on desktop
 const SLIDER_WIDTH = 320;
 //switch to vertical when narrow
@@ -739,58 +742,59 @@ const ServerSheetHeader = memo(function ServerSheetHeader({
   return (
     <View style={styles.serverSheetHeader}>
       <View style={styles.serverHeaderNameRow}>
-        {onSave && editing ? (
-          <AutoWidthInput
-            initialWidth={nameWidth}
-            style={[styles.serverHeaderName, styles.serverHeaderInput]}
-            value={draft}
-            onChangeText={setDraft}
-            onBlur={() => {
-              blurSavedAt.current = Date.now();
-              save();
-            }}
-            onSubmitEditing={save}
-            placeholder={t("settings.server.namePlaceholder")}
-            placeholderTextColor={Colors.textMuted}
-            returnKeyType="done"
-            maxLength={64}
-            autoCorrect={false}
-            autoFocus
-          />
-        ) : (
-          <Text
-            style={styles.serverHeaderName}
-            numberOfLines={2}
-            onLayout={
-              onSave
-                ? (e) => setNameWidth(e.nativeEvent.layout.width)
-                : undefined
-            }
-          >
-            {title}
-          </Text>
-        )}
         {onSave && (
-          <View style={styles.serverHeaderEdit}>
-            <IconButton
-              icon={editing ? activateIcon : edit2Icon}
-              label={
-                editing ? t("settings.hub.renameSave") : t("hubDevice.rename")
+          <IconButton
+            icon={editing ? activateIcon : edit2Icon}
+            label={
+              editing ? t("settings.hub.renameSave") : t("hubDevice.rename")
+            }
+            size={18}
+            containerSize={32}
+            tintColor={Colors.textPrimary}
+            onPress={() => {
+              if (Date.now() - blurSavedAt.current < 300) return;
+              if (editing) save();
+              else {
+                setDraft(title);
+                setEditing(true);
               }
-              size={18}
-              containerSize={32}
-              tintColor={Colors.textPrimary}
-              onPress={() => {
-                if (Date.now() - blurSavedAt.current < 300) return;
-                if (editing) save();
-                else {
-                  setDraft(title);
-                  setEditing(true);
-                }
-              }}
-            />
-          </View>
+            }}
+          />
         )}
+        <View style={styles.serverHeaderNameWrap}>
+          {onSave && editing ? (
+            <AutoWidthInput
+              initialWidth={nameWidth}
+              style={[styles.serverHeaderName, styles.serverHeaderInput]}
+              value={draft}
+              onChangeText={setDraft}
+              onBlur={() => {
+                blurSavedAt.current = Date.now();
+                save();
+              }}
+              onSubmitEditing={save}
+              placeholder={t("settings.server.namePlaceholder")}
+              placeholderTextColor={Colors.textMuted}
+              returnKeyType="done"
+              maxLength={64}
+              autoCorrect={false}
+              autoFocus
+            />
+          ) : (
+            <Text
+              style={styles.serverHeaderName}
+              numberOfLines={2}
+              onLayout={
+                onSave
+                  ? (e) => setNameWidth(e.nativeEvent.layout.width)
+                  : undefined
+              }
+            >
+              {title}
+            </Text>
+          )}
+        </View>
+        {onSave && <View style={styles.serverHeaderEditSpacer} />}
       </View>
     </View>
   );
@@ -1167,6 +1171,7 @@ export default function SettingsDrawer({
 
   const [isScrolled, setIsScrolled] = useState(false);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const sliderDragging = useSliderDragging();
 
   const handleBack = useCallback(() => {
     if (activeSubPage === "main") {
@@ -6649,11 +6654,17 @@ export default function SettingsDrawer({
         {/* focused field scrolls just above the keyboard */}
         <KeyboardAwareScrollView
           ref={active ? scrollRef : undefined}
+          scrollEnabled={!sliderDragging}
+          bounces={false}
+          showsHorizontalScrollIndicator={false}
           bottomOffset={Spacing.xl2}
           onScroll={active ? handleScroll : undefined}
           scrollEventThrottle={16}
           //edge to edge so held controls overflow unclipped
-          style={{ marginHorizontal: -Spacing.lg2 }}
+          style={[
+            { marginHorizontal: -Spacing.lg2 },
+            Platform.OS === "web" && ({ overflowX: "clip" } as ViewStyle),
+          ]}
           contentContainerStyle={{
             paddingHorizontal: Spacing.lg2,
             paddingTop: isSplitLayout ? Spacing.xxl2 : 60,
@@ -6665,7 +6676,14 @@ export default function SettingsDrawer({
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ flex: 1 }}>{getSubPageContent(page)}</View>
+          <View
+            style={[
+              { flex: 1 },
+              isSplitLayout && styles.desktopPageContent,
+            ]}
+          >
+            {getSubPageContent(page)}
+          </View>
         </KeyboardAwareScrollView>
         {/* in the page so the add button sits above it */}
         {!isSplitLayout && (
@@ -6715,7 +6733,7 @@ export default function SettingsDrawer({
         //push travels the whole panel, padding included
         width={drawerWidth}
         parentOf={subPageParent}
-        gestureEnabled={!sheetOpen}
+        gestureEnabled={!sheetOpen && !sliderDragging}
         onBack={handleBack}
         renderPage={renderScrollPage}
       />
@@ -9860,7 +9878,7 @@ export default function SettingsDrawer({
                   visible={visible}
                   width={desktopPageWidth || DESKTOP_WINDOW_MAX_WIDTH}
                   parentOf={subPageParent}
-                  gestureEnabled={!sheetOpen}
+                  gestureEnabled={!sheetOpen && !sliderDragging}
                   onBack={handleBack}
                   renderPage={renderScrollPage}
                 />
@@ -10022,6 +10040,11 @@ const makeStyles = (Colors: ThemeColors) =>
       flex: 1,
       paddingHorizontal: Spacing.lg2,
       overflow: "hidden",
+    },
+    desktopPageContent: {
+      width: "100%",
+      maxWidth: DESKTOP_PAGE_MAX_WIDTH,
+      alignSelf: "center",
     },
     innerContainer: {
       flex: 1,
@@ -10415,10 +10438,16 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingTop: Spacing.lg2,
     },
     serverHeaderNameRow: {
-      //name alone sets the center, the button hangs on its left
-      alignSelf: "center",
-      maxWidth: "80%",
+      flexDirection: "row",
+      alignItems: "center",
       justifyContent: "center",
+      alignSelf: "center",
+      maxWidth: "100%",
+      gap: Spacing.xs,
+    },
+    serverHeaderNameWrap: {
+      flexShrink: 1,
+      minWidth: 0,
     },
     serverHeaderName: {
       fontFamily: Fonts.mono,
@@ -10429,13 +10458,8 @@ const makeStyles = (Colors: ThemeColors) =>
     serverHeaderInput: {
       padding: 0,
     },
-    serverHeaderEdit: {
-      position: "absolute",
-      right: "100%",
-      top: 0,
-      bottom: 0,
-      justifyContent: "center",
-      marginRight: Spacing.xs,
+    serverHeaderEditSpacer: {
+      width: 32,
     },
     groupSpacing: {
       marginBottom: Spacing.xxl,

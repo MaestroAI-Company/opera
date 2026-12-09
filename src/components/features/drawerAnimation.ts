@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { Animated, Easing, PanResponder, Platform } from "react-native";
+import { TABLET_BREAKPOINT } from "../../hooks/useResponsive";
 
 //module scope shared with screen
 export const conversationsProgress = new Animated.Value(0);
@@ -76,7 +77,7 @@ export function useDockedWidth() {
 
 //full width on mobile, capped elsewhere
 export function drawerWidthFor(windowWidth: number): number {
-  if (windowWidth < 768) {
+  if (windowWidth < TABLET_BREAKPOINT) {
     return windowWidth;
   }
   return Math.min(windowWidth * 0.9, 360);

@@ -18,7 +18,7 @@ import AppIcon from "../ui/AppIcon";
 import desktopDeviceIcon from "../../../assets/icons/laptop2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import phoneDeviceIcon from "../../../assets/icons/phone2.svg";
-import webDeviceIcon from "../../../assets/icons/website2.svg";
+import webDeviceIcon from "../../../assets/icons/world2.svg";
 import { pressStyle } from "../ui/pressStyle";
 import { vibrate } from "@/services/haptics";
 import { useHomeEditing } from "./homeEditing";

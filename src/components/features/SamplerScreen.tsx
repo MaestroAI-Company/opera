@@ -1,46 +1,46 @@
 import { LinearGradient } from "expo-linear-gradient";
 import {
-    ReactNode,
-    Ref,
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
+  ReactNode,
+  Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 import {
-    Animated,
-    AppState,
-    BackHandler,
-    DeviceEventEmitter,
-    Keyboard,
-    PanResponder,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  Animated,
+  AppState,
+  BackHandler,
+  DeviceEventEmitter,
+  Keyboard,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import {
-    KeyboardAwareScrollView,
-    KeyboardAwareScrollViewRef,
+  KeyboardAwareScrollView,
+  KeyboardAwareScrollViewRef,
 } from "react-native-keyboard-controller";
 import { useAnimatedRef } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import addIcon from "../../../assets/icons/add.svg";
 import add2Icon from "../../../assets/icons/add2.svg";
+import adminAddIcon from "../../../assets/icons/admin_add2.svg";
 import rightArrowIcon from "../../../assets/icons/arrow2.svg";
 import botIcon from "../../../assets/icons/bot.svg";
 import bot2Icon from "../../../assets/icons/bot2.svg";
-import adminAddIcon from "../../../assets/icons/admin_add2.svg";
 import activateIcon from "../../../assets/icons/check2.svg";
 import binIcon from "../../../assets/icons/delete2.svg";
 import editIcon from "../../../assets/icons/edit2.svg";
+import exportIcon from "../../../assets/icons/export2.svg";
 import homeIcon from "../../../assets/icons/home.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
-import exportIcon from "../../../assets/icons/export2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import parallelIcon from "../../../assets/icons/parallel2.svg";
@@ -53,61 +53,62 @@ import reconnectIcon from "../../../assets/icons/reload2.svg";
 import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
 import settingsIcon from "../../../assets/icons/settings.svg";
-import visibilityIcon from "../../../assets/icons/visibility2.svg";
 import stopIcon from "../../../assets/icons/stop.svg";
 import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
+import visibilityIcon from "../../../assets/icons/visibility2.svg";
 import {
-    FontSizes,
-    Fonts,
-    Radius,
-    Spacing,
-    ThemeColors,
+  FontSizes,
+  Fonts,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import {
-    isHubModelsBusy,
-    runHubModels,
-    useHubModels,
+  isHubModelsBusy,
+  runHubModels,
+  useHubModels,
 } from "../../hooks/useHubModels";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { getLocale, useT } from "../../i18n";
 import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-    HUB_PROVIDER_ID,
-    getEnabledProviders,
-    getHubLabel,
-    serializeProviders,
+  HUB_PROVIDER_ID,
+  getEnabledProviders,
+  getHubLabel,
+  serializeProviders,
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
 import {
-    HostStatus,
-    HubDevice,
-    HubProfile,
-    HubSettings,
-    HubStatus,
-    LlamaStatus,
-    McpAction,
-    McpServerSummary,
-    NearbyHub,
-    PairedHub,
-    SamplerHub,
-    hubErrorCode,
-    hubErrorText,
+  HostStatus,
+  HubDevice,
+  HubProfile,
+  HubSettings,
+  HubStatus,
+  LlamaStatus,
+  McpAction,
+  McpServerSummary,
+  NearbyHub,
+  PairedHub,
+  SamplerHub,
+  hubErrorCode,
+  hubErrorText,
 } from "../../services/hub/SamplerHubService";
 import {
-    CTX_SIZE_OPTIONS,
-    KEEP_ALIVE_OPTIONS,
-    PARALLEL_OPTIONS,
+  CTX_SIZE_OPTIONS,
+  KEEP_ALIVE_OPTIONS,
+  PARALLEL_OPTIONS,
 } from "../../services/hub/modelOptions";
-import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
 import { cleanHubLines } from "../../services/logging/Logger";
+import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
 import { Settings } from "../../services/settings/SettingsService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
+import AutoWidthInput from "../ui/AutoWidthInput";
 import CardGrid, { type GridCard } from "../ui/CardGrid";
 import FloatingButton from "../ui/FloatingButton";
 import Group from "../ui/Group";
@@ -115,15 +116,14 @@ import IconButton from "../ui/IconButton";
 import MetricChart, { CHART_POINTS } from "../ui/MetricChart";
 import NotificationModal, { type ModalButton } from "../ui/NotificationModal";
 import Slider from "../ui/Slider";
-import { useSliderDragging } from "../ui/lockTextSelection";
-import AutoWidthInput from "../ui/AutoWidthInput";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
+import { useSliderDragging } from "../ui/lockTextSelection";
 import { pressStyle } from "../ui/pressStyle";
 import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, {
-    SheetKeyboardAwareScrollView,
-    SheetScrollView,
+  SheetKeyboardAwareScrollView,
+  SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
 import HomeAddSheet from "./HomeAddSheet";
@@ -132,34 +132,34 @@ import HubDeviceSheet from "./HubDeviceSheet";
 import HubMcpSection, { HubMcpServerPage, mcpActive } from "./HubMcpSection";
 import HubMcpSheet, { HubFolderSheet } from "./HubMcpSheet";
 import HubModelsSection, {
-    HubModelPage,
-    type HubModelSelection,
+  HubModelPage,
+  type HubModelSelection,
 } from "./HubModelsSection";
 import HubModelsSheet from "./HubModelsSheet";
-import LogsSheet from "./LogsSheet";
 import HubOnboarding, {
-    forgetHubOnboarding,
-    isHubOnboardingDone,
+  forgetHubOnboarding,
+  isHubOnboardingDone,
 } from "./HubOnboarding";
 import HubOrbit, {
-    HUB_DEVICE_ICONS,
-    hubDeviceNodes,
-    type OrbitNode,
+  HUB_DEVICE_ICONS,
+  hubDeviceNodes,
+  type OrbitNode,
 } from "./HubOrbit";
 import HubPairingSheet from "./HubPairingSheet";
 import HubProfileSheet from "./HubProfileSheet";
 import HubQrSheet from "./HubQrSheet";
 import HubSheet from "./HubSheet";
+import LogsSheet from "./LogsSheet";
 import PageStack from "./PageStack";
 import ProfileCard from "./ProfileCard";
 import {
-    dragDrawer,
-    drawerWidthFor,
-    gestureVelocity,
-    releaseOpens,
-    samplerDrawerProgress,
-    settleDrawer,
-    useDockedWidth,
+  dragDrawer,
+  drawerWidthFor,
+  gestureVelocity,
+  releaseOpens,
+  samplerDrawerProgress,
+  settleDrawer,
+  useDockedWidth,
 } from "./drawerAnimation";
 import { setHomeEditing, useHomeEditing } from "./homeEditing";
 
@@ -336,9 +336,9 @@ export default function SamplerScreen({
   const [devicesAt, setDevicesAt] = useState(0);
   const [profiles, setProfiles] = useState<HubProfile[] | null>(null);
   //measured card heights to fill the shorter column first
-  const [profileHeights, setProfileHeights] = useState<
-    Record<string, number>
-  >({});
+  const [profileHeights, setProfileHeights] = useState<Record<string, number>>(
+    {},
+  );
   //this device's profile
   const [profile, setProfile] = useState<HubProfile | null>(null);
   //null without the admin scope
@@ -1855,53 +1855,62 @@ export default function SamplerScreen({
               tintColor={Colors.textPrimary}
             />
             <View style={styles.hostNameRow}>
-              {hubNameDraft !== null ? (
-                <AutoWidthInput
-                  initialWidth={hubNameWidth}
-                  style={[styles.hostName, styles.hostNameInRow, styles.hostNameInput]}
-                  value={hubNameDraft}
-                  onChangeText={setHubNameDraft}
-                  onBlur={() => {
-                    hubNameBlurAt.current = Date.now();
-                    saveHubName();
-                  }}
-                  placeholder={t("settings.hub.name")}
-                  placeholderTextColor={Colors.textMuted}
-                  autoCorrect={false}
-                  autoFocus
-                  maxLength={64}
-                />
-              ) : (
-                <Text
-                  style={[styles.hostName, styles.hostNameInRow]}
-                  numberOfLines={1}
-                  onLayout={(e) => setHubNameWidth(e.nativeEvent.layout.width)}
-                >
-                  {status?.name ?? pairedHub?.name ?? ""}
-                </Text>
-              )}
               {canRename && (
-                <View style={styles.hostEdit}>
-                  <IconButton
-                    icon={hubNameDraft !== null ? activateIcon : editIcon}
-                    label={
-                      hubNameDraft !== null
-                        ? t("settings.hub.renameSave")
-                        : t("settings.hub.rename")
-                    }
-                    size={18}
-                    containerSize={32}
-                    tintColor={Colors.textPrimary}
-                    onPress={() => {
-                      if (Date.now() - hubNameBlurAt.current < 300) return;
-                      if (hubNameDraft !== null) saveHubName();
-                      else setHubNameDraft(status?.name ?? "");
-                    }}
-                  />
-                </View>
+                <IconButton
+                  icon={hubNameDraft !== null ? activateIcon : editIcon}
+                  label={
+                    hubNameDraft !== null
+                      ? t("settings.hub.renameSave")
+                      : t("settings.hub.rename")
+                  }
+                  size={18}
+                  containerSize={32}
+                  tintColor={Colors.textPrimary}
+                  onPress={() => {
+                    if (Date.now() - hubNameBlurAt.current < 300) return;
+                    if (hubNameDraft !== null) saveHubName();
+                    else setHubNameDraft(status?.name ?? "");
+                  }}
+                />
               )}
+              <View style={styles.hostNameWrap}>
+                {hubNameDraft !== null ? (
+                  <AutoWidthInput
+                    initialWidth={hubNameWidth}
+                    style={[
+                      styles.hostName,
+                      styles.hostNameInRow,
+                      styles.hostNameInput,
+                    ]}
+                    value={hubNameDraft}
+                    onChangeText={setHubNameDraft}
+                    onBlur={() => {
+                      hubNameBlurAt.current = Date.now();
+                      saveHubName();
+                    }}
+                    placeholder={t("settings.hub.name")}
+                    placeholderTextColor={Colors.textMuted}
+                    autoCorrect={false}
+                    autoFocus
+                    maxLength={64}
+                  />
+                ) : (
+                  <Text
+                    style={[styles.hostName, styles.hostNameInRow]}
+                    numberOfLines={1}
+                    onLayout={(e) =>
+                      setHubNameWidth(e.nativeEvent.layout.width)
+                    }
+                  >
+                    {status?.name ?? pairedHub?.name ?? ""}
+                  </Text>
+                )}
+              </View>
+              {canRename && <View style={styles.hostEditSpacer} />}
             </View>
-            {hubNameError && <Text style={styles.hostNameError}>{hubNameError}</Text>}
+            {hubNameError && (
+              <Text style={styles.hostNameError}>{hubNameError}</Text>
+            )}
           </View>
           <View style={isDesktop && styles.hubIdentitySide}>
             <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
@@ -2113,7 +2122,11 @@ export default function SamplerScreen({
     const heights = [0, 0];
     for (const p of sorted) {
       const guess =
-        260 + 90 * Math.ceil((devices ?? []).filter((d) => d.profile === p.id).length / 2);
+        260 +
+        90 *
+          Math.ceil(
+            (devices ?? []).filter((d) => d.profile === p.id).length / 2,
+          );
       const next = heights[1] < heights[0] ? 1 : 0;
       columns[next].push(p);
       heights[next] += profileHeights[p.id] ?? guess;
@@ -2355,9 +2368,7 @@ export default function SamplerScreen({
             t("sampler.model.nightlyHelp"),
             settings.modelsNightly,
             (value) =>
-              llamaBundled
-                ? explainBundled()
-                : switchLlamaChannel(value),
+              llamaBundled ? explainBundled() : switchLlamaChannel(value),
             !modelsStatus?.build,
           )}
           {modelsStatus && !modelsStatus.build && !llamaBundled && (
@@ -2620,7 +2631,11 @@ export default function SamplerScreen({
                   onPress={() =>
                     loadHubLogs()
                       .then(({ header, lines }) =>
-                        exportLogs(header, lines, logsFileName("sampler-hub-logs")),
+                        exportLogs(
+                          header,
+                          lines,
+                          logsFileName("sampler-hub-logs"),
+                        ),
                       )
                       .catch(showError)
                   }
@@ -2629,7 +2644,6 @@ export default function SamplerScreen({
             </View>
           </View>
         )}
-
       </>
     );
   };
@@ -2827,9 +2841,7 @@ export default function SamplerScreen({
           <FloatingButton
             icon={addIcon}
             onPress={() =>
-              shown === "mcp"
-                ? setMcpSheetVisible(true)
-                : openModelsSheet()
+              shown === "mcp" ? setMcpSheetVisible(true) : openModelsSheet()
             }
           />
         </View>
@@ -3939,19 +3951,20 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 160,
     },
     hostNameRow: {
-      //name alone sets the center, the button hangs on its left
-      alignSelf: "center",
-      maxWidth: "80%",
+      flexDirection: "row",
+      alignItems: "center",
       justifyContent: "center",
+      alignSelf: "center",
+      maxWidth: "100%",
+      gap: Spacing.xs,
       marginBottom: Spacing.md,
     },
-    hostEdit: {
-      position: "absolute",
-      right: "100%",
-      top: 0,
-      bottom: 0,
-      justifyContent: "center",
-      marginRight: Spacing.xs,
+    hostNameWrap: {
+      flexShrink: 1,
+      minWidth: 0,
+    },
+    hostEditSpacer: {
+      width: 32,
     },
     hostNameInput: {
       padding: 0,

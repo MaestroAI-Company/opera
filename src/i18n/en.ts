@@ -105,6 +105,7 @@ export const en = {
   "conversations.delete.title": "Delete Conversation",
   "conversations.delete.message":
     "Are you sure you want to delete this conversation? This action cannot be undone.",
+  "conversations.options.label": "Options",
 
   "cloudSync.setupIncomplete": "Setup not finished",
   "cloudSync.lastSynced": "Last synced",

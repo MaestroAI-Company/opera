@@ -106,6 +106,7 @@ export const tr = {
   "conversations.delete.title": "Sohbeti Sil",
   "conversations.delete.message":
     "Bu sohbeti silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
+  "conversations.options.label": "Seçenekler",
 
   "cloudSync.setupIncomplete": "Kurulum tamamlanmadı",
   "cloudSync.lastSynced": "Son senkronizasyon",

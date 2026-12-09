@@ -47,7 +47,7 @@ import binIcon from "../../../assets/icons/delete2.svg";
 import adminAddIcon from "../../../assets/icons/admin_add2.svg";
 import phoneIcon from "../../../assets/icons/phone2.svg";
 import laptopIcon from "../../../assets/icons/laptop2.svg";
-import webIcon from "../../../assets/icons/website2.svg";
+import webIcon from "../../../assets/icons/world2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import { buzzPress } from "../ui/buzzPress";
 

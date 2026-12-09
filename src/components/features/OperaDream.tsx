@@ -34,6 +34,7 @@ import { AppEvents } from "../../services/events";
 import { McpService } from "../../services/mcp/McpService";
 import { PluginRegistry } from "../../services/plugins/PluginRegistry";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
+import { isRemoteSttConfigured, transcribeWithRemoteStt } from "../../services/speech/RemoteSTTService";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { NEURAL_ENGINES } from "../../services/speech/engines";
 import { TTS } from "../../services/speech/TTSService";
@@ -396,15 +397,28 @@ function OperaDream() {
     }
   };
 
-  //audio models hear the raw recording
+  //audio models and remote stt hear the raw recording
   const resolveTranscript = async (localText: string | null): Promise<string | null> => {
     const uri = audioUriRef.current;
     audioUriRef.current = null;
+    if (!uri) return localText;
+    const s = Settings.getCached();
     const model = selectedModelRef.current;
-    if (!uri || !model) return localText;
+    const canRemoteStt = !s.alwaysWhisper && isRemoteSttConfigured(s);
+    const canAudioModel = !s.alwaysWhisper && capabilitiesRef.current.includes("audio") && !!model;
+    if (!canRemoteStt && !canAudioModel) return localText;
     try {
       //web recordings are blob urls
       const wavBuffer = Platform.OS === "web" ? await (await fetch(uri)).arrayBuffer() : await new File(uri).arrayBuffer();
+      if (canRemoteStt) {
+        try {
+          const remoteText = await transcribeWithRemoteStt(wavBuffer, s.whisperLanguage);
+          return remoteText || localText;
+        } catch (e) {
+          console.warn("Remote STT failed, falling back", e);
+        }
+      }
+      if (!canAudioModel) return localText;
       let transcription = "";
       await AIModule.sendMessage(
         model,
@@ -457,7 +471,11 @@ function OperaDream() {
     }
     let locale = Settings.getCached().whisperLanguage || "en-US";
     if (locale === "auto" || locale.length > 5) locale = "en-US";
-    const canTranscribeRemotely = !Settings.getCached().alwaysWhisper && capabilitiesRef.current.includes("audio") && !!selectedModelRef.current;
+    const cachedSettings = Settings.getCached();
+    const canTranscribeRemotely =
+      !cachedSettings.alwaysWhisper &&
+      (isRemoteSttConfigured(cachedSettings) ||
+        (capabilitiesRef.current.includes("audio") && !!selectedModelRef.current));
     //web needs whisper or audio model
     if (Platform.OS === "web" && !canTranscribeRemotely) {
       const whisperModel = Settings.getCached().whisperModel || "base";

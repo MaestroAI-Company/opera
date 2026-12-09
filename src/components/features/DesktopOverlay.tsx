@@ -25,6 +25,7 @@ import { McpService } from '../../services/mcp/McpService';
 import { PluginRegistry } from '../../services/plugins/PluginRegistry';
 import { AppSettings, Settings } from '../../services/settings/SettingsService';
 import { pushDesktopOverlayConfig } from '../../services/overlay/desktopOverlay';
+import { isRemoteSttConfigured, transcribeWithRemoteStt } from '../../services/speech/RemoteSTTService';
 import { STT, WhisperSTT } from '../../services/speech/STTService';
 import AttachmentSheet, { useAttachments } from './AttachmentSheet';
 import ChatBar, { ChatBarHandle } from './ChatBar';
@@ -70,6 +71,7 @@ export default function DesktopOverlay() {
   const [aiService, setAiService] = useState('ollama');
   const [ollamaUrl, setOllamaUrl] = useState('');
   const [alwaysWhisper, setAlwaysWhisper] = useState(false);
+  const [remoteSttReady, setRemoteSttReady] = useState(false);
   const [modelCapabilities, setModelCapabilities] = useState<string[]>([]);
   const picker = useAttachments(modelCapabilities);
   //latest picker for the reset
@@ -119,6 +121,7 @@ export default function DesktopOverlay() {
     setAiService(s.aiService);
     setOllamaUrl(s.ollamaUrl);
     setAlwaysWhisper(s.alwaysWhisper);
+    setRemoteSttReady(isRemoteSttConfigured(s));
     const tuning = getOllamaTuning(s.ollamaUrl);
     AIModule.configure(s.ollamaUrl, tuning.contextLength, tuning.keepAlive);
     AIModule.setMode(s.aiService);
@@ -314,6 +317,15 @@ export default function DesktopOverlay() {
   }, [runReply]);
 
   const handleTranscribe = useCallback(async (wavBuffer: ArrayBuffer, localFallback?: string | null): Promise<string | null> => {
+    const s = Settings.getCached();
+    if (!alwaysWhisper && isRemoteSttConfigured(s)) {
+      try {
+        const remoteText = await transcribeWithRemoteStt(wavBuffer, s.whisperLanguage);
+        return remoteText || localFallback || null;
+      } catch (e) {
+        console.warn('Remote STT failed, falling back', e);
+      }
+    }
     const model = selectedModelRef.current;
     if (!alwaysWhisper && modelCapabilities.includes('audio') && model) {
       try {
@@ -389,7 +401,7 @@ export default function DesktopOverlay() {
           isThinking={!!generatingMsgId && (!lastReply || lastReply.id !== generatingMsgId || isReplyThinking(lastReply.content))}
           onStop={handleStop}
           onTranscribe={handleTranscribe}
-          canTranscribeRemotely={!alwaysWhisper && modelCapabilities.includes('audio') && !!selectedModel}
+          canTranscribeRemotely={!alwaysWhisper && (remoteSttReady || (modelCapabilities.includes('audio') && !!selectedModel))}
           modelCapabilities={modelCapabilities}
           picker={attachments}
           flush

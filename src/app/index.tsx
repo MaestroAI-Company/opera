@@ -182,6 +182,10 @@ import {
   usesDefaultPasteHost,
 } from "../services/share/ShareService";
 import { speakReplyLive } from "../services/speech/liveReply";
+import {
+  isRemoteSttConfigured,
+  transcribeWithRemoteStt,
+} from "../services/speech/RemoteSTTService";
 import { STT, WhisperSTT } from "../services/speech/STTService";
 import { TTS } from "../services/speech/TTSService";
 import {
@@ -617,6 +621,7 @@ export default function Index() {
   //bumped so edited capabilities reload
   const [capsRevision, setCapsRevision] = useState(0);
   const [alwaysWhisper, setAlwaysWhisper] = useState(false);
+  const [remoteSttReady, setRemoteSttReady] = useState(false);
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   const [editAiEnabled, setEditAiEnabled] = useState(false);
   const attachments = useAttachments(modelCapabilities);
@@ -939,6 +944,7 @@ export default function Index() {
     setOllamaUrl(cached.ollamaUrl);
     setSpeakerEnabled(cached.speaker);
     setAlwaysWhisper(cached.alwaysWhisper);
+    setRemoteSttReady(isRemoteSttConfigured(cached));
     setShowTechnicalDetails(cached.showTechnicalDetails);
     setEditAiEnabled(cached.editAiMessages);
   }, []);
@@ -1559,6 +1565,7 @@ export default function Index() {
         setOllamaUrl(s.ollamaUrl);
         setSpeakerEnabled(s.speaker);
         setAlwaysWhisper(s.alwaysWhisper);
+        setRemoteSttReady(isRemoteSttConfigured(s));
         setShowTechnicalDetails(s.showTechnicalDetails);
         setEditAiEnabled(s.editAiMessages);
         const tuning = getOllamaTuning(s.ollamaUrl);
@@ -1680,6 +1687,7 @@ export default function Index() {
         if (cached.ollamaModel) setSelectedModel(cached.ollamaModel);
         setSpeakerEnabled(cached.speaker);
         setAlwaysWhisper(cached.alwaysWhisper);
+        setRemoteSttReady(isRemoteSttConfigured(cached));
         setAiService(Settings.getCached().aiService);
         setOllamaUrl(Settings.getCached().ollamaUrl);
         setUserName(Settings.getCached().name);
@@ -2318,13 +2326,14 @@ export default function Index() {
       wavBuffer: ArrayBuffer,
       localFallback?: string | null,
     ): Promise<string | null> => {
+      const s = Settings.getCached();
       const useRemote =
         !alwaysWhisper && modelCapabilities.includes("audio") && selectedModel;
 
       const transcribeLocally = async () => {
         if (localFallback !== undefined) return localFallback;
         if (!WhisperSTT.isAvailable()) {
-          const modelName = Settings.getCached().whisperModel || "base";
+          const modelName = s.whisperModel || "base";
           if (
             modelName !== "none" &&
             (await WhisperSTT.isModelInstalled(modelName))
@@ -2340,6 +2349,18 @@ export default function Index() {
         );
         return null;
       };
+
+      if (!alwaysWhisper && isRemoteSttConfigured(s)) {
+        try {
+          const remoteText = await transcribeWithRemoteStt(
+            wavBuffer,
+            s.whisperLanguage,
+          );
+          return remoteText || localFallback || null;
+        } catch (e) {
+          console.error("Remote STT failed, falling back:", e);
+        }
+      }
 
       if (!useRemote) {
         return transcribeLocally();
@@ -3147,8 +3168,9 @@ export default function Index() {
                     onTranscribe={handleTranscribe}
                     canTranscribeRemotely={
                       !alwaysWhisper &&
-                      modelCapabilities.includes("audio") &&
-                      !!selectedModel
+                      (remoteSttReady ||
+                        (modelCapabilities.includes("audio") &&
+                          !!selectedModel))
                     }
                     modelCapabilities={modelCapabilities}
                     onOpenSettings={() => {

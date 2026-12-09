@@ -178,6 +178,10 @@ import {
 } from "../../services/screensaver/ScreenSaver";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
 import { collectRawLogs } from "../../services/settingsWindow";
+import {
+  getRemoteSttApiKey,
+  setRemoteSttApiKey,
+} from "../../services/speech/RemoteSTTService";
 import { TTS_SPEEDS } from "../../services/speech/engines";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
@@ -1586,6 +1590,11 @@ export default function SettingsDrawer({
   //only feeds the card's look, so it doesn't redesign on every keystroke
   const [confirmedName, setConfirmedName] = useState("");
   const [alwaysWhisper, setAlwaysWhisperState] = useState(false);
+  const [remoteSttEnabled, setRemoteSttEnabledState] = useState(false);
+  const [remoteSttUrl, setRemoteSttUrlState] = useState("");
+  const [remoteSttModel, setRemoteSttModelState] = useState("whisper-1");
+  const [remoteSttApiKey, setRemoteSttApiKeyState] = useState("");
+  const remoteSttApiKeySaveRef = useRef(Promise.resolve());
   const [autoSpeak, setAutoSpeakState] = useState(true);
   const [applyMaestroColor, setApplyMaestroColorState] = useState(false);
   const [liveTranscription, setLiveTranscriptionState] = useState(false);
@@ -2023,6 +2032,9 @@ export default function SettingsDrawer({
       setNameState(s.name || "");
       setConfirmedName(s.name || "");
       setAlwaysWhisperState(s.alwaysWhisper);
+      setRemoteSttEnabledState(s.remoteSttEnabled);
+      setRemoteSttUrlState(s.remoteSttUrl || "");
+      setRemoteSttModelState(s.remoteSttModel || "whisper-1");
       setAutoSpeakState(s.autoSpeak);
       setApplyMaestroColorState(s.applyMaestroColor);
       setLiveTranscriptionState(s.liveTranscription === "on");
@@ -2056,6 +2068,9 @@ export default function SettingsDrawer({
         await Settings.init();
         const s = await Settings.load();
         showSettings(s);
+        getRemoteSttApiKey()
+          .then(setRemoteSttApiKeyState)
+          .catch(() => {});
         //installed read is synchronous while rendering
         await hydrateLiteRTCatalog();
         setInstalledLitertModels(getInstalledLiteRTModels());
@@ -3243,6 +3258,28 @@ export default function SettingsDrawer({
   const setAlwaysWhisper = (v: boolean) => {
     setAlwaysWhisperState(v);
     Settings.set("alwaysWhisper", v);
+  };
+
+  const setRemoteSttEnabled = (v: boolean) => {
+    setRemoteSttEnabledState(v);
+    Settings.set("remoteSttEnabled", v);
+  };
+
+  const setRemoteSttUrl = (v: string) => {
+    setRemoteSttUrlState(v);
+    Settings.set("remoteSttUrl", v.trim());
+  };
+
+  const setRemoteSttModel = (v: string) => {
+    setRemoteSttModelState(v);
+    Settings.set("remoteSttModel", v.trim() || "whisper-1");
+  };
+
+  const saveRemoteSttApiKey = (v: string) => {
+    setRemoteSttApiKeyState(v);
+    remoteSttApiKeySaveRef.current = remoteSttApiKeySaveRef.current
+      .then(() => setRemoteSttApiKey(v))
+      .catch(() => {});
   };
 
   const setAutoSpeak = (v: boolean) => {
@@ -5756,6 +5793,83 @@ export default function SettingsDrawer({
             <Toggle checked={modelFailover} onToggle={setModelFailover} />
           </View>
         </View>
+      </View>
+
+      {/* remote openai-compatible whisper stt */}
+      <View style={styles.contentCard}>
+        <View
+          style={[
+            styles.settingRowVertical,
+            !remoteSttEnabled && { marginBottom: 0 },
+          ]}
+        >
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={styles.settingLabel}>
+                {t("settings.remoteStt.label")}
+              </Text>
+              <Text style={styles.helpText}>
+                {t("settings.remoteStt.help")}
+              </Text>
+            </View>
+            <Toggle checked={remoteSttEnabled} onToggle={setRemoteSttEnabled} />
+          </View>
+        </View>
+        {remoteSttEnabled && (
+          <>
+            <View style={styles.settingRowVertical}>
+              <Text style={styles.settingLabel}>
+                {t("settings.remoteStt.urlLabel")}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("settings.remoteStt.urlHelp")}
+              </Text>
+              <Group>
+                <TextInputField
+                  icon={linkIcon}
+                  placeholder="http://localhost:8000/v1"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  value={remoteSttUrl}
+                  onChangeText={setRemoteSttUrl}
+                />
+              </Group>
+            </View>
+            <View style={styles.settingRowVertical}>
+              <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+                {t("settings.remoteStt.modelLabel")}
+              </Text>
+              <Group>
+                <TextInputField
+                  icon={micIcon}
+                  placeholder="whisper-1"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={remoteSttModel}
+                  onChangeText={setRemoteSttModel}
+                />
+              </Group>
+            </View>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Text style={styles.settingLabel}>
+                {t("settings.remoteStt.apiKeyLabel")}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("settings.remoteStt.apiKeyHelp")}
+              </Text>
+              <Group>
+                <TextInputField
+                  icon={keyIcon}
+                  placeholder={t("settings.remoteStt.apiKeyPlaceholder")}
+                  secureTextEntry
+                  value={remoteSttApiKey}
+                  onChangeText={saveRemoteSttApiKey}
+                />
+              </Group>
+            </View>
+          </>
+        )}
       </View>
 
       {/* local whisper transcription for web */}
@@ -9484,6 +9598,13 @@ export default function SettingsDrawer({
         t("settings.maestro.applyColorHelp"),
         applyMaestroColor,
         setApplyMaestroColor,
+      ),
+      toggle(
+        "remoteStt",
+        t("settings.remoteStt.label"),
+        t("settings.remoteStt.help"),
+        remoteSttEnabled,
+        setRemoteSttEnabled,
       ),
       //advanced page needs advanced mode
       ...(advancedMode

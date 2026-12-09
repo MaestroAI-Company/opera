@@ -38,6 +38,7 @@ import { Conversation, DB, Message } from '../../services/db/DatabaseService';
 import { AppEvents } from '../../services/events';
 import { initI18n, useT } from '../../i18n';
 import { AppSettings, Settings } from '../../services/settings/SettingsService';
+import { isRemoteSttConfigured, transcribeWithRemoteStt } from '../../services/speech/RemoteSTTService';
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { speakReplyLive } from '../../services/speech/liveReply';
@@ -120,6 +121,7 @@ function AssistantOverlay() {
   const modelSelectorProgress = useAnimatedValue(0);
   const [userInstruction, setUserInstruction] = useState('');
   const [alwaysWhisper, setAlwaysWhisper] = useState(false);
+  const [remoteSttReady, setRemoteSttReady] = useState(false);
   //autoStartMic setting from db
   const autoStartMicSetting = useRef(false);
   const [modelCapabilities, setModelCapabilities] = useState<string[]>([]);
@@ -332,6 +334,7 @@ function AssistantOverlay() {
     setAiService(s.aiService);
     setOllamaUrl(s.ollamaUrl);
     setAlwaysWhisper(s.alwaysWhisper);
+    setRemoteSttReady(isRemoteSttConfigured(s));
     setShowDetections(s.showDetectionBoxes);
     //store setting for later
     autoStartMicSetting.current = s.autoStartMic ?? true;
@@ -771,6 +774,16 @@ function AssistantOverlay() {
 
   //native transcript used instead of whisper
   const handleTranscribe = useCallback(async (wavBuffer: ArrayBuffer, localFallback?: string | null): Promise<string | null> => {
+    const s = Settings.getCached();
+    if (!alwaysWhisper && isRemoteSttConfigured(s)) {
+      try {
+        const remoteText = await transcribeWithRemoteStt(wavBuffer, s.whisperLanguage);
+        return remoteText || localFallback || null;
+      } catch (e) {
+        console.warn('Remote STT failed, falling back', e);
+      }
+    }
+
     const model = selectedModelRef.current;
     const useRemote = !alwaysWhisper && modelCapabilities.includes('audio') && model;
 
@@ -964,7 +977,7 @@ function AssistantOverlay() {
               isThinking={!!generatingConvId && (!lastMsg || isReplyThinking(lastMsg.content))}
               onStop={handleStop}
               onTranscribe={handleTranscribe}
-              canTranscribeRemotely={!alwaysWhisper && modelCapabilities.includes('audio') && !!selectedModel}
+              canTranscribeRemotely={!alwaysWhisper && (remoteSttReady || (modelCapabilities.includes('audio') && !!selectedModel))}
               modelCapabilities={modelCapabilities}
               picker={attachments}
               onOpenSettings={noop}

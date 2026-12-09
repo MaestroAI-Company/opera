@@ -1104,6 +1104,17 @@ export const tr = {
   "settings.service.failoverHelp":
     "Etkin sunucuya ulaşılamadığında, aynı modeli sunan başka bir sunucuda çalıştırmaya devam eder.",
 
+  "settings.remoteStt.label": "Uzak STT (OpenAI Whisper)",
+  "settings.remoteStt.help":
+    "Konuşmayı cihaz yerine OpenAI uyumlu bir Whisper uç noktası üzerinden yazıya döker.",
+  "settings.remoteStt.urlLabel": "Uç Nokta URL'si",
+  "settings.remoteStt.urlHelp": "POST /v1/audio/transcriptions",
+  "settings.remoteStt.modelLabel": "Model",
+  "settings.remoteStt.apiKeyLabel": "API Anahtarı (isteğe bağlı)",
+  "settings.remoteStt.apiKeyHelp":
+    "Yalnızca bu cihazda saklanır ve asla senkronize edilmez.",
+  "settings.remoteStt.apiKeyPlaceholder": "sk-...",
+
   "settings.whisper.label": "Whisper Modeli",
   "settings.whisper.help":
     "Boyut büyüdükçe işleme süresi uzar.",

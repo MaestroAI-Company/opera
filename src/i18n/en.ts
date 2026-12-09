@@ -1133,6 +1133,17 @@ export const en = {
   "settings.service.failoverHelp":
     "When the active server cannot be reached, keep the same model running on another server that offers it.",
 
+  "settings.remoteStt.label": "Remote STT (OpenAI Whisper)",
+  "settings.remoteStt.help":
+    "Transcribe speech via an OpenAI-compatible Whisper endpoint instead of the device.",
+  "settings.remoteStt.urlLabel": "Endpoint URL",
+  "settings.remoteStt.urlHelp": "POST /v1/audio/transcriptions",
+  "settings.remoteStt.modelLabel": "Model",
+  "settings.remoteStt.apiKeyLabel": "API Key (optional)",
+  "settings.remoteStt.apiKeyHelp":
+    "Stored on this device only and never synced.",
+  "settings.remoteStt.apiKeyPlaceholder": "sk-...",
+
   "settings.whisper.label": "Whisper Model",
   "settings.whisper.help":
     "The larger size, the longer the processing will take.",

@@ -18,6 +18,9 @@ export type AppSettings = {
   quickFlowModel: string;
   whisperModel: string;
   whisperLanguage: string;
+  remoteSttEnabled: boolean;
+  remoteSttUrl: string;
+  remoteSttModel: string;
   instruction: string;
   speaker: boolean;
   autoSpeak: boolean;
@@ -90,6 +93,9 @@ export const BASE_DEFAULTS: AppSettings = {
       return 'auto';
     }
   })(),
+  remoteSttEnabled: false,
+  remoteSttUrl: '',
+  remoteSttModel: 'whisper-1',
   instruction: '',
   speaker: true,
   autoSpeak: true,
@@ -143,6 +149,7 @@ export const BASE_DEFAULTS: AppSettings = {
 //text storage needs per-key readers
 const BOOLEAN_KEYS = [
   'modelFailover',
+  'remoteSttEnabled',
   'speaker',
   'autoSpeak',
   'applyMaestroColor',

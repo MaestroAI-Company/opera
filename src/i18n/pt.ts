@@ -1105,6 +1105,17 @@ export const pt: Translations = {
   "settings.service.failoverHelp":
     "Quando o servidor ativo não pode ser contactado, mantém o mesmo modelo em execução noutro servidor que o ofereça.",
 
+  "settings.remoteStt.label": "STT remoto (OpenAI Whisper)",
+  "settings.remoteStt.help":
+    "Transcreve a voz através de um endpoint Whisper compatível com OpenAI.",
+  "settings.remoteStt.urlLabel": "URL do endpoint",
+  "settings.remoteStt.urlHelp": "POST /v1/audio/transcriptions",
+  "settings.remoteStt.modelLabel": "Modelo",
+  "settings.remoteStt.apiKeyLabel": "Chave de API (opcional)",
+  "settings.remoteStt.apiKeyHelp":
+    "Guardada apenas neste dispositivo e nunca sincronizada.",
+  "settings.remoteStt.apiKeyPlaceholder": "sk-...",
+
   "settings.whisper.label": "Modelo Whisper",
   "settings.whisper.help":
     "Quanto maior o tamanho, mais tempo demora o processamento.",

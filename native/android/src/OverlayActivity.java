@@ -60,7 +60,7 @@ public class OverlayActivity extends ReactActivity {
     @SuppressWarnings("deprecation")
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
-        //allow voice assistant overlay to wake and appear over keyguard
+        //wake and show over keyguard
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);

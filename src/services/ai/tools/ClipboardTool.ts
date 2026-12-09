@@ -20,6 +20,7 @@ export class ClipboardTool implements ITool {
   displayName = 'Clipboard';
   displayDescription = 'Allow the assistant to copy text to the clipboard or read what is currently copied.';
   enabledByDefault = true;
+  confidential: ITool['confidential'] = { title: 'tools.confidential.title', message: 'tools.confidential.clipboard' };
 
   definition: ToolDefinition = {
     type: 'function',

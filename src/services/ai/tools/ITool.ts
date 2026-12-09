@@ -104,6 +104,8 @@ export interface ITool {
   requestPermission?(): Promise<boolean>;
   //off device data needs consent
   consent?: { title: TranslationKey; message: TranslationKey };
+  //private data asks on a locked phone
+  confidential?: { title: TranslationKey; message: TranslationKey };
   //hidden from text only models
   requiresVision?: boolean;
   //optional ui for the tool result

@@ -1180,6 +1180,9 @@ export const de: Translations = {
   "settings.privacy.remoteImages": "Externe Bilder laden",
   "settings.privacy.remoteImagesHelp":
     "Bilder von externen Servern werden automatisch geladen. Der Server kann deine IP-Adresse sehen.",
+  "settings.privacy.lockScreenConsent": "Auf dem Sperrbildschirm fragen",
+  "settings.privacy.lockScreenConsentHelp":
+    "Maestro fragt, bevor es bei gesperrtem Telefon deine Kontakte, deinen Kalender, die Zwischenablage oder Nachrichten nutzt, und bittet dich dann, es zu entsperren.",
 
   "settings.data.management": "Datenverwaltung",
   "settings.data.managementHelp":
@@ -1231,6 +1234,11 @@ export const de: Translations = {
   "tools.consent.always": "Immer erlauben",
   "tools.consent.mcp.title": "{tool} verwenden?",
   "tools.consent.mcp.message": "Maestro möchte {tool} vom MCP-Server {server} ausführen. Dabei können Daten an diesen Server gesendet werden.",
+  "tools.confidential.title": "{tool} verwenden?",
+  "tools.confidential.contacts": "Das Telefon ist gesperrt und Maestro möchte deine Kontakte lesen.",
+  "tools.confidential.calendar": "Das Telefon ist gesperrt und Maestro möchte deinen Kalender nutzen.",
+  "tools.confidential.clipboard": "Das Telefon ist gesperrt und Maestro möchte die Zwischenablage nutzen.",
+  "tools.confidential.sendMessage": "Das Telefon ist gesperrt und Maestro möchte anrufen oder eine Nachricht senden.",
 
   "settings.mcp.connecting": "Verbinde...",
   "settings.mcp.noTools": "Keine Werkzeuge",

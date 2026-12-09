@@ -15,6 +15,8 @@ import { CONSENT_WIDGET_ID } from './ToolConsent';
 import ToolConsentCard from '../../../components/toolwidgets/ToolConsentCard';
 import { PluginRegistry } from '../../plugins/PluginRegistry';
 import type { McpTool } from '../../mcp/McpTool';
+import { ScreenCapture } from '../../overlay/screenCapture';
+import { Settings } from '../../settings/SettingsService';
 
 //option id shown on every tool with a widget
 export const WIDGET_OPTION = 'widget';
@@ -182,6 +184,33 @@ class ToolManagerService {
       }
       //one time allow is not remembered
       if (answer === 'always') await PluginRegistry.setEnabled('consent', name, true);
+    }
+
+    //locked phone may not be its owner
+    if (
+      tool.confidential &&
+      Settings.getCached().lockScreenConsent &&
+      !PluginRegistry.isEnabled('confidential', name, false) &&
+      await ScreenCapture.isLocked()
+    ) {
+      if (!context.askConsent) {
+        return `Tool "${name}" needs the phone to be unlocked. Answer without it.`;
+      }
+      const answer = await context.askConsent({
+        tool: name,
+        always: 'tools.consent.always',
+        params: { tool: tool.displayName ?? name },
+        ...tool.confidential,
+      });
+      if (context.signal?.aborted) return `Tool "${name}" was cancelled.`;
+      //lock screen refusal keeps tool on
+      if (answer === 'deny') {
+        return `The user declined tool "${name}" on the lock screen. Answer without it.`;
+      }
+      if (!(await ScreenCapture.requestUnlock())) {
+        return `The phone stayed locked so tool "${name}" did not run. Tell the user to unlock it to use ${tool.displayName ?? name}.`;
+      }
+      if (answer === 'always') await PluginRegistry.setEnabled('confidential', name, true);
     }
 
     if (__DEV__) {

@@ -1,5 +1,6 @@
 package __PACKAGE_NAME__
 
+import android.app.KeyguardManager
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -400,6 +401,34 @@ class ScreenCaptureModule(context: ReactApplicationContext) : ReactContextBaseJa
       context.startActivity(it)
     }
     OverlayActivity.finishOverlay()
+  }
+
+  @ReactMethod
+  fun isDeviceLocked(promise: Promise) {
+    val keyguard = reactApplicationContext.getSystemService(KeyguardManager::class.java)
+    promise.resolve(keyguard?.isKeyguardLocked == true)
+  }
+
+  //pin prompt keeps the overlay open
+  @ReactMethod
+  fun requestUnlock(promise: Promise) {
+    val keyguard = reactApplicationContext.getSystemService(KeyguardManager::class.java)
+    if (keyguard == null || !keyguard.isKeyguardLocked) {
+      promise.resolve(true)
+      return
+    }
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.resolve(false)
+      return
+    }
+    activity.runOnUiThread {
+      keyguard.requestDismissKeyguard(activity, object : KeyguardManager.KeyguardDismissCallback() {
+        override fun onDismissSucceeded() = promise.resolve(true)
+        override fun onDismissCancelled() = promise.resolve(false)
+        override fun onDismissError() = promise.resolve(false)
+      })
+    }
   }
 
   @ReactMethod

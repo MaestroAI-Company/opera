@@ -26,6 +26,8 @@ import { PluginRegistry } from '../../services/plugins/PluginRegistry';
 import { AppSettings, Settings } from '../../services/settings/SettingsService';
 import { pushDesktopOverlayConfig } from '../../services/overlay/desktopOverlay';
 import { STT, WhisperSTT } from '../../services/speech/STTService';
+import { TTS } from '../../services/speech/TTSService';
+import { speakReplyLive } from '../../services/speech/liveReply';
 import AttachmentSheet, { useAttachments } from './AttachmentSheet';
 import ChatBar, { ChatBarHandle } from './ChatBar';
 import ChatView from './ChatView';
@@ -70,7 +72,10 @@ export default function DesktopOverlay() {
   const [aiService, setAiService] = useState('ollama');
   const [ollamaUrl, setOllamaUrl] = useState('');
   const [alwaysWhisper, setAlwaysWhisper] = useState(false);
+  const [autoStartMic, setAutoStartMic] = useState(false);
+  const [autoMicArmed, setAutoMicArmed] = useState(false);
   const [modelCapabilities, setModelCapabilities] = useState<string[]>([]);
+  const [capabilitiesReady, setCapabilitiesReady] = useState(false);
   const picker = useAttachments(modelCapabilities);
   //latest picker for the reset
   const pickerRef = useRef(picker);
@@ -94,6 +99,9 @@ export default function DesktopOverlay() {
   const streamingMsgIdRef = useRef<string | null>(null);
   const chatBarRef = useRef<ChatBarHandle>(null);
   const keepRef = useRef(false);
+  const autoStartedRef = useRef(false);
+  const hiddenCountRef = useRef(0);
+  const shownSeqRef = useRef(0);
 
   const [shellHeight, setShellHeight] = useState(0);
   const [replyHeight, setReplyHeight] = useState(0);
@@ -119,6 +127,7 @@ export default function DesktopOverlay() {
     setAiService(s.aiService);
     setOllamaUrl(s.ollamaUrl);
     setAlwaysWhisper(s.alwaysWhisper);
+    setAutoStartMic(s.autoStartMic ?? true);
     const tuning = getOllamaTuning(s.ollamaUrl);
     AIModule.configure(s.ollamaUrl, tuning.contextLength, tuning.keepAlive);
     AIModule.setMode(s.aiService);
@@ -149,13 +158,18 @@ export default function DesktopOverlay() {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCapabilitiesReady(false);
     if (!selectedModel) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setModelCapabilities([]);
+      setCapabilitiesReady(true);
       return;
     }
     AIModule.getModelCapabilities(selectedModel).then(caps => {
-      if (!cancelled) setModelCapabilities(caps);
+      if (!cancelled) {
+        setModelCapabilities(caps);
+        setCapabilitiesReady(true);
+      }
     });
     return () => { cancelled = true; };
   }, [selectedModel, aiService, ollamaUrl]);
@@ -170,6 +184,7 @@ export default function DesktopOverlay() {
 
   //each open starts a fresh conversation
   const reset = useCallback(() => {
+    TTS.stop();
     chatBarRef.current?.stopRecording();
     chatBarRef.current?.clear();
     setMessages([]);
@@ -185,26 +200,54 @@ export default function DesktopOverlay() {
 
   useEffect(() => {
     const shown = listen('overlay-shown', () => {
-      if (!keepRef.current) reset();
+      const seq = ++shownSeqRef.current;
+      const keeping = keepRef.current;
+      if (!keeping) reset();
       keepRef.current = false;
-      reloadSettings();
       chatBarRef.current?.focus();
+      Settings.load()
+        .then(s => {
+          applySettings(s);
+          if (shownSeqRef.current === seq && !keeping) {
+            setAutoMicArmed(true);
+          }
+        })
+        .catch(() => { });
     });
     const talkStart = listen('overlay-talk-start', () => chatBarRef.current?.startVoice());
     const talkEnd = listen('overlay-talk-end', () => chatBarRef.current?.sendVoice());
     const hidden = listen('overlay-hidden', () => {
+      shownSeqRef.current++;
+      hiddenCountRef.current++;
+      setAutoMicArmed(false);
       setPinned(false);
+      TTS.stop();
       chatBarRef.current?.stopRecording();
       //keep a reply still streaming
       keepRef.current = !!streamingMsgIdRef.current;
     });
     return () => {
+      TTS.stop();
       shown.then(un => un());
       hidden.then(un => un());
       talkStart.then(un => un());
       talkEnd.then(un => un());
     };
-  }, [reloadSettings, reset]);
+  }, [applySettings, reset]);
+
+  const shouldAutoStartMic = autoMicArmed && capabilitiesReady && autoStartMic;
+  useEffect(() => {
+    if (!shouldAutoStartMic) return;
+    //first activation is handled by ChatBar's autoStartMic effect
+    if (!autoStartedRef.current) {
+      autoStartedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      chatBarRef.current?.startVoice();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [shouldAutoStartMic]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -246,7 +289,9 @@ export default function DesktopOverlay() {
   }, []);
 
   //shared by send and retry
-  const runReply = useCallback(async (conv: Conversation, prompt: string, history: Message[]) => {
+  const runReply = useCallback(async (conv: Conversation, prompt: string, history: Message[], viaVoice?: boolean) => {
+    TTS.stop();
+    const hiddenCount = hiddenCountRef.current;
     const model = selectedModelRef.current;
     const assistantMsg = await DB.addMessage(conv.id, 'assistant', '…');
     setMessages([...history, assistantMsg]);
@@ -257,6 +302,11 @@ export default function DesktopOverlay() {
     streamingMsgIdRef.current = assistantMsg.id;
     setGeneratingMsgId(assistantMsg.id);
 
+    //speak voice replies as they stream
+    const finishSpeech =
+      viaVoice && Settings.getCached().autoSpeak && hiddenCountRef.current === hiddenCount
+        ? speakReplyLive(assistantMsg.id)
+        : null;
     const run = await GenerationService.start({
       convId: conv.id,
       msgId: assistantMsg.id,
@@ -268,6 +318,7 @@ export default function DesktopOverlay() {
         .map(m => ({ role: m.role, content: m.content, images: m.images })),
       think: reflectionRef.current === 'none' ? false : reflectionRef.current,
     });
+    finishSpeech?.(run);
 
     setMessages(prev => prev.map(m =>
       m.id === assistantMsg.id ? { ...m, content: run.content, sources: run.sources ?? m.sources } : m
@@ -281,7 +332,8 @@ export default function DesktopOverlay() {
     return run;
   }, []);
 
-  const handleSend = useCallback(async (text: string, images?: string[]) => {
+  const handleSend = useCallback(async (text: string, images?: string[], viaVoice?: boolean) => {
+    TTS.stop();
     let conv = conversationRef.current;
     const isFirst = !conv;
     if (!conv) {
@@ -292,7 +344,7 @@ export default function DesktopOverlay() {
     }
     const userMsg = await DB.addMessage(conv.id, 'user', text, images);
     if (images && images.length > 0) userMsg.images = images;
-    const run = await runReply(conv, text, [...messagesRef.current, userMsg]);
+    const run = await runReply(conv, text, [...messagesRef.current, userMsg], viaVoice);
     if (isFirst && run.status !== 'error') generateTitle(conv.id, text, images);
   }, [runReply, generateTitle]);
 
@@ -392,6 +444,7 @@ export default function DesktopOverlay() {
           canTranscribeRemotely={!alwaysWhisper && modelCapabilities.includes('audio') && !!selectedModel}
           modelCapabilities={modelCapabilities}
           picker={attachments}
+          autoStartMic={shouldAutoStartMic}
           flush
           leadingElement={
             <ModelSelectorTrigger

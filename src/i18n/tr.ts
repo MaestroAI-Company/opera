@@ -868,7 +868,7 @@ export const tr = {
   "settings.nav.tools.subtitle": "Asistan Araçları, Mobil eylemler",
   "settings.nav.tools.subtitleDesktop": "Asistan Araçları",
   "settings.nav.advanced.title": "Gelişmiş",
-  "settings.nav.advanced.subtitle": "Hızlı işlem modeli, Yazıya dökme, Paylaşım",
+  "settings.nav.advanced.subtitle": "Yazıya dökme, Paylaşım",
   "settings.nav.privacy.title": "Gizlilik",
   "settings.nav.privacy.subtitle": "Veri gizliliği, İzinler",
   "settings.nav.support.title": "Destek",
@@ -924,10 +924,10 @@ export const tr = {
   "settings.general.advancedModeHelp":
     "Daha teknik ayarlar için menüye Gelişmiş bölümü ekler.",
 
-  "settings.quickFlow.label": "Hızlı işlem modeli",
+  "settings.quickFlow.label": "Smart flow",
   "settings.quickFlow.help":
-    "Küçük otomatik dokunuşları güçlendiren model: sohbet başlıkları, yanıt önerileri ve bazı araçlar. Küçük ve hızlı bir model önerilir.",
-  "settings.quickFlow.select": "Hızlı İşlem Modelini Seçin",
+    "Sohbet başlıklarını ve yanıt önerilerini arka planda oluşturur. Bazı araçlar da modelini kullanır. Küçük ve hızlı bir model önerilir.",
+  "settings.quickFlow.select": "Smart flow modelini seçin",
   "settings.quickFlow.sameAsMain": "Ana modelle aynı",
 
   "settings.transcribeLocally.label": "Her Zaman Yerel Olarak Yazıya Dök",

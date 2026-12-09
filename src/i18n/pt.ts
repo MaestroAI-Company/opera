@@ -846,7 +846,7 @@ export const pt: Translations = {
   "settings.nav.tools.subtitle": "Ferramentas do assistente, ações móveis",
   "settings.nav.tools.subtitleDesktop": "Ferramentas do assistente",
   "settings.nav.advanced.title": "Avançado",
-  "settings.nav.advanced.subtitle": "Fluxo rápido, transcrição, partilha",
+  "settings.nav.advanced.subtitle": "Transcrição, partilha",
   "settings.nav.privacy.title": "Confidencialidade",
   "settings.nav.privacy.subtitle": "Privacidade dos dados, permissões",
   "settings.nav.support.title": "Suporte",
@@ -899,10 +899,10 @@ export const pt: Translations = {
   "settings.general.advancedModeHelp":
     "Adiciona uma secção Avançado ao menu com as definições mais técnicas.",
 
-  "settings.quickFlow.label": "Fluxo rápido",
+  "settings.quickFlow.label": "Smart flow",
   "settings.quickFlow.help":
-    "O modelo que trata dos pequenos toques automáticos: títulos de conversas, sugestões de resposta e algumas ferramentas. Recomenda-se um modelo pequeno e rápido.",
-  "settings.quickFlow.select": "Selecionar o modelo do fluxo rápido",
+    "Gera os títulos das conversas e as sugestões de resposta em segundo plano. Algumas ferramentas também usam o seu modelo. Recomenda-se um modelo pequeno e rápido.",
+  "settings.quickFlow.select": "Selecionar o modelo do Smart flow",
   "settings.quickFlow.sameAsMain": "Igual ao modelo principal",
 
   "settings.transcribeLocally.label": "Transcrever sempre localmente",

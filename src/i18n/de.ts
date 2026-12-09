@@ -846,7 +846,7 @@ export const de: Translations = {
   "settings.nav.tools.subtitle": "Assistenten-Werkzeuge, Mobilaktionen",
   "settings.nav.tools.subtitleDesktop": "Assistenten-Werkzeuge",
   "settings.nav.advanced.title": "Erweitert",
-  "settings.nav.advanced.subtitle": "Quick Flow, Transkription, Freigabe",
+  "settings.nav.advanced.subtitle": "Transkription, Freigabe",
   "settings.nav.privacy.title": "Vertraulichkeit",
   "settings.nav.privacy.subtitle": "Datenschutz, Berechtigungen",
   "settings.nav.support.title": "Support",
@@ -899,10 +899,10 @@ export const de: Translations = {
   "settings.general.advancedModeHelp":
     "Fügt dem Menü einen Bereich „Erweitert“ mit den technischeren Einstellungen hinzu.",
 
-  "settings.quickFlow.label": "Quick Flow",
+  "settings.quickFlow.label": "Smart flow",
   "settings.quickFlow.help":
-    "Das Modell für die kleinen automatischen Helfer: Titel von Unterhaltungen, Antwortvorschläge und einige Werkzeuge. Ein kleines, schnelles Modell wird empfohlen.",
-  "settings.quickFlow.select": "Quick-Flow-Modell auswählen",
+    "Erstellt Titel von Unterhaltungen und Antwortvorschläge im Hintergrund. Einige Werkzeuge nutzen auch sein Modell. Ein kleines, schnelles Modell wird empfohlen.",
+  "settings.quickFlow.select": "Smart-flow-Modell auswählen",
   "settings.quickFlow.sameAsMain": "Wie das Hauptmodell",
 
   "settings.transcribeLocally.label": "Immer lokal transkribieren",

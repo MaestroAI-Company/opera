@@ -2088,6 +2088,7 @@ export default function Index() {
   //generate title from first message
   const generateTitle = useCallback(
     async (convId: string, userMessage: string, images?: string[]) => {
+      if (!Settings.getCached().quickFlowEnabled) return;
       try {
         let title = "";
         //title prompt only needs doc names

@@ -871,7 +871,7 @@ export const fr: Translations = {
     "Outils de l'assistant, actions mobiles",
   "settings.nav.tools.subtitleDesktop": "Outils de l'assistant",
   "settings.nav.advanced.title": "Avancé",
-  "settings.nav.advanced.subtitle": "Flux rapide, transcription, partage",
+  "settings.nav.advanced.subtitle": "Transcription, partage",
   "settings.nav.privacy.title": "Confidentialité",
   "settings.nav.privacy.subtitle":
     "Confidentialité des données, permissions",
@@ -928,10 +928,10 @@ export const fr: Translations = {
   "settings.general.advancedModeHelp":
     "Ajoute une section Avancé au menu avec les réglages les plus techniques.",
 
-  "settings.quickFlow.label": "Flux rapide",
+  "settings.quickFlow.label": "Smart flow",
   "settings.quickFlow.help":
-    "Le modèle qui alimente les petites touches automatiques : titres de conversation, suggestions de réponse et certains outils. Un modèle petit et rapide est recommandé.",
-  "settings.quickFlow.select": "Choisir le modèle du flux rapide",
+    "Génère les titres de conversation et les suggestions de réponse en arrière-plan. Certains outils utilisent aussi son modèle. Un modèle petit et rapide est recommandé.",
+  "settings.quickFlow.select": "Choisir le modèle Smart flow",
   "settings.quickFlow.sameAsMain": "Identique au modèle principal",
 
   "settings.transcribeLocally.label": "Toujours transcrire localement",

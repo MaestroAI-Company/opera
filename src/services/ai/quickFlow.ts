@@ -11,7 +11,8 @@ export type QuickFlowTarget = {
 export function resolveQuickFlow(mainModel: string): QuickFlowTarget {
   const settings = Settings.getCached();
   const model = settings.quickFlowModel.trim();
-  if (!model) return { model: mainModel };
+  //hidden choice must not keep running tools
+  if (!model || !settings.quickFlowEnabled) return { model: mainModel };
   const service = settings.quickFlowService.trim();
   if (!service) return { model };
   return { model, service, url: settings.quickFlowUrl };

@@ -2,6 +2,7 @@ import { AIModule } from '../AIModule';
 import { SYSTEM_PROMPTS } from '../../../../constants/prompts';
 import { resolveQuickFlow } from '../quickFlow';
 import { splitDocumentBlocks } from '../../documents/DocumentService';
+import { Settings } from '../../settings/SettingsService';
 
 //pill label, full text on tap
 export type Suggestion = {
@@ -118,6 +119,7 @@ export async function generateSuggestions(params: {
   //fires each time a new suggestion finishes streaming
   onPartial?: (items: Suggestion[]) => void;
 }): Promise<Suggestion[]> {
+  if (!Settings.getCached().quickFlowEnabled) return [];
   const assistant = stripToVisibleText(params.assistantMessage);
   if (assistant.length === 0) return [];
 

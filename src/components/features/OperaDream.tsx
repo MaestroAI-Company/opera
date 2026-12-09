@@ -316,6 +316,7 @@ function OperaDream() {
   }, [generatingConvId]);
 
   const generateTitle = async (convId: string, userMessage: string) => {
+    if (!Settings.getCached().quickFlowEnabled) return;
     try {
       let title = "";
       await AIModule.sendOn(

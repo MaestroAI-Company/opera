@@ -228,6 +228,7 @@ export default function DesktopOverlay() {
   }, [shellHeight, expanded]);
 
   const generateTitle = useCallback(async (convId: string, text: string, images?: string[]) => {
+    if (!Settings.getCached().quickFlowEnabled) return;
     try {
       let title = '';
       await AIModule.sendOn(

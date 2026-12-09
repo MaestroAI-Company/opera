@@ -867,7 +867,7 @@ export const en = {
   "settings.nav.tools.subtitle": "Assistant Tools, Mobile actions",
   "settings.nav.tools.subtitleDesktop": "Assistant Tools",
   "settings.nav.advanced.title": "Advanced",
-  "settings.nav.advanced.subtitle": "Quick flow, Transcription, Sharing",
+  "settings.nav.advanced.subtitle": "Transcription, Sharing",
   "settings.nav.privacy.title": "Confidentiality",
   "settings.nav.privacy.subtitle": "Data privacy, Permissions",
   "settings.nav.support.title": "Support",
@@ -923,10 +923,10 @@ export const en = {
   "settings.general.advancedModeHelp":
     "Add an Advanced section to the menu with the more technical settings.",
 
-  "settings.quickFlow.label": "Quick flow",
+  "settings.quickFlow.label": "Smart flow",
   "settings.quickFlow.help":
-    "The model powering the small automatic touches: conversation titles, reply suggestions, and some tools. A small, fast model is recommended.",
-  "settings.quickFlow.select": "Select Quick flow Model",
+    "Generates conversation titles and reply suggestions in the background. Some tools use its model too. A small, fast model is recommended.",
+  "settings.quickFlow.select": "Select Smart flow model",
   "settings.quickFlow.sameAsMain": "Same as main model",
 
   "settings.transcribeLocally.label": "Always Transcribe Locally",

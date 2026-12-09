@@ -534,6 +534,7 @@ function AssistantOverlay() {
   }, [selectedModel, aiService, ollamaUrl]);
 
   const generateTitle = useCallback(async (convId: string, userMessage: string, images?: string[]) => {
+    if (!Settings.getCached().quickFlowEnabled) return;
     try {
       let title = '';
       await AIModule.sendOn(

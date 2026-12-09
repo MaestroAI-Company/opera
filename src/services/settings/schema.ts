@@ -16,6 +16,8 @@ export type AppSettings = {
   quickFlowService: string;
   quickFlowUrl: string;
   quickFlowModel: string;
+  //off skips titles and suggestions
+  quickFlowEnabled: boolean;
   whisperModel: string;
   whisperLanguage: string;
   instruction: string;
@@ -84,6 +86,7 @@ export const BASE_DEFAULTS: AppSettings = {
   quickFlowService: '',
   quickFlowUrl: '',
   quickFlowModel: '',
+  quickFlowEnabled: true,
   whisperModel: 'base',
   whisperLanguage: (() => {
     try {
@@ -145,6 +148,7 @@ export const BASE_DEFAULTS: AppSettings = {
 
 //text storage needs per-key readers
 const BOOLEAN_KEYS = [
+  'quickFlowEnabled',
   'modelFailover',
   'speaker',
   'autoSpeak',

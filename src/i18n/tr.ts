@@ -1212,6 +1212,9 @@ export const tr = {
   "settings.privacy.remoteImages": "Uzak görselleri yükle",
   "settings.privacy.remoteImagesHelp":
     "Harici sunuculardaki görseller otomatik olarak yüklenir. Sunucu IP adresinizi görebilir.",
+  "settings.privacy.lockScreenConsent": "Kilit ekranında sor",
+  "settings.privacy.lockScreenConsentHelp":
+    "Telefon kilitliyken Maestro kişilerinizi, takviminizi, panoyu veya mesajları kullanmadan önce sorar, ardından kilidi açmanızı ister.",
 
   "settings.data.management": "Veri yönetimi",
   "settings.data.managementHelp":
@@ -1264,6 +1267,11 @@ export const tr = {
   "tools.consent.always": "Her zaman izin ver",
   "tools.consent.mcp.title": "{tool} kullanılsın mı?",
   "tools.consent.mcp.message": "Maestro, {server} MCP sunucusundan {tool} aracını çalıştırmak istiyor. Bu sunucuya veri gönderebilir.",
+  "tools.confidential.title": "{tool} kullanılsın mı?",
+  "tools.confidential.contacts": "Telefon kilitli ve Maestro kişilerinizi okumak istiyor.",
+  "tools.confidential.calendar": "Telefon kilitli ve Maestro takviminizi kullanmak istiyor.",
+  "tools.confidential.clipboard": "Telefon kilitli ve Maestro panoyu kullanmak istiyor.",
+  "tools.confidential.sendMessage": "Telefon kilitli ve Maestro arama yapmak veya mesaj göndermek istiyor.",
 
   "settings.mcp.connecting": "Bağlanılıyor...",
   "settings.mcp.noTools": "Araç yok",

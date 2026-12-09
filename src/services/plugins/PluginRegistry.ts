@@ -2,7 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { openSharedDatabase } from '../db/sqlite';
 
 //consent records a tool approval
-type PluginType = 'tool' | 'widget' | 'consent' | 'option';
+type PluginType = 'tool' | 'widget' | 'consent' | 'confidential' | 'option';
 
 // manages enabled/disabled state for tools and widgets
 class PluginRegistryService {

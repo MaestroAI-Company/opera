@@ -1607,6 +1607,7 @@ export default function SettingsDrawer({
     useState(false);
   const [shareInstanceUrl, setShareInstanceUrlState] = useState("");
   const [showRemoteImages, setShowRemoteImagesState] = useState(false);
+  const [lockScreenConsent, setLockScreenConsentState] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   //plugin enabled states (tool name or widget id -> bool)
@@ -2042,6 +2043,7 @@ export default function SettingsDrawer({
       setModelFailoverState(s.modelFailover);
       setShareInstanceUrlState(s.shareInstanceUrl || "");
       setShowRemoteImagesState(s.showRemoteImages);
+      setLockScreenConsentState(s.lockScreenConsent);
       setLitertForceLoadState(s.litertForceLoad);
       setLitertContextLengthState(String(s.litertContextLength));
       setOnDeviceDisabledModelsState(getOnDeviceDisabledModels());
@@ -3439,6 +3441,11 @@ export default function SettingsDrawer({
     Settings.set("showRemoteImages", v);
   };
 
+  const setLockScreenConsent = (v: boolean) => {
+    setLockScreenConsentState(v);
+    Settings.set("lockScreenConsent", v);
+  };
+
   //same modal stays open between cloud steps
   const showCloudProgress = (
     message: string,
@@ -4487,6 +4494,25 @@ export default function SettingsDrawer({
             <Toggle checked={showRemoteImages} onToggle={setShowRemoteImages} />
           </View>
         </View>
+
+        {Platform.OS === "android" && (
+          <View style={styles.settingRowVertical}>
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.privacy.lockScreenConsent")}
+                </Text>
+                <Text style={styles.helpText}>
+                  {t("settings.privacy.lockScreenConsentHelp")}
+                </Text>
+              </View>
+              <Toggle
+                checked={lockScreenConsent}
+                onToggle={setLockScreenConsent}
+              />
+            </View>
+          </View>
+        )}
 
         <View
           style={[styles.settingRowVertical, !isTauri && { marginBottom: 0 }]}
@@ -9412,6 +9438,17 @@ export default function SettingsDrawer({
         showRemoteImages,
         setShowRemoteImages,
       ),
+      ...(Platform.OS === "android"
+        ? [
+            toggle(
+              "lockScreenConsent",
+              t("settings.privacy.lockScreenConsent"),
+              t("settings.privacy.lockScreenConsentHelp"),
+              lockScreenConsent,
+              setLockScreenConsent,
+            ),
+          ]
+        : []),
       toggle(
         "advancedMode",
         t("settings.general.advancedMode"),

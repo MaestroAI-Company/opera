@@ -1228,6 +1228,9 @@ export const fr: Translations = {
   "settings.privacy.remoteImages": "Charger les images distantes",
   "settings.privacy.remoteImagesHelp":
     "Les images de serveurs externes se chargent automatiquement. Le serveur peut voir ton adresse IP.",
+  "settings.privacy.lockScreenConsent": "Demander sur l'écran verrouillé",
+  "settings.privacy.lockScreenConsentHelp":
+    "Maestro demande avant d'utiliser tes contacts, ton agenda, le presse-papiers ou les messages quand le téléphone est verrouillé, puis te demande de le déverrouiller.",
 
   "settings.data.management": "Gestion des données",
   "settings.data.managementHelp":
@@ -1281,6 +1284,11 @@ export const fr: Translations = {
   "tools.consent.always": "Toujours autoriser",
   "tools.consent.mcp.title": "Utiliser {tool} ?",
   "tools.consent.mcp.message": "Maestro veut lancer {tool} du serveur MCP {server}. Il peut envoyer des données à ce serveur.",
+  "tools.confidential.title": "Utiliser {tool} ?",
+  "tools.confidential.contacts": "Le téléphone est verrouillé et Maestro veut lire tes contacts.",
+  "tools.confidential.calendar": "Le téléphone est verrouillé et Maestro veut utiliser ton agenda.",
+  "tools.confidential.clipboard": "Le téléphone est verrouillé et Maestro veut utiliser le presse-papiers.",
+  "tools.confidential.sendMessage": "Le téléphone est verrouillé et Maestro veut appeler ou envoyer un message.",
 
   "settings.mcp.connecting": "Connexion...",
   "settings.mcp.noTools": "Aucun outil",

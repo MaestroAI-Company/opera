@@ -7,6 +7,7 @@ export class SendMessageTool implements ITool {
   displayName = 'Communications';
   displayDescription = 'Allow the assistant to launch calls, texts, or emails with pre-filled contact details.';
   enabledByDefault = true;
+  confidential: ITool['confidential'] = { title: 'tools.confidential.title', message: 'tools.confidential.sendMessage' };
 
   definition: ToolDefinition = {
     type: 'function',

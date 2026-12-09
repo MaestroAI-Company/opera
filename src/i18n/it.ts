@@ -1183,6 +1183,9 @@ export const it: Translations = {
   "settings.privacy.remoteImages": "Carica le immagini remote",
   "settings.privacy.remoteImagesHelp":
     "Le immagini da server esterni si caricano automaticamente. Il server può vedere il tuo indirizzo IP.",
+  "settings.privacy.lockScreenConsent": "Chiedi sulla schermata di blocco",
+  "settings.privacy.lockScreenConsentHelp":
+    "Maestro chiede prima di usare i tuoi contatti, il calendario, gli appunti o i messaggi quando il telefono è bloccato, poi ti chiede di sbloccarlo.",
 
   "settings.data.management": "Gestione dei dati",
   "settings.data.managementHelp":
@@ -1234,6 +1237,11 @@ export const it: Translations = {
   "tools.consent.always": "Consenti sempre",
   "tools.consent.mcp.title": "Usare {tool}?",
   "tools.consent.mcp.message": "Maestro vuole eseguire {tool} dal server MCP {server}. Può inviare dati a quel server.",
+  "tools.confidential.title": "Usare {tool}?",
+  "tools.confidential.contacts": "Il telefono è bloccato e Maestro vuole leggere i tuoi contatti.",
+  "tools.confidential.calendar": "Il telefono è bloccato e Maestro vuole usare il tuo calendario.",
+  "tools.confidential.clipboard": "Il telefono è bloccato e Maestro vuole usare gli appunti.",
+  "tools.confidential.sendMessage": "Il telefono è bloccato e Maestro vuole chiamare o inviare un messaggio.",
 
   "settings.mcp.connecting": "Connessione...",
   "settings.mcp.noTools": "Nessuno strumento",

@@ -1183,6 +1183,9 @@ export const pt: Translations = {
   "settings.privacy.remoteImages": "Carregar imagens remotas",
   "settings.privacy.remoteImagesHelp":
     "As imagens de servidores externos são carregadas automaticamente. O servidor pode ver o teu endereço IP.",
+  "settings.privacy.lockScreenConsent": "Perguntar no ecrã de bloqueio",
+  "settings.privacy.lockScreenConsentHelp":
+    "O Maestro pergunta antes de usar os teus contactos, o teu calendário, a área de transferência ou as mensagens quando o telemóvel está bloqueado, e depois pede-te para o desbloquear.",
 
   "settings.data.management": "Gestão de dados",
   "settings.data.managementHelp":
@@ -1234,6 +1237,11 @@ export const pt: Translations = {
   "tools.consent.always": "Permitir sempre",
   "tools.consent.mcp.title": "Usar {tool}?",
   "tools.consent.mcp.message": "O Maestro quer executar {tool} do servidor MCP {server}. Pode enviar dados para esse servidor.",
+  "tools.confidential.title": "Usar {tool}?",
+  "tools.confidential.contacts": "O telemóvel está bloqueado e o Maestro quer ler os teus contactos.",
+  "tools.confidential.calendar": "O telemóvel está bloqueado e o Maestro quer usar o teu calendário.",
+  "tools.confidential.clipboard": "O telemóvel está bloqueado e o Maestro quer usar a área de transferência.",
+  "tools.confidential.sendMessage": "O telemóvel está bloqueado e o Maestro quer ligar ou enviar uma mensagem.",
 
   "settings.mcp.connecting": "A ligar...",
   "settings.mcp.noTools": "Sem ferramentas",

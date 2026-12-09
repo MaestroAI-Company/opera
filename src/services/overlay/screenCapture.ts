@@ -31,6 +31,8 @@ type NativeCapture = {
   setOnboarded?(done: boolean): void;
   openApp?(): void;
   clearTextLayer?(): void;
+  isDeviceLocked?(): Promise<boolean>;
+  requestUnlock?(): Promise<boolean>;
 };
 
 const Native: NativeCapture | undefined =
@@ -159,5 +161,14 @@ export const ScreenCapture = {
   //native gate before the overlay
   setOnboarded(done: boolean): void {
     Native?.setOnboarded?.(done);
+  },
+
+  async isLocked(): Promise<boolean> {
+    return (await attempt('isLocked', native => native.isDeviceLocked?.() ?? Promise.resolve(false))) ?? false;
+  },
+
+  //false when the user cancels the pin
+  async requestUnlock(): Promise<boolean> {
+    return (await attempt('requestUnlock', native => native.requestUnlock?.() ?? Promise.resolve(true))) ?? false;
   },
 };

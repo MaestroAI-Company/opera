@@ -1211,6 +1211,9 @@ export const en = {
   "settings.privacy.remoteImages": "Load remote images",
   "settings.privacy.remoteImagesHelp":
     "Images from external servers load automatically. The server can see your IP address.",
+  "settings.privacy.lockScreenConsent": "Ask on the lock screen",
+  "settings.privacy.lockScreenConsentHelp":
+    "Maestro asks before using your contacts, calendar, clipboard or messages while the phone is locked, then asks you to unlock it.",
 
   "settings.data.management": "Data management",
   "settings.data.managementHelp":
@@ -1262,6 +1265,11 @@ export const en = {
   "tools.consent.always": "Always allow",
   "tools.consent.mcp.title": "Use {tool}?",
   "tools.consent.mcp.message": "Maestro wants to run {tool} from the MCP server {server}. It can send data to that server.",
+  "tools.confidential.title": "Use {tool}?",
+  "tools.confidential.contacts": "The phone is locked and Maestro wants to read your contacts.",
+  "tools.confidential.calendar": "The phone is locked and Maestro wants to use your calendar.",
+  "tools.confidential.clipboard": "The phone is locked and Maestro wants to use your clipboard.",
+  "tools.confidential.sendMessage": "The phone is locked and Maestro wants to call or send a message.",
 
   "settings.mcp.connecting": "Connecting...",
   "settings.mcp.noTools": "No tools",

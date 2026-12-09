@@ -35,6 +35,7 @@ export class ContactsTool implements ITool {
   displayName = 'Contact';
   displayDescription = 'Allow the assistant to search your device contacts by name or relationship (e.g. "mom") for phone numbers and emails.';
   enabledByDefault = false;
+  confidential: ITool['confidential'] = { title: 'tools.confidential.title', message: 'tools.confidential.contacts' };
   platforms: ITool['platforms'] = ['ios', 'android'];
 
   definition: ToolDefinition = {

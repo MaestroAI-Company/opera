@@ -58,6 +58,8 @@ export type AppSettings = {
   onDeviceDisabledModels: string;
   onDeviceCapabilities: string;
   showRemoteImages: boolean;
+  //confidential tools ask when locked
+  lockScreenConsent: boolean;
   overlayEnabled: boolean;
   overlayShortcut: string;
   closeToTray: boolean;
@@ -134,6 +136,7 @@ export const BASE_DEFAULTS: AppSettings = {
   onDeviceDisabledModels: '[]',
   onDeviceCapabilities: '{}',
   showRemoteImages: false,
+  lockScreenConsent: true,
   overlayEnabled: true,
   overlayShortcut: 'CommandOrControl+Shift+Space',
   closeToTray: true,
@@ -164,6 +167,7 @@ const BOOLEAN_KEYS = [
   'hasSeenAssistantOverlay',
   'litertForceLoad',
   'showRemoteImages',
+  'lockScreenConsent',
   'overlayEnabled',
   'closeToTray',
   'overlayScreenSelection',

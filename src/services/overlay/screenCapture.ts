@@ -104,6 +104,8 @@ export const ScreenCapture = {
   //foreground package and accessibility text
   async getAppContext(): Promise<AppContext | null> {
     if (typeof Native?.getAppContext !== 'function') return null;
+    //lock screen text stays private
+    if (await ScreenCapture.isLocked()) return null;
     return attempt('getAppContext', n => n.getAppContext!());
   },
 

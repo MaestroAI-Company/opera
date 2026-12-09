@@ -1,0 +1,34 @@
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Vote with a 👍 on ideas you want. For a bug, open an issue instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Opera?
+      options:
+        - Voice
+        - Models
+        - Chat
+        - Search
+        - Images
+        - Sampler
+        - Sync
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve?
+      placeholder: "Ex: I cannot pick which model answers when I dictate"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you imagine it?
+    validations:
+      required: false

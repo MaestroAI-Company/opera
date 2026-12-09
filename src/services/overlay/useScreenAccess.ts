@@ -7,10 +7,12 @@ export function useScreenAccess(session: number): boolean {
 
   useEffect(() => {
     let cancelled = false;
-    ScreenCapture.screenAccessAllowed().then(allowed => {
+    Promise.all([ScreenCapture.screenAccessAllowed(), ScreenCapture.isLocked()]).then(([access, locked]) => {
       if (cancelled) return;
+      //lock screen content stays private
+      const allowed = access && !locked;
       //selection needs screen access
-      if (!allowed) console.warn('[ScreenCapture] screen access is off in the android assistant settings');
+      if (!access) console.warn('[ScreenCapture] screen access is off in the android assistant settings');
       setFound({ session, allowed });
     });
     return () => { cancelled = true; };

@@ -893,6 +893,9 @@ export const tr = {
   "settings.general.autoRead": "Yanıtları otomatik seslendir",
   "settings.general.autoReadHelp":
     "Sesli sorduğunuzda yanıtı sesli okur.",
+  "settings.general.autoSendVoice": "Sesli girişi otomatik gönder",
+  "settings.general.autoSendVoiceHelp":
+    "Konuşmayı bıraktığınızda dikte edilen mesajınızı otomatik olarak gönderir.",
   "settings.general.advancedMode": "Gelişmiş mod",
   "settings.general.advancedModeHelp":
     "Daha teknik ayarlar için menüye Gelişmiş bölümü ekler.",

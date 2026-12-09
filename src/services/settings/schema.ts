@@ -21,6 +21,7 @@ export type AppSettings = {
   instruction: string;
   speaker: boolean;
   autoSpeak: boolean;
+  autoSendVoice: boolean;
   //local live models mode
   liveTranscription: string;
   maestroButterfly: string;
@@ -93,6 +94,7 @@ export const BASE_DEFAULTS: AppSettings = {
   instruction: '',
   speaker: true,
   autoSpeak: true,
+  autoSendVoice: false,
   liveTranscription: 'ask',
   //empty means the first butterfly
   maestroButterfly: '',
@@ -145,6 +147,7 @@ const BOOLEAN_KEYS = [
   'modelFailover',
   'speaker',
   'autoSpeak',
+  'autoSendVoice',
   'applyMaestroColor',
   'alwaysWhisper',
   'autoStartMic',

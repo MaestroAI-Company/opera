@@ -895,6 +895,9 @@ export const de: Translations = {
   "settings.general.autoRead": "Antworten automatisch vorlesen",
   "settings.general.autoReadHelp":
     "Liest die Antwort laut vor, wenn du per Sprache fragst.",
+  "settings.general.autoSendVoice": "Spracheingabe automatisch senden",
+  "settings.general.autoSendVoiceHelp":
+    "Sendet deine diktierte Nachricht automatisch, sobald du aufhörst zu sprechen.",
   "settings.general.advancedMode": "Erweiterter Modus",
   "settings.general.advancedModeHelp":
     "Fügt dem Menü einen Bereich „Erweitert“ mit den technischeren Einstellungen hinzu.",

@@ -919,6 +919,9 @@ export const en = {
   "settings.general.autoRead": "Auto-read replies",
   "settings.general.autoReadHelp":
     "Speak the answer aloud when you ask by voice.",
+  "settings.general.autoSendVoice": "Auto-send voice input",
+  "settings.general.autoSendVoiceHelp":
+    "Automatically send your dictated message after you stop speaking.",
   "settings.general.advancedMode": "Advanced mode",
   "settings.general.advancedModeHelp":
     "Add an Advanced section to the menu with the more technical settings.",

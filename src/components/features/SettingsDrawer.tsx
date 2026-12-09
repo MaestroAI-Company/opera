@@ -1587,6 +1587,7 @@ export default function SettingsDrawer({
   const [confirmedName, setConfirmedName] = useState("");
   const [alwaysWhisper, setAlwaysWhisperState] = useState(false);
   const [autoSpeak, setAutoSpeakState] = useState(true);
+  const [autoSendVoice, setAutoSendVoiceState] = useState(false);
   const [applyMaestroColor, setApplyMaestroColorState] = useState(false);
   const [liveTranscription, setLiveTranscriptionState] = useState(false);
   const [dreamIncognitoButton, setDreamIncognitoButtonState] = useState(true);
@@ -2024,6 +2025,7 @@ export default function SettingsDrawer({
       setConfirmedName(s.name || "");
       setAlwaysWhisperState(s.alwaysWhisper);
       setAutoSpeakState(s.autoSpeak);
+      setAutoSendVoiceState(s.autoSendVoice);
       setApplyMaestroColorState(s.applyMaestroColor);
       setLiveTranscriptionState(s.liveTranscription === "on");
       setDreamIncognitoButtonState(s.dreamIncognitoButton);
@@ -3248,6 +3250,11 @@ export default function SettingsDrawer({
   const setAutoSpeak = (v: boolean) => {
     setAutoSpeakState(v);
     Settings.set("autoSpeak", v);
+  };
+
+  const setAutoSendVoice = (v: boolean) => {
+    setAutoSendVoiceState(v);
+    Settings.set("autoSendVoice", v);
   };
 
   const setApplyMaestroColor = (v: boolean) => {
@@ -4963,6 +4970,20 @@ export default function SettingsDrawer({
               </Text>
             </View>
             <Toggle checked={autoSpeak} onToggle={setAutoSpeak} />
+          </View>
+        </View>
+
+        <View style={styles.settingRowVertical}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={styles.settingLabel}>
+                {t("settings.general.autoSendVoice")}
+              </Text>
+              <Text style={styles.helpText}>
+                {t("settings.general.autoSendVoiceHelp")}
+              </Text>
+            </View>
+            <Toggle checked={autoSendVoice} onToggle={setAutoSendVoice} />
           </View>
         </View>
 
@@ -9470,6 +9491,13 @@ export default function SettingsDrawer({
         t("settings.general.autoReadHelp"),
         autoSpeak,
         setAutoSpeak,
+      ),
+      toggle(
+        "autoSendVoice",
+        t("settings.general.autoSendVoice"),
+        t("settings.general.autoSendVoiceHelp"),
+        autoSendVoice,
+        setAutoSendVoice,
       ),
       toggle(
         "liveTranscription",

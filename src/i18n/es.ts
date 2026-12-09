@@ -895,6 +895,9 @@ export const es: Translations = {
   "settings.general.autoRead": "Leer respuestas automáticamente",
   "settings.general.autoReadHelp":
     "Lee la respuesta en voz alta cuando preguntas por voz.",
+  "settings.general.autoSendVoice": "Enviar voz automáticamente",
+  "settings.general.autoSendVoiceHelp":
+    "Envía automáticamente tu mensaje dictado cuando dejas de hablar.",
   "settings.general.advancedMode": "Modo avanzado",
   "settings.general.advancedModeHelp":
     "Añade una sección Avanzado al menú con los ajustes más técnicos.",

@@ -346,27 +346,48 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const [text, setText] = useState("");
   //latest text before react rerenders
   const textRef = useRef("");
+  //tracks whether the current draft came from voice dictation
+  const dictatedRef = useRef(false);
   //draft loads into the composer
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- draft arrives from the message being edited
-    if (editDraft) setText(editDraft.text);
+    if (editDraft) {
+      textRef.current = editDraft.text;
+      dictatedRef.current = false;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- draft arrives from the message being edited
+      setText(editDraft.text);
+    }
   }, [editDraft]);
   //leaving edit empties the composer
   const wasEditingRef = useRef(false);
   useEffect(() => {
-    if (wasEditingRef.current && !editing) setText("");
+    if (wasEditingRef.current && !editing) {
+      textRef.current = "";
+      dictatedRef.current = false;
+      setText("");
+    }
     wasEditingRef.current = editing;
   }, [editing]);
   const lastCollapseRef = useRef<{ from: string; to: string } | null>(null);
   useEffect(() => {
     textRef.current = text;
+    if (!text.trim()) dictatedRef.current = false;
   }, [text]);
   const [webInputHeight, setWebInputHeight] = useState<number | undefined>(
     undefined,
   );
   const [, setWhisperAvailable] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const isRecordingRef = useRef(false);
+  const setRecording = (value: boolean) => {
+    isRecordingRef.current = value;
+    setIsRecording(value);
+  };
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const isTranscribingRef = useRef(false);
+  const setTranscribing = (value: boolean) => {
+    isTranscribingRef.current = value;
+    setIsTranscribing(value);
+  };
   const {
     files: selectedFiles,
     setFiles: setSelectedFiles,
@@ -437,11 +458,16 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   //voice handlers are declared below
   const voiceRef = useRef({ start: () => {}, send: () => {} });
+  const finishRecordingRef = useRef<() => Promise<void>>(async () => {});
+  const handleSendRef = useRef<() => Promise<void>>(async () => {});
+  const mountedRef = useRef(true);
   useImperativeHandle(ref, () => ({
     stopRecording: () => {
-      setIsRecording(false);
+      setRecording(false);
     },
     clear: () => {
+      textRef.current = "";
+      dictatedRef.current = false;
       setText("");
       setSelectedFiles([]);
     },
@@ -450,6 +476,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     sendVoice: () => voiceRef.current.send(),
     setText: (newText: string) => {
       textRef.current = newText;
+      if (!newText.trim()) dictatedRef.current = false;
       setText(newText);
     },
     appendText: (extra: string) => {
@@ -526,7 +553,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       now - vadLastSpeechAtRef.current > VAD_SILENCE_MS
     ) {
       vadTriggeredRef.current = true;
-      finishRecording();
+      finishRecordingRef.current();
     }
   };
 
@@ -537,7 +564,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     vadSpeechEndTimerRef.current = setTimeout(() => {
       if (!isRecordingRef.current || vadTriggeredRef.current) return;
       vadTriggeredRef.current = true;
-      finishRecording();
+      finishRecordingRef.current();
     }, VAD_SILENCE_MS);
   };
 
@@ -566,8 +593,23 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   //shared stop path for the mic button and the vad auto-stop
   const finishRecording = async () => {
-    const transcribed = await stopSTT();
-    if (transcribed) setText(transcribed);
+    if (isTranscribingRef.current || sendingRef.current) return;
+    const transcribed = (await stopSTT())?.trim() || null;
+    const cancelled = sendCancelledRef.current;
+    sendCancelledRef.current = false;
+    if (!mountedRef.current || cancelled || !transcribed) return;
+
+    dictatedRef.current = true;
+    textRef.current = transcribed;
+    setText(transcribed);
+
+    if (
+      Settings.getCached().autoSendVoice &&
+      !isTranscribingRef.current &&
+      !sendingRef.current
+    ) {
+      await handleSendRef.current();
+    }
   };
 
   //try remote model on persisted audio
@@ -594,14 +636,17 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     try {
       liveTextRef.current = "";
       nativeAudioUriRef.current = null;
+      sendCancelledRef.current = false;
+      dictatedRef.current = false;
+      textRef.current = "";
       setText("");
       clearTimeout(transcribeTimerRef.current);
-      setIsTranscribing(false);
-      setIsRecording(true);
+      setTranscribing(false);
+      setRecording(true);
       resetVad();
       const granted = await STT.requestPermissions();
       if (!granted) {
-        setIsRecording(false);
+        setRecording(false);
         setModalConfig({
           title: t("chatbar.micPermission.title"),
           message: t("chatbar.micPermission.message"),
@@ -627,6 +672,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           onPartial: (t) => {
             if (t) {
               liveTextRef.current = t;
+              textRef.current = t;
               setText(t);
             }
           },
@@ -644,8 +690,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           onError: (msg) => {
             console.error("STT error:", msg);
             stopSTTVolume();
-            setIsRecording(false);
-            setIsTranscribing(false);
+            setRecording(false);
+            setTranscribing(false);
             stopResolverRef.current?.(null);
             stopResolverRef.current = null;
             onTranscribeError?.();
@@ -656,7 +702,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
             const resolver = stopResolverRef.current;
             stopResolverRef.current = null;
             const finalText = await resolveNativeTranscript(text);
-            setIsTranscribing(false);
+            setTranscribing(false);
             resolver?.(finalText);
           },
         },
@@ -665,8 +711,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     } catch (e) {
       console.error("failed to start continuous STT:", e);
       stopSTTVolume();
-      setIsRecording(false);
-      setIsTranscribing(false);
+      setRecording(false);
+      setTranscribing(false);
       onTranscribeError?.();
     }
   };
@@ -675,8 +721,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const stopContinuousSTT = (): Promise<string | null> => {
     stopSTTVolume();
     cancelNativeVadStop();
-    setIsRecording(false);
-    setIsTranscribing(true);
+    setRecording(false);
+    setTranscribing(true);
     STT.stop();
     clearTimeout(transcribeTimerRef.current);
     return new Promise<string | null>((resolve) => {
@@ -687,7 +733,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         const finalText = await resolveNativeTranscript(
           liveTextRef.current.trim() || null,
         );
-        setIsTranscribing(false);
+        setTranscribing(false);
         resolver?.(finalText);
         liveTextRef.current = "";
       }, 3000);
@@ -697,8 +743,6 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const webAudioContextRef = useRef<AudioContext | null>(null);
   const webAudioStreamRef = useRef<MediaStream | null>(null);
   const webAudioProcessorRef = useRef<ScriptProcessorNode | null>(null);
-
-  const isRecordingRef = useRef(false);
 
   useEffect(() => {
     const handleBackButton = () => {
@@ -711,7 +755,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         stopResolverRef.current?.(null);
         stopResolverRef.current = null;
         sendCancelledRef.current = true;
-        setIsTranscribing(false);
+        setTranscribing(false);
         return true;
       }
       if (isRecording) {
@@ -727,7 +771,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           cancelNativeVadStop();
           STT.abort();
         }
-        setIsRecording(false);
+        setRecording(false);
         pcmChunksRef.current = [];
         return true;
       }
@@ -745,6 +789,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   //cleanup pending transcribe timer on unmount
   useEffect(() => {
     return () => {
+      mountedRef.current = false;
       clearTimeout(transcribeTimerRef.current);
       clearTimeout(vadSpeechEndTimerRef.current);
       if (Platform.OS !== "web") STT.abort();
@@ -893,7 +938,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const startRecording = async () => {
     try {
       pcmChunksRef.current = [];
-      setIsRecording(true);
+      sendCancelledRef.current = false;
+      setRecording(true);
       resetVad();
       const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
       webAudioStreamRef.current = ms;
@@ -923,7 +969,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       webAudioProcessorRef.current = processor;
     } catch (e) {
       console.error("failed to start audio stream:", e);
-      setIsRecording(false);
+      setRecording(false);
     }
   };
 
@@ -942,21 +988,21 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         webAudioStreamRef.current.getTracks().forEach((track) => track.stop());
         webAudioStreamRef.current = null;
       }
-      setIsRecording(false);
+      setRecording(false);
       const chunks = pcmChunksRef.current;
       pcmChunksRef.current = [];
       if (chunks.length === 0) return null;
-      setIsTranscribing(true);
+      setTranscribing(true);
       const wavBuffer = buildWavBuffer(chunks, sampleRateRef.current);
       //delegate to parent or whisper
       const transcribed = onTranscribe
         ? await onTranscribe(wavBuffer)
         : await WhisperSTT.transcribeData(wavBuffer);
-      setIsTranscribing(false);
+      setTranscribing(false);
       return transcribed;
     } catch (e) {
       console.error("transcription failed:", e);
-      setIsTranscribing(false);
+      setTranscribing(false);
       return null;
     }
   };
@@ -985,7 +1031,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           ],
         });
         setModalVisible(true);
-        setIsRecording(false);
+        setRecording(false);
         return;
       }
 
@@ -1013,7 +1059,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           ],
         });
         setModalVisible(true);
-        setIsRecording(false);
+        setRecording(false);
         return;
       }
 
@@ -1041,7 +1087,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           ],
         });
         setModalVisible(true);
-        setIsRecording(false);
+        setRecording(false);
         return;
       }
     }
@@ -1049,7 +1095,8 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   };
 
   const handleMicPress = async () => {
-    if (isRecording) {
+    if (isTranscribingRef.current || sendingRef.current) return;
+    if (isRecordingRef.current) {
       await finishRecording();
     } else {
       await startSTT();
@@ -1147,7 +1194,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   };
 
   const handleSend = async () => {
-    if (sendingRef.current) return;
+    if (sendingRef.current || isTranscribingRef.current) return;
     sendingRef.current = true;
     let sent = false;
     try {
@@ -1160,16 +1207,18 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   useEffect(() => {
     voiceRef.current = {
       start: () => {
-        if (!isRecording) startSTT();
+        if (!isRecordingRef.current && !isTranscribingRef.current) startSTT();
       },
       send: () => {
-        if (isRecording) handleSend();
+        if (isRecordingRef.current) handleSend();
       },
     };
+    finishRecordingRef.current = finishRecording;
+    handleSendRef.current = handleSend;
   });
 
   const sendOnce = async (): Promise<boolean> => {
-    const wasRecording = isRecording;
+    const wasRecording = isRecordingRef.current;
     let voiceText: string | null = null;
     if (wasRecording) {
       voiceText = await stopSTT();
@@ -1177,7 +1226,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       sendCancelledRef.current = false;
       if (cancelled) return false;
     }
-    const finalText = (voiceText ?? text).trim();
+    const finalText = (voiceText ?? textRef.current).trim();
     if ((finalText || attachments.length > 0) && onSend) {
       //camera and gallery never pass through the picker checks
       const blocked = selectedFiles
@@ -1208,11 +1257,14 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         return false;
       }
       const images = await buildImages();
+      const viaVoice = !!voiceText?.trim() || dictatedRef.current;
       onSend(
         formatDocumentsForPrompt(documents) + finalText,
         [...images, ...documents.flatMap((d) => d.images)],
-        voiceText != null,
+        viaVoice,
       );
+      dictatedRef.current = false;
+      textRef.current = "";
       setText("");
       if (Platform.OS === "web") setWebInputHeight(undefined);
       setSelectedFiles([]);
@@ -1269,7 +1321,11 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   };
 
   const pickMention = (id: string) => {
-    setText((prev) => prev.replace(MENTION_QUERY_RE, `$1@${id} `));
+    setText((prev) => {
+      const next = prev.replace(MENTION_QUERY_RE, `$1@${id} `);
+      textRef.current = next;
+      return next;
+    });
     //web click blurs the input
     inputRef.current?.focus();
   };
@@ -1282,6 +1338,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     //fast backspaces carry uncollapsed text
     if (last && collapseMention(last.from, next) === last.to) {
       textRef.current = last.to;
+      if (!last.to.trim()) dictatedRef.current = false;
       setText(last.to);
       return;
     }
@@ -1290,6 +1347,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       ? { from: textRef.current, to: collapsed }
       : null;
     textRef.current = collapsed ?? next;
+    if (!textRef.current.trim()) dictatedRef.current = false;
     setText(textRef.current);
   };
 

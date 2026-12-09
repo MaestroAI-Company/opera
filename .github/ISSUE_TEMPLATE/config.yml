@@ -1,1 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
+contact_links:
+  - name: Suggest a feature
+    url: https://github.com/MaestroAI-Company/opera/discussions/new?category=ideas
+    about: Share an idea, others can vote for it
+  - name: Ask a question
+    url: https://github.com/MaestroAI-Company/opera/discussions/new?category=q-a
+    about: Need help using Opera

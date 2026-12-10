@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { ClipPath, Defs, Line, Path } from "react-native-svg";
+import Svg, { Line, Rect } from "react-native-svg";
 import {
   FontSizes,
   Fonts,
@@ -15,6 +15,13 @@ import Group from "./Group";
 export const CHART_POINTS = 30;
 const CHART_HEIGHT = 160;
 const LINE_WIDTH = 2;
+//narrowest bar, the width decides how many show
+const BAR_WIDTH = Spacing.xxl2;
+const BAR_GAP = Spacing.lg2;
+//space between the parts of one bar
+const BLOCK_GAP = Spacing.xs;
+//a tiny part stays visible, fits its rounded corners
+const MIN_BLOCK = Radius.sm * 2;
 //dashed guides at these shares of the scale
 const GUIDES = [0.25, 0.5, 0.75];
 //one primary tint per part, follows the maestro accent
@@ -58,68 +65,51 @@ export default function MetricChart({
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const [width, setWidth] = useState(0);
-  //svg ids reject the colons of useId
-  const clipId = `area${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-
-  const step = width / (CHART_POINTS - 1);
-  //half the stroke stays inside the frame
-  const usable = CHART_HEIGHT - LINE_WIDTH * 2;
   //highest sample seen, never shrinks
   const peak = useRef(1);
   peak.current = Math.max(peak.current, ...series.samples);
-  //headroom keeps a flat line off the top edge
+  //headroom keeps a flat bar off the top edge
   const top = series.max ?? peak.current * 1.25;
-  const last = series.samples.length - 1;
-  const xOf = (i: number) => width - (last - i) * step;
-  const yOf = (sample: number) =>
-    LINE_WIDTH + usable * (1 - Math.min(1, Math.max(0, sample / top)));
-  const pointsOf = (values: number[]) =>
-    values.map((sample, i) => [xOf(i), yOf(sample)]);
-  //smooth curve through the points
-  const curveFrom = (pts: number[][]) =>
-    pts
-      .slice(1)
-      .map(([x, y], i) => {
-        const [px, py] = pts[i];
-        const mid = (px + x) / 2;
-        return `C${mid},${py} ${mid},${y} ${x},${y}`;
-      })
-      .join(" ");
-  const curveOf = (values: number[]) => {
-    const pts = pointsOf(values);
-    return pts.length ? `M${pts[0]} ${curveFrom(pts)}` : "";
-  };
-  const curve = curveOf(series.samples);
+  //as many bars as fit, they stretch to fill the width
+  const slots = Math.max(
+    1,
+    Math.min(
+      CHART_POINTS,
+      Math.floor((width + BAR_GAP) / (BAR_WIDTH + BAR_GAP)),
+    ),
+  );
+  const barWidth = (width - (slots - 1) * BAR_GAP) / slots;
+  const shown = series.samples.slice(-slots);
 
   //parts stack bottom to top
   const stacked =
     parts?.every((part) => part.samples?.length === series.samples.length) &&
-    series.samples.length > 1
-      ? parts.reduce<number[][]>((layers, part) => {
-          const below = layers[layers.length - 1];
-          layers.push(
-            part.samples!.map((sample, i) => sample + (below?.[i] ?? 0)),
-          );
-          return layers;
-        }, [])
+    series.samples.length > 0
+      ? parts.map((part) => part.samples!.slice(-slots))
       : null;
-  //the area of a band, between its curve and the one below
-  const bandOf = (k: number) => {
-    const upper = curveOf(stacked![k]);
-    if (k === 0)
-      return `${upper} L${xOf(last)},${CHART_HEIGHT} L${xOf(0)},${CHART_HEIGHT} Z`;
-    //walks back along the lower curve
-    const lower = pointsOf(stacked![k - 1]).reverse();
-    return `${upper} L${lower[0]} ${curveFrom(lower)} Z`;
+  //blocks of one bar, bottom first
+  const blocksOf = (j: number) => {
+    const values = stacked ? stacked.map((samples) => samples[j]) : [shown[j]];
+    const lit = values
+      .map((value, k) => ({ k, height: (value / top) * CHART_HEIGHT }))
+      .filter((block) => block.height > 0);
+    //stacked in pixels so a grown block pushes the next one up
+    let bottom = CHART_HEIGHT;
+    return lit
+      .map((block, i) => {
+        //the gap comes out of the block below
+        const room =
+          i < lit.length - 1 ? block.height - BLOCK_GAP : block.height;
+        const drawn = {
+          k: block.k,
+          bottom,
+          top: Math.max(0, bottom - Math.max(MIN_BLOCK, room)),
+        };
+        bottom = drawn.top - BLOCK_GAP;
+        return drawn;
+      })
+      .filter((block) => block.bottom - block.top >= LINE_WIDTH * 2);
   };
-
-  //whole lit area, under the top curve
-  const area = `${stacked ? curveOf(stacked[stacked.length - 1]) : curve} L${xOf(last)},${CHART_HEIGHT} L${xOf(0)},${CHART_HEIGHT} Z`;
-  //browsers keep a stale clip when only its path changes
-  const shape = useRef({ area, version: 0 });
-  if (shape.current.area !== area)
-    shape.current = { area, version: shape.current.version + 1 };
-  const areaClip = `${clipId}v${shape.current.version}`;
 
   //a part keeps its tint whatever its rank
   const tintOf = (part: ChartPart) => ({
@@ -167,36 +157,23 @@ export default function MetricChart({
                     strokeLinecap="round"
                   />
                 ))}
-                {last > 0 &&
-                  stacked?.map((_, k) => (
-                    <Path
-                      key={k}
-                      d={bandOf(k)}
+                {shown.map((_, j) => {
+                  //newest bar on the right edge
+                  const x =
+                    width - (shown.length - j) * (barWidth + BAR_GAP) + BAR_GAP;
+                  return blocksOf(j).map((block) => (
+                    <Rect
+                      key={`${j}-${block.k}`}
+                      x={x}
+                      y={block.top}
+                      width={barWidth}
+                      height={block.bottom - block.top}
+                      rx={Radius.sm}
                       fill={Colors.primary}
-                      fillOpacity={PART_OPACITIES[k % PART_OPACITIES.length]}
+                      opacity={PART_OPACITIES[block.k % PART_OPACITIES.length]}
                     />
-                  ))}
-                {last > 0 && !stacked && (
-                  <Path d={area} fill={Colors.primary} />
-                )}
-                {last > 0 && (
-                  <>
-                    <Defs>
-                      <ClipPath key={areaClip} id={areaClip}>
-                        <Path d={area} />
-                      </ClipPath>
-                    </Defs>
-                    {/*clipped double stroke keeps the outline inside*/}
-                    <Path
-                      d={area}
-                      fill="none"
-                      stroke={Colors.borderOnPrimary}
-                      strokeWidth={LINE_WIDTH * 2}
-                      strokeLinejoin="round"
-                      clipPath={`url(#${areaClip})`}
-                    />
-                  </>
-                )}
+                  ));
+                })}
               </Svg>
             )}
           </View>

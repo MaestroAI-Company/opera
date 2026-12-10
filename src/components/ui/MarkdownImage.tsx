@@ -108,7 +108,6 @@ export default function MarkdownImage({
   };
 
   const cardBg = Colors.surface;
-  const borderColor = incognito ? Colors.incognito : Colors.border;
   const titleColor = isDark ? Colors.responseTextStrong : Colors.textPrimary;
   const bodyColor = isDark ? Colors.responseText : Colors.textSecondary;
   const mutedColor = isDark ? Colors.responseTextMuted : Colors.textMuted;
@@ -116,30 +115,29 @@ export default function MarkdownImage({
 
   if (!shouldDisplay) {
     return (
-      <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-        <View style={styles.warningHeader}>
-          <Text style={[styles.warningTitle, { color: titleColor }]}>
-            {t("markdown.image.external")}
-          </Text>
-          {!!domain && (
-            <Text
-              style={[styles.domainLink, { color: incognito ? Colors.incognito : Colors.primary }]}
-              numberOfLines={1}
-            >
-              {domain}
+      <View style={[styles.card, styles.warningCard, { backgroundColor: cardBg }]}>
+        <View style={styles.textBlock}>
+          <View style={styles.warningHeader}>
+            <Text style={[styles.warningTitle, { color: titleColor }]}>
+              {t("markdown.image.external")}
             </Text>
-          )}
+            {!!domain && (
+              <Text
+                style={[styles.domainLink, { color: incognito ? Colors.incognito : Colors.primary }]}
+                numberOfLines={1}
+              >
+                {domain}
+              </Text>
+            )}
+          </View>
+          <Text style={[styles.warningText, { color: bodyColor }]}>
+            {t("markdown.image.warning", { domain: domain || url })}
+          </Text>
         </View>
-        <Text style={[styles.warningText, { color: bodyColor }]}>
-          {t("markdown.image.warning", { domain: domain || url })}
-        </Text>
         <View style={styles.actionRow}>
           <Pressable
             onPress={buzzPress(handleShowOnce)}
-            style={pressStyle(
-              [styles.buttonSecondary, { borderColor }],
-              "surface"
-            )}
+            style={pressStyle(styles.buttonSecondary, "surface")}
           >
             <Text style={[styles.buttonSecondaryText, { color: titleColor }]}>
               {t("markdown.image.show")}
@@ -168,7 +166,7 @@ export default function MarkdownImage({
   }
 
   return (
-    <View style={[styles.card, styles.cardBorderless, { backgroundColor: cardBg }]}>
+    <View style={[styles.card, { backgroundColor: cardBg }]}>
       <Pressable onPress={buzzPress(handleOpenPreview)} style={pressStyle(styles.imageWrap, "fadeLight")}>
         {isLoading && (
           <View
@@ -206,7 +204,7 @@ export default function MarkdownImage({
         )}
       </Pressable>
       {(!!alt || !!title) && (
-        <View style={[styles.captionBar, { borderTopColor: borderColor }]}>
+        <View style={styles.captionBar}>
           <Text style={[styles.captionText, { color: mutedColor }]} numberOfLines={2}>
             {alt || title}
           </Text>
@@ -216,28 +214,34 @@ export default function MarkdownImage({
   );
 }
 
+//widget inset keeps button corners concentric
+const INSET = Radius.window - Radius.xxl;
+
 const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     card: {
       borderRadius: Radius.window,
-      borderWidth: 2,
       marginVertical: Spacing.md,
       overflow: "hidden",
     },
-    cardBorderless: {
-      borderWidth: 0,
+    warningCard: {
+      padding: INSET,
+    },
+    textBlock: {
+      gap: Spacing.lg2,
+      paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.xl2,
     },
     warningHeader: {
       alignItems: "center",
-      paddingHorizontal: Spacing.xl,
-      paddingTop: Spacing.lg,
-      paddingBottom: Spacing.xs,
       gap: Spacing.xs,
     },
     warningTitle: {
       fontFamily: Fonts.mono,
-      fontSize: FontSizes.label,
+      fontSize: FontSizes.lg,
       letterSpacing: 0.5,
+      textAlign: "center",
     },
     domainLink: {
       fontFamily: Fonts.mono,
@@ -249,17 +253,11 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       lineHeight: 18,
-      textAlign: "center",
-      paddingHorizontal: Spacing.xl,
-      paddingVertical: Spacing.sm,
     },
     actionRow: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: Spacing.md,
-      paddingHorizontal: Spacing.xl,
-      paddingBottom: Spacing.lg,
-      paddingTop: Spacing.xs,
+      gap: INSET,
     },
     buttonSecondary: {
       flexGrow: 1,
@@ -267,6 +265,7 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.xl,
       borderRadius: Radius.xxl,
       borderWidth: 2,
+      borderColor: Colors.border,
       alignItems: "center",
       justifyContent: "center",
       minHeight: 40,
@@ -331,6 +330,7 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.lg,
       paddingVertical: Spacing.sm,
       borderTopWidth: 1,
+      borderTopColor: Colors.border,
       alignItems: "center",
     },
     captionText: {

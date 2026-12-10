@@ -103,7 +103,7 @@ import { buzzPress } from "../ui/buzzPress";
 
 const loadingAnimation = require("../../../assets/animations/loading.json");
 
-const REFLECTION_ICONS = { none: quickIcon, low: lowIcon, high: brainIcon };
+export const REFLECTION_ICONS = { none: quickIcon, low: lowIcon, high: brainIcon };
 //built-in and litert models in one tab
 const DEVICE_TAB = "device";
 const DEVICE_SERVICES = ["local", "litert"];

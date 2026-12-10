@@ -3,8 +3,10 @@ import * as IntentLauncher from "expo-intent-launcher";
 import { useEffect, useRef, useState } from "react";
 import {
   Platform,
+  Pressable,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   Vibration,
   View,
@@ -50,6 +52,10 @@ import { hasPlatformFeature } from "../../services/platform";
 type Page = "orbit" | "manual" | "nearby";
 
 const DESKTOP_CARD_WIDTH = 720;
+const CODE_LENGTH = 8;
+const CODE_HALF = CODE_LENGTH / 2;
+const CODE_BOX_HEIGHT = 58;
+const CODE_ROW_MAX_WIDTH = 400;
 //delay before rescanning a failed code
 const RESCAN_DELAY_MS = 3000;
 //pause before checking the network again
@@ -95,6 +101,9 @@ export default function HubPairingSheet({
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [typedLink, setTypedLink] = useState("");
+  const [codeFocused, setCodeFocused] = useState(false);
+  const [cursorIndex, setCursorIndex] = useState(0);
+  const codeInputRef = useRef<TextInput>(null);
   //paired hub waiting for the user to confirm the link
   const [found, setFound] = useState<PairedHub | null>(null);
   //scanner fires on every frame
@@ -115,6 +124,8 @@ export default function HubPairingSheet({
     if (visible) {
       setError(null);
       setTypedLink("");
+      setCodeFocused(false);
+      setCursorIndex(0);
       setFound(null);
       setPage(startWithCode ? "manual" : "orbit");
       setCodeMode(startWithCode);
@@ -256,22 +267,65 @@ export default function HubPairingSheet({
   const renderPairButton = (
     value: string,
     pair: (value: string) => Promise<PairedHub>,
+    ready = Boolean(value.trim()),
   ) => (
     <Group
       style={[
         styles.highlightGroup,
-        (pairing || !value.trim()) && styles.highlightGroupDisabled,
+        (pairing || !ready) && styles.highlightGroupDisabled,
       ]}
     >
       <ActionButton
         icon={addIcon}
         label={t("hubPairing.pair")}
         variant="highlight"
-        disabled={pairing || !value.trim()}
+        disabled={pairing || !ready}
         onPress={() => pairTyped(value, pair)}
       />
     </Group>
   );
+
+  //a pasted link swaps the boxes for a text field
+  const isLink = typedLink.startsWith("opera://");
+  const codeChars = isLink ? "" : typedLink;
+  const codeReady = isLink || codeChars.length === CODE_LENGTH;
+  const pairValue = isLink
+    ? typedLink
+    : `${codeChars.slice(0, CODE_HALF)}-${codeChars.slice(CODE_HALF)}`;
+  const activeBox = codeFocused
+    ? Math.min(cursorIndex, codeChars.length, CODE_LENGTH - 1)
+    : -1;
+
+  const handleCodeChange = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("opera://")) {
+      setTypedLink(trimmed);
+      return;
+    }
+    const cleaned = raw
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .slice(0, CODE_LENGTH);
+    const removed = codeChars.length - cleaned.length;
+    //web sends no selection change while typing
+    setCursorIndex((prev) =>
+      removed > 0 ? Math.max(0, prev - removed) : cleaned.length,
+    );
+    setTypedLink(cleaned);
+  };
+
+  const renderCodeBox = (index: number, hovered: boolean) => {
+    const char = codeChars[index] ?? "";
+    const lit = activeBox === index || (hovered && !codeFocused);
+    return (
+      <View
+        key={index}
+        style={[styles.codeBox, lit && styles.codeBoxLit]}
+      >
+        {char ? <Text style={styles.codeBoxText}>{char}</Text> : null}
+      </View>
+    );
+  };
 
   const renderCodeRow = () => (
     <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -284,20 +338,78 @@ export default function HubPairingSheet({
       <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
         {t("hubPairing.codeHelp")}
       </Text>
-      <Group style={styles.groupSpacingTight}>
-        <TextInputField
-          icon={keyIcon}
-          placeholder="XXXX-XXXX"
-          value={typedLink}
-          onChangeText={setTypedLink}
-          onSubmitEditing={() =>
-            pairTyped(typedLink, (v) => SamplerHub.pairWithCode(v))
-          }
-          autoCapitalize="characters"
-          autoCorrect={false}
-        />
-      </Group>
-      {renderPairButton(typedLink, (v) => SamplerHub.pairWithCode(v))}
+      {isLink ? (
+        <Group style={styles.groupSpacingTight}>
+          <TextInputField
+            icon={keyIcon}
+            value={typedLink}
+            onChangeText={handleCodeChange}
+            clearable
+            onSubmitEditing={() =>
+              codeReady &&
+              pairTyped(pairValue, (v) => SamplerHub.pairWithCode(v))
+            }
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </Group>
+      ) : (
+        <Pressable
+          style={[styles.codeRow, pairing && styles.codeRowDisabled]}
+          onPress={() => codeInputRef.current?.focus()}
+          tabIndex={-1}
+        >
+          {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+            <>
+              <View style={styles.codeBoxesLayer} pointerEvents="none">
+                <View style={styles.codeGroup}>
+                  {[0, 1, 2, 3].map((i) => renderCodeBox(i, Boolean(hovered)))}
+                </View>
+                <Text style={styles.codeDash}>-</Text>
+                <View style={styles.codeGroup}>
+                  {[4, 5, 6, 7].map((i) => renderCodeBox(i, Boolean(hovered)))}
+                </View>
+              </View>
+              {/*single input keeps native paste*/}
+              <TextInput
+                ref={codeInputRef}
+                style={[
+                  styles.hiddenCodeInput,
+                  Platform.OS === "web" &&
+                    ({
+                      outlineStyle: "none",
+                      caretColor: "transparent",
+                    } as any),
+                ]}
+                value={codeChars}
+                onChangeText={handleCodeChange}
+                onFocus={() => setCodeFocused(true)}
+                onBlur={() => setCodeFocused(false)}
+                onSelectionChange={(e) =>
+                  setCursorIndex(e.nativeEvent.selection.start)
+                }
+                onSubmitEditing={() =>
+                  codeReady &&
+                  pairTyped(pairValue, (v) => SamplerHub.pairWithCode(v))
+                }
+                accessibilityLabel={t("hubPairing.code")}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                autoComplete="one-time-code"
+                spellCheck={false}
+                caretHidden
+                editable={!pairing}
+                returnKeyType="done"
+              />
+            </>
+          )}
+        </Pressable>
+      )}
+      {renderPairButton(
+        pairValue,
+        (v) => SamplerHub.pairWithCode(v),
+        codeReady,
+      )}
     </View>
   );
 
@@ -698,6 +810,64 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     groupSpacingTight: {
       marginBottom: Spacing.lg2,
+    },
+    codeRow: {
+      position: "relative",
+      width: "100%",
+      maxWidth: CODE_ROW_MAX_WIDTH,
+      alignSelf: "center",
+      marginTop: Spacing.md,
+      marginBottom: Spacing.xxl,
+    },
+    codeRowDisabled: {
+      opacity: 0.5,
+    },
+    codeBoxesLayer: {
+      flexDirection: "row",
+      alignItems: "center",
+      width: "100%",
+    },
+    codeGroup: {
+      flex: 1,
+      flexDirection: "row",
+      gap: Spacing.xs,
+    },
+    codeBox: {
+      flex: 1,
+      height: CODE_BOX_HEIGHT,
+      borderRadius: Radius.xxl,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      backgroundColor: Colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    codeBoxLit: {
+      backgroundColor: Colors.surfacePressed,
+    },
+    codeBoxText: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.displaySm,
+      color: Colors.textPrimary,
+      includeFontPadding: false,
+    },
+    codeDash: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.displaySm,
+      color: Colors.textMuted,
+      marginHorizontal: Spacing.sm,
+      includeFontPadding: false,
+    },
+    hiddenCodeInput: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      opacity: 0.01,
+      fontSize: FontSizes.displaySm,
+      color: "transparent",
+      backgroundColor: "transparent",
     },
     highlightGroup: {
       backgroundColor: Colors.primary,

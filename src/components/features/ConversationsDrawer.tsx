@@ -231,6 +231,9 @@ export default function ConversationsDrawer({
             onSelectConversation(conv);
             if (!isDesktop) onClose();
           }}
+          onLongPress={buzzPress(
+            onOpenOptions && (() => onOpenOptions(conv)),
+          )}
         >
           <Text
             style={[

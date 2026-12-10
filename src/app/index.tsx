@@ -50,7 +50,8 @@ import AttachmentSheet, {
 import BugReportSheet from "../components/features/BugReportSheet";
 import ButterflyCluster from "../components/features/ButterflyCluster";
 import ChatBar, { type ChatBarHandle } from "../components/features/ChatBar";
-import ChatView from "../components/features/ChatView";
+import ChatActions from "../components/features/ChatActions";
+import ChatView, { type ChatViewHandle } from "../components/features/ChatView";
 import CodePreviewSheet, {
   PreviewCode,
 } from "../components/features/CodePreviewSheet";
@@ -82,6 +83,7 @@ import {
   displayName,
   ModelSelectorDrawer,
   ModelSelectorTrigger,
+  REFLECTION_ICONS,
   truncateModel,
 } from "../components/features/ModelSelector";
 import SamplerScreen from "../components/features/SamplerScreen";
@@ -625,6 +627,8 @@ export default function Index() {
     attachmentsRef.current = attachments;
   }, [attachments]);
   const chatBarRef = useRef<ChatBarHandle>(null);
+  const chatViewRef = useRef<ChatViewHandle>(null);
+  const [chatAway, setChatAway] = useState(false);
   const pendingShareTextRef = useRef<string | null>(null);
   const { hasShareIntent, shareIntent, resetShareIntent } =
     useShareIntentContext();
@@ -3000,12 +3004,26 @@ export default function Index() {
                         : t("modelSelector.none"),
                     )}
                   </Text>
-                  <AppIcon
-                    source={nextIcon}
-                    style={styles.modelInfoArrow}
-                    resizeMode="contain"
-                    tintColor={Colors.textMuted}
-                  />
+                  {/* reflection level replaces the arrow */}
+                  {modelCapabilities.includes("thinking") ? (
+                    <AppIcon
+                      source={
+                        REFLECTION_ICONS[
+                          selectedReflection as keyof typeof REFLECTION_ICONS
+                        ] ?? REFLECTION_ICONS.none
+                      }
+                      style={styles.modelInfoReflection}
+                      resizeMode="contain"
+                      tintColor={Colors.textMuted}
+                    />
+                  ) : (
+                    <AppIcon
+                      source={nextIcon}
+                      style={styles.modelInfoArrow}
+                      resizeMode="contain"
+                      tintColor={Colors.textMuted}
+                    />
+                  )}
                 </Pressable>
               )}
               {!activeConversation && (
@@ -3056,6 +3074,8 @@ export default function Index() {
 
               {activeConversation && (
                 <ChatView
+                  ref={chatViewRef}
+                  onAwayChange={setChatAway}
                   suggestions={editSession ? undefined : activeSuggestions}
                   onSuggestionPress={handleSend}
                   messages={displayMessages}
@@ -3103,6 +3123,12 @@ export default function Index() {
                   touchInComposerRef.current = false;
                 }}
               >
+                {activeConversation && !liveOpen && (
+                  <ChatActions
+                    showScrollDown={chatAway}
+                    onScrollDown={() => chatViewRef.current?.scrollToBottom()}
+                  />
+                )}
                 {isSharedPreview ? (
                   <View style={styles.addSharedContainer}>
                     <View style={styles.addSharedInner}>
@@ -3606,6 +3632,10 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 14,
       height: 14,
       transform: [{ rotate: "90deg" }],
+    },
+    modelInfoReflection: {
+      width: 14,
+      height: 14,
     },
     centerContent: {
       flex: 1,

@@ -5,6 +5,8 @@ export type AudioPlayback = {
   enqueue(samples: Float32Array): void;
   finish(): Promise<void>;
   stop(): void;
+  pause(): void;
+  resume(): void;
 };
 
 //one context per engine sample rate
@@ -105,6 +107,13 @@ export function createPlayback(sampleRate: number): AudioPlayback {
         console.warn('Audio playback stop error:', e);
       }
       release();
+    },
+    //one playback owns its context at a time
+    pause() {
+      context.suspend().catch(() => {});
+    },
+    resume() {
+      context.resume().catch(() => {});
     },
   };
 }

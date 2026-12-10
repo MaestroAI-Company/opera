@@ -4,9 +4,7 @@ import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from '../../../constan
 import { useColors, useIsDark, useThemedStyles } from '../../hooks/useTheme';
 import { useT } from '../../i18n';
 import { ToolConsent } from '../../services/ai/tools/ToolConsent';
-import AppIcon from '../ui/AppIcon';
 import { pressStyle } from '../ui/pressStyle';
-import consentIcon from '../../../assets/icons/confidentiality.svg';
 import { buzzPress } from "../ui/buzzPress";
 
 //inline approval for a waiting tool
@@ -25,37 +23,37 @@ export default function ToolConsentCard({ data, incognito }: { data: { id: strin
   if (status === 'answered') return null;
 
   const cardBg = isDark ? Colors.responseSurface : Colors.surface;
-  const borderColor = incognito ? Colors.incognito : Colors.border;
   const titleColor = isDark ? Colors.responseTextStrong : Colors.textPrimary;
   const bodyColor = isDark ? Colors.responseText : Colors.textSecondary;
 
   //the turn died with the app
   if (!prompt) {
     return (
-      <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-        <Text style={[styles.message, { color: bodyColor }]}>{t('tools.consent.expired')}</Text>
+      <View style={[styles.card, { backgroundColor: cardBg }]}>
+        <View style={styles.textBlock}>
+          <Text style={[styles.message, { color: bodyColor }]}>{t('tools.consent.expired')}</Text>
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-      <View style={styles.titleRow}>
-        <AppIcon source={consentIcon} style={styles.icon} tintColor={incognito ? Colors.incognito : Colors.primary} />
+    <View style={[styles.card, { backgroundColor: cardBg }]}>
+      <View style={styles.textBlock}>
         <Text style={[styles.title, { color: titleColor }]}>{t(prompt.title, prompt.params)}</Text>
+        <Text style={[styles.message, { color: bodyColor }]}>{t(prompt.message, prompt.params)}</Text>
       </View>
-      <Text style={[styles.message, { color: bodyColor }]}>{t(prompt.message, prompt.params)}</Text>
       <View style={styles.actionRow}>
         <Pressable
           onPress={buzzPress(() => ToolConsent.answer(data.id, 'deny'))}
-          style={pressStyle([styles.buttonSecondary, { borderColor }], 'surface')}
+          style={pressStyle(styles.buttonSecondary, 'surface')}
         >
           <Text style={[styles.buttonText, { color: titleColor }]}>{t('tools.consent.decline')}</Text>
         </Pressable>
         {!!prompt.always && (
           <Pressable
             onPress={buzzPress(() => ToolConsent.answer(data.id, 'always'))}
-            style={pressStyle([styles.buttonSecondary, { borderColor }], 'surface')}
+            style={pressStyle(styles.buttonSecondary, 'surface')}
           >
             <Text style={[styles.buttonText, { color: titleColor }]}>{t(prompt.always)}</Text>
           </Pressable>
@@ -77,52 +75,39 @@ export default function ToolConsentCard({ data, incognito }: { data: { id: strin
   );
 }
 
+//widget inset keeps button corners concentric
+const INSET = Radius.window - Radius.xxl;
+
 //shared frame with remote images
 const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     card: {
-      borderRadius: Radius.xxl,
-      borderWidth: 2,
+      borderRadius: Radius.window,
+      padding: INSET,
       marginVertical: Spacing.md,
       overflow: 'hidden',
-      shadowColor: Colors.shadowInk,
-      shadowOffset: { width: -3, height: 3 },
-      shadowOpacity: 1,
-      shadowRadius: 0,
-      elevation: 2,
     },
-    titleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.sm,
-      paddingHorizontal: Spacing.xl,
-      paddingTop: Spacing.lg,
-      paddingBottom: Spacing.xs,
-    },
-    icon: {
-      width: 16,
-      height: 16,
+    textBlock: {
+      gap: Spacing.lg2,
+      paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.xl2,
     },
     title: {
-      flexShrink: 1,
       fontFamily: Fonts.mono,
-      fontSize: FontSizes.label,
+      fontSize: FontSizes.lg,
       letterSpacing: 0.5,
+      textAlign: 'center',
     },
     message: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       lineHeight: 18,
-      paddingHorizontal: Spacing.xl,
-      paddingVertical: Spacing.sm,
     },
     actionRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: Spacing.md,
-      paddingHorizontal: Spacing.xl,
-      paddingBottom: Spacing.lg,
-      paddingTop: Spacing.xs,
+      gap: INSET,
     },
     buttonSecondary: {
       flexGrow: 1,
@@ -130,6 +115,7 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.xl,
       borderRadius: Radius.xxl,
       borderWidth: 2,
+      borderColor: Colors.border,
       alignItems: 'center',
       justifyContent: 'center',
       minHeight: 40,

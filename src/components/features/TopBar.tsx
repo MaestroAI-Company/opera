@@ -1,6 +1,7 @@
 import { ReactNode, useState } from "react";
 import {
   Animated,
+  ImageStyle,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -123,7 +124,7 @@ export default function TopBar({
 }
 
 //surface with the offset sticker shadow
-function Pill({
+export function Pill({
   children,
   shift,
   style,
@@ -149,12 +150,14 @@ function Pill({
   );
 }
 
-function BarButton({
+export function BarButton({
   icon,
+  iconStyle,
   label,
   onPress,
 }: {
   icon: IconSource;
+  iconStyle?: StyleProp<ImageStyle>;
   label?: string;
   onPress: () => void;
 }) {
@@ -170,7 +173,7 @@ function BarButton({
     >
       <AppIcon
         source={icon}
-        style={styles.buttonIcon}
+        style={[styles.buttonIcon, iconStyle]}
         resizeMode="contain"
         tintColor={Colors.textPrimary}
       />

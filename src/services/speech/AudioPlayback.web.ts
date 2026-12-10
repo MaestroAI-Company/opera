@@ -74,5 +74,12 @@ export function createPlayback(sampleRate: number): AudioPlayback {
       sources.clear();
       release();
     },
+    //scheduled chunks follow the context clock
+    pause() {
+      context.suspend().catch(() => {});
+    },
+    resume() {
+      context.resume().catch(() => {});
+    },
   };
 }

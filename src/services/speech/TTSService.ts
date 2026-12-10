@@ -49,6 +49,8 @@ const STOPWORDS: Record<string, string[]> = {
 
 type SpeakOptions = { onDone?: () => void; language?: string; id?: string };
 
+type ChunkOutcome = 'done' | 'stopped' | 'paused';
+
 //handle fed by a streaming reply
 export type LiveSpeech = {
   update(text: string): void;
@@ -60,6 +62,8 @@ class TextToSpeechService {
   private generation = 0;
   private speaking = false;
   private speakingId: string | null = null;
+  private paused = false;
+  private resumeWaiters: (() => void)[] = [];
   private playback: AudioPlayback | null = null;
   private queue: SentenceQueue | null = null;
   private listeners = new Set<() => void>();
@@ -73,6 +77,10 @@ class TextToSpeechService {
     return this.speakingId;
   }
 
+  isPaused(): boolean {
+    return this.paused;
+  }
+
   //notified whenever speakingId changes (start, stop, or natural end)
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -81,6 +89,51 @@ class TextToSpeechService {
 
   private notify(): void {
     this.listeners.forEach((l) => l());
+  }
+
+  pause(): void {
+    if (!this.speaking || this.paused) return;
+    this.paused = true;
+    this.playback?.pause();
+    try {
+      //android has no pause, the chunk starts over
+      if (Platform.OS === 'android') Speech.stop();
+      else Speech.pause();
+    } catch (e) {
+      console.warn('TTS pause error:', e);
+    }
+    this.notify();
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.playback?.resume();
+    this.unpause();
+    this.notify();
+  }
+
+  private untilResumed(): Promise<void> {
+    if (!this.paused) return Promise.resolve();
+    return new Promise((resolve) => this.resumeWaiters.push(resolve));
+  }
+
+  //a paused web synth also ignores the next speak
+  private unpause(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    try {
+      if (Platform.OS !== 'android') Speech.resume();
+    } catch (e) {
+      console.warn('TTS resume error:', e);
+    }
+    this.wake();
+  }
+
+  //waiters recheck their generation
+  private wake(): void {
+    const waiters = this.resumeWaiters;
+    this.resumeWaiters = [];
+    waiters.forEach((w) => w());
   }
 
   //read text aloud
@@ -145,6 +198,7 @@ class TextToSpeechService {
     this.queue = queue;
     this.playback?.stop();
     this.playback = null;
+    this.unpause();
     try {
       Speech.stop();
     } catch (e) {
@@ -186,23 +240,43 @@ class TextToSpeechService {
       const chunks = this.mergeSentences(await queue.drain(), CHUNK_MAX);
       if (chunks.length === 0) break;
       for (const chunk of chunks) {
-        if (gen !== this.generation) break;
-        await new Promise<void>((resolve) => {
-          try {
-            Speech.speak(chunk, {
-              language: locale,
-              rate,
-              pitch: 1.05,
-              onDone: () => resolve(),
-              onStopped: () => resolve(),
-              onError: () => resolve(),
-            });
-          } catch (e) {
-            console.warn('TTS speak error:', e);
-            resolve();
-          }
-        });
+        let outcome: ChunkOutcome;
+        do {
+          await this.untilResumed();
+          if (gen !== this.generation) return;
+          outcome = await this.speakChunk(chunk, locale, rate);
+          //a pause on android stops the chunk
+        } while (outcome === 'stopped' && this.paused);
+        if (outcome === 'paused') await this.untilSilent(gen);
       }
+    }
+  }
+
+  private speakChunk(chunk: string, locale: string, rate: number): Promise<ChunkOutcome> {
+    return new Promise((resolve) => {
+      try {
+        Speech.speak(chunk, {
+          language: locale,
+          rate,
+          pitch: 1.05,
+          onDone: () => resolve('done'),
+          //web reports its own pause as a stop
+          onStopped: () => resolve(Platform.OS === 'web' && this.paused ? 'paused' : 'stopped'),
+          onError: () => resolve('done'),
+        });
+      } catch (e) {
+        console.warn('TTS speak error:', e);
+        resolve('done');
+      }
+    });
+  }
+
+  //web drops the callbacks of a paused utterance
+  private async untilSilent(gen: number): Promise<void> {
+    while (gen === this.generation) {
+      await this.untilResumed();
+      if (gen !== this.generation || !(await Speech.isSpeakingAsync())) return;
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
 
@@ -232,6 +306,8 @@ class TextToSpeechService {
       return;
     }
     this.playback = playback;
+    //paused while the voice loaded
+    if (this.paused) playback.pause();
 
     let first = true;
     //neural has no per chunk pause
@@ -267,6 +343,7 @@ class TextToSpeechService {
     this.generation++;
     this.speaking = false;
     this.speakingId = null;
+    this.unpause();
     this.queue?.close();
     this.queue = null;
     this.playback?.stop();

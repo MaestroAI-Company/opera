@@ -6,7 +6,7 @@ colors:
   primary: "#FF1A1A"
   primary-bright: "#FF4D4D"
   primary-glow: "#FF7676"
-  background: "#FEFBF6"
+  background: "#FBFBFB"
   surface: "#FFFFFF"
   surface-muted: "#F9F9F9"
   surface-subtle: "#F5F5F5"
@@ -173,13 +173,13 @@ components:
 
 ## Overview
 
-Opera is a local, on-device, privacy-respecting AI assistant. The app is **Opera**; the assistant persona inside it is **Maestro**. The UI reads as warm, editorial, and slightly technical: a cream canvas, a single bold red accent, serif display headings, and monospace UI chrome that evokes a terminal. Everything runs locally (Ollama, Whisper, Gemini Nano) and the copy consistently reinforces privacy ("no trace", "disappears forever"). The tagline is "AI for all, privacy for freedom", and a butterfly is the visual mascot.
+Opera is a local, on-device, privacy-respecting AI assistant. The app is **Opera**; the assistant persona inside it is **Maestro**. The UI reads as warm, editorial, and slightly technical: a soft off-white canvas, a single bold red accent, serif display headings, and monospace UI chrome that evokes a terminal. Everything runs locally (Ollama, Whisper, Gemini Nano) and the copy consistently reinforces privacy ("no trace", "disappears forever"). The tagline is "AI for all, privacy for freedom", and a butterfly is the visual mascot.
 
 Emotionally the app should feel trustworthy and calm — like a premium broadsheet, not a loud consumer app. One accent is the only interaction color and must stay rare and intentional. It is Opera Red by default, and the user can hand it over to the color of their Maestro voice (see Maestro accent).
 
 ## Colors
 
-The palette is rooted in a warm cream foundation, a single red accent, and a full purple-gray recolor for incognito mode. Everywhere this document says "red", read "primary": it is Opera Red by default and the Maestro accent when that option is on.
+The palette is rooted in a light neutral off-white foundation, a single red accent, and a full purple-gray recolor for incognito mode. Everywhere this document says "red", read "primary": it is Opera Red by default and the Maestro accent when that option is on.
 
 - **Primary — Opera Red (#FF1A1A):** The sole interaction color. Drives primary actions, the chat composer, user chat bubbles, CTAs, and text selection. It also marks the active state of controls (checked Toggle and Checkbox, selected pill, selected IconSelector tile, granted permission badge) and the icon badges of top-level navigation (settings home, conversations quick actions). Use it for the single most important action per screen; never for decoration.
 - **Primary bright (#FF4D4D):** The pressed color. Every pressed, hovered or lit red surface goes to this lighter red, never to a darker one. Incognito does the same with its own bright tone (#70748E). With a Maestro accent it is derived, never picked by hand (see Maestro accent).
@@ -189,9 +189,9 @@ The palette is rooted in a warm cream foundation, a single red accent, and a ful
   - **Launcher icon:** the same toggle swaps the home-screen icon on Android and iOS. The voice color becomes the icon background and the accent pixels of the butterfly take the same color; red keeps the default icon. `app.json` declares one alternate icon per non-red voice (Pink, Amber, Blue, through `expo-alternate-app-icons`) and `src/services/appIcon.ts` switches it once the setting settles. Never export the icons by hand: after changing a voice color or the butterfly art, run `node scripts/generate-app-icons.mjs`. A native rebuild is needed when an icon is added.
   - **In code:** `useTheme.ts` keeps one palette object per base palette and accent, so style caches still hit. Read `primary*` through `useColors()`, `useThemedStyles()` or `getColors()`, never from a static `Colors` import, and test dark with `useIsDark()` instead of comparing palettes. A screen pinned to the dark palette (Standby) uses `useDarkColors()` to keep the accent.
   - **Contrast:** white text on the accent is about 3.9:1 on red, 5.0:1 on blue, 2.5:1 on pink and 2.3:1 on amber. The rule for red holds, and harder for pink and amber: red-surface text stays large or bold chrome, never small body copy.
-- **Background (#FEFBF6):** A warm cream canvas, softer than white, giving the editorial feel. Every screen sits on it.
-- **Surfaces (#FFFFFF + muted/subtle/pressed):** White cards and fields on the cream canvas; muted grays for pressed rows and subtle fills.
-- **Text ramp (#000000 → #888888):** Three neutral steps — primary (#000000), secondary (#444444) and muted (#888888) — plus white on colored surfaces. Full-black text on cream keeps maximum readability. Do not introduce intermediate greys outside these tokens.
+- **Background (#FBFBFB):** A light, neutral off-white canvas, softer than pure white, giving a clean editorial feel. Every screen sits on it.
+- **Surfaces (#FFFFFF + muted/subtle/pressed):** White cards and fields on the off-white canvas; muted grays for pressed rows and subtle fills.
+- **Text ramp (#000000 → #888888):** Three neutral steps — primary (#000000), secondary (#444444) and muted (#888888) — plus white on colored surfaces. Full-black text on the off-white canvas keeps maximum readability. Do not introduce intermediate greys outside these tokens.
 - **Incognito (#565A75):** A purple-gray identity that swaps out every red element (or Maestro accent) when ephemeral mode is on. Base #565A75 acts like the red's role, with a dark surface #2A2A35 for the composer.
 - **Links:** Opera Red with an underline, in markdown and onboarding. There is no separate link blue.
 - **Code (host surface / #D63384 inline):** Code blocks share the background of their host (white widget card, drawer surface); pink inline code.
@@ -220,7 +220,7 @@ Depth comes from **2px sticker outlines and hard-offset shadows**, not heavy blu
 - Signature **"sticker shadow"**: a hard offset with zero blur in a near-invisible ink, e.g. `-6px 6px 0px #00000013` for desktop drawers.
 - **Chat composer glow**: a colored shadow matching the fill (red in normal mode, purple in incognito) so the composer reads as the focal action.
 - Floating menus and modals use `0px 4px 12px rgba(0,0,0,0.15)` with elevation 8.
-- Chat lists fade at top and bottom with soft cream gradients rather than shadows.
+- Chat lists fade at top and bottom with soft off-white gradients rather than shadows.
 
 ## Shapes
 
@@ -230,6 +230,15 @@ The shape language is **sticker-like**: 2px outlines on nearly every interactive
 - `window` 15px — confirmation/info modal windows, the chat composer, sent message bubbles, markdown tables and widget cards (`WidgetWrapper`). Nested tiles inside widgets adapt to 10px (`Radius.xxl`) to match the 5px card padding. Buttons and inputs inside a modal stay at the 10px default.
 - `huge` 16px — 32×32 icon buttons and audio bubbles; `pill` 20px — toggles, snackbars, avatars.
 - Don't mix sharp and rounded corners in the same view.
+
+## Icons
+
+Icons in `assets/icons/` come from two distinct packs with a strict naming convention and hierarchy. Never treat them as interchangeable.
+
+- **Maestro Icons (no `2` suffix, e.g. `add.svg`, `arrow.svg`, `tool.svg`):** Custom pixel-art SVGs (`126×126` grid). Reserved for **primary, everyday interface actions and top-level navigation** — the top bar, chat composer buttons, `DrawerBackButton`, `FloatingButton`, `LiveScreen` controls, and top-level navigation badges (settings home, desktop sidebar, new chat). Because users hit these controls every day and already know what they do, the icon does not need to explain the action literally; its stylized pixel look carries Opera's personality. Never place Maestro Icons inside submenus or dense forms. Brand and service marks (`operaicon.svg`, `github.svg`, `ollama.svg`, `nextcloud.svg`, `googledrive.svg`) also live without the `2` suffix.
+- **Tabler Icons (`2` suffix, e.g. `add2.svg`, `arrow2.svg`, `tool2.svg`):** Standard `24×24` stroke icons (`stroke="currentColor"`, `stroke-width="2"`). Used everywhere below the top level — **submenus, `DrawerSheet` forms, settings rows, and secondary or contextual actions** (`ActionButton`, `TextInputField`, `Selector`, `Slider`, `SliderToggle`, capability rows, inline conversation and code-block actions), where quick legibility in dense UI matters.
+
+When an icon exists in both packs (`add`/`add2`, `arrow`/`arrow2`, `cancel`/`cancel2`, `cloud`/`cloud2`, `info`/`info2`, `tool`/`tool2`), pick strictly by hierarchy: Maestro for everyday top-level chrome, Tabler (`*2.svg`) for submenus and secondary controls. Any new UI icon added for a submenu, sheet, or form control comes from Tabler Icons with the `2` suffix. Render icons through `AppIcon` (`src/components/ui/AppIcon.tsx`), which handles SVG tinting uniformly.
 
 ## Components
 

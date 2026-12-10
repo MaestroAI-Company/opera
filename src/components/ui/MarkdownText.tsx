@@ -95,7 +95,7 @@ const makeS = (Colors: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.overlayFaint,
-    borderRadius: Radius.lg2,
+    borderRadius: Radius.window,
     marginVertical: Spacing.md,
   },
   mathBlock: {
@@ -1014,7 +1014,7 @@ export function renderMarkdown(md: string, incognito?: boolean, dark?: boolean):
       elements.push(
         <View key={`table-${i}`} style={[{ borderRadius: Radius.window, overflow: "hidden", marginVertical: Spacing.lg }, cardStyle]}>
           {headerCells && (
-            <View style={{ padding: Spacing.sm }}>
+            <View style={{ padding: Radius.window - Radius.xxl }}>
               <View style={{ flexDirection: "row", backgroundColor: headerBg, borderRadius: Radius.xxl, borderWidth: 2, borderColor: headerBorderColor, overflow: "hidden" }}>
                 {padCell(headerCells).map((c, ci) => (
                   <View key={`h-${ci}`} style={s.tableCellBox}>

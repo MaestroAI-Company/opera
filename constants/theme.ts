@@ -8,7 +8,7 @@ export const LightColors = {
   primaryGlow: "#FF7676",
 
   //canvas & surfaces
-  background: "#FEFBF6",
+  background: "#FBFBFB",
   surface: "#FFFFFF",
   surfaceMuted: "#F9F9F9",
   surfaceSubtle: "#F5F5F5",
@@ -54,8 +54,8 @@ export const LightColors = {
   overlayStrong: "rgba(0,0,0,0.3)",
   scrimModal: "rgba(0,0,0,0.4)",
   //same rgb as background
-  backgroundFade: "rgba(254,251,246,0.9)",
-  backgroundClear: "rgba(254,251,246,0)",
+  backgroundFade: "rgba(251,251,251,0.9)",
+  backgroundClear: "rgba(251,251,251,0)",
   groupedBackground: "#F9F9F7",
   groupedBackgroundFade: "rgba(249,249,247,0.9)",
   groupedBackgroundClear: "rgba(249,249,247,0)",
@@ -98,7 +98,7 @@ export const LightColors = {
 //every palette carries the same keys, values stay free-form color strings
 export type ThemeColors = { readonly [K in keyof typeof LightColors]: string };
 
-//dark palette: red untouched, cream canvas and white surfaces go dark, ramps invert
+//dark palette: red untouched, off-white canvas and white surfaces go dark, ramps invert
 export const DarkColors: ThemeColors = {
   ...LightColors,
 

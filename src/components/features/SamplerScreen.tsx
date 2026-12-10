@@ -178,6 +178,7 @@ const answerWithin = <T,>(answer: Promise<T>): Promise<T> => {
 const OVERVIEW_POLL_MS = 10000;
 //same column as the chat: 840 wide with 16 on each side
 const PAGE_MAX_WIDTH = 840 - 2 * Spacing.xl2;
+const TWO_COLUMN_PROFILES_MIN_WIDTH = 560;
 const TILE_MIN_WIDTH = 150;
 //slider beside its text on desktop
 const SLIDER_WIDTH = 320;
@@ -354,6 +355,9 @@ export default function SamplerScreen({
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [registrySheet, setRegistrySheet] = useState(false);
   const [pageWidth, setPageWidth] = useState(0);
+  const twoColumnProfiles =
+    (isDesktop || isLargeScreen) &&
+    (pageWidth === 0 ? isDesktop : pageWidth >= TWO_COLUMN_PROFILES_MIN_WIDTH);
   const [profileSheet, setProfileSheet] = useState<
     "pick" | "view" | "password" | null
   >(null);
@@ -1343,7 +1347,7 @@ export default function SamplerScreen({
           sheet && { marginBottom: 0 },
         ]}
         onLayout={
-          isDesktop && !sheet
+          twoColumnProfiles && !sheet
             ? (e) => {
                 const height = e.nativeEvent.layout.height;
                 setProfileHeights((prev) =>
@@ -2115,7 +2119,7 @@ export default function SamplerScreen({
       (a, b) => Number(b.id === profile?.id) - Number(a.id === profile?.id),
     );
     //a lone profile spans the page
-    if (!isDesktop || sorted.length === 1)
+    if (!twoColumnProfiles || sorted.length === 1)
       return <>{sorted.map((p) => renderProfileDevices(p))}</>;
     //each card goes under the shorter column, a guess until measured
     const columns: HubProfile[][] = [[], []];

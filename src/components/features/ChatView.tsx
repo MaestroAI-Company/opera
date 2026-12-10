@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   FlatList,
@@ -64,6 +64,10 @@ const FOLLOW_REGAIN = 60;
 const GLIDE_MS = 250;
 //a conversation moves without a slide while it settles in
 const SETTLE_MS = 500;
+//distance from the bottom that offers the way back
+const AWAY_MIN = 200;
+//longer trips jump to the last screen before gliding
+const GLIDE_SCREENS = 1;
 //a regeneration lands in the room of the reply it replaces
 const ROOM_GRACE = 300;
 //space between two rows, and between a question and its reply
@@ -227,6 +231,13 @@ type ChatViewProps = {
   editAiEnabled?: boolean;
   //lets a host size itself to the content
   onContentHeight?: (height: number) => void;
+  //the reader left the bottom of the conversation
+  onAwayChange?: (away: boolean) => void;
+  ref?: Ref<ChatViewHandle>;
+};
+
+export type ChatViewHandle = {
+  scrollToBottom: () => void;
 };
 
 const stripMarkdown = (md: string) => {
@@ -630,7 +641,7 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
   prev.editAiEnabled === next.editAiEnabled);
 MessageItem.displayName = "MessageItem";
 
-export default function ChatView({ messages, conversation, contentTopPadding, contentBottomPadding, incognito, onRegenerate, speakerEnabled, generatingMessageId, queuedMessageIds, hideHeader, hideGradients, onOpenConfidentiality, canThink, dark, alignBottom, onOpenInApp, suggestions, onSuggestionPress, onImagePress, onDetailsPress, onEditMessage, editAiEnabled, onContentHeight }: ChatViewProps) {
+export default function ChatView({ messages, conversation, contentTopPadding, contentBottomPadding, incognito, onRegenerate, speakerEnabled, generatingMessageId, queuedMessageIds, hideHeader, hideGradients, onOpenConfidentiality, canThink, dark, alignBottom, onOpenInApp, suggestions, onSuggestionPress, onImagePress, onDetailsPress, onEditMessage, editAiEnabled, onContentHeight, onAwayChange, ref }: ChatViewProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const listRef = useRef<FlatList>(null);
@@ -684,6 +695,8 @@ export default function ChatView({ messages, conversation, contentTopPadding, co
   const liveWidthRef = useRef(0);
   const contentHeightRef = useRef(0);
   const roomSeenRef = useRef(0);
+  const offsetRef = useRef(0);
+  const awayRef = useRef(false);
 
   //room a pinned reply takes between the two bars
   const viewRoom = Math.max(0, viewportHeight - contentTopPadding - contentBottomPadding - PIN_MARGIN);
@@ -703,6 +716,36 @@ export default function ChatView({ messages, conversation, contentTopPadding, co
   }, []);
 
   useEffect(() => stopGlide, [stopGlide]);
+
+  const setAway = useCallback((away: boolean) => {
+    if (awayRef.current === away) return;
+    awayRef.current = away;
+    onAwayChange?.(away);
+  }, [onAwayChange]);
+
+  //a follow already heads to the bottom
+  const checkAway = useCallback(() => {
+    const distance = contentHeightRef.current - liveHeightRef.current - offsetRef.current;
+    setAway(!followingRef.current && distance > AWAY_MIN);
+  }, [setAway]);
+
+  const scrollToBottom = useCallback(() => {
+    followingRef.current = true;
+    draggingRef.current = false;
+    pinRef.current = null;
+    stopGlide();
+    setAway(false);
+    const screen = liveHeightRef.current;
+    const end = contentHeightRef.current - screen;
+    //a long native glide outruns the rows it must draw
+    if (end - offsetRef.current > screen * GLIDE_SCREENS) {
+      listRef.current?.scrollToOffset({ offset: end - screen * GLIDE_SCREENS, animated: false });
+    }
+    glideUntilRef.current = Date.now() + GLIDE_MS;
+    scrollToEnd(true);
+  }, [scrollToEnd, setAway, stopGlide]);
+
+  useImperativeHandle(ref, () => ({ scrollToBottom }), [scrollToBottom]);
 
   //a new glide restarts at rest, so they chain
   const glideToEnd = useCallback(() => {
@@ -768,7 +811,8 @@ export default function ChatView({ messages, conversation, contentTopPadding, co
     stopGlide();
     settleUntilRef.current = Date.now() + SETTLE_MS;
     loadedConvRef.current = undefined;
-  }, [conversation?.id, stopGlide]);
+    setAway(false);
+  }, [conversation?.id, stopGlide, setAway]);
   useLayoutEffect(() => {
     if (!conversation || messages.length === 0) return;
     if (messages[0].conversationId !== conversation.id) return;
@@ -954,6 +998,11 @@ export default function ChatView({ messages, conversation, contentTopPadding, co
           if (draggingRef.current) followingRef.current = false;
         }}
         onMomentumScrollEnd={handleRelease}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          offsetRef.current = e.nativeEvent.contentOffset.y;
+          checkAway();
+        }}
         onContentSizeChange={(w, h) => {
           onContentHeight?.(h);
           const growth = h - contentHeightRef.current;
@@ -970,6 +1019,7 @@ export default function ChatView({ messages, conversation, contentTopPadding, co
             scrollToEnd(false);
             return;
           }
+          checkAway();
           //a reply filling its own room never changes this height
           if (pinRef.current || !followingRef.current || roomMoved) return;
           //a block landing at once would slide visibly

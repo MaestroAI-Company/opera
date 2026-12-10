@@ -177,6 +177,7 @@ export const tr = {
   "imagePreview.download": "İndir",
   "messageDetails.model": "Model",
   "messageDetails.time": "Süre",
+  "messageDetails.ttft": "TTFT",
   "messageDetails.tokens": "Token",
   "messageDetails.speed": "Token/sn",
   "messageDetails.prompt": "Sistem promptu",

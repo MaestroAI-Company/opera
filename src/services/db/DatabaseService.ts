@@ -15,6 +15,8 @@ export type Conversation = {
 export type MessageMetrics = {
   model?: string;
   timeSec?: number;
+  //time until first streamed token
+  ttftSec?: number;
   tokens?: number;
   tokensPerSec?: number;
   //prompt plus reply, provider reported

@@ -138,6 +138,7 @@ export class AppleFMProvider implements LocalBackend {
     if (status === 2) throw new Error(t('settings.local.appleModelNotReady'));
     const requestId = `applefm_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     const startTime = Date.now();
+    let firstTokenAt = 0;
 
     //native tools, swift captures the calls
     const tools = options?.tools ?? [];
@@ -174,6 +175,7 @@ export class AppleFMProvider implements LocalBackend {
         firstImage,
         tools.length > 0 ? JSON.stringify(tools) : null,
         (chunk) => {
+          if (chunk && !firstTokenAt) firstTokenAt = Date.now();
           accumulated += chunk;
           onChunk(chunk);
         },
@@ -182,7 +184,7 @@ export class AppleFMProvider implements LocalBackend {
       signal?.removeEventListener("abort", onAbort);
     }
 
-    onMetrics?.({ model: modelName, timeSec: (Date.now() - startTime) / 1000 });
+    onMetrics?.({ model: modelName, timeSec: (Date.now() - startTime) / 1000, ttftSec: firstTokenAt ? (firstTokenAt - startTime) / 1000 : undefined });
     if (!callsJson) return {};
 
     const knownNames = tools.map((t) => t.function.name);

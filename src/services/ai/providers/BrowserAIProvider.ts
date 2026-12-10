@@ -108,6 +108,7 @@ export class BrowserAIProvider implements LocalBackend {
     if (status === 'downloading') throw new Error(t('settings.local.browserDownloading'));
     if (status !== 'available') throw new Error(t('settings.local.notDownloaded'));
     const startTime = Date.now();
+    let firstTokenAt = 0;
 
     //history seeds, last turn prompts
     const turns = messages.filter((m) => m.role !== 'tool' && m.content && m.content.trim().length > 0);
@@ -121,9 +122,12 @@ export class BrowserAIProvider implements LocalBackend {
     const session = await api.create({ initialPrompts, signal });
     try {
       for await (const chunk of session.promptStreaming(last.content, { signal })) {
-        if (chunk) onChunk(chunk);
+        if (chunk) {
+          if (!firstTokenAt) firstTokenAt = Date.now();
+          onChunk(chunk);
+        }
       }
-      onMetrics?.({ model: modelName, timeSec: (Date.now() - startTime) / 1000 });
+      onMetrics?.({ model: modelName, timeSec: (Date.now() - startTime) / 1000, ttftSec: firstTokenAt ? (firstTokenAt - startTime) / 1000 : undefined });
       return {};
     } finally {
       session.destroy();

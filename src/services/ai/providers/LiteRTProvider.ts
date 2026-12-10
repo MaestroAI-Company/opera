@@ -411,11 +411,13 @@ export class LiteRTProvider implements IAIProvider {
       llm.resetConversation(JSON.stringify(history), systemPrompt);
 
       const startTime = Date.now();
+      let firstTokenAt = 0;
       await llm.execute(
         parts,
         (token) => {
           //drop chunks after an abort
           if (aborted || !token) return;
+          if (!firstTokenAt) firstTokenAt = Date.now();
           onChunk(token);
         },
         { thinking: toThinkingOptions(options?.think) }
@@ -426,6 +428,7 @@ export class LiteRTProvider implements IAIProvider {
         onMetrics?.({
           model: modelName,
           timeSec: (Date.now() - startTime) / 1000,
+          ttftSec: firstTokenAt ? (firstTokenAt - startTime) / 1000 : undefined,
           tokens: stats.completionTokens,
           tokensPerSec: stats.tokensPerSecond,
         });

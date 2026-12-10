@@ -446,6 +446,7 @@ export class OpenAIProvider implements IAIProvider {
       onMetrics({
         model: modelName,
         timeSec: (endedAt - startedAt) / 1000,
+        ttftSec: firstTokenAt ? (firstTokenAt - startedAt) / 1000 : undefined,
         tokens: completionTokens,
         tokensPerSec: genSec > 0 && completionTokens ? completionTokens / genSec : undefined,
         contextTokens: promptTokens ? promptTokens + (completionTokens || 0) : undefined,

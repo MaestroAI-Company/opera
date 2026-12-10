@@ -8,7 +8,7 @@ export const LightColors = {
   primaryGlow: "#FF7676",
 
   //canvas & surfaces
-  background: "#FBFBFB",
+  background: "#FFFDFB",
   surface: "#FFFFFF",
   surfaceMuted: "#F9F9F9",
   surfaceSubtle: "#F5F5F5",
@@ -54,8 +54,8 @@ export const LightColors = {
   overlayStrong: "rgba(0,0,0,0.3)",
   scrimModal: "rgba(0,0,0,0.4)",
   //same rgb as background
-  backgroundFade: "rgba(251,251,251,0.9)",
-  backgroundClear: "rgba(251,251,251,0)",
+  backgroundFade: "rgba(255,253,251,0.9)",
+  backgroundClear: "rgba(255,253,251,0)",
   groupedBackground: "#F9F9F7",
   groupedBackgroundFade: "rgba(249,249,247,0.9)",
   groupedBackgroundClear: "rgba(249,249,247,0)",

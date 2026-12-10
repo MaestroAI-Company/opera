@@ -148,6 +148,7 @@ import HubOrbit, {
 import HubPairingSheet from "./HubPairingSheet";
 import HubProfileSheet from "./HubProfileSheet";
 import HubQrSheet from "./HubQrSheet";
+import SamplerAnimation from "./SamplerAnimation";
 import HubSheet from "./HubSheet";
 import LogsSheet from "./LogsSheet";
 import PageStack from "./PageStack";
@@ -3411,6 +3412,7 @@ export default function SamplerScreen({
             ? t("sampler.switch.sampler")
             : pageTitles[helpTopic]
         }
+        animation={helpTopic === "welcome" ? <SamplerAnimation /> : undefined}
         cards={helpCards[helpTopic]}
       />
 

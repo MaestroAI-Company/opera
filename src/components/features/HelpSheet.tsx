@@ -1,8 +1,8 @@
-import { ImageSourcePropType, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ReactNode } from "react";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
-import ImageCard from "../ui/ImageCard";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
 const DESKTOP_CARD_WIDTH = 420;
@@ -16,7 +16,7 @@ type HelpSheetProps = {
   visible: boolean;
   onClose: () => void;
   title: string;
-  image?: ImageSourcePropType;
+  animation?: ReactNode;
   //one card per group
   cards: HelpSection[][];
   isLargeScreen?: boolean;
@@ -28,7 +28,7 @@ export default function HelpSheet({
   visible,
   onClose,
   title,
-  image,
+  animation,
   cards,
   isLargeScreen = false,
   isDesktop = false,
@@ -51,9 +51,7 @@ export default function HelpSheet({
       <SheetScrollView contentContainerStyle={styles.content}>
         {cards.map((sections, index) => (
           <View key={index} style={styles.contentCard}>
-            {index === 0 && image && (
-              <ImageCard source={image} width="100%" style={styles.image} />
-            )}
+            {index === 0 && animation && <View style={styles.image}>{animation}</View>}
             {index === 0 && <Text style={styles.title}>{title}</Text>}
             {sections.map((section, i) => (
               <View key={i}>

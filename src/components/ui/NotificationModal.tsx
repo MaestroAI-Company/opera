@@ -10,7 +10,7 @@ import ImageCard from "./ImageCard";
 import TextInputField from "./TextInputField";
 import ThinkingIcon from "./ThinkingIcon";
 import { pressStyle } from "./pressStyle";
-import { ComponentProps, useEffect } from "react";
+import { ComponentProps, ReactNode, useEffect } from "react";
 import DownloadProgress from "./DownloadProgress";
 import { forwardNoticeToMain, isOverlayWindow } from "../../services/overlay/desktopOverlay";
 
@@ -33,6 +33,8 @@ export type NotificationModalProps = {
   title?: string;
   icon?: IconSource;
   image?: ImageSourcePropType;
+  //plays in place of the image
+  animation?: ReactNode;
   message?: string;
   messageAlign?: "left" | "center";
 
@@ -60,6 +62,7 @@ export default function NotificationModal({
   title,
   icon,
   image,
+  animation,
   message,
   messageAlign = "left",
   showInput,
@@ -109,6 +112,7 @@ export default function NotificationModal({
                 <ImageCard source={image} width="100%" />
               </View>
             )}
+            {animation && <View style={styles.imageContainer}>{animation}</View>}
 
             {(title || icon) && (
               <View style={styles.header}>

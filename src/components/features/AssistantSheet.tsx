@@ -6,11 +6,10 @@ import { useThemedStyles } from "../../hooks/useTheme";
 import { openAssistantSettings } from "../../services/assistant/DefaultAssistant";
 import ActionButton from "../ui/ActionButton";
 import Group from "../ui/Group";
-import ImageCard from "../ui/ImageCard";
+import AssistantOverlayAnimation from "./AssistantOverlayAnimation";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
 import operaIcon from "../../../assets/icons/operaicon.svg";
-const assistantInfoImage = require("../../../assets/images/ImageCard/AssistantInfo.png");
 
 const DESKTOP_CARD_WIDTH = 380;
 
@@ -44,7 +43,9 @@ export default function AssistantSheet({ visible, onClose, isLargeScreen = false
     >
       <SheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.contentCard}>
-          <ImageCard source={assistantInfoImage} width="100%" style={styles.image} />
+          <View style={styles.image}>
+            <AssistantOverlayAnimation />
+          </View>
 
           <View style={styles.row}>
             <Text style={styles.settingLabel}>{t("settings.overlay.default")}</Text>

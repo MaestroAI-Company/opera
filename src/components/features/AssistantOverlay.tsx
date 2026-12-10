@@ -5,7 +5,6 @@ import {
   AppState,
   BackHandler,
   DeviceEventEmitter,
-  ImageSourcePropType,
   Keyboard,
   Linking,
   Platform,
@@ -68,6 +67,7 @@ import { BackgroundGeneration } from '../../services/notifications/BackgroundGen
 import '../../services/widgets/registerWidgets';
 import { buzzPress } from "../ui/buzzPress";
 import { vibrate } from "@/services/haptics";
+import AssistantOverlayAnimation from "./AssistantOverlayAnimation";
 
 //how far bars start offscreen
 const BAR_ENTRY = 120;
@@ -76,7 +76,6 @@ const TOP_BAR_LAG_MS = 70;
 
 //screen analyses wait for the bars to land
 const ENTRY_SETTLE_MS = 500;
-const assistantInfoImage = require('../../../assets/images/ImageCard/AssistantInfo.png');
 
 //the router layout never mounts here
 initI18n();
@@ -150,7 +149,7 @@ function AssistantOverlay() {
 
   //modal state for whisper errors
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalConfig, setModalConfig] = useState<{ title: string, message: string, image?: ImageSourcePropType, buttons?: any[] }>({ title: '', message: '' });
+  const [modalConfig, setModalConfig] = useState<{ title: string, message: string, animation?: React.ReactNode, buttons?: any[] }>({ title: '', message: '' });
 
   //state re-renders while a tool runs
   const [, setActiveTool] = useState<{ name: string | null, args: any | null }>({ name: null, args: null });
@@ -363,7 +362,7 @@ function AssistantOverlay() {
           setModalConfig({
             title: t('overlay.welcome.title'),
             message: t('overlay.welcome.message'),
-            image: assistantInfoImage,
+            animation: <AssistantOverlayAnimation />,
             buttons: [{ text: t('common.ok'), onPress: () => setModalVisible(false), style: 'primary' }]
           });
           setModalVisible(true);
@@ -985,7 +984,7 @@ function AssistantOverlay() {
         <NotificationModal
           visible={modalVisible}
           title={modalConfig.title}
-          image={modalConfig.image}
+          animation={modalConfig.animation}
           message={modalConfig.message}
           buttons={modalConfig.buttons}
           onClose={() => setModalVisible(false)}

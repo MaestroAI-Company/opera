@@ -6,7 +6,7 @@ colors:
   primary: "#FF1A1A"
   primary-bright: "#FF4D4D"
   primary-glow: "#FF7676"
-  background: "#FBFBFB"
+  background: "#FFFDFB"
   surface: "#FFFFFF"
   surface-muted: "#F9F9F9"
   surface-subtle: "#F5F5F5"
@@ -189,7 +189,7 @@ The palette is rooted in a light neutral off-white foundation, a single red acce
   - **Launcher icon:** the same toggle swaps the home-screen icon on Android and iOS. The voice color becomes the icon background and the accent pixels of the butterfly take the same color; red keeps the default icon. `app.json` declares one alternate icon per non-red voice (Pink, Amber, Blue, through `expo-alternate-app-icons`) and `src/services/appIcon.ts` switches it once the setting settles. Never export the icons by hand: after changing a voice color or the butterfly art, run `node scripts/generate-app-icons.mjs`. A native rebuild is needed when an icon is added.
   - **In code:** `useTheme.ts` keeps one palette object per base palette and accent, so style caches still hit. Read `primary*` through `useColors()`, `useThemedStyles()` or `getColors()`, never from a static `Colors` import, and test dark with `useIsDark()` instead of comparing palettes. A screen pinned to the dark palette (Standby) uses `useDarkColors()` to keep the accent.
   - **Contrast:** white text on the accent is about 3.9:1 on red, 5.0:1 on blue, 2.5:1 on pink and 2.3:1 on amber. The rule for red holds, and harder for pink and amber: red-surface text stays large or bold chrome, never small body copy.
-- **Background (#FBFBFB):** A light, neutral off-white canvas, softer than pure white, giving a clean editorial feel. Every screen sits on it.
+- **Background (#FFFDFB):** A warm, soft off-white canvas, softer than pure white, giving a clean editorial feel. Every screen sits on it.
 - **Surfaces (#FFFFFF + muted/subtle/pressed):** White cards and fields on the off-white canvas; muted grays for pressed rows and subtle fills.
 - **Text ramp (#000000 → #888888):** Three neutral steps — primary (#000000), secondary (#444444) and muted (#888888) — plus white on colored surfaces. Full-black text on the off-white canvas keeps maximum readability. Do not introduce intermediate greys outside these tokens.
 - **Incognito (#565A75):** A purple-gray identity that swaps out every red element (or Maestro accent) when ephemeral mode is on. Base #565A75 acts like the red's role, with a dark surface #2A2A35 for the composer.

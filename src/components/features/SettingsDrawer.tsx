@@ -208,6 +208,10 @@ import DrawerSheet, {
   SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
+import ProvidersAnimation from "./ProvidersAnimation";
+import ToolsAnimation from "./ToolsAnimation";
+import CloudAnimation from "./CloudAnimation";
+import AssistantOverlayAnimation from "./AssistantOverlayAnimation";
 import LogsSheet from "./LogsSheet";
 import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
@@ -355,9 +359,6 @@ const MODEL_CAPABILITY_ICONS = {
   video: videocamIcon,
   live: live2Icon,
 } as const satisfies Record<ModelCapabilityId, IconSource>;
-const cloudInfoImage = require("../../../assets/images/ImageCard/CloudInfo.png");
-const toolInfoImage = require("../../../assets/images/ImageCard/ToolInfo.png");
-const assistantInfoImage = require("../../../assets/images/ImageCard/AssistantInfo.png");
 const standbyInfoImage = require("../../../assets/images/ImageCard/StandbyInfo.png");
 
 const DRAWER_SYNC_DELAY_MS = 1500;
@@ -5055,11 +5056,9 @@ export default function SettingsDrawer({
       {/* default assistant card */}
       {Platform.OS === "android" && assistantRoleAvailable && (
         <View style={styles.contentCard}>
-          <ImageCard
-            source={assistantInfoImage}
-            width="100%"
-            style={{ marginBottom: Spacing.lg2 }}
-          />
+          <View style={{ marginBottom: Spacing.lg2 }}>
+            <AssistantOverlayAnimation />
+          </View>
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
             <Text style={styles.settingLabel}>
               {t("settings.overlay.default")}
@@ -5092,11 +5091,9 @@ export default function SettingsDrawer({
       {/* desktop shortcut card */}
       {isTauri && !isAppStore && (
         <View style={styles.contentCard}>
-          <ImageCard
-            source={assistantInfoImage}
-            width="100%"
-            style={{ marginBottom: Spacing.lg2 }}
-          />
+          <View style={{ marginBottom: Spacing.lg2 }}>
+            <AssistantOverlayAnimation desktop />
+          </View>
           <View
             style={[
               styles.settingRowVertical,
@@ -7609,10 +7606,15 @@ export default function SettingsDrawer({
 
   const helpCards: Record<
     HelpTopic,
-    { title: string; image?: ImageSourcePropType; cards: HelpSection[][] }
+    {
+      title: string;
+      animation?: React.ReactNode;
+      cards: HelpSection[][];
+    }
   > = {
     providers: {
       title: t("settings.nav.service.title"),
+      animation: <ProvidersAnimation />,
       cards: [
         [
           { body: t("settings.service.helpIntro") },
@@ -7631,7 +7633,7 @@ export default function SettingsDrawer({
     },
     cloud: {
       title: t("settings.nav.cloud.title"),
-      image: cloudInfoImage,
+      animation: <CloudAnimation />,
       cards: [
         [{ body: t("settings.cloud.helpIntro") }],
         [
@@ -7672,7 +7674,7 @@ export default function SettingsDrawer({
     },
     tools: {
       title: t("settings.nav.tools.title"),
-      image: toolInfoImage,
+      animation: <ToolsAnimation />,
       cards: [
         [{ body: t("settings.tools.helpIntro") }],
         [
@@ -7708,7 +7710,7 @@ export default function SettingsDrawer({
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
       title={helpCards[helpTopic].title}
-      image={helpCards[helpTopic].image}
+      animation={helpCards[helpTopic].animation}
       cards={helpCards[helpTopic].cards}
     />
   );

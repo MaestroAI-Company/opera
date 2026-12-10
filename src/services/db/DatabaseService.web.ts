@@ -13,6 +13,8 @@ export type Conversation = {
 export type MessageMetrics = {
   model?: string;
   timeSec?: number;
+  //time until first streamed token
+  ttftSec?: number;
   tokens?: number;
   tokensPerSec?: number;
   //reflection level sent to the model

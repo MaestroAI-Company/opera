@@ -177,6 +177,7 @@ export const pt: Translations = {
   "imagePreview.download": "Transferir",
   "messageDetails.model": "Modelo",
   "messageDetails.time": "Tempo",
+  "messageDetails.ttft": "TTFT",
   "messageDetails.tokens": "Tokens",
   "messageDetails.speed": "Tokens/s",
   "messageDetails.prompt": "Prompt do sistema",

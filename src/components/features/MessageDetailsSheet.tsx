@@ -46,6 +46,7 @@ export default function MessageDetailsSheet({ details, onClose, showAdvanced = f
   const rows = [
     shown?.model ? { label: t("messageDetails.model"), value: shown.model } : null,
     metrics?.timeSec != null ? { label: t("messageDetails.time"), value: `${metrics.timeSec.toFixed(1)}s` } : null,
+    showAdvanced && metrics?.ttftSec != null ? { label: t("messageDetails.ttft"), value: `${metrics.ttftSec.toFixed(1)}s` } : null,
     showAdvanced && metrics?.tokens != null ? { label: t("messageDetails.tokens"), value: String(metrics.tokens) } : null,
     showAdvanced && metrics?.tokensPerSec != null ? { label: t("messageDetails.speed"), value: metrics.tokensPerSec.toFixed(1) } : null,
     showAdvanced && metrics?.systemPrompt ? { label: t("messageDetails.prompt"), value: metrics.systemPrompt } : null,

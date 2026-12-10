@@ -176,6 +176,7 @@ export const en = {
   "imagePreview.download": "Download",
   "messageDetails.model": "Model",
   "messageDetails.time": "Time",
+  "messageDetails.ttft": "TTFT",
   "messageDetails.tokens": "Tokens",
   "messageDetails.speed": "Tokens/s",
   "messageDetails.prompt": "System prompt",

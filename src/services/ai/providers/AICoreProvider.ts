@@ -348,12 +348,14 @@ export class AICoreProvider implements LocalBackend {
           let accumulated = "";
           //stream mode state
           let streamMode: boolean | null = hasTools && !nativeTools ? null : true;
+          let firstTokenAt = 0;
           const pacer = createPacer(onChunk);
 
           const tokenSub = DeviceEventEmitter.addListener(
             "AICoreToken",
             (e: any) => {
               if (e.requestId !== requestId || !e.chunk) return;
+              if (!firstTokenAt) firstTokenAt = Date.now();
 
               accumulated += e.chunk;
 
@@ -410,7 +412,7 @@ export class AICoreProvider implements LocalBackend {
           )
             .then((result: { text?: string; functionCalls?: string } | null) => {
               cleanup();
-              onMetrics?.({ model: modelName, timeSec: (Date.now() - startTime) / 1000 });
+              onMetrics?.({ model: modelName, timeSec: (Date.now() - startTime) / 1000, ttftSec: firstTokenAt ? (firstTokenAt - startTime) / 1000 : undefined });
               if (!hasTools) {
                 resolve({});
                 return;

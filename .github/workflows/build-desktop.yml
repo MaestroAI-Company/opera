@@ -154,6 +154,31 @@ jobs:
             done
           fi
           npm run build:desktop -- --bundles ${{ matrix.bundles }} --config '{"version":"${{ steps.versions.outputs.bundle }}","bundle":{"createUpdaterArtifacts":true}}' "${extra[@]}" -- "${cargo[@]}"
+          # bundled wayland libs break egl on newer distros
+          if [ "${{ runner.os }}" = Linux ]; then
+            appimage=$(find src-tauri/target/release/bundle/appimage -name '*.AppImage' -print -quit)
+            arch=$(uname -m)
+            dir=$(dirname "$appimage")
+            file=$(basename "$appimage")
+            (
+              cd "$dir"
+              ./"$file" --appimage-extract >/dev/null
+              rm -f squashfs-root/usr/lib/libwayland-*.so*
+              tool="$RUNNER_TEMP/appimagetool-$arch.AppImage"
+              if [ ! -x "$tool" ]; then
+                curl -fsSL -o "$tool" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"
+                chmod +x "$tool"
+              fi
+              rm -f "$file"
+              APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$arch" "$tool" --no-appstream squashfs-root "$file"
+              rm -rf squashfs-root
+            )
+            # re-sign after repacking the appimage
+            if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+              rm -f "$appimage.sig"
+              npx tauri signer sign "$appimage"
+            fi
+          fi
 
       # stable names so the website can link them
       - name: Collect bundles

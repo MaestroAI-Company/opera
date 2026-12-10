@@ -164,6 +164,7 @@ jobs:
               cd "$dir"
               ./"$file" --appimage-extract >/dev/null
               rm -f squashfs-root/usr/lib/libwayland-*.so*
+              chmod -R a+rX squashfs-root
               tool="$RUNNER_TEMP/appimagetool-$arch.AppImage"
               if [ ! -x "$tool" ]; then
                 curl -fsSL -o "$tool" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"

@@ -512,10 +512,15 @@ const sectionOf = (page: SubPage): SubPage => {
 const DESKTOP_ENTRY_PAGE: SubPage = "general";
 //settings rows stay readable on wide screens
 const DESKTOP_WINDOW_MAX_WIDTH = 960;
+//match sampler page content width
+const PAGE_MAX_WIDTH = 840 - 2 * Spacing.xl2;
 //slider beside its text on desktop
 const SLIDER_WIDTH = 320;
+//narrower slider so tablet sheets keep text readable
+const TABLET_SHEET_SLIDER_WIDTH = 260;
 //switch to vertical when narrow
 const WIDE_SETTINGS_WIDTH = 580;
+const TABLET_WIDE_SHEET_WIDTH = 480;
 
 type LitertPage =
   | "provider"
@@ -1108,7 +1113,14 @@ export default function SettingsDrawer({
     setShownOllamaModel(ollamaModel);
   }
   const [sheetWidth, setSheetWidth] = useState(0);
-  const isSheetWide = isDesktop && sheetWidth >= WIDE_SETTINGS_WIDTH;
+  const wideAt = (width: number) =>
+    isDesktop
+      ? width >= WIDE_SETTINGS_WIDTH
+      : isLargeScreen && width >= TABLET_WIDE_SHEET_WIDTH;
+  const isSheetWide = wideAt(sheetWidth);
+  const sheetSliderStyle = isDesktop
+    ? styles.sliderGroup
+    : styles.tabletSliderGroup;
   //raw text of the tuning fields
   const [ollamaContextDraft, setOllamaContextDraft] = useState("");
   const [ollamaKeepAliveDraft, setOllamaKeepAliveDraft] = useState("");
@@ -1227,6 +1239,7 @@ export default function SettingsDrawer({
   const profileCardRef = useRef<View>(null);
   //measured width, the slide's push distance
   const [litertBodyWidth, setLitertBodyWidth] = useState(320);
+  const isLitertSheetWide = wideAt(litertBodyWidth);
 
   const hubSupported = SamplerHub.isSupported();
   const [pairedHub, setPairedHub] = useState<PairedHub | null>(null);
@@ -5960,23 +5973,23 @@ export default function SettingsDrawer({
               style={[
                 styles.settingRowVertical,
                 { marginBottom: 0 },
-                isSheetWide && styles.toggleGroupRow,
+                isLitertSheetWide && styles.toggleGroupRow,
               ]}
             >
-              <View style={isSheetWide && styles.toggleGroupContent}>
+              <View style={isLitertSheetWide && styles.toggleGroupContent}>
                 <Text style={styles.settingLabel}>
                   {t("settings.litert.contextTitle")}
                 </Text>
                 <Text
                   style={[
                     styles.helpText,
-                    !isSheetWide && { marginBottom: Spacing.md },
+                    !isLitertSheetWide && { marginBottom: Spacing.md },
                   ]}
                 >
                   {t("settings.litert.contextHelp")}
                 </Text>
               </View>
-              <Group style={isSheetWide && styles.sliderGroup}>
+              <Group style={isLitertSheetWide && sheetSliderStyle}>
                 <Slider
                   icon={message2Icon}
                   options={litertContextLengthOptions}
@@ -6570,7 +6583,14 @@ export default function SettingsDrawer({
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ flex: 1 }}>{getSubPageContent(page)}</View>
+          <View
+            style={[
+              { flex: 1 },
+              isSplitLayout && styles.desktopPageContent,
+            ]}
+          >
+            {getSubPageContent(page)}
+          </View>
         </KeyboardAwareScrollView>
         {/* in the page so the add button sits above it */}
         {!isSplitLayout && (
@@ -6603,15 +6623,17 @@ export default function SettingsDrawer({
   const innerContent = (
     <View style={styles.innerContainer}>
       <View
-        style={[styles.fixedBackWrapper, { top: 60 }]}
+        style={[styles.backWrapper, { top: 60 }]}
         pointerEvents="box-none"
       >
-        <DrawerBackButton
-          kind={activeSubPage === "main" ? "close" : "back"}
-          onPress={handleBack}
-          scrolled={isScrolled}
-          pulseKey={activeSubPage}
-        />
+        <View style={styles.backColumn} pointerEvents="box-none">
+          <DrawerBackButton
+            kind={activeSubPage === "main" ? "close" : "back"}
+            onPress={handleBack}
+            scrolled={isScrolled}
+            pulseKey={activeSubPage}
+          />
+        </View>
       </View>
 
       <PageStack
@@ -7687,7 +7709,7 @@ export default function SettingsDrawer({
                     {t("settings.ollama.contextHelp")}
                   </Text>
                 </View>
-                <Group style={isSheetWide && styles.sliderGroup}>
+                <Group style={isSheetWide && sheetSliderStyle}>
                   {advancedMode ? (
                     <TextInputField
                       icon={message2Icon}
@@ -7735,7 +7757,7 @@ export default function SettingsDrawer({
                       : t("settings.ollama.keepAliveHelp")}
                   </Text>
                 </View>
-                <Group style={isSheetWide && styles.sliderGroup}>
+                <Group style={isSheetWide && sheetSliderStyle}>
                   {advancedMode ? (
                     <TextInputField
                       icon={time2Icon}
@@ -9776,15 +9798,17 @@ export default function SettingsDrawer({
               <View style={styles.innerContainer}>
                 {SUB_PAGE_PARENT[desktopPage] !== "main" && (
                   <View
-                    style={[styles.fixedBackWrapper, { top: Spacing.xxl2 }]}
+                    style={[styles.backWrapper, { top: Spacing.xxl2 }]}
                     pointerEvents="box-none"
                   >
-                    <DrawerBackButton
-                      kind="back"
-                      onPress={handleBack}
-                      scrolled={isScrolled}
-                      pulseKey={desktopPage}
-                    />
+                    <View style={styles.backColumn} pointerEvents="box-none">
+                      <DrawerBackButton
+                        kind="back"
+                        onPress={handleBack}
+                        scrolled={isScrolled}
+                        pulseKey={desktopPage}
+                      />
+                    </View>
                   </View>
                 )}
                 {/* switching section swaps pages, only nested pages push */}
@@ -9957,6 +9981,11 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.lg2,
       overflow: "hidden",
     },
+    desktopPageContent: {
+      width: "100%",
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: "center",
+    },
     innerContainer: {
       flex: 1,
       position: "relative",
@@ -10013,6 +10042,18 @@ const makeStyles = (Colors: ThemeColors) =>
       elevation: 10,
       width: 40,
       height: 40,
+    },
+    backWrapper: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      zIndex: 100,
+      elevation: 10,
+    },
+    backColumn: {
+      width: "100%",
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: "center",
     },
     header: {
       flexDirection: "row",
@@ -10482,6 +10523,9 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     sliderGroup: {
       width: SLIDER_WIDTH,
+    },
+    tabletSliderGroup: {
+      width: TABLET_SHEET_SLIDER_WIDTH,
     },
     toggleGroupRowItem: {
       paddingHorizontal: Spacing.md,

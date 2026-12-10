@@ -59,7 +59,7 @@ const FADE_EXTRA = Spacing.xxl;
 //band under the content, the safe area adds to it
 const BOTTOM_BAND = Platform.OS === "ios" ? 20 : 10;
 //tablet sheet keeps a readable width
-const TABLET_SHEET_WIDTH = 540;
+const TABLET_SHEET_WIDTH = 720;
 
 //smoothstep avoids a kink on short fades
 function fadeStops(clear: string): [string, string, ...string[]] {
@@ -294,8 +294,11 @@ export default function DrawerSheet({
   const isLift = mode === "lift";
   const safeArea = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  //tablet slides up like mobile, centered
-  const tabletWidth = Math.min(TABLET_SHEET_WIDTH, windowWidth);
+  //tablet slides up centered with side margins
+  const tabletWidth = Math.min(
+    TABLET_SHEET_WIDTH,
+    windowWidth - Spacing.xxl2 * 2,
+  );
   const tabletBox = isLargeScreen &&
     !isDesktop && {
       width: tabletWidth,

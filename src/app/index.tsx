@@ -477,8 +477,11 @@ export default function Index() {
   //desktop sidebar, shared by chat and sampler
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const sidebarAnim = useAnimatedValue(1);
+  const sidebarDurationRef = useRef<number | undefined>(undefined);
   useEffect(() => {
-    settleLayoutDrawer(sidebarAnim, sidebarOpen);
+    const duration = sidebarDurationRef.current;
+    sidebarDurationRef.current = undefined;
+    settleLayoutDrawer(sidebarAnim, sidebarOpen, undefined, duration);
   }, [sidebarOpen, sidebarAnim]);
   //sampler onboarding has no sidebar
   const topBarLeft = useMemo(
@@ -566,31 +569,46 @@ export default function Index() {
     settingsDrawerVisibleRef.current = settingsDrawerVisible;
   }, [settingsDrawerVisible]);
 
-  //drawers open before the edit come back after it
+  //restore docked sidebar after edit
   const sidebarOpenRef = useRef(sidebarOpen);
+  const sidebarDockedRef = useRef(sidebarDocked);
   useEffect(() => {
     sidebarOpenRef.current = sidebarOpen;
-  });
-  const reopenAfterEditRef = useRef<{ drawer: boolean; sidebar: boolean } | null>(
-    null,
-  );
+    sidebarDockedRef.current = sidebarDocked;
+  }, [sidebarOpen, sidebarDocked]);
+  const reopenSidebarAfterEditRef = useRef(false);
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- closes then restores both drawers around the edit */
+    /* eslint-disable react-hooks/set-state-in-effect -- closes then restores the docked sidebar around the edit */
     if (homeEditing) {
-      reopenAfterEditRef.current = {
-        drawer: samplerDrawerVisibleRef.current,
-        sidebar: sidebarOpenRef.current,
-      };
       setSamplerDrawerVisible(false);
-      setSidebarOpen(false);
-    } else if (reopenAfterEditRef.current) {
-      const before = reopenAfterEditRef.current;
-      reopenAfterEditRef.current = null;
-      setSamplerDrawerVisible(before.drawer);
-      setSidebarOpen(before.sidebar);
+      if (sidebarDockedRef.current && sidebarOpenRef.current) {
+        reopenSidebarAfterEditRef.current = true;
+        setSidebarOpen(false);
+      } else {
+        reopenSidebarAfterEditRef.current = false;
+      }
+    } else if (reopenSidebarAfterEditRef.current) {
+      reopenSidebarAfterEditRef.current = false;
+      if (sidebarDockedRef.current) {
+        //match card unshrink duration
+        sidebarDurationRef.current = 220;
+        setSidebarOpen(true);
+      }
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [homeEditing]);
+
+  //fade top bar during edit
+  const topBarHidden = inSampler && homeEditing;
+  const topBarOpacity = useAnimatedValue(topBarHidden ? 0 : 1);
+  useEffect(() => {
+    Animated.timing(topBarOpacity, {
+      toValue: topBarHidden ? 0 : 1,
+      duration: 220,
+      easing: topBarHidden ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [topBarHidden, topBarOpacity]);
 
   //desktop: opening discussions or settings closes the model dropdown behind it
   useEffect(() => {
@@ -3284,41 +3302,44 @@ export default function Index() {
                     ? 32
                     : 0),
                 zIndex: 100,
-                //done lives in the page while editing
-                opacity: inSampler && homeEditing ? 0 : 1,
               },
             ]}
-            pointerEvents={inSampler && homeEditing ? "none" : "box-none"}
+            pointerEvents={topBarHidden ? "none" : "box-none"}
           >
-            <TopBar
-              onMenuPress={() => {
-                if (!isDesktop && settingsDrawerVisible) return;
-                openDrawerSafely(() => {
-                  if (inSampler) setSamplerDrawerVisible((prev) => !prev);
-                  else setDrawerVisible((prev) => !prev);
-                });
-              }}
-              onNewPress={startNewConversation}
-              showNewButton={!inSampler && !!activeConversation}
-              isDesktop={isDesktop}
-              docked={sidebarDocked}
-              middleElement={samplerSwitch}
-              middleOnly={inSampler && !isDesktop && !samplerReady}
-              rightElement={settingsButton}
-              showIncognitoButton={
-                !isDesktop && !inSampler && !activeConversation
-              }
-              incognito={incognitoMode}
-              onIncognitoPress={() => {
-                vibrate(10);
-                setIncognitoMode((prev) => !prev);
-              }}
-              onSidebarPress={
-                !inSampler || samplerReady
-                  ? () => setSidebarOpen((prev) => !prev)
-                  : undefined
-              }
-            />
+            <Animated.View
+              style={{ opacity: topBarOpacity }}
+              pointerEvents="box-none"
+            >
+              <TopBar
+                onMenuPress={() => {
+                  if (!isDesktop && settingsDrawerVisible) return;
+                  openDrawerSafely(() => {
+                    if (inSampler) setSamplerDrawerVisible((prev) => !prev);
+                    else setDrawerVisible((prev) => !prev);
+                  });
+                }}
+                onNewPress={startNewConversation}
+                showNewButton={!inSampler && !!activeConversation}
+                isDesktop={isDesktop}
+                docked={sidebarDocked}
+                middleElement={samplerSwitch}
+                middleOnly={inSampler && !isDesktop && !samplerReady}
+                rightElement={settingsButton}
+                showIncognitoButton={
+                  !isDesktop && !inSampler && !activeConversation
+                }
+                incognito={incognitoMode}
+                onIncognitoPress={() => {
+                  vibrate(10);
+                  setIncognitoMode((prev) => !prev);
+                }}
+                onSidebarPress={
+                  !inSampler || samplerReady
+                    ? () => setSidebarOpen((prev) => !prev)
+                    : undefined
+                }
+              />
+            </Animated.View>
           </Animated.View>
         </View>
       </Reanimated.View>

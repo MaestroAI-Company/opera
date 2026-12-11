@@ -698,6 +698,7 @@ export const fr: Translations = {
   "hubModels.noFiles": "Aucun fichier GGUF utilisable",
   "hubModels.versions": "Versions",
   "hubModels.versionsHelp": "Les petites versions sont plus rapides, les grandes plus fidèles au modèle d'origine.",
+  "hubModels.recommended": "Recommandé",
   "hubModels.noResults": "Aucun modèle GGUF ne correspond à cette recherche.",
   "hubModels.downloads": "{count} téléchargements",
   "hubModels.download": "Télécharger",
@@ -961,6 +962,9 @@ export const fr: Translations = {
   "settings.overlay.appContext": "Utiliser le contexte de l'app",
   "settings.overlay.appContextHelp":
     "Envoie à Maestro l'app au premier plan et le texte affiché à l'écran lors de l'utilisation de l'Assistant Overlay",
+  "settings.overlay.lockScreen": "Protection sur écran verrouillé",
+  "settings.overlay.lockScreenHelp":
+    "Demande de déverrouiller avant d'accéder à tes données personnelles sur l'écran verrouillé.",
   "settings.overlay.screenSelection": "Sélection à l'écran",
   "settings.overlay.screenSelectionHelp":
     "Détecte les éléments à l'écran. Maintiens Ctrl dans l'overlay pour en sélectionner un.",
@@ -1229,9 +1233,6 @@ export const fr: Translations = {
   "settings.privacy.remoteImages": "Charger les images distantes",
   "settings.privacy.remoteImagesHelp":
     "Les images de serveurs externes se chargent automatiquement. Le serveur peut voir ton adresse IP.",
-  "settings.privacy.lockScreenConsent": "Demander sur l'écran verrouillé",
-  "settings.privacy.lockScreenConsentHelp":
-    "Maestro demande avant d'utiliser tes contacts, ton agenda, le presse-papiers ou les messages quand le téléphone est verrouillé, puis te demande de le déverrouiller.",
 
   "settings.data.management": "Gestion des données",
   "settings.data.managementHelp":

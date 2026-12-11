@@ -150,10 +150,11 @@ export function settleLayoutDrawer(
   progress: Animated.Value,
   open: boolean,
   onComplete?: () => void,
+  duration?: number,
 ) {
   Animated.timing(progress, {
     toValue: open ? 1 : 0,
-    duration: open ? 280 : 220,
+    duration: duration ?? (open ? 280 : 220),
     easing: open ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
     useNativeDriver: false,
   }).start(({ finished }) => {

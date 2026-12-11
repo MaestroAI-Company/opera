@@ -695,6 +695,7 @@ export const en = {
   "hubModels.noFiles": "No usable GGUF file",
   "hubModels.versions": "Versions",
   "hubModels.versionsHelp": "Smaller versions are faster, larger ones stay closer to the original model.",
+  "hubModels.recommended": "Recommended",
   "hubModels.noResults": "No GGUF model matches this search.",
   "hubModels.downloads": "{count} downloads",
   "hubModels.download": "Download",
@@ -955,6 +956,9 @@ export const en = {
   "settings.overlay.appContext": "Use app context",
   "settings.overlay.appContextHelp":
     "Send the foreground app and on-screen text to the assistant when using the overlay",
+  "settings.overlay.lockScreen": "Lock screen protection",
+  "settings.overlay.lockScreenHelp":
+    "Ask to unlock before accessing personal data while locked.",
   "settings.overlay.screenSelection": "Screen selection",
   "settings.overlay.screenSelectionHelp":
     "Detects elements on screen. Hold Ctrl in the overlay to select one.",
@@ -1212,9 +1216,6 @@ export const en = {
   "settings.privacy.remoteImages": "Load remote images",
   "settings.privacy.remoteImagesHelp":
     "Images from external servers load automatically. The server can see your IP address.",
-  "settings.privacy.lockScreenConsent": "Ask on the lock screen",
-  "settings.privacy.lockScreenConsentHelp":
-    "Maestro asks before using your contacts, calendar, clipboard or messages while the phone is locked, then asks you to unlock it.",
 
   "settings.data.management": "Data management",
   "settings.data.managementHelp":

@@ -578,7 +578,8 @@ export default function HomeSections({
 
   const measure = (id: string, height: number) => {
     heights.current[id] = height;
-    sendSizes();
+    //only the drag reads shrunk sizes
+    if (editing) sendSizes();
   };
 
   //the saved list changed outside a drop, the order and the reset land in one worklet

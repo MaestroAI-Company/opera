@@ -677,6 +677,7 @@ export const pt: Translations = {
   "hubModels.noFiles": "Nenhum ficheiro GGUF utilizável",
   "hubModels.versions": "Versões",
   "hubModels.versionsHelp": "As versões mais pequenas são mais rápidas, as maiores ficam mais próximas do modelo original.",
+  "hubModels.recommended": "Recomendado",
   "hubModels.noResults": "Nenhum modelo GGUF corresponde a esta pesquisa.",
   "hubModels.downloads": "{count} transferências",
   "hubModels.download": "Transferir",
@@ -931,6 +932,9 @@ export const pt: Translations = {
   "settings.overlay.appContext": "Usar o contexto da app",
   "settings.overlay.appContextHelp":
     "Envia ao assistente a app em primeiro plano e o texto no ecrã ao usar o overlay",
+  "settings.overlay.lockScreen": "Proteção no ecrã de bloqueio",
+  "settings.overlay.lockScreenHelp":
+    "Pede para desbloquear antes de aceder a dados pessoais com o telemóvel bloqueado.",
   "settings.overlay.screenSelection": "Seleção do ecrã",
   "settings.overlay.screenSelectionHelp":
     "Deteta elementos no ecrã. Mantém Ctrl premido no overlay para selecionar um.",
@@ -1184,9 +1188,6 @@ export const pt: Translations = {
   "settings.privacy.remoteImages": "Carregar imagens remotas",
   "settings.privacy.remoteImagesHelp":
     "As imagens de servidores externos são carregadas automaticamente. O servidor pode ver o teu endereço IP.",
-  "settings.privacy.lockScreenConsent": "Perguntar no ecrã de bloqueio",
-  "settings.privacy.lockScreenConsentHelp":
-    "O Maestro pergunta antes de usar os teus contactos, o teu calendário, a área de transferência ou as mensagens quando o telemóvel está bloqueado, e depois pede-te para o desbloquear.",
 
   "settings.data.management": "Gestão de dados",
   "settings.data.managementHelp":

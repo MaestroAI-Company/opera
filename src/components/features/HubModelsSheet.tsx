@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { vibrate } from "@/services/haptics";
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import {
     Image,
     Keyboard,
+    LayoutChangeEvent,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -9,6 +18,17 @@ import {
     useWindowDimensions,
     View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Reanimated, {
+    Easing,
+    interpolate,
+    interpolateColor,
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withSequence,
+    withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
     Fonts,
@@ -42,6 +62,8 @@ import {
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
 import Group from "../ui/Group";
+import { LIFT_IN, LIFT_OUT, useHoldLift } from "../ui/holdLift";
+import { lockTextSelection } from "../ui/lockTextSelection";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
@@ -53,7 +75,20 @@ import arrowIcon from "../../../assets/icons/arrow2.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 
 const DESKTOP_CARD_WIDTH = 840;
+const DESKTOP_VERSIONS_WIDTH = 560;
 const OTHER_FAMILY = "other";
+
+const LONG_PRESS_DELAY = 180;
+const BREAK_RATIO = 0.85;
+const ROW_GAP = Spacing.xs;
+
+//resist pull past row bounds
+const rubberBand = (d: number, dim: number) => {
+  "worklet";
+  if (dim <= 0) return 0;
+  const sign = d < 0 ? -1 : 1;
+  return sign * dim * (1 - 1 / (1 + Math.abs(d) / dim));
+};
 
 type Page = "browse" | "search" | "model";
 type Detail = {
@@ -72,6 +107,377 @@ function recommendedFile(files: ModelFile[]): ModelFile | undefined {
     files.find((f) => /q4_k_m/i.test(f.file)) ??
     files.find((f) => /q4/i.test(f.file)) ??
     files[0]
+  );
+}
+
+type VersionRowContentProps = {
+  file: ModelFile;
+  meta: string;
+  isInstalled: boolean;
+  isLocked: boolean;
+  isRecommended: boolean;
+  onPrimary: boolean;
+};
+
+//reused by rows and sliding pill
+function VersionRowContent({
+  file,
+  meta,
+  isInstalled,
+  isLocked,
+  isRecommended,
+  onPrimary,
+}: VersionRowContentProps) {
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  return (
+    <>
+      <Text
+        style={[
+          styles.versionOptionText,
+          isLocked && styles.versionLockedText,
+          onPrimary && styles.versionOptionTextSelected,
+        ]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
+      >
+        {fileStem(file.file)}
+      </Text>
+      <View style={styles.versionRight}>
+        <Text
+          style={[
+            styles.versionSize,
+            onPrimary && styles.versionOptionTextSelected,
+          ]}
+          numberOfLines={1}
+        >
+          {meta}
+        </Text>
+        {isRecommended && (
+          <View
+            style={[
+              styles.versionBadge,
+              onPrimary && styles.versionBadgeOnPrimary,
+            ]}
+          >
+            <Text
+              style={[
+                styles.versionBadgeText,
+                onPrimary && styles.versionOptionTextSelected,
+              ]}
+            >
+              {t("hubModels.recommended")}
+            </Text>
+          </View>
+        )}
+        {isInstalled && (
+          <View style={[styles.versionBadge, styles.installedBadge]}>
+            <Text
+              style={[styles.versionBadgeText, styles.installedBadgeText]}
+            >
+              {t("settings.litert.installed")}
+            </Text>
+          </View>
+        )}
+      </View>
+    </>
+  );
+}
+
+type VersionSelectorProps = {
+  files: ModelFile[];
+  selectedFile: string | undefined;
+  recommendedFileName: string | undefined;
+  installed: Set<string>;
+  downloading: Set<string>;
+  fileMeta: (file: string, size: number) => string;
+  onSelect: (file: string) => void;
+};
+
+//sliding pill version picker
+function VersionSelector({
+  files,
+  selectedFile,
+  recommendedFileName,
+  installed,
+  downloading,
+  fileMeta,
+  onSelect,
+}: VersionSelectorProps) {
+  const Colors = useColors();
+  const styles = useThemedStyles(makeStyles);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const { lift, drop } = useHoldLift({ unclipFrame: true });
+
+  const pillY = useSharedValue(0);
+  const pillHeight = useSharedValue(0);
+  const pillScale = useSharedValue(1);
+  const pillLit = useSharedValue(0);
+  const dragStartY = useSharedValue(0);
+  const dragIndex = useSharedValue(0);
+  const labelPulse = useSharedValue(0);
+
+  const isLocked = useCallback(
+    (file: string) => installed.has(file) || downloading.has(file),
+    [installed, downloading],
+  );
+  const isRecommendedFile = (file: string) =>
+    files.length > 1 && file === recommendedFileName;
+
+  const filesKey = files.map((f) => f.file).join("|");
+  const selectedIndex = files.findIndex(
+    (f) => !isLocked(f.file) && f.file === selectedFile,
+  );
+  const activeIndex = previewIndex ?? selectedIndex;
+
+  const [rowLayouts, setRowLayouts] = useState<
+    Record<string, { y: number; height: number }>
+  >({});
+  const recordRowLayout = (file: string, e: LayoutChangeEvent) => {
+    const { y, height } = e.nativeEvent.layout;
+    setRowLayouts((prev) => {
+      const cur = prev[file];
+      if (cur && cur.y === y && cur.height === height) return prev;
+      return { ...prev, [file]: { y, height } };
+    });
+  };
+
+  const layouts = useMemo(
+    () =>
+      files.map((f) => {
+        const rect = rowLayouts[f.file];
+        return rect
+          ? {
+              y: rect.y,
+              height: rect.height,
+              selectable: !isLocked(f.file),
+            }
+          : null;
+      }),
+    [files, rowLayouts, isLocked],
+  );
+
+  const pillShown = activeIndex >= 0 && !!layouts[activeIndex];
+  const parkedKey = useRef<string | null>(null);
+
+  useEffect(() => () => lockTextSelection(false), []);
+
+  //pulse label on row swap
+  useEffect(() => {
+    if (previewIndex === null) return;
+    labelPulse.set(
+      withSequence(
+        withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 160, easing: Easing.in(Easing.quad) }),
+      ),
+    );
+  }, [previewIndex, labelPulse]);
+
+  //park pill before first paint
+  useLayoutEffect(() => {
+    if (previewIndex !== null) return;
+    const layout = layouts[selectedIndex];
+    if (!layout) return;
+    if (parkedKey.current !== filesKey) {
+      parkedKey.current = filesKey;
+      pillY.set(layout.y);
+      pillHeight.set(layout.height);
+      return;
+    }
+    pillY.set(withTiming(layout.y, { duration: 180 }));
+    pillHeight.set(withTiming(layout.height, { duration: 180 }));
+  }, [previewIndex, layouts, selectedIndex, filesKey, pillY, pillHeight]);
+
+  const previewCrossed = useCallback((index: number) => {
+    setPreviewIndex(index);
+    vibrate(10);
+  }, []);
+
+  const commitDrag = useCallback(
+    (index: number) => {
+      setPreviewIndex(null);
+      const file = files[index];
+      if (file && !isLocked(file.file)) onSelect(file.file);
+    },
+    [files, isLocked, onSelect],
+  );
+
+  const pillPan = useMemo(
+    () =>
+      Gesture.Pan()
+        .activateAfterLongPress(LONG_PRESS_DELAY)
+        .onStart(() => {
+          dragStartY.set(pillY.value);
+          dragIndex.set(selectedIndex);
+          pillScale.set(withTiming(1.12, LIFT_IN));
+          pillLit.set(withTiming(1, { duration: 120 }));
+          runOnJS(lift)();
+          runOnJS(lockTextSelection)(true);
+        })
+        .onUpdate((e) => {
+          let anchor = dragIndex.value;
+          const startLayout = layouts[anchor];
+          if (!startLayout) return;
+          const rawY = dragStartY.value + e.translationY;
+
+          let d = rawY - startLayout.y;
+          let slot = startLayout.height + ROW_GAP;
+          let moved = true;
+          while (moved) {
+            moved = false;
+            const curLayout = layouts[anchor];
+            if (!curLayout) break;
+            const dir = d > 0 ? 1 : -1;
+            let next = anchor + dir;
+            while (
+              next >= 0 &&
+              next < layouts.length &&
+              !layouts[next]?.selectable
+            ) {
+              next += dir;
+            }
+            const nextLayout = layouts[next];
+            if (
+              next >= 0 &&
+              next < layouts.length &&
+              next !== anchor &&
+              nextLayout &&
+              d * dir >= Math.abs(nextLayout.y - curLayout.y) * BREAK_RATIO
+            ) {
+              anchor = next;
+              d = rawY - nextLayout.y;
+              slot = nextLayout.height + ROW_GAP;
+              moved = true;
+            }
+          }
+
+          if (anchor !== dragIndex.value) {
+            dragIndex.set(anchor);
+            runOnJS(previewCrossed)(anchor);
+          }
+
+          const layout = layouts[anchor]!;
+          pillY.set(layout.y + rubberBand(d, slot));
+          pillHeight.set(withTiming(layout.height, { duration: 100 }));
+        })
+        .onEnd(() => {
+          const layout = layouts[dragIndex.value];
+          if (layout) {
+            pillY.set(withTiming(layout.y, { duration: 150 }));
+            pillHeight.set(withTiming(layout.height, { duration: 150 }));
+          }
+          runOnJS(commitDrag)(dragIndex.value);
+        })
+        .onFinalize((_e, success) => {
+          pillScale.set(withTiming(1, LIFT_OUT));
+          pillLit.set(withTiming(0, { duration: 150 }));
+          runOnJS(drop)();
+          runOnJS(lockTextSelection)(false);
+          if (!success) {
+            const layout = layouts[selectedIndex];
+            if (layout) {
+              pillY.set(withTiming(layout.y, { duration: 150 }));
+              pillHeight.set(withTiming(layout.height, { duration: 150 }));
+            }
+            runOnJS(setPreviewIndex)(null);
+          }
+        }),
+    [
+      layouts,
+      selectedIndex,
+      dragStartY,
+      dragIndex,
+      pillY,
+      pillHeight,
+      pillScale,
+      pillLit,
+      lift,
+      drop,
+      previewCrossed,
+      commitDrag,
+    ],
+  );
+
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
+    height: pillHeight.value,
+    backgroundColor: interpolateColor(
+      pillLit.value,
+      [0, 1],
+      [Colors.primary, Colors.primaryBright],
+    ),
+  }));
+
+  const labelPulseStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
+    transform: [{ scale: interpolate(labelPulse.value, [0, 1], [1, 1.1]) }],
+  }));
+
+  const activeFile = pillShown ? files[activeIndex] : undefined;
+
+  return (
+    <View style={styles.versionsList}>
+      {files.map((f, index) => {
+        const isInstalled = installed.has(f.file);
+        const locked = isLocked(f.file);
+        const highlighted = !pillShown && !locked && f.file === selectedFile;
+        const isLast = index === files.length - 1;
+        const baseStyle = [
+          styles.versionOption,
+          highlighted && styles.versionOptionSelected,
+          isLast && styles.versionOptionLast,
+        ];
+        return (
+          <Pressable
+            key={f.file}
+            disabled={locked}
+            onLayout={(e) => recordRowLayout(f.file, e)}
+            onPress={() => {
+              vibrate(10);
+              onSelect(f.file);
+            }}
+            style={
+              locked
+                ? baseStyle
+                : pressStyle(
+                    baseStyle,
+                    highlighted
+                      ? { backgroundColor: Colors.primaryBright }
+                      : "subtle",
+                  )
+            }
+          >
+            <VersionRowContent
+              file={f}
+              meta={
+                isInstalled ? formatBytes(f.size) : fileMeta(f.file, f.size)
+              }
+              isInstalled={isInstalled}
+              isLocked={locked}
+              isRecommended={isRecommendedFile(f.file)}
+              onPrimary={highlighted}
+            />
+          </Pressable>
+        );
+      })}
+
+      {pillShown && activeFile && (
+        <GestureDetector gesture={pillPan}>
+          <Reanimated.View style={[styles.versionPill, pillAnimatedStyle]}>
+            <Reanimated.View style={[styles.pillContent, labelPulseStyle]}>
+              <VersionRowContent
+                file={activeFile}
+                meta={fileMeta(activeFile.file, activeFile.size)}
+                isInstalled={false}
+                isLocked={false}
+                isRecommended={isRecommendedFile(activeFile.file)}
+                onPrimary
+              />
+            </Reanimated.View>
+          </Reanimated.View>
+        </GestureDetector>
+      )}
+    </View>
   );
 }
 
@@ -103,6 +509,7 @@ export default function HubModelsSheet({
   const [searchFailed, setSearchFailed] = useState(false);
   const [handoff, setHandoff] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [versionsVisible, setVersionsVisible] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bodyWidth, setBodyWidth] = useState(0);
@@ -113,6 +520,8 @@ export default function HubModelsSheet({
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
+    setVersionsVisible(false);
+    setPending(null);
     if (visible) {
       setPage("browse");
       setQuery("");
@@ -152,9 +561,22 @@ export default function HubModelsSheet({
     };
   }, [query, visible, api]);
 
-  const installed = new Set(status?.installed.map((m) => m.file));
+  const installed = useMemo(
+    () => new Set(status?.installed.map((m) => m.file)),
+    [status?.installed],
+  );
+  const downloading = useMemo(
+    () => new Set(status?.downloads.filter((d) => !d.error).map((d) => d.file)),
+    [status?.downloads],
+  );
   const downloadOf = (file: string) =>
     status?.downloads.find((d) => d.file === file && !d.error);
+  const isFileBusy = (file: string) =>
+    installed.has(file) || downloading.has(file);
+  const selectDetailFile = useCallback(
+    (file: string) => setDetail((prev) => (prev ? { ...prev, file } : prev)),
+    [],
+  );
 
   const showPage = (next: Page) => {
     setScrolled(false);
@@ -170,6 +592,7 @@ export default function HubModelsSheet({
     if (parent === null) return false;
     Keyboard.dismiss();
     setHandoff(false);
+    setVersionsVisible(false);
     showPage(parent);
     return true;
   };
@@ -189,6 +612,7 @@ export default function HubModelsSheet({
   const openModel = async (repo: string, name: string, file?: string) => {
     if (!api) return;
     Keyboard.dismiss();
+    setVersionsVisible(false);
     if (page === "model") {
       //similar model swaps in place
       scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -228,8 +652,10 @@ export default function HubModelsSheet({
     if (!target) return;
     try {
       await runHubModels((models) => models.download(target.repo, target.file));
+      setVersionsVisible(false);
       onClose();
     } catch (e) {
+      setVersionsVisible(false);
       setError(
         t("hubModels.failed", {
           error: e instanceof Error ? e.message : String(e),
@@ -384,16 +810,20 @@ export default function HubModelsSheet({
     )
   );
 
+  const detailFiles = detail?.files ?? null;
+  const recommended = detailFiles ? recommendedFile(detailFiles) : undefined;
+  //fall back when pick is missing
+  const chosen =
+    detailFiles?.find((f) => f.file === detail?.file) ?? recommended;
+  const chosenBusy = !chosen || isFileBusy(chosen.file);
+
   const renderDetail = () => {
     if (!detail) return null;
     const { repo, name, files, description } = detail;
-    //fall back when pick is missing
-    const chosen =
-      files?.find((f) => f.file === detail.file) ??
-      (files ? recommendedFile(files) : undefined);
     const publisher = hubModelPublisher(name)?.publisher;
-    const busy =
-      !chosen || installed.has(chosen.file) || !!downloadOf(chosen.file);
+    const allBusy = !files?.length || files.every((f) => isFileBusy(f.file));
+    const allInstalled =
+      !!files?.length && files.every((f) => installed.has(f.file));
     const others = catalog.filter((m) => m.repo !== repo);
 
     return (
@@ -428,22 +858,32 @@ export default function HubModelsSheet({
             style={[
               styles.highlightGroup,
               styles.detailDownload,
-              busy && styles.highlightGroupDisabled,
+              allBusy && styles.highlightGroupDisabled,
             ]}
           >
             <ActionButton
               icon={downloadIcon}
               label={
-                chosen && installed.has(chosen.file)
+                allInstalled
                   ? t("settings.litert.installed")
                   : t("settings.litert.downloadAction")
               }
               variant="highlight"
-              disabled={busy}
-              onPress={() =>
-                chosen &&
-                setPending({ repo, file: chosen.file, size: chosen.size })
-              }
+              disabled={allBusy}
+              onPress={() => {
+                setError(null);
+                if (files?.length === 1 && chosen) {
+                  setPending({ repo, file: chosen.file, size: chosen.size });
+                  return;
+                }
+                if (files && chosen && isFileBusy(chosen.file)) {
+                  const next = recommendedFile(
+                    files.filter((f) => !isFileBusy(f.file)),
+                  );
+                  if (next) selectDetailFile(next.file);
+                }
+                setVersionsVisible(true);
+              }}
             />
           </Group>
           {!!error && (
@@ -461,42 +901,6 @@ export default function HubModelsSheet({
               : (description ?? t("settings.litert.noDescription"))}
           </Text>
         </View>
-
-        {/* every quant of the repo */}
-        {!!files && files.length > 1 && (
-          <View style={styles.contentCard}>
-            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Text style={styles.settingLabel}>{t("hubModels.versions")}</Text>
-              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                {t("hubModels.versionsHelp")}
-              </Text>
-              <Group>
-                {files.map((f) => (
-                  <ActionButton
-                    key={f.file}
-                    label={fileStem(f.file)}
-                    onPress={() =>
-                      setDetail((prev) =>
-                        prev ? { ...prev, file: f.file } : prev,
-                      )
-                    }
-                    rightElement={
-                      <Text
-                        style={[
-                          styles.infoValue,
-                          f.file === detail.file && styles.infoValueActive,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {fileMeta(f.file, f.size)}
-                      </Text>
-                    }
-                  />
-                ))}
-              </Group>
-            </View>
-          </View>
-        )}
 
         {others.length > 0 && (
           <View style={[styles.contentCard, styles.families]}>
@@ -584,41 +988,116 @@ export default function HubModelsSheet({
   );
 
   return (
-    <DrawerSheet
-      visible={visible}
-      onClose={onClose}
-      onBackPress={handleBack}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.sheet,
-        {
-          //stacked pages cannot size the sheet
-          height: windowHeight - insets.top - Spacing.xl2,
-        },
-      ]}
-      //fills the settings window, stacked pages cannot size it
-      desktopStyle={[styles.desktopCard, { height: "100%" }]}
-    >
-      <SheetBody
-        style={styles.body}
-        onLayout={(e) => {
-          const width = e.nativeEvent.layout.width;
-          setBodyWidth((prev) => (prev !== width ? width : prev));
-        }}
+    <>
+      <DrawerSheet
+        visible={visible}
+        onClose={onClose}
+        onBackPress={handleBack}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard
+        sheetStyle={[
+          styles.sheet,
+          {
+            //stacked pages cannot size the sheet
+            height: windowHeight - insets.top - Spacing.xl2,
+          },
+        ]}
+        //fills the settings window, stacked pages cannot size it
+        desktopStyle={[styles.desktopCard, { height: "100%" }]}
       >
-        <PageStack
-          page={page}
-          visible={visible}
-          width={bodyWidth}
-          parentOf={parentOf}
-          onBack={handleBack}
-          renderPage={renderPage}
-        />
-      </SheetBody>
+        <SheetBody
+          style={styles.body}
+          onLayout={(e) => {
+            const width = e.nativeEvent.layout.width;
+            setBodyWidth((prev) => (prev !== width ? width : prev));
+          }}
+        >
+          <PageStack
+            page={page}
+            visible={visible}
+            width={bodyWidth}
+            parentOf={parentOf}
+            onBack={handleBack}
+            renderPage={renderPage}
+          />
+        </SheetBody>
+      </DrawerSheet>
+
+      <DrawerSheet
+        visible={versionsVisible && !!detail && !!detailFiles?.length}
+        onClose={() => setVersionsVisible(false)}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        sheetStyle={[
+          styles.sheet,
+          {
+            maxHeight: windowHeight - insets.top - Spacing.xl2,
+          },
+        ]}
+        desktopStyle={styles.versionsDesktopCard}
+      >
+        <SheetScrollView contentContainerStyle={styles.content}>
+          {!!detail && !!detailFiles?.length && (
+            <>
+              <View style={styles.contentCard}>
+                <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+                  <Text style={styles.settingLabel}>
+                    {t("hubModels.versions")}
+                  </Text>
+                  <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                    {t("hubModels.versionsHelp")}
+                  </Text>
+                  <Group style={styles.versionsGroup}>
+                    <VersionSelector
+                      key={detail.repo}
+                      files={detailFiles}
+                      selectedFile={chosen?.file}
+                      recommendedFileName={recommended?.file}
+                      installed={installed}
+                      downloading={downloading}
+                      fileMeta={fileMeta}
+                      onSelect={selectDetailFile}
+                    />
+                  </Group>
+                </View>
+              </View>
+
+              <View style={styles.contentCard}>
+                <Group
+                  style={[
+                    styles.highlightGroup,
+                    chosenBusy && styles.highlightGroupDisabled,
+                  ]}
+                >
+                  <ActionButton
+                    icon={downloadIcon}
+                    label={
+                      chosen && installed.has(chosen.file)
+                        ? t("settings.litert.installed")
+                        : t("settings.litert.downloadAction")
+                    }
+                    variant="highlight"
+                    disabled={chosenBusy}
+                    onPress={() =>
+                      chosen &&
+                      setPending({
+                        repo: detail.repo,
+                        file: chosen.file,
+                        size: chosen.size,
+                      })
+                    }
+                  />
+                </Group>
+              </View>
+            </>
+          )}
+        </SheetScrollView>
+      </DrawerSheet>
 
       <NotificationModal
         visible={!!pending}
@@ -659,7 +1138,7 @@ export default function HubModelsSheet({
           },
         ]}
       />
-    </DrawerSheet>
+    </>
   );
 }
 
@@ -679,6 +1158,9 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     desktopCard: {
       width: DESKTOP_CARD_WIDTH,
+    },
+    versionsDesktopCard: {
+      width: DESKTOP_VERSIONS_WIDTH,
     },
     sheetHandleContainer: {
       //floats so top edge matches sides
@@ -751,16 +1233,92 @@ const makeStyles = (Colors: ThemeColors) =>
     highlightGroupDisabled: {
       opacity: 0.5,
     },
-    infoValue: {
-      flexShrink: 1,
+    versionsGroup: {
+      padding: Spacing.sm,
+    },
+    versionsList: {
+      position: "relative",
+    },
+    versionOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: Spacing.lg2,
+      paddingVertical: Spacing.md,
+      borderRadius: Radius.md,
+      marginBottom: ROW_GAP,
+      borderWidth: 2,
+      borderColor: "transparent",
+      gap: Spacing.lg2,
+    },
+    versionOptionLast: {
+      marginBottom: 0,
+    },
+    versionOptionSelected: {
+      backgroundColor: Colors.primary,
+      borderColor: Colors.borderOnPrimary,
+    },
+    versionOptionText: {
+      flex: 1,
+      fontSize: FontSizes.body,
+      color: Colors.textPrimary,
+      fontFamily: Fonts.mono,
+    },
+    versionOptionTextSelected: {
+      color: Colors.textOnPrimary,
+    },
+    versionLockedText: {
+      color: Colors.textMuted,
+    },
+    versionPill: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      top: 0,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: Spacing.lg2,
+      borderRadius: Radius.md,
+      borderWidth: 2,
+      borderColor: Colors.borderOnPrimary,
+    },
+    pillContent: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.lg2,
+    },
+    versionRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      flexShrink: 0,
+    },
+    versionSize: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.label,
       color: Colors.textMuted,
-      textAlign: "right",
-      maxWidth: "60%",
     },
-    infoValueActive: {
-      color: Colors.textPrimary,
+    versionBadge: {
+      paddingVertical: 3,
+      paddingHorizontal: Spacing.md,
+      borderRadius: Radius.md,
+      borderWidth: 2,
+      borderColor: Colors.border,
+    },
+    versionBadgeOnPrimary: {
+      borderColor: Colors.borderOnPrimary,
+    },
+    installedBadge: {
+      borderColor: Colors.borderOnPrimary,
+      backgroundColor: Colors.primary,
+    },
+    versionBadgeText: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.labelSm,
+      color: Colors.textSecondary,
+    },
+    installedBadgeText: {
+      color: Colors.textOnPrimary,
     },
     families: {
       gap: Spacing.xxl,

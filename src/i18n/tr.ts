@@ -696,6 +696,7 @@ export const tr = {
   "hubModels.noFiles": "Kullanılabilir GGUF dosyası yok",
   "hubModels.versions": "Sürümler",
   "hubModels.versionsHelp": "Küçük sürümler daha hızlıdır, büyük olanlar orijinal modele daha yakın kalır.",
+  "hubModels.recommended": "Önerilen",
   "hubModels.noResults": "Bu aramayla eşleşen GGUF modeli yok.",
   "hubModels.downloads": "{count} indirme",
   "hubModels.download": "İndir",
@@ -956,6 +957,9 @@ export const tr = {
   "settings.overlay.appContext": "Uygulama bağlamını kullan",
   "settings.overlay.appContextHelp":
     "Asistan katmanını kullanırken ön plandaki uygulamayı ve ekrandaki metni asistana gönder",
+  "settings.overlay.lockScreen": "Kilit ekranı koruması",
+  "settings.overlay.lockScreenHelp":
+    "Telefon kilitliyken kişisel verilere erişmeden önce kilidi açmanızı ister.",
   "settings.overlay.screenSelection": "Ekran seçimi",
   "settings.overlay.screenSelectionHelp":
     "Ekrandaki öğeleri algılar. Birini seçmek için Asistan Katmanı'nda Ctrl tuşunu basılı tutun.",
@@ -1213,9 +1217,6 @@ export const tr = {
   "settings.privacy.remoteImages": "Uzak görselleri yükle",
   "settings.privacy.remoteImagesHelp":
     "Harici sunuculardaki görseller otomatik olarak yüklenir. Sunucu IP adresinizi görebilir.",
-  "settings.privacy.lockScreenConsent": "Kilit ekranında sor",
-  "settings.privacy.lockScreenConsentHelp":
-    "Telefon kilitliyken Maestro kişilerinizi, takviminizi, panoyu veya mesajları kullanmadan önce sorar, ardından kilidi açmanızı ister.",
 
   "settings.data.management": "Veri yönetimi",
   "settings.data.managementHelp":

@@ -73,8 +73,12 @@ async function load() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  //the hub may have changed since the last visit
-  if (listeners.size === 1) load();
+  //wait for exit transition before reloading
+  if (listeners.size === 1) {
+    clearTimeout(timer);
+    if (snapshot.api) timer = setTimeout(load, 300);
+    else load();
+  }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) clearTimeout(timer);

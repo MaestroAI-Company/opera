@@ -677,6 +677,7 @@ export const de: Translations = {
   "hubModels.noFiles": "Keine nutzbare GGUF-Datei",
   "hubModels.versions": "Versionen",
   "hubModels.versionsHelp": "Kleinere Versionen sind schneller, größere bleiben näher am Originalmodell.",
+  "hubModels.recommended": "Empfohlen",
   "hubModels.noResults": "Kein GGUF-Modell passt zu dieser Suche.",
   "hubModels.downloads": "{count} Downloads",
   "hubModels.download": "Herunterladen",
@@ -931,6 +932,9 @@ export const de: Translations = {
   "settings.overlay.appContext": "App-Kontext verwenden",
   "settings.overlay.appContextHelp":
     "Sendet die App im Vordergrund und den Text auf dem Bildschirm an den Assistenten, wenn du das Overlay nutzt",
+  "settings.overlay.lockScreen": "Sperrbildschirm-Schutz",
+  "settings.overlay.lockScreenHelp":
+    "Bittet vor dem Zugriff auf persönliche Daten im gesperrten Zustand um Entsperrung.",
   "settings.overlay.screenSelection": "Bildschirmauswahl",
   "settings.overlay.screenSelectionHelp":
     "Erkennt Elemente auf dem Bildschirm. Halte im Overlay Strg gedrückt, um eines auszuwählen.",
@@ -1184,9 +1188,6 @@ export const de: Translations = {
   "settings.privacy.remoteImages": "Externe Bilder laden",
   "settings.privacy.remoteImagesHelp":
     "Bilder von externen Servern werden automatisch geladen. Der Server kann deine IP-Adresse sehen.",
-  "settings.privacy.lockScreenConsent": "Auf dem Sperrbildschirm fragen",
-  "settings.privacy.lockScreenConsentHelp":
-    "Maestro fragt, bevor es bei gesperrtem Telefon deine Kontakte, deinen Kalender, die Zwischenablage oder Nachrichten nutzt, und bittet dich dann, es zu entsperren.",
 
   "settings.data.management": "Datenverwaltung",
   "settings.data.managementHelp":

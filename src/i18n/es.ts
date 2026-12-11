@@ -677,6 +677,7 @@ export const es: Translations = {
   "hubModels.noFiles": "Ningún archivo GGUF utilizable",
   "hubModels.versions": "Versiones",
   "hubModels.versionsHelp": "Las versiones más pequeñas son más rápidas, las más grandes se acercan más al modelo original.",
+  "hubModels.recommended": "Recomendado",
   "hubModels.noResults": "Ningún modelo GGUF coincide con esta búsqueda.",
   "hubModels.downloads": "{count} descargas",
   "hubModels.download": "Descargar",
@@ -931,6 +932,9 @@ export const es: Translations = {
   "settings.overlay.appContext": "Usar el contexto de la app",
   "settings.overlay.appContextHelp":
     "Envía al asistente la app en primer plano y el texto en pantalla al usar el overlay",
+  "settings.overlay.lockScreen": "Protección en pantalla de bloqueo",
+  "settings.overlay.lockScreenHelp":
+    "Pide desbloquear antes de acceder a datos personales con el teléfono bloqueado.",
   "settings.overlay.screenSelection": "Selección de pantalla",
   "settings.overlay.screenSelectionHelp":
     "Detecta elementos en pantalla. Mantén Ctrl en el overlay para seleccionar uno.",
@@ -1184,9 +1188,6 @@ export const es: Translations = {
   "settings.privacy.remoteImages": "Cargar imágenes remotas",
   "settings.privacy.remoteImagesHelp":
     "Las imágenes de servidores externos se cargan automáticamente. El servidor puede ver tu dirección IP.",
-  "settings.privacy.lockScreenConsent": "Preguntar en la pantalla de bloqueo",
-  "settings.privacy.lockScreenConsentHelp":
-    "Maestro pregunta antes de usar tus contactos, tu calendario, el portapapeles o los mensajes cuando el teléfono está bloqueado, y luego te pide desbloquearlo.",
 
   "settings.data.management": "Gestión de datos",
   "settings.data.managementHelp":

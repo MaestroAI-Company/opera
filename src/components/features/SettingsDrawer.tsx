@@ -4514,25 +4514,6 @@ export default function SettingsDrawer({
           </View>
         </View>
 
-        {Platform.OS === "android" && (
-          <View style={styles.settingRowVertical}>
-            <View style={styles.toggleGroupRow}>
-              <View style={styles.toggleGroupContent}>
-                <Text style={styles.settingLabel}>
-                  {t("settings.privacy.lockScreenConsent")}
-                </Text>
-                <Text style={styles.helpText}>
-                  {t("settings.privacy.lockScreenConsentHelp")}
-                </Text>
-              </View>
-              <Toggle
-                checked={lockScreenConsent}
-                onToggle={setLockScreenConsent}
-              />
-            </View>
-          </View>
-        )}
-
         <View
           style={[styles.settingRowVertical, !isTauri && { marginBottom: 0 }]}
         >
@@ -5190,19 +5171,38 @@ export default function SettingsDrawer({
           </View>
 
           {Platform.OS === "android" && (
-            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <View style={styles.toggleGroupRow}>
-                <View style={styles.toggleGroupContent}>
-                  <Text style={styles.settingLabel}>
-                    {t("settings.overlay.appContext")}
-                  </Text>
-                  <Text style={styles.helpText}>
-                    {t("settings.overlay.appContextHelp")}
-                  </Text>
+            <>
+              <View style={styles.settingRowVertical}>
+                <View style={styles.toggleGroupRow}>
+                  <View style={styles.toggleGroupContent}>
+                    <Text style={styles.settingLabel}>
+                      {t("settings.overlay.appContext")}
+                    </Text>
+                    <Text style={styles.helpText}>
+                      {t("settings.overlay.appContextHelp")}
+                    </Text>
+                  </View>
+                  <Toggle checked={useAppContext} onToggle={setUseAppContext} />
                 </View>
-                <Toggle checked={useAppContext} onToggle={setUseAppContext} />
               </View>
-            </View>
+
+              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+                <View style={styles.toggleGroupRow}>
+                  <View style={styles.toggleGroupContent}>
+                    <Text style={styles.settingLabel}>
+                      {t("settings.overlay.lockScreen")}
+                    </Text>
+                    <Text style={styles.helpText}>
+                      {t("settings.overlay.lockScreenHelp")}
+                    </Text>
+                  </View>
+                  <Toggle
+                    checked={lockScreenConsent}
+                    onToggle={setLockScreenConsent}
+                  />
+                </View>
+              </View>
+            </>
           )}
         </View>
       )}
@@ -9464,8 +9464,8 @@ export default function SettingsDrawer({
         ? [
             toggle(
               "lockScreenConsent",
-              t("settings.privacy.lockScreenConsent"),
-              t("settings.privacy.lockScreenConsentHelp"),
+              t("settings.overlay.lockScreen"),
+              t("settings.overlay.lockScreenHelp"),
               lockScreenConsent,
               setLockScreenConsent,
             ),

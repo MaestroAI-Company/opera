@@ -421,6 +421,11 @@ export default function SamplerScreen({
   const [llamaSwitchFrom, setLlamaSwitchFrom] = useState<string | null>(null);
   const [hubLogsSheet, setHubLogsSheet] = useState(false);
 
+  const saveHomeRef = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    next: HomeSection[];
+  } | null>(null);
+
   useEffect(() => {
     const read = (raw: string) => {
       if (!raw) return setHomeSections(DEFAULT_HOME_SECTIONS);
@@ -432,11 +437,14 @@ export default function SamplerScreen({
           id === "performance" ? ["processor", "memory"] : [id],
         );
         //unknown ids come from another version
-        setHomeSections(
-          ids.filter(
-            (id, index): id is HomeSection =>
-              HOME_SECTIONS.includes(id) && ids.indexOf(id) === index,
-          ),
+        const next = ids.filter(
+          (id, index): id is HomeSection =>
+            HOME_SECTIONS.includes(id) && ids.indexOf(id) === index,
+        );
+        setHomeSections((prev) =>
+          prev.length === next.length && prev.every((id, i) => id === next[i])
+            ? prev
+            : next,
         );
       } catch {}
     };
@@ -452,10 +460,23 @@ export default function SamplerScreen({
       })
       .catch(() => {});
     //hub sync brings other devices layout
-    const sub = DeviceEventEmitter.addListener(AppEvents.settingsChanged, () =>
-      read(Settings.getCached().samplerHomeSections),
+    const sub = DeviceEventEmitter.addListener(
+      AppEvents.settingsChanged,
+      () => {
+        if (saveHomeRef.current) return;
+        read(Settings.getCached().samplerHomeSections);
+      },
     );
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      if (!saveHomeRef.current) return;
+      clearTimeout(saveHomeRef.current.timer);
+      const pending = saveHomeRef.current.next;
+      saveHomeRef.current = null;
+      Settings.set("samplerHomeSections", JSON.stringify(pending)).catch(
+        () => {},
+      );
+    };
   }, []);
 
   //leaving the edit any other way drops the draft
@@ -465,7 +486,13 @@ export default function SamplerScreen({
 
   const changeHomeSections = (next: HomeSection[]) => {
     setHomeSections(next);
-    Settings.set("samplerHomeSections", JSON.stringify(next)).catch(() => {});
+    //wait for exit transition before saving
+    if (saveHomeRef.current) clearTimeout(saveHomeRef.current.timer);
+    const timer = setTimeout(() => {
+      saveHomeRef.current = null;
+      Settings.set("samplerHomeSections", JSON.stringify(next)).catch(() => {});
+    }, 260);
+    saveHomeRef.current = { timer, next };
   };
 
   //every answer also feeds the graphs
@@ -2235,7 +2262,10 @@ export default function SamplerScreen({
         tintColor={Colors.textPrimary}
         onPress={() => {
           //done is the only way to save the draft
-          if (homeEditing && homeDraft) changeHomeSections(homeDraft);
+          if (homeEditing && homeDraft) {
+            changeHomeSections(homeDraft);
+            setHomeDraft(null);
+          }
           setHomeEditing(!homeEditing);
         }}
       />

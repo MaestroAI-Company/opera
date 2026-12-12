@@ -1,6 +1,12 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Line, Rect } from "react-native-svg";
+import Svg, {
+  Defs,
+  Line,
+  LinearGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
 import {
   FontSizes,
   Fonts,
@@ -64,6 +70,7 @@ export default function MetricChart({
 }: MetricChartProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
+  const barGradId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [width, setWidth] = useState(0);
   //highest sample seen, never shrinks
   const peak = useRef(1);
@@ -113,7 +120,7 @@ export default function MetricChart({
 
   //a part keeps its tint whatever its rank
   const tintOf = (part: ChartPart) => ({
-    backgroundColor: Colors.primary,
+    color: Colors.primary,
     opacity:
       PART_OPACITIES[(parts?.indexOf(part) ?? 0) % PART_OPACITIES.length],
   });
@@ -144,6 +151,12 @@ export default function MetricChart({
           >
             {width > 0 && (
               <Svg width={width} height={CHART_HEIGHT}>
+                <Defs>
+                  <LinearGradient id={barGradId} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={Colors.primary} />
+                    <Stop offset="1" stopColor={Colors.primaryBright} />
+                  </LinearGradient>
+                </Defs>
                 {GUIDES.map((share) => (
                   <Line
                     key={share}
@@ -169,7 +182,7 @@ export default function MetricChart({
                       width={barWidth}
                       height={block.bottom - block.top}
                       rx={Radius.sm}
-                      fill={Colors.primary}
+                      fill={`url(#${barGradId})`}
                       opacity={PART_OPACITIES[block.k % PART_OPACITIES.length]}
                     />
                   ));
@@ -182,9 +195,8 @@ export default function MetricChart({
       {ranked && total > 0 && (
         <Group style={styles.infoGroup}>
           {ranked.map((part) => (
-            <View key={part.label} style={styles.row}>
-              <View style={[styles.swatch, tintOf(part)]} />
-              <Text style={[styles.label, styles.grow]} numberOfLines={1}>
+            <View key={part.label} style={styles.part}>
+              <Text style={[styles.label, tintOf(part)]} numberOfLines={1}>
                 {part.label}
               </Text>
               <Text style={styles.value} numberOfLines={1}>
@@ -247,33 +259,22 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     infoGroup: {
       borderWidth: 0,
-    },
-    row: {
       flexDirection: "row",
-      alignItems: "center",
+      flexWrap: "wrap",
       paddingVertical: Spacing.lg2,
       paddingHorizontal: Spacing.lg2,
-      gap: Spacing.lg2,
+      gap: Spacing.xxxl + Spacing.md,
     },
-    grow: {
-      flex: 1,
+    part: {
+      gap: Spacing.xs2,
     },
     label: {
       fontSize: FontSizes.body,
       fontFamily: Fonts.mono,
-      color: Colors.textPrimary,
     },
     value: {
-      textAlign: "right",
       color: Colors.textMuted,
       fontFamily: Fonts.body,
       fontSize: FontSizes.label,
-    },
-    swatch: {
-      width: Spacing.lg2,
-      height: Spacing.lg2,
-      borderRadius: Radius.sm,
-      borderWidth: LINE_WIDTH,
-      borderColor: Colors.border,
     },
   });

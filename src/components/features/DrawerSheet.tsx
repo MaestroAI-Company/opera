@@ -878,11 +878,12 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     handleContainer: {
       alignItems: "center",
+      justifyContent: "center",
     },
     handle: {
       width: 48,
-      height: 4,
+      height: 2,
       borderRadius: Radius.pill,
-      backgroundColor: Colors.textMuted,
+      backgroundColor: Colors.sheetHandle,
     },
   });

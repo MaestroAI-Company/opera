@@ -19,6 +19,7 @@ export const LightColors = {
   border: "#00000008",
   borderOnPrimary: "#FFFFFF52",
   shadowInk: "#00000013",
+  sheetHandle: "rgba(0,0,0,0.18)",
 
   //text ramp
   textPrimary: "#000000",
@@ -112,6 +113,7 @@ export const DarkColors: ThemeColors = {
   //outlines stay invisible, surface contrast carries the separation
   border: "rgba(255,255,255,0.04)",
   shadowInk: "#00000080",
+  sheetHandle: "rgba(255,255,255,0.2)",
 
   //text ramp
   textPrimary: "#FFFFFF",

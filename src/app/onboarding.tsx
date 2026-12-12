@@ -1160,7 +1160,7 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.groupedBackground,
       borderTopLeftRadius: Radius.huge2,
       borderTopRightRadius: Radius.huge2,
-      paddingTop: Spacing.xxl,
+      paddingTop: Spacing.lg2,
     },
     desktopCard: {
       width: DESKTOP_CARD_WIDTH,
@@ -1170,8 +1170,9 @@ const makeStyles = (Colors: ThemeColors) =>
       top: 0,
       left: 0,
       right: 0,
+      height: Spacing.lg2,
       alignItems: "center",
-      paddingVertical: Spacing.md,
+      justifyContent: "center",
     },
     sheetContent: {
       paddingHorizontal: Spacing.lg2,

@@ -740,7 +740,7 @@ To add a settings subpage:
 - Spacing is owned by containers, nothing is computed. The sheet content spaces its sections with `gap: Spacing.xxl2` and the section cards inside a sheet carry no `marginBottom` (`sheetCard`, not the page's `contentCard`), so the last card needs no override and a conditional card never leaves a hole. Rows inside a card keep `settingRowVertical`, with `0` on the last one.
 - The bottom band belongs to `DrawerSheet`. It adds the safe area to a base band (20 on iOS, 10 elsewhere) and drops the safe area while the keyboard is open. A sheet never passes a `paddingBottom` or a bottom inset in `sheetStyle`, only `maxHeight` or `height`. Its scroll content never has a `paddingBottom` either (no `paddingBottom` in `content`): the scroll adds the band and the fade itself on mobile, and the desktop card pads its own bottom (`Spacing.lg`), so an extra one only widens the gap under the last card.
 - Pull down: a drag down on a `SheetScrollView` (or `SheetKeyboardAwareScrollView`) that is already at the top hands the gesture to the sheet, which follows the finger and closes on release like a pull on the handle. Scrolled content scrolls first. Never a plain `ScrollView` in a sheet, it would swallow the pull.
-- Edge scroll: on mobile the scroll runs to the bottom edge of the sheet under a `LinearGradient` fade (grouped background to clear, eased stops), same as the drawers. The top edge sits in a 20px band (`paddingTop: Spacing.xxl`) with the handle floating in it (`sheetHandleContainer` is absolute) and the scroll sits in a wrapping view clipped by a rounded top (and bottom on desktop, `Radius.xxl + Spacing.md`, like the cards; android scrolls ignore the radius themselves), so `SheetScrollView` (or `SheetKeyboardAwareScrollView`) turns its content's side padding into margin. It reads the bottom band of the sheet plus `FADE_EXTRA` and moves them into its content padding, so rows sit clear of the fade at rest. Never a plain `ScrollView` as a sheet body. On desktop cards the band and the fade are 0 and the card carries the bottom padding; `lift` mode keeps its own padding.
+- Edge scroll: on mobile the scroll runs to the bottom edge of the sheet under a `LinearGradient` fade (grouped background to clear, eased stops), same as the drawers. The top edge sits in a 12px band (`paddingTop: Spacing.lg2`, matching the side padding) with the handle floating centered in it (`sheetHandleContainer` is absolute) and the scroll sits in a wrapping view clipped by a rounded top (and bottom on desktop, `Radius.xxl + Spacing.md`, like the cards; android scrolls ignore the radius themselves), so `SheetScrollView` (or `SheetKeyboardAwareScrollView`) turns its content's side padding into margin. It reads the bottom band of the sheet plus `FADE_EXTRA` and moves them into its content padding, so rows sit clear of the fade at rest. Never a plain `ScrollView` as a sheet body. On desktop cards the band and the fade are 0 and the card carries the bottom padding; `lift` mode keeps its own padding.
 - A sheet with several pages puts a `PageStack` in a `SheetBody` (the block bleeds into the bottom band and owns the fade, each page's `SheetScrollView` then only pads and rounds its content), a floating `DrawerBackButton kind="back"` on non-root pages (`litertBackWrapper`, 40×40: beside the page's first card when it is a search card or a toggle card with `litertSearchWithBack`, otherwise above all the cards in a 40px band), and pops pages in `onBackPress` (add model sheet). A provider server sheet (cloud, hub) is one of them: its models are pages of it (server, then model), never a second sheet on top. A `SheetBody` also wraps a `SheetScrollView` that sits inside another view, so the scroll never reaches outside its parent's bounds.
 
 ```tsx
@@ -788,15 +788,16 @@ sheet: {
   backgroundColor: Colors.groupedBackground,
   borderTopLeftRadius: Radius.huge2,
   borderTopRightRadius: Radius.huge2,
-  paddingTop: Spacing.xxl,
+  paddingTop: Spacing.lg2,
 },
 sheetHandleContainer: {
   position: "absolute",
   top: 0,
   left: 0,
   right: 0,
+  height: Spacing.lg2,
   alignItems: "center",
-  paddingVertical: Spacing.md,
+  justifyContent: "center",
 },
 desktopCard: {
   width: DESKTOP_CARD_WIDTH,

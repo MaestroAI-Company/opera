@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Keyboard, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
     Fonts,
@@ -10,23 +10,19 @@ import {
     ThemeColors,
 } from "../../../constants/theme";
 import { useBugReport } from "../../hooks/useBugReport";
-import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import type { Crash } from "../../services/logging/CrashReporter";
 import { REPORT_AREAS } from "../../services/logging/ReportContext";
 import ActionButton from "../ui/ActionButton";
-import AppIcon from "../ui/AppIcon";
 import Checkbox from "../ui/Checkbox";
 import Group from "../ui/Group";
 import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import Selector from "../ui/Selector";
 import TextInputField from "../ui/TextInputField";
-import DrawerBackButton from "./DrawerBackButton";
-import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
-import PageStack from "./PageStack";
+import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
-import arrowIcon from "../../../assets/icons/arrow2.svg";
 import copyIcon from "../../../assets/icons/copy2.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import penPlaceholderIcon from "../../../assets/icons/edit2.svg";
@@ -34,8 +30,6 @@ import githubIcon from "../../../assets/icons/github.svg";
 import previewIcon from "../../../assets/icons/visibility2.svg";
 
 const DESKTOP_CARD_WIDTH = 720;
-
-type Page = "form" | "preview";
 
 type BugReportSheetProps = {
   visible: boolean;
@@ -59,7 +53,6 @@ export default function BugReportSheet({
   autoFocus = false,
 }: BugReportSheetProps) {
   const styles = useThemedStyles(makeStyles);
-  const Colors = useColors();
   const t = useT();
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertConfig, setAlertConfig] = useState<{
@@ -67,9 +60,7 @@ export default function BugReportSheet({
     message: string;
     buttons?: ModalButton[];
   }>({ title: "", message: "" });
-  const [page, setPage] = useState<Page>("form");
-  const [bodyWidth, setBodyWidth] = useState(0);
-  const [scrolled, setScrolled] = useState(false);
+  const [previewVisible, setPreviewVisible] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -88,23 +79,15 @@ export default function BugReportSheet({
     if (visible) reset(crash, screenshot);
   }, [visible, crash, screenshot, reset]);
 
-  //next opening starts on the form
+  //close stacked preview together with report
   const handleClose = () => {
-    setPage("form");
-    setScrolled(false);
+    setPreviewVisible(false);
     onClose();
   };
 
-  const showPage = (next: Page) => {
-    setScrolled(false);
-    setPage(next);
-  };
-
-  //android back pops before closing
-  const handleBack = () => {
-    if (page === "form") return false;
-    showPage("form");
-    return true;
+  const openPreview = () => {
+    Keyboard.dismiss();
+    setPreviewVisible(true);
   };
 
   const confirmDelete = () =>
@@ -271,14 +254,7 @@ export default function BugReportSheet({
             <ActionButton
               icon={previewIcon}
               label={t("bugReport.preview")}
-              onPress={() => showPage("preview")}
-              rightElement={
-                <AppIcon
-                  source={arrowIcon}
-                  style={styles.arrow}
-                  tintColor={Colors.textMuted}
-                />
-              }
+              onPress={openPreview}
             />
           </Group>
         </View>
@@ -340,43 +316,11 @@ export default function BugReportSheet({
     </View>
   );
 
-  const renderPage = (p: Page, active: boolean) => (
-    <>
-      <SheetScrollView
-        contentContainerStyle={[
-          styles.content,
-          p === "preview" && styles.contentWithBack,
-        ]}
-        keyboardShouldPersistTaps="handled"
-        onScroll={
-          active
-            ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4)
-            : undefined
-        }
-        scrollEventThrottle={16}
-      >
-        {p === "form" ? renderForm() : renderPreview()}
-      </SheetScrollView>
-
-      {/* floats like the settings back button */}
-      {p === "preview" && (
-        <View style={styles.backWrapper} pointerEvents="box-none">
-          <DrawerBackButton
-            kind="back"
-            onPress={handleBack}
-            scrolled={scrolled}
-          />
-        </View>
-      )}
-    </>
-  );
-
   return (
     <>
       <DrawerSheet
         visible={visible}
         onClose={handleClose}
-        onBackPress={handleBack}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -384,27 +328,34 @@ export default function BugReportSheet({
         avoidKeyboard
         sheetStyle={[
           styles.sheet,
-          //stacked pages cannot size the sheet
-          { height: windowHeight - insets.top - Spacing.xl2 },
+          { maxHeight: windowHeight - insets.top - Spacing.xl2 },
         ]}
-        desktopStyle={[styles.desktopCard, { height: "100%" }]}
+        desktopStyle={styles.desktopCard}
       >
-        <SheetBody
-          style={styles.body}
-          onLayout={(e) => {
-            const width = e.nativeEvent.layout.width;
-            setBodyWidth((prev) => (prev !== width ? width : prev));
-          }}
+        <SheetScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          <PageStack
-            page={page}
-            visible={visible}
-            width={bodyWidth}
-            parentOf={(p) => (p === "form" ? null : "form")}
-            onBack={handleBack}
-            renderPage={renderPage}
-          />
-        </SheetBody>
+          {renderForm()}
+        </SheetScrollView>
+      </DrawerSheet>
+
+      <DrawerSheet
+        visible={previewVisible}
+        onClose={() => setPreviewVisible(false)}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        sheetStyle={[
+          styles.sheet,
+          { maxHeight: windowHeight - insets.top - Spacing.xl2 },
+        ]}
+        desktopStyle={styles.desktopCard}
+      >
+        <SheetScrollView contentContainerStyle={styles.content}>
+          {renderPreview()}
+        </SheetScrollView>
       </DrawerSheet>
 
       <NotificationModal
@@ -443,25 +394,9 @@ const makeStyles = (Colors: ThemeColors) =>
       alignItems: "center",
       paddingVertical: Spacing.md,
     },
-    body: {
-      flex: 1,
-    },
     content: {
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
-    },
-    //room for the floating back button
-    contentWithBack: {
-      paddingTop: 40 + Spacing.xxl,
-    },
-    backWrapper: {
-      position: "absolute",
-      top: Spacing.md + 4,
-      left: Spacing.lg2,
-      width: 40,
-      height: 40,
-      zIndex: 10,
-      elevation: 10,
     },
     sheetCard: {
       backgroundColor: Colors.surface,
@@ -513,10 +448,6 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     previewGroup: {
       marginTop: Spacing.lg2,
-    },
-    arrow: {
-      width: 18,
-      height: 18,
     },
     consent: {
       marginTop: 0,

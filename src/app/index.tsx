@@ -2915,10 +2915,12 @@ export default function Index() {
       <SettingsDrawer
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
-        visible={settingsDrawerVisible}
+        visible={settingsInWindow ? false : settingsDrawerVisible}
         initialSubPage={settingsInitialSubPage}
         initialSheet={settingsInitialSheet}
-        sheetOnly={!settingsDrawerVisible && !!settingsInitialSheet}
+        sheetOnly={
+          (settingsInWindow || !settingsDrawerVisible) && !!settingsInitialSheet
+        }
         hubPairLink={hubPairLink}
         onHubPairLinkHandled={() => setHubPairLink(null)}
         onClose={closeSettings}
@@ -3345,6 +3347,43 @@ export default function Index() {
       </Reanimated.View>
 
       {sidebarDocked ? null : conversationsDrawer}
+
+      <ModelSelectorDrawer
+        visible={modelSelectorVisible}
+        onClose={() => setModelSelectorVisible(false)}
+        progress={modelSelectorProgress}
+        selectedModel={selectedModel}
+        selectedReflection={selectedReflection}
+        showReflection={modelCapabilities.includes("thinking")}
+        aiService={aiService}
+        ollamaUrl={ollamaUrl}
+        onServiceChange={handleServiceChange}
+        onModelChange={(model) => {
+          setSelectedModel(model);
+          Settings.set("ollamaModel", model);
+        }}
+        onReflectionChange={setSelectedReflection}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        triggerRef={modelTriggerRef}
+        messages={messages}
+        onOpenProviderSettings={(source) => {
+          //provider sheet stacks above the model selector
+          openDrawerSafely(() =>
+            setSettingsInitialSheet({
+              service: source.service,
+              url: source.url,
+            }),
+          );
+        }}
+        onAddProvider={() => {
+          //add sheet stacks above the model selector
+          openDrawerSafely(() =>
+            setSettingsInitialSheet({ service: "add", url: "" }),
+          );
+        }}
+      />
+
       {settingsDrawer}
 
       <AttachmentSheet
@@ -3455,44 +3494,6 @@ export default function Index() {
         onClose={() => setReleaseNotes(null)}
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
-      />
-
-      <ModelSelectorDrawer
-        visible={modelSelectorVisible}
-        onClose={() => setModelSelectorVisible(false)}
-        progress={modelSelectorProgress}
-        selectedModel={selectedModel}
-        selectedReflection={selectedReflection}
-        showReflection={modelCapabilities.includes("thinking")}
-        aiService={aiService}
-        ollamaUrl={ollamaUrl}
-        onServiceChange={handleServiceChange}
-        onModelChange={(model) => {
-          setSelectedModel(model);
-          Settings.set("ollamaModel", model);
-        }}
-        onReflectionChange={setSelectedReflection}
-        isLargeScreen={isLargeScreen}
-        isDesktop={isDesktop}
-        triggerRef={modelTriggerRef}
-        messages={messages}
-        onOpenProviderSettings={(source) => {
-          setModelSelectorVisible(false);
-          //provider sheet opens over home, settings stay closed
-          openDrawerSafely(() =>
-            setSettingsInitialSheet({
-              service: source.service,
-              url: source.url,
-            }),
-          );
-        }}
-        onAddProvider={() => {
-          setModelSelectorVisible(false);
-          //"add" opens the new provider sheet directly
-          openDrawerSafely(() =>
-            setSettingsInitialSheet({ service: "add", url: "" }),
-          );
-        }}
       />
 
       <HeadlessWebView />

@@ -102,7 +102,7 @@ export async function runHubMcp<T>(action: (api: HubMcp) => Promise<T>): Promise
 }
 
 //repository owner avatar, none outside github
-export function mcpAvatar(listing: McpListing): string | null {
+export function mcpAvatar(listing: { repository?: string | null }): string | null {
   const repository = listing.repository ?? "";
   if (!repository.startsWith(GITHUB)) return null;
   const owner = repository.slice(GITHUB.length).split("/")[0];

@@ -61,6 +61,9 @@ import {
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
+import FloatingSearchBar, {
+  FLOATING_SEARCH_SPACER_HEIGHT,
+} from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
 import { LIFT_IN, LIFT_OUT, useHoldLift } from "../ui/holdLift";
 import { lockTextSelection } from "../ui/lockTextSelection";
@@ -696,6 +699,7 @@ export default function HubModelsSheet({
           source={{ uri: hubModelAvatar(model.name, model.repo) }}
           style={styles.tileImage}
         />
+        <View pointerEvents="none" style={styles.tileBorder} />
       </View>
       <Text style={styles.cardName} numberOfLines={2}>
         {model.name}
@@ -719,6 +723,7 @@ export default function HubModelsSheet({
             source={{ uri: hubModelAvatar(name, repo.repo) }}
             style={styles.tileImage}
           />
+          <View pointerEvents="none" style={styles.tileBorder} />
         </View>
         <View style={styles.resultInfo}>
           <Text style={styles.resultName} numberOfLines={1}>
@@ -835,6 +840,7 @@ export default function HubModelsSheet({
                 source={{ uri: hubModelAvatar(name, repo) }}
                 style={styles.tileImage}
               />
+              <View pointerEvents="none" style={styles.tileBorder} />
             </View>
             <View style={styles.detailInfo}>
               <Text style={styles.detailName}>{name}</Text>
@@ -928,16 +934,15 @@ export default function HubModelsSheet({
     );
   };
 
-  const renderSearchField = (p: Page) => (
+  const renderSearchField = () => (
     <Group>
       <TextInputField
         variant="search"
         placeholder={t("hubModels.searchPlaceholder")}
-        //other pages only lead to the search page
-        value={p === "search" ? query : ""}
+        value={query}
         onChangeText={setQuery}
-        onFocus={p === "search" ? () => setHandoff(false) : openSearch}
-        autoFocus={p === "search" && handoff}
+        onFocus={() => setHandoff(false)}
+        autoFocus={handoff}
       />
     </Group>
   );
@@ -957,19 +962,21 @@ export default function HubModelsSheet({
         scrollEventThrottle={16}
       >
         {p === "browse" ? (
-          <View style={styles.contentCard}>
-            <View style={styles.settingRowVertical}>
-              {renderSearchField(p)}
-            </View>
-            {browseList}
-          </View>
+          <View style={styles.contentCard}>{browseList}</View>
         ) : (
           <>
-            <View style={[styles.contentCard, styles.searchWithBack]}>
-              {renderSearchField(p)}
-            </View>
+            {p === "search" ? (
+              <View style={[styles.contentCard, styles.searchWithBack]}>
+                {renderSearchField()}
+              </View>
+            ) : (
+              <View style={styles.backSpacer} />
+            )}
             {p === "model" ? renderDetail() : searchList}
           </>
+        )}
+        {(p === "browse" || p === "model") && (
+          <View style={styles.floatingSearchSpacer} />
         )}
       </SheetScrollView>
 
@@ -1023,6 +1030,14 @@ export default function HubModelsSheet({
             onBack={handleBack}
             renderPage={renderPage}
           />
+          {/* stays pinned above browse and model page transitions */}
+          {(page === "browse" || page === "model") && (
+            <FloatingSearchBar
+              label={t("hubModels.searchPlaceholder")}
+              onPress={openSearch}
+              bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+            />
+          )}
         </SheetBody>
       </DrawerSheet>
 
@@ -1190,6 +1205,12 @@ const makeStyles = (Colors: ThemeColors) =>
     searchWithBack: {
       marginLeft: 40 + Spacing.md,
     },
+    backSpacer: {
+      height: 40 + Spacing.md,
+    },
+    floatingSearchSpacer: {
+      height: FLOATING_SEARCH_SPACER_HEIGHT,
+    },
     searchResultsHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -1242,7 +1263,8 @@ const makeStyles = (Colors: ThemeColors) =>
     versionOption: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: Spacing.lg2,
+      paddingLeft: Spacing.lg2,
+      paddingRight: Spacing.sm,
       paddingVertical: Spacing.md,
       borderRadius: Radius.md,
       marginBottom: ROW_GAP,
@@ -1276,7 +1298,8 @@ const makeStyles = (Colors: ThemeColors) =>
       top: 0,
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: Spacing.lg2,
+      paddingLeft: Spacing.lg2,
+      paddingRight: Spacing.sm,
       borderRadius: Radius.md,
       borderWidth: 2,
       borderColor: Colors.borderOnPrimary,
@@ -1344,8 +1367,6 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 96,
       height: 96,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       marginBottom: Spacing.md,
       overflow: "hidden",
@@ -1353,6 +1374,12 @@ const makeStyles = (Colors: ThemeColors) =>
     tileImage: {
       width: "100%",
       height: "100%",
+    },
+    tileBorder: {
+      ...StyleSheet.absoluteFill,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      borderRadius: Radius.xxl,
     },
     cardName: {
       fontFamily: Fonts.mono,
@@ -1380,8 +1407,6 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 48,
       height: 48,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
     },
@@ -1411,8 +1436,6 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 120,
       height: 120,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
     },

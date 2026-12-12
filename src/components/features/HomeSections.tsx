@@ -14,6 +14,8 @@ import Animated, {
     useFrameCallback,
     useScrollOffset,
     useSharedValue,
+    withDelay,
+    withSpring,
     withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
@@ -29,7 +31,10 @@ import deleteIcon from "../../../assets/icons/delete2.svg";
 
 //sections shrink to this while editing, the sides hold the buttons
 const EDIT_SCALE = 0.7;
-const EDIT_MS = 220;
+const EDIT_MS = 360;
+//each section follows the one above it in a wave
+const EDIT_STAGGER_MS = 55;
+const EDIT_DAMPING = 0.76;
 //the grabbed section grows by this, the buttons stay clear of it
 const LIFT_SCALE = 1.08;
 const LIFT_MS = 220;
@@ -107,8 +112,6 @@ export type HomeSection = { id: string; content: ReactNode };
 
 //one set for every row, all of it read on the UI thread while a section is dragged
 type DragState = {
-  //0 at rest, 1 once the sections are shrunk
-  progress: SharedValue<number>;
   //shrunk height of each section by id
   sizeById: SharedValue<Record<string, number>>;
   //shrunk height of each section, in the order shown
@@ -169,7 +172,6 @@ function HomeSectionRow({
   onRemove,
 }: RowProps) {
   const {
-    progress,
     order,
     layout,
     sizeById,
@@ -187,9 +189,31 @@ function HomeSectionRow({
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
   const t = useT();
+  //0 at rest, 1 once shrunk, staggered per row on enter and exit
+  const rowProgress = useSharedValue(editing ? 1 : 0);
+  const prevEditing = useRef(editing);
   //natural height, 0 until measured
   const natural = useSharedValue(0);
   const slot = useDerivedValue(() => order.get().indexOf(id));
+
+  useEffect(() => {
+    if (prevEditing.current === editing) return;
+    prevEditing.current = editing;
+    const to = editing ? 1 : 0;
+    scheduleOnUI(() => {
+      "worklet";
+      const delay = Math.max(0, slot.get()) * EDIT_STAGGER_MS;
+      rowProgress.set(
+        withDelay(
+          delay,
+          withSpring(to, {
+            duration: EDIT_MS,
+            dampingRatio: EDIT_DAMPING,
+          }),
+        ),
+      );
+    });
+  }, [editing, rowProgress, slot]);
 
   //where the views are laid out and where the order shows it, the gap is its offset
   const home = useDerivedValue(() => {
@@ -319,7 +343,7 @@ function HomeSectionRow({
     const dragging = active.value === slot.value;
     return {
       marginBottom:
-        progress.value * (EDIT_SPACING - (1 - EDIT_SCALE) * natural.value),
+        rowProgress.value * (EDIT_SPACING - (1 - EDIT_SCALE) * natural.value),
       zIndex: dragging ? 2 : 0,
       transform: [
         { translateY: home.value + (dragging ? dragY.value : shift.value) },
@@ -329,7 +353,7 @@ function HomeSectionRow({
 
   //one scale shrinks it from the top and grows the grabbed one around its middle
   const contentStyle = useAnimatedStyle(() => {
-    const shrunk = 1 - (1 - EDIT_SCALE) * progress.value;
+    const shrunk = 1 - (1 - EDIT_SCALE) * rowProgress.value;
     const grow =
       active.value === slot.value ? 1 + (LIFT_SCALE - 1) * lift.value : 1;
     return {
@@ -348,16 +372,16 @@ function HomeSectionRow({
     }),
   );
   const frameStyle = useAnimatedStyle(() => ({
-    opacity: progress.value * frameShown.value,
+    opacity: Math.max(0, Math.min(1, rowProgress.value)) * frameShown.value,
   }));
 
   //the buttons fade in and out with the shrink, in the margins it leaves
   const controlsStyle = useAnimatedStyle(() => ({
     height:
       Math.max(0, natural.value - SECTION_GAP) *
-      (1 - (1 - EDIT_SCALE) * progress.value),
+      (1 - (1 - EDIT_SCALE) * rowProgress.value),
     //every delete button hides while a section is held
-    opacity: progress.value * (1 - lift.value),
+    opacity: Math.max(0, Math.min(1, rowProgress.value)) * (1 - lift.value),
   }));
 
   return (
@@ -421,8 +445,10 @@ export default function HomeSections({
   onReorder,
   onRemove,
 }: HomeSectionsProps) {
+  const styles = useThemedStyles(makeStyles);
   const editing = useHomeEditing();
-  const progress = useSharedValue(0);
+  const [width, setWidth] = useState(0);
+  const [lockedWidth, setLockedWidth] = useState<number | null>(null);
   const order = useSharedValue<string[]>(sections.map((section) => section.id));
   const layout = useSharedValue<string[]>(
     sections.map((section) => section.id),
@@ -441,7 +467,6 @@ export default function HomeSections({
   const grabScroll = useSharedValue(0);
   const scroll = useScrollOffset(scrollRef);
   const drag: DragState = {
-    progress,
     order,
     layout,
     sizeById,
@@ -474,6 +499,20 @@ export default function HomeSections({
     ids: [],
     contents: {},
   });
+  //keep width across sidebar collapse
+  if (editing && lockedWidth === null && width > 0) {
+    setLockedWidth(width);
+  }
+
+  const exitMs =
+    Math.ceil(EDIT_MS * 1.5) +
+    Math.max(0, sections.length - 1) * EDIT_STAGGER_MS;
+  useEffect(() => {
+    if (editing || lockedWidth === null) return;
+    const timer = setTimeout(() => setLockedWidth(null), exitMs + 60);
+    return () => clearTimeout(timer);
+  }, [editing, lockedWidth, exitMs]);
+
   //a section added while editing is frozen as it first shows
   if (
     frozen.editing !== editing ||
@@ -519,10 +558,6 @@ export default function HomeSections({
               .filter((id) => !frozen.ids.includes(id)),
           )
       : sections.map((section) => section.id);
-
-  useEffect(() => {
-    progress.set(withTiming(editing ? 1 : 0, { duration: EDIT_MS }));
-  }, [editing, progress]);
 
   //a held section near the top or bottom edge brings the page along
   const edgeScroll = useFrameCallback((frame) => {
@@ -622,7 +657,18 @@ export default function HomeSections({
   });
 
   return (
-    <>
+    <View
+      style={
+        lockedWidth !== null
+          ? [styles.locked, { width: lockedWidth }]
+          : undefined
+      }
+      onLayout={(e) => {
+        if (editing || lockedWidth !== null) return;
+        const next = e.nativeEvent.layout.width;
+        if (next > 0 && next !== width) setWidth(next);
+      }}
+    >
       {shown
         .map((id) => byId[id])
         .map((section) => (
@@ -641,12 +687,16 @@ export default function HomeSections({
             onRemove={onRemove}
           />
         ))}
-    </>
+    </View>
   );
 }
 
 const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
+    locked: {
+      maxWidth: "100%",
+      alignSelf: "center",
+    },
     content: {
       transformOrigin: "top",
     },

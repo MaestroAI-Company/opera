@@ -1,13 +1,22 @@
-import { useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { ReactNode, useEffect, useState } from "react";
+import {
+    Image,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import copyIcon from "../../../assets/icons/copy2.svg";
 import binIcon from "../../../assets/icons/delete2.svg";
 import edit2Icon from "../../../assets/icons/edit2.svg";
 import fileIcon from "../../../assets/icons/file.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
 import reconnectIcon from "../../../assets/icons/reload2.svg";
-import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
+import visibilityIcon from "../../../assets/icons/visibility2.svg";
 import {
     Fonts,
     FontSizes,
@@ -29,6 +38,7 @@ import {
     HostedMcpServer,
     hubErrorText,
     McpField,
+    McpServerSummary,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
@@ -37,9 +47,9 @@ import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
+import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
-//lines of the log shown on the page
-const LOG_LINES = 20;
+const DESKTOP_LOG_CARD_WIDTH = 720;
 
 const message = hubErrorText;
 
@@ -183,6 +193,55 @@ export default function HubMcpSection({ onOpenServer }: HubMcpSectionProps) {
   );
 }
 
+type McpDetailHeaderProps = {
+  title: string;
+  repository?: string | null;
+  enabled: boolean;
+  onToggle: (on: boolean) => void;
+  meta: ReactNode;
+  footer?: ReactNode;
+};
+
+//shared header card for personal and admin mcp server sheets
+function McpDetailHeader({
+  title,
+  repository,
+  enabled,
+  onToggle,
+  meta,
+  footer,
+}: McpDetailHeaderProps) {
+  const styles = useThemedStyles(makeStyles);
+  const Colors = useColors();
+  const avatar = mcpAvatar({ repository });
+  return (
+    <View style={styles.sheetCard}>
+      <View style={styles.detailHeader}>
+        <View style={styles.detailTile}>
+          {avatar ? (
+            <Image source={{ uri: avatar }} style={styles.tileImage} />
+          ) : (
+            <AppIcon
+              source={tool2Icon}
+              style={styles.tileIcon}
+              tintColor={Colors.textPrimary}
+            />
+          )}
+          <View pointerEvents="none" style={styles.tileBorder} />
+        </View>
+        <View style={styles.detailInfo}>
+          <View style={styles.detailHeaderTop}>
+            <Text style={styles.detailName}>{title}</Text>
+            <Toggle checked={enabled} onToggle={onToggle} />
+          </View>
+          {meta}
+        </View>
+      </View>
+      {footer}
+    </View>
+  );
+}
+
 type HubMcpServerPageProps = {
   id: string;
   onRemoved: () => void;
@@ -190,6 +249,7 @@ type HubMcpServerPageProps = {
     current: string | undefined,
     done: (path: string) => void,
   ) => void;
+  onShowLogs: () => void;
 };
 
 //one hosted server, settings and actions
@@ -197,6 +257,7 @@ export function HubMcpServerPage({
   id,
   onRemoved,
   onPickFolder,
+  onShowLogs,
 }: HubMcpServerPageProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
@@ -204,24 +265,28 @@ export function HubMcpServerPage({
   const stateLabel = useMcpStateLabel();
   const { status } = useHubMcp();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [logs, setLogs] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
-  const server = status?.servers.find((s) => s.id === id);
-  //values reset when another server opens
+  const liveServer = status?.servers.find((s) => s.id === id) ?? null;
+  const [shownServer, setShownServer] = useState<HostedMcpServer | null>(
+    liveServer,
+  );
+  //values reset when another server opens, last server stays during close animation
   const [prevId, setPrevId] = useState(id);
   if (id !== prevId) {
     setPrevId(id);
     setDrafts({});
-    setLogs(null);
     setError(null);
+    setShownServer(liveServer);
+  } else if (liveServer && liveServer !== shownServer) {
+    setShownServer(liveServer);
   }
+  const server = shownServer;
   if (!server) return null;
 
   const listing = server.listing;
-  const avatar = mcpAvatar(listing);
   const shown = { ...server.values, ...drafts };
   const changed = Object.keys(drafts).length > 0;
   const folders = listing.fields
@@ -246,9 +311,6 @@ export function HubMcpServerPage({
       await runHubMcp((api) => api.configure(id, drafts));
       setDrafts({});
     });
-
-  const showLogs = () =>
-    act(async () => setLogs(await runHubMcp((api) => api.logs(id))));
 
   const accessRows = [
     ...(server.usage
@@ -287,21 +349,13 @@ export function HubMcpServerPage({
   return (
     <>
       {/* detail header */}
-      <View style={styles.sheetCard}>
-        <View style={styles.detailHeader}>
-          <View style={styles.detailTile}>
-            {avatar ? (
-              <Image source={{ uri: avatar }} style={styles.tileImage} />
-            ) : (
-              <AppIcon
-                source={toolIcon}
-                style={styles.tileIcon}
-                tintColor={Colors.textPrimary}
-              />
-            )}
-          </View>
-          <View style={styles.detailInfo}>
-            <Text style={styles.detailName}>{listing.title}</Text>
+      <McpDetailHeader
+        title={listing.title}
+        repository={listing.repository}
+        enabled={server.enabled}
+        onToggle={(on) => act(() => runHubMcp((api) => api.enable(id, on)))}
+        meta={
+          <>
             <Text style={styles.detailMeta}>{listing.publisher}</Text>
             <Text style={styles.detailMeta}>{mcpSourceLabel(listing)}</Text>
             <Text
@@ -312,25 +366,29 @@ export function HubMcpServerPage({
             >
               {stateLabel(server)}
             </Text>
-          </View>
-        </View>
-        {(!!server.message || !!error) && (
-          <Text
-            style={[
-              styles.helpText,
-              styles.detailSection,
-              { color: Colors.error },
-            ]}
-          >
-            {error ?? server.message}
-          </Text>
-        )}
-        {!!listing.description && (
-          <Text style={[styles.helpText, styles.detailSection]}>
-            {listing.description}
-          </Text>
-        )}
-      </View>
+          </>
+        }
+        footer={
+          <>
+            {(!!server.message || !!error) && (
+              <Text
+                style={[
+                  styles.helpText,
+                  styles.detailSection,
+                  { color: Colors.error },
+                ]}
+              >
+                {error ?? server.message}
+              </Text>
+            )}
+            {!!listing.description && (
+              <Text style={[styles.helpText, styles.detailSection]}>
+                {listing.description}
+              </Text>
+            )}
+          </>
+        }
+      />
 
       {/* settings, saved together */}
       {listing.fields.length > 0 && (
@@ -366,24 +424,6 @@ export function HubMcpServerPage({
         </View>
       )}
 
-      {/* on or off */}
-      <View style={styles.sheetCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>{t("hubMcp.enabled")}</Text>
-              <Text style={styles.helpText}>{t("hubMcp.enabledHelp")}</Text>
-            </View>
-            <Toggle
-              checked={server.enabled}
-              onToggle={(on) =>
-                act(() => runHubMcp((api) => api.enable(id, on)))
-              }
-            />
-          </View>
-        </View>
-      </View>
-
       {/* tools maestro gets */}
       {server.tools.length > 0 && (
         <View style={styles.sheetCard}>
@@ -391,11 +431,18 @@ export function HubMcpServerPage({
             <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
               {t("hubMcp.tools")}
             </Text>
-            <Group style={styles.infoGroup}>
+            <View style={styles.toolList}>
               {server.tools.map((tool) => (
-                <ActionButton key={tool} icon={tool2Icon} label={tool} />
+                <View key={tool} style={styles.toolRow}>
+                  <AppIcon
+                    source={tool2Icon}
+                    style={styles.toolIcon}
+                    tintColor={Colors.textSecondary}
+                  />
+                  <Text style={styles.toolLabel}>{tool}</Text>
+                </View>
               ))}
-            </Group>
+            </View>
           </View>
         </View>
       )}
@@ -417,22 +464,6 @@ export function HubMcpServerPage({
         </Group>
       </View>
 
-      {/* last lines the server wrote */}
-      {logs && (
-        <View style={styles.sheetCard}>
-          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-              {t("hubMcp.log")}
-            </Text>
-            <Text style={styles.codeBlock} selectable>
-              {logs.length > 0
-                ? logs.slice(-LOG_LINES).join("\n")
-                : t("hubMcp.logEmpty")}
-            </Text>
-          </View>
-        </View>
-      )}
-
       {/* actions section */}
       <View style={styles.sheetCard}>
         <Group>
@@ -451,14 +482,26 @@ export function HubMcpServerPage({
             onPress={() => act(() => runHubMcp((api) => api.restart(id)))}
           />
           <ActionButton
-            icon={fileIcon}
+            icon={visibilityIcon}
             label={t("hubMcp.showLog")}
             disabled={busy}
-            onPress={showLogs}
+            onPress={onShowLogs}
           />
+        </Group>
+      </View>
+
+      {/* remove section */}
+      <View style={styles.sheetCard}>
+        <Group
+          style={[
+            styles.highlightGroup,
+            busy && styles.highlightGroupDisabled,
+          ]}
+        >
           <ActionButton
             icon={binIcon}
             label={t("hubMcp.remove")}
+            variant="highlight"
             disabled={busy}
             onPress={() => setConfirmRemove(true)}
           />
@@ -490,6 +533,221 @@ export function HubMcpServerPage({
         ]}
       />
     </>
+  );
+}
+
+type HubMcpOverviewPageProps = {
+  server: McpServerSummary;
+  owner: string;
+  onToggle: (on: boolean) => void;
+  onRestart: () => void;
+  onRemove: () => void;
+};
+
+//admin overview sheet for any profile's mcp server
+export function HubMcpOverviewPage({
+  server,
+  owner,
+  onToggle,
+  onRestart,
+  onRemove,
+}: HubMcpOverviewPageProps) {
+  const styles = useThemedStyles(makeStyles);
+  const Colors = useColors();
+  const t = useT();
+  const statusText =
+    server.state === "running"
+      ? t("hubMcp.state.running", { count: server.tools })
+      : t(`hubMcp.state.${server.state}`);
+  const rows = [
+    { label: t("settings.hub.profile"), value: owner },
+    ...(server.cpu != null
+      ? [
+          {
+            label: t("hubMcp.cpu"),
+            value: t("hubMcp.cpuValue", { value: Math.round(server.cpu) }),
+          },
+        ]
+      : []),
+    ...(server.memory != null
+      ? [{ label: t("hubMcp.memory"), value: formatBytes(server.memory) }]
+      : []),
+  ];
+  const restartDisabled = !server.enabled || server.state === "installing";
+
+  return (
+    <>
+      <McpDetailHeader
+        title={server.title}
+        repository={server.repository}
+        enabled={server.enabled}
+        onToggle={onToggle}
+        meta={
+          <Text
+            style={[
+              styles.detailMeta,
+              server.state === "failed" && { color: Colors.error },
+            ]}
+          >
+            {statusText}
+          </Text>
+        }
+      />
+
+      <View style={styles.sheetCard}>
+        <Group style={styles.infoGroup}>
+          {rows.map((row) => (
+            <ActionButton
+              key={row.label}
+              label={row.label}
+              rightElement={
+                <Text style={styles.infoValue} numberOfLines={2}>
+                  {row.value}
+                </Text>
+              }
+            />
+          ))}
+        </Group>
+      </View>
+
+      {/* actions section */}
+      <View style={styles.sheetCard}>
+        <Group style={restartDisabled && styles.highlightGroupDisabled}>
+          <ActionButton
+            icon={reconnectIcon}
+            label={t("sampler.mcpRestart")}
+            disabled={restartDisabled}
+            onPress={onRestart}
+          />
+        </Group>
+      </View>
+
+      {/* remove section */}
+      <View style={styles.sheetCard}>
+        <Group style={styles.highlightGroup}>
+          <ActionButton
+            icon={binIcon}
+            label={t("common.remove")}
+            variant="highlight"
+            onPress={onRemove}
+          />
+        </Group>
+      </View>
+    </>
+  );
+}
+
+type HubMcpLogsSheetProps = {
+  serverId: string | null;
+  onClose: () => void;
+  isLargeScreen?: boolean;
+  isDesktop?: boolean;
+};
+
+//overlay sheet showing one server's recent log output
+export function HubMcpLogsSheet({
+  serverId,
+  onClose,
+  isLargeScreen = false,
+  isDesktop = false,
+}: HubMcpLogsSheetProps) {
+  const styles = useThemedStyles(makeStyles);
+  const Colors = useColors();
+  const t = useT();
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const visible = serverId !== null;
+  const [logs, setLogs] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  //clear previous logs only when opening a new view
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  if (serverId !== openedId) {
+    setOpenedId(serverId);
+    if (serverId !== null) {
+      setLogs(null);
+      setError(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!visible || !serverId) return;
+    let dropped = false;
+    runHubMcp((api) => api.logs(serverId))
+      .then((lines) => {
+        if (!dropped) setLogs(lines);
+      })
+      .catch((e) => {
+        if (!dropped) setError(t("hubMcp.failed", { error: message(e) }));
+      });
+    return () => {
+      dropped = true;
+    };
+  }, [visible, serverId, t]);
+
+  const hasLogs = logs !== null && !error;
+  const canCopy = hasLogs && logs.length > 0;
+  const text = hasLogs
+    ? logs.length > 0
+      ? logs.join("\n")
+      : t("hubMcp.logEmpty")
+    : "";
+
+  return (
+    <DrawerSheet
+      visible={visible}
+      onClose={onClose}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      sheetStyle={[
+        styles.sheet,
+        {
+          maxHeight: windowHeight - insets.top - Spacing.xl2,
+        },
+      ]}
+      desktopStyle={styles.desktopLogCard}
+    >
+      <SheetScrollView contentContainerStyle={styles.sheetContent}>
+        <View style={styles.sheetCard}>
+          <Text
+            style={[
+              styles.settingLabel,
+              hasLogs && { marginBottom: Spacing.md },
+            ]}
+          >
+            {t("hubMcp.log")}
+          </Text>
+          {(error || logs === null) && (
+            <Text
+              style={[
+                styles.helpText,
+                { marginBottom: Spacing.md },
+                !!error && { color: Colors.error },
+              ]}
+            >
+              {error ?? t("logs.loading")}
+            </Text>
+          )}
+          {hasLogs && (
+            <Group style={styles.groupSpacingTight}>
+              <Text style={styles.previewText} selectable>
+                {text}
+              </Text>
+            </Group>
+          )}
+          <Group style={!canCopy && styles.groupDisabled}>
+            <ActionButton
+              icon={copyIcon}
+              label={t("common.copy")}
+              disabled={!canCopy}
+              onPress={() => Clipboard.setStringAsync(text)}
+            />
+          </Group>
+        </View>
+      </SheetScrollView>
+    </DrawerSheet>
   );
 }
 
@@ -563,12 +821,16 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 120,
       height: 120,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
+    },
+    tileBorder: {
+      ...StyleSheet.absoluteFill,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      borderRadius: Radius.xxl,
     },
     tileImage: {
       width: "100%",
@@ -578,14 +840,40 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 40,
       height: 40,
     },
+    toolList: {
+      paddingHorizontal: Spacing.md,
+    },
+    toolRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      paddingVertical: Spacing.xs,
+    },
+    toolIcon: {
+      width: 14,
+      height: 14,
+    },
+    toolLabel: {
+      flex: 1,
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textSecondary,
+      lineHeight: 20,
+    },
     detailInfo: {
       flex: 1,
     },
+    detailHeaderTop: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: Spacing.md,
+      marginBottom: Spacing.xs,
+    },
     detailName: {
+      flex: 1,
       fontFamily: Fonts.mono,
       fontSize: FontSizes.lg,
       color: Colors.textPrimary,
-      marginBottom: Spacing.xs,
     },
     detailMeta: {
       fontFamily: Fonts.body,
@@ -594,15 +882,45 @@ const makeStyles = (Colors: ThemeColors) =>
       lineHeight: 20,
     },
     detailSection: {
-      marginTop: Spacing.lg2,
+      marginTop: Spacing.xxl,
     },
-    codeBlock: {
-      backgroundColor: Colors.codeBlockBg,
-      color: Colors.codeBlockText,
+    sheet: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: Colors.groupedBackground,
+      borderTopLeftRadius: Radius.huge2,
+      borderTopRightRadius: Radius.huge2,
+      paddingTop: Spacing.xxl,
+      overflow: "hidden",
+    },
+    desktopLogCard: {
+      width: DESKTOP_LOG_CARD_WIDTH,
+    },
+    sheetHandleContainer: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      alignItems: "center",
+      paddingVertical: Spacing.md,
+    },
+    sheetContent: {
+      paddingHorizontal: Spacing.lg2,
+      gap: Spacing.xxl2,
+    },
+    groupSpacingTight: {
+      marginBottom: Spacing.lg2,
+    },
+    groupDisabled: {
+      opacity: 0.5,
+    },
+    previewText: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.code,
       lineHeight: 18,
-      borderRadius: Radius.lg,
-      padding: Spacing.lg,
+      color: Colors.textSecondary,
+      padding: Spacing.lg2,
     },
   });

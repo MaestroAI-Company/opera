@@ -9,6 +9,7 @@ import {
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
 } from "react";
 import {
     Animated,
@@ -62,6 +63,11 @@ const FADE_EXTRA = Spacing.xxl;
 const BOTTOM_BAND = Platform.OS === "ios" ? 20 : 10;
 //tablet sheet keeps a readable width
 const TABLET_SHEET_WIDTH = 720;
+//shrink scale when covered by sheet
+const STACK_SCALE = 0.94;
+const STACK_SCALE_DEEP = 0.89;
+//top space showing covered sheet edge
+const STACK_PEEK = Spacing.xl2;
 
 //smoothstep avoids a kink on short fades
 function fadeStops(clear: string): [string, string, ...string[]] {
@@ -251,6 +257,84 @@ export const SheetKeyboardAwareScrollView = forwardRef<
 //topmost open overlay sheet claims Escape on web
 const escapeOwners: React.RefObject<() => void>[] = [];
 
+//open overlay sheets in stack order
+type StackItem = { progress: Animated.Value; height: number; below: number };
+type StackSnapshot = { below: number; above: StackItem[] };
+type StackEntry = {
+  progress: Animated.Value;
+  height: number;
+  snapshot: StackSnapshot;
+};
+const EMPTY_ABOVE: StackItem[] = [];
+const EMPTY_SNAPSHOT: StackSnapshot = { below: 0, above: EMPTY_ABOVE };
+const sheetStack: StackEntry[] = [];
+const stackListeners = new Set<() => void>();
+
+function sameAbove(a: StackItem[], b: StackItem[]) {
+  return (
+    a.length === b.length &&
+    a.every(
+      (item, i) =>
+        item.progress === b[i].progress &&
+        item.height === b[i].height &&
+        item.below === b[i].below,
+    )
+  );
+}
+
+function notifyStack() {
+  for (let i = 0; i < sheetStack.length; i++) {
+    const entry = sheetStack[i];
+    const nextAbove: StackItem[] =
+      i === sheetStack.length - 1
+        ? EMPTY_ABOVE
+        : sheetStack.slice(i + 1).map((item, offset) => ({
+            progress: item.progress,
+            height: item.height,
+            below: i + 1 + offset,
+          }));
+    if (
+      entry.snapshot.below !== i ||
+      !sameAbove(entry.snapshot.above, nextAbove)
+    ) {
+      entry.snapshot = { below: i, above: nextAbove };
+    }
+  }
+  stackListeners.forEach((fn) => fn());
+}
+
+function subscribeStack(listener: () => void) {
+  stackListeners.add(listener);
+  return () => {
+    stackListeners.delete(listener);
+  };
+}
+
+function pushSheet(entry: StackEntry) {
+  if (sheetStack.includes(entry)) return;
+  sheetStack.push(entry);
+  notifyStack();
+}
+
+function removeSheet(entry: StackEntry) {
+  const idx = sheetStack.indexOf(entry);
+  if (idx < 0) return;
+  sheetStack.splice(idx, 1);
+  entry.snapshot = EMPTY_SNAPSHOT;
+  notifyStack();
+}
+
+function setSheetHeight(entry: StackEntry, height: number) {
+  if (entry.height === height) return;
+  entry.height = height;
+  if (sheetStack.includes(entry)) notifyStack();
+}
+
+type AnimatedNumber =
+  | Animated.Value
+  | Animated.AnimatedAddition<number>
+  | Animated.AnimatedInterpolation<number>;
+
 //lets an outside gesture drag a sheet one to one
 const sheetTravels = new WeakMap<Animated.Value, number>();
 export function sheetTravel(progress: Animated.Value): number {
@@ -303,7 +387,7 @@ export default function DrawerSheet({
   const styles = useThemedStyles(makeStyles);
   const isLift = mode === "lift";
   const safeArea = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   //tablet slides up centered with side margins
   const tabletWidth = Math.min(
     TABLET_SHEET_WIDTH,
@@ -317,8 +401,8 @@ export default function DrawerSheet({
   //an open keyboard covers the safe area
   const keyboardOpen = useKeyboardState((state) => state.isVisible);
   const bottom = BOTTOM_BAND + (keyboardOpen ? 0 : safeArea.bottom);
-  const sheetBox = [sheetStyle, { paddingBottom: bottom }];
-  const sheetSide = Number(StyleSheet.flatten(sheetStyle)?.paddingHorizontal ?? 0);
+  const flatSheetStyle = StyleSheet.flatten(sheetStyle);
+  const sheetSide = Number(flatSheetStyle?.paddingHorizontal ?? 0);
   const insets = useMemo(
     () => ({
       bottom,
@@ -348,6 +432,111 @@ export default function DrawerSheet({
     setSheetOpen(true);
     return () => setSheetOpen(false);
   }, [visible, isLift]);
+
+  const active = !isLift && (visible || rendered);
+  const stackEntry = useMemo<StackEntry>(
+    () => ({ progress, height: 0, snapshot: EMPTY_SNAPSHOT }),
+    [progress],
+  );
+
+  useEffect(() => {
+    setSheetHeight(stackEntry, contentHeight);
+  }, [stackEntry, contentHeight]);
+
+  //register overlay sheet in stack order
+  useEffect(() => {
+    if (!active) return;
+    pushSheet(stackEntry);
+    return () => removeSheet(stackEntry);
+  }, [active, stackEntry]);
+
+  const { below, above } = useSyncExternalStore(
+    subscribeStack,
+    () => (active ? stackEntry.snapshot : EMPTY_SNAPSHOT),
+  );
+
+  //leave top space so covered sheets remain visible
+  const stackedMaxHeight =
+    !isLift && !isDesktop && below > 0
+      ? Math.max(0, windowHeight - safeArea.top - Spacing.xl2 - below * STACK_PEEK)
+      : undefined;
+  const callerMaxHeight =
+    typeof flatSheetStyle?.maxHeight === "number"
+      ? flatSheetStyle.maxHeight
+      : undefined;
+  const resolvedMaxHeight =
+    stackedMaxHeight !== undefined
+      ? callerMaxHeight !== undefined
+        ? Math.min(callerMaxHeight, stackedMaxHeight)
+        : stackedMaxHeight
+      : undefined;
+  const sheetBox = [
+    sheetStyle,
+    { paddingBottom: bottom },
+    resolvedMaxHeight !== undefined && { maxHeight: resolvedMaxHeight },
+  ];
+
+  const shrinkScale = useMemo(() => {
+    if (above.length === 0) return 1;
+    let depth: Animated.Value | Animated.AnimatedAddition<number> =
+      above[0].progress;
+    for (let i = 1; i < above.length; i++) {
+      depth = Animated.add(depth, above[i].progress);
+    }
+    return depth.interpolate({
+      inputRange: [0, 1, 2],
+      outputRange: [1, STACK_SCALE, STACK_SCALE_DEEP],
+      extrapolate: "clamp",
+    });
+  }, [above]);
+
+  //lift covered sheet continuously along covering sheet progress
+  const stackLiftY = useMemo<AnimatedNumber | number>(() => {
+    if (contentHeight <= 0 || above.length === 0) return 0;
+    if (isDesktop && anchored) return 0;
+
+    let prevNeed = 0;
+    let bound = isDesktop ? Infinity : 0;
+    const parts: AnimatedNumber[] = [];
+
+    for (let i = 0; i < above.length; i++) {
+      const item = above[i];
+      if (item.height <= 0) continue;
+      const peek = i + 1;
+      const scaleAt = peek === 1 ? STACK_SCALE : STACK_SCALE_DEEP;
+
+      let need = 0;
+      if (isDesktop) {
+        const selfTop =
+          (below * STACK_PEEK) / 2 - (scaleAt * contentHeight) / 2;
+        const targetTop =
+          (item.below * STACK_PEEK) / 2 - item.height / 2 - peek * STACK_PEEK;
+        bound = Math.min(bound, targetTop);
+        need = Math.max(0, selfTop - bound);
+      } else {
+        bound = Math.max(bound, item.height + peek * STACK_PEEK);
+        need = Math.max(0, bound - scaleAt * contentHeight);
+      }
+
+      const delta = Math.max(0, need - prevNeed);
+      prevNeed = Math.max(prevNeed, need);
+      if (delta > 0) {
+        parts.push(
+          item.progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, -delta],
+          }),
+        );
+      }
+    }
+
+    if (parts.length === 0) return 0;
+    let total = parts[0];
+    for (let i = 1; i < parts.length; i++) {
+      total = Animated.add(total, parts[i]);
+    }
+    return total;
+  }, [above, below, contentHeight, isDesktop, anchored]);
 
   useEffect(() => {
     sheetTravels.set(progress, travel);
@@ -517,10 +706,21 @@ export default function DrawerSheet({
     inputRange: [0, 1],
     outputRange: [10, 0],
   });
+  const combinedTranslateYMobile =
+    stackLiftY === 0
+      ? translateYMobile
+      : Animated.add(translateYMobile, stackLiftY);
+  const combinedTranslateYDesktop =
+    stackLiftY === 0
+      ? translateYDesktop
+      : Animated.add(translateYDesktop, stackLiftY);
 
   return (
     <View
-      style={styles.root}
+      style={[
+        styles.root,
+        below > 0 && { zIndex: 1000 + below, elevation: 1000 + below },
+      ]}
       pointerEvents={visible ? "auto" : "none"}
       {...(Platform.OS === "web" &&
         ({ dataSet: { drawerSheet: true } } as any))}
@@ -536,16 +736,29 @@ export default function DrawerSheet({
       </Animated.View>
 
       {isDesktop ? (
-        <View style={styles.desktopRootWrapper} pointerEvents="box-none">
+        <View
+          style={[
+            styles.desktopRootWrapper,
+            !anchored &&
+              below > 0 && { paddingTop: Spacing.xxl2 + below * STACK_PEEK },
+          ]}
+          pointerEvents="box-none"
+        >
           {/* box-none re-enables hit testing on the web, so the closed card has to opt out itself */}
           <Animated.View
             pointerEvents={visible ? "auto" : "none"}
+            onLayout={(e: LayoutChangeEvent) =>
+              setContentHeight(e.nativeEvent.layout.height)
+            }
             style={[
               styles.desktopCard,
               desktopStyle,
               {
                 opacity: progress,
-                transform: [{ translateY: translateYDesktop }],
+                transform: [
+                  { translateY: combinedTranslateYDesktop },
+                  { scale: shrinkScale },
+                ],
               },
             ]}
           >
@@ -568,7 +781,13 @@ export default function DrawerSheet({
           style={[
             sheetBox,
             tabletBox,
-            { transform: [{ translateY: translateYMobile }] },
+            styles.mobileSheet,
+            {
+              transform: [
+                { translateY: combinedTranslateYMobile },
+                { scale: shrinkScale },
+              ],
+            },
             !measured && styles.hidden,
           ]}
           {...(handleOnly ? undefined : panResponder.panHandlers)}
@@ -628,6 +847,10 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingTop: Spacing.lg2,
       paddingHorizontal: Spacing.lg2,
       paddingBottom: Spacing.md,
+    },
+    //anchor mobile shrink to bottom edge
+    mobileSheet: {
+      transformOrigin: "center bottom",
     },
     hidden: {
       opacity: 0,

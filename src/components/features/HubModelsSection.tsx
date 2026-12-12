@@ -208,6 +208,7 @@ function HubProviderModelPage({
               tintColor={LightColors.textPrimary}
             />
           )}
+          <View pointerEvents="none" style={styles.tileBorder} />
         </View>
         <View style={styles.detailInfo}>
           <Text style={styles.detailName}>{model}</Text>
@@ -281,6 +282,7 @@ function HubDownloadPage({
               source={{ uri: hubModelAvatar(name, repo) }}
               style={styles.tileImage}
             />
+            <View pointerEvents="none" style={styles.tileBorder} />
           </View>
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
@@ -436,6 +438,7 @@ function HubInstalledPage({
               source={{ uri: hubModelAvatar(name, repo) }}
               style={styles.tileImage}
             />
+            <View pointerEvents="none" style={styles.tileBorder} />
           </View>
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
@@ -560,12 +563,16 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 120,
       height: 120,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
+    },
+    tileBorder: {
+      ...StyleSheet.absoluteFill,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      borderRadius: Radius.xxl,
     },
     tileImage: {
       width: "100%",

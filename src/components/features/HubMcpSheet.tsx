@@ -11,14 +11,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import addIcon from "../../../assets/icons/add2.svg";
-import backIcon from "../../../assets/icons/arrow2.svg";
+import arrowIcon from "../../../assets/icons/arrow2.svg";
 import validIcon from "../../../assets/icons/check2.svg";
 import pencilIcon from "../../../assets/icons/edit2.svg";
 import errorIcon from "../../../assets/icons/error2.svg";
 import fileIcon from "../../../assets/icons/file.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
-import toolIcon from "../../../assets/icons/tool.svg";
+import tool2Icon from "../../../assets/icons/tool2.svg";
 import {
     Fonts,
     FontSizes,
@@ -44,6 +44,9 @@ import {
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
+import FloatingSearchBar, {
+  FLOATING_SEARCH_SPACER_HEIGHT,
+} from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
 import NotificationCard from "../ui/NotificationCard";
 import NotificationModal from "../ui/NotificationModal";
@@ -98,7 +101,7 @@ export function McpFolderList({ folders, onOpen, onUse }: FolderListProps) {
       <Group>
         {!!folders.parent && (
           <ActionButton
-            icon={backIcon}
+            icon={arrowIcon}
             iconStyle={{ transform: [{ rotate: "180deg" }] }}
             label={t("hubMcp.parentFolder")}
             onPress={() => onOpen(folders.parent!)}
@@ -333,11 +336,12 @@ export default function HubMcpSheet({
           <Image source={{ uri: avatar }} style={styles.tileImage} />
         ) : (
           <AppIcon
-            source={toolIcon}
+            source={tool2Icon}
             style={styles.tileIcon}
             tintColor={Colors.textPrimary}
           />
         )}
+        <View pointerEvents="none" style={styles.tileBorder} />
       </View>
     );
   };
@@ -373,19 +377,23 @@ export default function HubMcpSheet({
           {[mcpSourceLabel(item), item.license].filter(Boolean).join(" · ")}
         </Text>
       </View>
+      <AppIcon
+        source={arrowIcon}
+        style={styles.resultArrow}
+        tintColor={Colors.textMuted}
+      />
     </Pressable>
   );
 
-  const renderSearchField = (p: Page) => (
+  const renderSearchField = () => (
     <Group>
       <TextInputField
         variant="search"
         placeholder={t("hubMcp.searchPlaceholder")}
-        //other pages only lead to the search page
-        value={p === "search" ? query : ""}
+        value={query}
         onChangeText={setQuery}
-        onFocus={p === "search" ? () => setHandoff(false) : openSearch}
-        autoFocus={p === "search" && handoff}
+        onFocus={() => setHandoff(false)}
+        autoFocus={handoff}
       />
     </Group>
   );
@@ -447,7 +455,7 @@ export default function HubMcpSheet({
           <Group
             style={[
               styles.highlightGroup,
-              styles.detailSection,
+              styles.detailAction,
               (preparing || busy || !!error) && styles.highlightGroupDisabled,
             ]}
           >
@@ -519,7 +527,7 @@ export default function HubMcpSheet({
         <Group
           style={[
             styles.highlightGroup,
-            styles.detailSection,
+            styles.detailAction,
             (missing || busy) && styles.highlightGroupDisabled,
           ]}
         >
@@ -700,9 +708,16 @@ export default function HubMcpSheet({
       {t("hubMcp.searchFailed", { hub: getHubLabel() })}
     </Text>
   ) : results.length > 0 ? (
-    <View style={styles.contentCard}>
-      <Group>{results.map(renderResult)}</Group>
-    </View>
+    <>
+      <View style={styles.searchResultsHeader}>
+        <Text style={styles.searchResultsTitle}>
+          {t("conversations.search.results")}
+        </Text>
+      </View>
+      <View style={[styles.contentCard, styles.resultsCard]}>
+        {results.map(renderResult)}
+      </View>
+    </>
   ) : (
     query.trim().length >= MIN_SEARCH_LENGTH && (
       <Text style={[styles.helpText, { textAlign: "center" }]}>
@@ -727,12 +742,7 @@ export default function HubMcpSheet({
       >
         {p === "browse" ? (
           <>
-            <View style={styles.contentCard}>
-              <View style={styles.settingRowVertical}>
-                {renderSearchField(p)}
-              </View>
-              {browseList}
-            </View>
+            <View style={styles.contentCard}>{browseList}</View>
             <View style={styles.contentCard}>
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
                 <Group>
@@ -747,12 +757,11 @@ export default function HubMcpSheet({
           </>
         ) : (
           <>
-            {(p === "search" || p === "server") && (
+            {p === "search" ? (
               <View style={[styles.contentCard, styles.searchWithBack]}>
-                {renderSearchField(p)}
+                {renderSearchField()}
               </View>
-            )}
-            {p !== "search" && p !== "server" && (
+            ) : (
               <View style={styles.backSpacer} />
             )}
             {p === "search" && searchList}
@@ -774,7 +783,18 @@ export default function HubMcpSheet({
             )}
           </>
         )}
+        {(p === "browse" || p === "server") && (
+          <View style={styles.floatingSearchSpacer} />
+        )}
       </SheetScrollView>
+
+      {(p === "browse" || p === "server") && (
+        <FloatingSearchBar
+          label={t("hubMcp.searchPlaceholder")}
+          onPress={openSearch}
+          bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+        />
+      )}
 
       {/* floats over the scroll like the settings back button */}
       {p !== "browse" && (
@@ -970,9 +990,24 @@ const makeStyles = (Colors: ThemeColors) =>
     searchWithBack: {
       marginLeft: 40 + Spacing.md,
     },
+    searchResultsHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingLeft: Spacing.md,
+    },
+    searchResultsTitle: {
+      fontSize: FontSizes.label,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+      textTransform: "uppercase",
+    },
     //room for the floating back button
     backSpacer: {
       height: 40 + Spacing.md,
+    },
+    floatingSearchSpacer: {
+      height: FLOATING_SEARCH_SPACER_HEIGHT,
     },
     notice: {
       borderRadius: Radius.xxl + Spacing.md,
@@ -1052,13 +1087,17 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 96,
       height: 96,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       marginBottom: Spacing.md,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
+    },
+    tileBorder: {
+      ...StyleSheet.absoluteFill,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      borderRadius: Radius.xxl,
     },
     tileImage: {
       width: "100%",
@@ -1080,23 +1119,28 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textSecondary,
       marginTop: Spacing.xs2,
     },
+    resultsCard: {
+      padding: 0,
+      overflow: "hidden",
+    },
     resultRow: {
       flexDirection: "row",
       alignItems: "center",
-      paddingVertical: Spacing.lg2,
-      paddingHorizontal: Spacing.lg2,
+      padding: Spacing.lg2,
       gap: Spacing.lg2,
     },
     resultTile: {
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
+    },
+    resultArrow: {
+      width: 18,
+      height: 18,
     },
     resultInfo: {
       flex: 1,
@@ -1108,7 +1152,7 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textPrimary,
     },
     rowMeta: {
-      fontFamily: Fonts.mono,
+      fontFamily: Fonts.body,
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },
@@ -1120,8 +1164,6 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 120,
       height: 120,
       backgroundColor: Colors.logoTile,
-      borderWidth: 2,
-      borderColor: Colors.logoTileBorder,
       borderRadius: Radius.xxl,
       overflow: "hidden",
       alignItems: "center",
@@ -1142,7 +1184,10 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textSecondary,
       lineHeight: 20,
     },
-    detailSection: {
+    detailAction: {
       marginTop: Spacing.lg2,
+    },
+    detailSection: {
+      marginTop: Spacing.xxl,
     },
   });

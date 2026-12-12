@@ -3,7 +3,30 @@ import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
+import { Settings } from "../../services/settings/SettingsService";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
+
+const seenHelpPages = new Set<string>();
+
+//only auto-open once per page across sessions
+export async function shouldAutoOpenHelp(pageKey: string): Promise<boolean> {
+  if (seenHelpPages.has(pageKey)) return false;
+  try {
+    const seen = await Settings.getLocal(`helpSeen:${pageKey}`);
+    if (seen === "1") {
+      seenHelpPages.add(pageKey);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function markHelpSeen(pageKey: string): void {
+  seenHelpPages.add(pageKey);
+  Settings.setLocal(`helpSeen:${pageKey}`, "1").catch(() => {});
+}
 
 const DESKTOP_CARD_WIDTH = 420;
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
-import { Pressable, StyleProp, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { vibrate } from "@/services/haptics";
-import { Radius } from "../../../constants/theme";
+import { Spacing } from "../../../constants/theme";
+import { useColors } from "../../hooks/useTheme";
 import { useIconLabel } from "./IconLabel";
 import AppIcon, { IconSource } from "./AppIcon";
 
@@ -39,10 +40,18 @@ export default function IconButton({
   pressedColor,
   style,
 }: IconButtonProps) {
+  const Colors = useColors();
   const buttonRef = useRef<View>(null);
   const isHoveredRef = useRef(false);
   const { showLabel, hideLabel } = useIconLabel();
   const iconLabelText = label ?? name;
+  const circleSize = containerSize ?? size + Spacing.lg;
+  //preserve white tint overrides on colored surfaces
+  const hoverFill =
+    pressedColor && pressedColor !== Colors.surfacePressed
+      ? pressedColor
+      : Colors.overlaySubtle;
+  const pressFill = pressedColor ?? Colors.surfacePressed;
 
   //dismiss label when button unmounts
   useEffect(() => {
@@ -93,25 +102,41 @@ export default function IconButton({
       onHoverOut={handleHoverOut}
       disabled={disabled}
       hitSlop={hitSlop}
-      style={({ pressed, hovered }) => [
-        containerSize != null && {
-          width: containerSize,
-          height: containerSize,
+      style={[
+        {
+          width: circleSize,
+          height: circleSize,
           justifyContent: "center",
           alignItems: "center",
-          borderRadius: Radius.huge,
+          borderRadius: circleSize / 2,
         },
         style,
-        pressedColor && (pressed || hovered) && !disabled && { backgroundColor: pressedColor },
         disabled && { opacity: 0.3 },
       ]}
     >
-      <AppIcon
-        source={icon}
-        size={size}
-        tintColor={tintColor}
-        style={iconOpacity != null ? { opacity: iconOpacity } : undefined}
-      />
+      {({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => {
+        const circleColor =
+          !disabled && (pressed ? pressFill : hovered ? hoverFill : undefined);
+        return (
+          <>
+            {circleColor && (
+              <View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  { borderRadius: circleSize / 2, backgroundColor: circleColor },
+                ]}
+              />
+            )}
+            <AppIcon
+              source={icon}
+              size={size}
+              tintColor={tintColor}
+              style={iconOpacity != null ? { opacity: iconOpacity } : undefined}
+            />
+          </>
+        );
+      }}
     </Pressable>
   );
 }

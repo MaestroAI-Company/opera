@@ -65,7 +65,7 @@ const DESKTOP_CARD_WIDTH_NARROW = 560;
 //shorter passwords fall to a guessing hub
 export const MIN_PASSWORD_LENGTH = 8;
 
-type Page = "pick" | "create" | "unlock" | "profile" | "password";
+type Page = "pick" | "create" | "unlock" | "profile";
 
 type HubProfileSheetProps = {
   visible: boolean;
@@ -78,8 +78,6 @@ type HubProfileSheetProps = {
   allowCreate?: boolean;
   //prefilled name of a new profile
   defaultName?: string;
-  //opens on the password change instead
-  changePassword?: boolean;
   //opens on create after pairing
   startOnCreate?: boolean;
   //target profile shown in drawer
@@ -93,7 +91,7 @@ type HubProfileSheetProps = {
   //admins can manage other profiles
   canManage?: boolean;
   //the parent draws the profile view itself
-  renderView?: (showPassword: () => void) => ReactNode;
+  renderView?: () => ReactNode;
   onClose: () => void;
   onDone: (profile: HubProfile) => void;
   onSelectDevice?: (device: HubDevice) => void;
@@ -106,9 +104,215 @@ type HubProfileSheetProps = {
 //navigate up stack
 const parentOf = (page: Page): Page | null => {
   if (page === "create" || page === "unlock") return "pick";
-  if (page === "password") return "profile";
   return null;
 };
+
+function validatePassword(
+  password: string,
+  confirm: string,
+  t: ReturnType<typeof useT>,
+): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH)
+    return t("hubProfile.tooShort", { count: MIN_PASSWORD_LENGTH });
+  if (password !== confirm) return t("hubProfile.mismatch");
+  return null;
+}
+
+//the hub explains wrong passwords and lockouts
+function formatHubFailure(e: unknown, t: ReturnType<typeof useT>): string {
+  const message = e instanceof Error ? e.message : String(e);
+  if (message.includes("too many")) return t("hubProfile.tooMany");
+  if (message.includes("wrong password")) return t("hubProfile.wrongPassword");
+  return t(`hubPairing.error.${hubErrorCode(e)}`);
+}
+
+function PasswordPairFields({
+  password,
+  confirm,
+  onPasswordChange,
+  onConfirmChange,
+  onSubmit,
+}: {
+  password: string;
+  confirm: string;
+  onPasswordChange: (v: string) => void;
+  onConfirmChange: (v: string) => void;
+  onSubmit: () => void;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  return (
+    <Group style={styles.groupSpacingTight}>
+      <TextInputField
+        icon={keyIcon}
+        placeholder={t("hubProfile.passwordPlaceholder")}
+        value={password}
+        onChangeText={onPasswordChange}
+        variant="password"
+      />
+      <TextInputField
+        icon={keyIcon}
+        placeholder={t("hubProfile.confirmPlaceholder")}
+        value={confirm}
+        onChangeText={onConfirmChange}
+        onSubmitEditing={onSubmit}
+        variant="password"
+      />
+    </Group>
+  );
+}
+
+type HubPasswordSheetProps = {
+  visible: boolean;
+  hub: PairedHub | null;
+  onClose: () => void;
+  isLargeScreen?: boolean;
+  isDesktop?: boolean;
+};
+
+//dedicated password change sheet stacked over profile or people
+export function HubPasswordSheet({
+  visible,
+  hub,
+  onClose,
+  isLargeScreen = false,
+  isDesktop = false,
+}: HubPasswordSheetProps) {
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setCurrent("");
+      setPassword("");
+      setConfirm("");
+      setBusy(false);
+      setError(null);
+    }
+  }
+
+  const passwordProblem = validatePassword(password, confirm, t);
+  const liveHint =
+    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+      ? t("hubProfile.tooShort", { count: MIN_PASSWORD_LENGTH })
+      : confirm.length > 0 && password !== confirm
+        ? t("hubProfile.mismatch")
+        : t("hubProfile.setPasswordHelp");
+  const saveDisabled = busy || !current || passwordProblem !== null;
+  const savePassword = async () => {
+    if (saveDisabled || !hub) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await SamplerHub.changePassword(hub, current, password);
+      setCurrent("");
+      setPassword("");
+      setConfirm("");
+      onClose();
+    } catch (e) {
+      console.warn("[HubProfile] failed:", e);
+      setError(formatHubFailure(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <DrawerSheet
+        visible={visible}
+        onClose={onClose}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard
+        sheetStyle={[
+          styles.sheet,
+          {
+            maxHeight: windowHeight - insets.top - Spacing.xl2,
+          },
+        ]}
+        desktopStyle={styles.desktopCardNarrow}
+      >
+        <SheetScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.contentCard}>
+            <View style={styles.settingRowVertical}>
+              <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+                {t("hubProfile.currentPassword")}
+              </Text>
+              <Group>
+                <TextInputField
+                  icon={keyIcon}
+                  placeholder={t("hubProfile.passwordPlaceholder")}
+                  value={current}
+                  onChangeText={setCurrent}
+                  variant="password"
+                />
+              </Group>
+            </View>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Text style={styles.settingLabel}>
+                {t("hubProfile.newPassword")}
+              </Text>
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {liveHint}
+              </Text>
+              <PasswordPairFields
+                password={password}
+                confirm={confirm}
+                onPasswordChange={setPassword}
+                onConfirmChange={setConfirm}
+                onSubmit={savePassword}
+              />
+              <Group
+                style={[
+                  styles.highlightGroup,
+                  saveDisabled && styles.highlightGroupDisabled,
+                ]}
+              >
+                <ActionButton
+                  icon={checkIcon}
+                  label={t("hubProfile.savePassword")}
+                  variant="highlight"
+                  disabled={saveDisabled}
+                  onPress={savePassword}
+                />
+              </Group>
+            </View>
+          </View>
+        </SheetScrollView>
+      </DrawerSheet>
+      <NotificationModal
+        visible={visible && (busy || error !== null)}
+        title={error ? t("hubProfile.changeMyPassword") : undefined}
+        message={busy ? t("hubProfile.saving") : (error ?? undefined)}
+        messageAlign="center"
+        loading={busy}
+        buttons={[
+          {
+            text: t("common.ok"),
+            style: "secondary",
+            onPress: () => setError(null),
+          },
+        ]}
+        onClose={() => !busy && setError(null)}
+      />
+    </>
+  );
+}
 
 //pick, create, unlock or link a profile on a sampler
 export default function HubProfileSheet({
@@ -118,7 +322,6 @@ export default function HubProfileSheet({
   onCreateWithCode,
   allowCreate = true,
   defaultName = "",
-  changePassword = false,
   startOnCreate = false,
   profile: profileProp = null,
   devices: devicesProp = null,
@@ -150,8 +353,8 @@ export default function HubProfileSheet({
   const [name, setName] = useState(defaultName);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [current, setCurrent] = useState("");
   const [digits, setDigits] = useState<string | null>(null);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   //the other device confirms in an overlay
   const [linkOpen, setLinkOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -179,22 +382,14 @@ export default function HubProfileSheet({
   if (visible !== wasVisible) {
     setWasVisible(visible);
     if (visible) {
-      setPage(
-        changePassword
-          ? "password"
-          : profileProp
-            ? "profile"
-            : startOnCreate
-              ? "create"
-              : "pick",
-      );
+      setPage(profileProp ? "profile" : startOnCreate ? "create" : "pick");
       setProfiles(null);
       setChosen(null);
       setName(defaultName);
       setPassword("");
       setConfirm("");
-      setCurrent("");
       setDigits(null);
+      setPasswordVisible(false);
       setLinkOpen(false);
       setBusy(false);
       setError(null);
@@ -209,7 +404,6 @@ export default function HubProfileSheet({
       setPage("profile");
       setPassword("");
       setConfirm("");
-      setCurrent("");
       setError(null);
     }
   }
@@ -251,7 +445,7 @@ export default function HubProfileSheet({
 
   //a link code joins at once, an admin code lists profiles
   useEffect(() => {
-    if (!visible || !hub || changePassword || profileProp) return;
+    if (!visible || !hub || profileProp) return;
     let stopped = false;
     (async () => {
       try {
@@ -282,7 +476,7 @@ export default function HubProfileSheet({
     return () => {
       stopped = true;
     };
-  }, [visible, hub, changePassword, profileProp, t]);
+  }, [visible, hub, profileProp, t]);
 
   const showPage = (next: Page) => {
     Keyboard.dismiss();
@@ -301,15 +495,6 @@ export default function HubProfileSheet({
     return true;
   };
 
-  //the hub explains wrong passwords and lockouts
-  const failure = (e: unknown) => {
-    const message = e instanceof Error ? e.message : String(e);
-    if (message.includes("too many")) return t("hubProfile.tooMany");
-    if (message.includes("wrong password"))
-      return t("hubProfile.wrongPassword");
-    return t(`hubPairing.error.${hubErrorCode(e)}`);
-  };
-
   const run = async (work: () => Promise<void>, notify = false) => {
     if (busy) return;
     setBusy(true);
@@ -318,24 +503,17 @@ export default function HubProfileSheet({
       await work();
     } catch (e) {
       console.warn("[HubProfile] failed:", e);
-      if (notify) setAlert(failure(e));
-      else setError(failure(e));
+      if (notify) setAlert(formatHubFailure(e, t));
+      else setError(formatHubFailure(e, t));
     } finally {
       setBusy(false);
     }
   };
 
-  const passwordProblem = () => {
-    if (password.length < MIN_PASSWORD_LENGTH)
-      return t("hubProfile.tooShort", { count: MIN_PASSWORD_LENGTH });
-    if (password !== confirm) return t("hubProfile.mismatch");
-    return null;
-  };
-
   const create = () => {
     const problem = !name.trim()
       ? t("hubProfile.nameNeeded")
-      : passwordProblem();
+      : validatePassword(password, confirm, t);
     if (problem) return setError(problem);
     run(async () =>
       onDone(await SamplerHub.createProfile(hub!, name.trim(), password)),
@@ -353,18 +531,6 @@ export default function HubProfileSheet({
         ),
       true,
     );
-  };
-
-  const savePassword = () => {
-    const problem = passwordProblem();
-    if (problem) return setError(problem);
-    run(async () => {
-      await SamplerHub.changePassword(hub!, current, password);
-      setPassword("");
-      setConfirm("");
-      setCurrent("");
-      showPage("profile");
-    });
   };
 
   const help = (idle: string, working: string) =>
@@ -496,26 +662,6 @@ export default function HubProfileSheet({
       </View>,
     );
 
-  const renderPasswordFields = (onSubmit: () => void) => (
-    <Group style={styles.groupSpacingTight}>
-      <TextInputField
-        icon={keyIcon}
-        placeholder={t("hubProfile.passwordPlaceholder")}
-        value={password}
-        onChangeText={setPassword}
-        variant="password"
-      />
-      <TextInputField
-        icon={keyIcon}
-        placeholder={t("hubProfile.confirmPlaceholder")}
-        value={confirm}
-        onChangeText={setConfirm}
-        onSubmitEditing={onSubmit}
-        variant="password"
-      />
-    </Group>
-  );
-
   const renderCreate = () =>
     renderSplit(
       <ProfileCard name={name} />,
@@ -544,51 +690,25 @@ export default function HubProfileSheet({
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
             {help(t("hubProfile.setPasswordHelp"), t("hubProfile.creating"))}
           </Text>
-          {renderPasswordFields(create)}
+          <PasswordPairFields
+            password={password}
+            confirm={confirm}
+            onPasswordChange={setPassword}
+            onConfirmChange={setConfirm}
+            onSubmit={create}
+          />
         </View>
         {renderHighlight(
           t("hubProfile.create"),
           newIcon,
-          !password || !confirm,
+          password.length < MIN_PASSWORD_LENGTH || !confirm,
           create,
         )}
       </View>,
     );
 
-  const renderPasswordChange = () => (
-    <View style={styles.contentCard}>
-      <View style={styles.settingRowVertical}>
-        <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-          {t("hubProfile.currentPassword")}
-        </Text>
-        <Group>
-          <TextInputField
-            icon={keyIcon}
-            placeholder={t("hubProfile.passwordPlaceholder")}
-            value={current}
-            onChangeText={setCurrent}
-            variant="password"
-          />
-        </Group>
-      </View>
-      <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-        <Text style={styles.settingLabel}>{t("hubProfile.newPassword")}</Text>
-        <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-          {help(t("hubProfile.setPasswordHelp"), t("hubProfile.saving"))}
-        </Text>
-        {renderPasswordFields(savePassword)}
-        {renderHighlight(
-          t("hubProfile.savePassword"),
-          keyIcon,
-          !current || !password || !confirm,
-          savePassword,
-        )}
-      </View>
-    </View>
-  );
-
   const renderProfileView = () => {
-    if (renderView) return <>{renderView(() => showPage("password"))}</>;
+    if (renderView) return <>{renderView()}</>;
     const target = effectiveProfile;
     if (!target) return null;
 
@@ -651,7 +771,7 @@ export default function HubProfileSheet({
                 <ActionButton
                   icon={keyIcon}
                   label={t("hubProfile.changeMyPassword")}
-                  onPress={() => showPage("password")}
+                  onPress={() => setPasswordVisible(true)}
                 />
               )}
               {!effectiveIsSelf && canManage && (
@@ -718,7 +838,6 @@ export default function HubProfileSheet({
         {p === "unlock" && renderUnlock()}
         {p === "create" && renderCreate()}
         {p === "profile" && renderProfileView()}
-        {p === "password" && renderPasswordChange()}
       </SheetScrollView>
 
       {/* floats over the scroll like the settings back button */}
@@ -781,6 +900,13 @@ export default function HubProfileSheet({
           />
         </SheetBody>
       </DrawerSheet>
+      <HubPasswordSheet
+        visible={visible && passwordVisible}
+        hub={hub}
+        onClose={() => setPasswordVisible(false)}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
       <NotificationModal
         visible={visible && linkOpen}
         title={t("hubProfile.linkTitle")}

@@ -53,7 +53,6 @@ import reconnectIcon from "../../../assets/icons/reload2.svg";
 import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
 import settingsIcon from "../../../assets/icons/settings.svg";
-import stopIcon from "../../../assets/icons/stop.svg";
 import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
@@ -125,11 +124,20 @@ import DrawerSheet, {
   SheetKeyboardAwareScrollView,
   SheetScrollView,
 } from "./DrawerSheet";
-import HelpSheet, { type HelpSection } from "./HelpSheet";
+import HelpSheet, {
+  type HelpSection,
+  markHelpSeen,
+  shouldAutoOpenHelp,
+} from "./HelpSheet";
 import HomeAddSheet from "./HomeAddSheet";
 import HomeSections from "./HomeSections";
 import HubDeviceSheet from "./HubDeviceSheet";
-import HubMcpSection, { HubMcpServerPage, mcpActive } from "./HubMcpSection";
+import HubMcpSection, {
+  HubMcpLogsSheet,
+  HubMcpOverviewPage,
+  HubMcpServerPage,
+  mcpActive,
+} from "./HubMcpSection";
 import HubMcpSheet, { HubFolderSheet } from "./HubMcpSheet";
 import HubModelsSection, {
   HubModelPage,
@@ -146,7 +154,7 @@ import HubOrbit, {
   type OrbitNode,
 } from "./HubOrbit";
 import HubPairingSheet from "./HubPairingSheet";
-import HubProfileSheet from "./HubProfileSheet";
+import HubProfileSheet, { HubPasswordSheet } from "./HubProfileSheet";
 import HubQrSheet from "./HubQrSheet";
 import SamplerAnimation from "./SamplerAnimation";
 import HubSheet from "./HubSheet";
@@ -211,7 +219,7 @@ type Page =
   | "performance"
   | "preferences";
 //pages pushed from a section page
-type SubPage = Page | "profile" | "modelPreferences";
+type SubPage = Page | "profile" | "modelPreferences" | "mcpPreferences";
 type Detail = HubModelSelection;
 type HubState = "checking" | "online" | "offline" | "revoked" | "outdated";
 
@@ -254,6 +262,7 @@ const message = hubErrorText;
 const PARENT: Partial<Record<SubPage, SubPage>> = {
   profile: "profiles",
   modelPreferences: "models",
+  mcpPreferences: "mcp",
 };
 
 const parentOf = (page: SubPage): SubPage | null => PARENT[page] ?? null;
@@ -359,9 +368,10 @@ export default function SamplerScreen({
   const twoColumnProfiles =
     (isDesktop || isLargeScreen) &&
     (pageWidth === 0 ? isDesktop : pageWidth >= TWO_COLUMN_PROFILES_MIN_WIDTH);
-  const [profileSheet, setProfileSheet] = useState<
-    "pick" | "view" | "password" | null
-  >(null);
+  const [profileSheet, setProfileSheet] = useState<"pick" | "view" | null>(
+    null,
+  );
+  const [passwordSheetVisible, setPasswordSheetVisible] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<HubProfile | null>(
     null,
   );
@@ -376,6 +386,7 @@ export default function SamplerScreen({
     "welcome",
   );
   const openHelp = (topic: "welcome" | "models" | "mcp") => {
+    markHelpSeen(`sampler:${topic}`);
     setHelpTopic(topic);
     setHelpVisible(true);
   };
@@ -417,9 +428,9 @@ export default function SamplerScreen({
   const [hubNameWidth, setHubNameWidth] = useState(0);
   const [hubNameDraft, setHubNameDraft] = useState<string | null>(null);
   const [hubNameError, setHubNameError] = useState<string | null>(null);
-  const [llamaChecking, setLlamaChecking] = useState(false);
   const [llamaSwitchFrom, setLlamaSwitchFrom] = useState<string | null>(null);
   const [hubLogsSheet, setHubLogsSheet] = useState(false);
+  const [mcpLogsServerId, setMcpLogsServerId] = useState<string | null>(null);
 
   const saveHomeRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
@@ -711,7 +722,8 @@ export default function SamplerScreen({
   }, [visible, page, showMcpOverview, online, pairedHub, homePaused]);
 
   useEffect(() => {
-    if (page !== "preferences" || !isAdmin || !online) return;
+    if ((page !== "mcp" && page !== "mcpPreferences") || !isAdmin || !online)
+      return;
     SamplerHub.mcp()
       .then((api) => api.registries())
       .then(setRegistries)
@@ -1250,13 +1262,10 @@ export default function SamplerScreen({
   );
 
   //profile card with its devices, also inside the profile sheet
-  const renderProfileDevices = (
-    target: HubProfile,
-    sheet?: { showPassword: () => void },
-  ) => {
+  const renderProfileDevices = (target: HubProfile, inSheet = false) => {
     //another sheet opens over this one, so close it first
     const leaveSheet = () => {
-      if (!sheet) return;
+      if (!inSheet) return;
       setProfileSheet(null);
       setSelectedProfile(null);
     };
@@ -1330,9 +1339,7 @@ export default function SamplerScreen({
         <ActionButton
           icon={keyIcon}
           label={t("hubProfile.changeMyPassword")}
-          onPress={() =>
-            sheet ? sheet.showPassword() : setProfileSheet("password")
-          }
+          onPress={() => setPasswordSheetVisible(true)}
         />
       </Group>
     ) : isAdmin && pairedHub ? (
@@ -1372,10 +1379,10 @@ export default function SamplerScreen({
         style={[
           styles.contentCard,
           styles.ownerStack,
-          sheet && { marginBottom: 0 },
+          inSheet && { marginBottom: 0 },
         ]}
         onLayout={
-          twoColumnProfiles && !sheet
+          twoColumnProfiles && !inSheet
             ? (e) => {
                 const height = e.nativeEvent.layout.height;
                 setProfileHeights((prev) =>
@@ -1465,75 +1472,17 @@ export default function SamplerScreen({
 
   //an admin runs anyone's server, its settings stay private
   const renderMcpServer = () => {
-    const server = overview?.find((s) => s.id === selectedMcpServerId);
+    const server = shownMcpServer;
     if (!server) return null;
     const owner = ownerName(ownerOf(server));
-    const rows = [
-      { label: t("settings.hub.profile"), value: owner },
-      {
-        label: t("sampler.mcpState"),
-        value:
-          server.state === "running"
-            ? t("hubMcp.state.running", { count: server.tools })
-            : t(`hubMcp.state.${server.state}`),
-      },
-      ...(server.cpu != null
-        ? [
-            {
-              label: t("hubMcp.cpu"),
-              value: t("hubMcp.cpuValue", { value: Math.round(server.cpu) }),
-            },
-          ]
-        : []),
-      ...(server.memory != null
-        ? [{ label: t("hubMcp.memory"), value: formatBytes(server.memory) }]
-        : []),
-    ];
     return (
-      <>
-        <View style={styles.sheetCard}>
-          <Group style={styles.infoGroup}>
-            {rows.map((row) => (
-              <ActionButton
-                key={row.label}
-                label={row.label}
-                rightElement={
-                  <Text style={styles.infoValue} numberOfLines={1}>
-                    {row.value}
-                  </Text>
-                }
-              />
-            ))}
-          </Group>
-        </View>
-
-        {/* actions section */}
-        <View style={styles.sheetCard}>
-          <Group>
-            <ActionButton
-              icon={server.enabled ? stopIcon : activateIcon}
-              label={
-                server.enabled ? t("sampler.mcpStop") : t("sampler.mcpStart")
-              }
-              onPress={() =>
-                runMcp(server.id, server.enabled ? "stop" : "start")
-              }
-            />
-            {server.enabled && (
-              <ActionButton
-                icon={reconnectIcon}
-                label={t("sampler.mcpRestart")}
-                onPress={() => runMcp(server.id, "restart")}
-              />
-            )}
-            <ActionButton
-              icon={binIcon}
-              label={t("common.remove")}
-              onPress={() => confirmRemoveServer(server, owner)}
-            />
-          </Group>
-        </View>
-      </>
+      <HubMcpOverviewPage
+        server={server}
+        owner={owner}
+        onToggle={(on) => runMcp(server.id, on ? "start" : "stop")}
+        onRestart={() => runMcp(server.id, "restart")}
+        onRemove={() => confirmRemoveServer(server, owner)}
+      />
     );
   };
 
@@ -2301,75 +2250,12 @@ export default function SamplerScreen({
   const llamaSwitching =
     llamaSwitchFrom !== null && modelsStatus?.build === llamaSwitchFrom;
   const llamaBusy = isHubModelsBusy(modelsStatus) || llamaSwitching;
-  const explainBundled = () =>
-    setModal({
-      title: t("sampler.model.appStoreTitle"),
-      message: t("sampler.model.appStoreMessage"),
-      buttons: [
-        { text: t("common.ok"), style: "secondary", onPress: closeModal },
-      ],
-    });
 
   const switchLlamaChannel = (value: boolean) => {
     setLlamaSwitchFrom(modelsStatus?.build ?? null);
     //same build, nothing to wait for
     setTimeout(() => setLlamaSwitchFrom(null), 20000);
     changeSettings({ modelsNightly: value });
-  };
-
-  //asks github now, installs only a newer build
-  const checkLlamaUpdate = async () => {
-    setLlamaChecking(true);
-    try {
-      let checked: LlamaStatus | null = null;
-      await runHubModels(async (api) => (checked = await api.check()));
-      const build = (checked as LlamaStatus | null)?.build ?? "";
-      const latest = (checked as LlamaStatus | null)?.latest ?? "";
-      //builds are tagged b<number>
-      const number = (tag: string) => Number(tag.replace(/^b/, "")) || 0;
-      if (number(latest) <= number(build)) {
-        setModal({
-          title: t("sampler.model.updateTitle"),
-          message: t("sampler.model.upToDate", { build }),
-          buttons: [
-            { text: t("common.ok"), style: "secondary", onPress: closeModal },
-          ],
-        });
-        return;
-      }
-      setModal({
-        title: t("sampler.model.updateTitle"),
-        message: t("sampler.model.updateAvailable", {
-          latest,
-          build,
-          hub: hubName,
-        }),
-        buttons: [
-          {
-            text: t("hubUpdate.later"),
-            style: "secondary",
-            onPress: closeModal,
-          },
-          {
-            text: t("hubUpdate.install"),
-            onPress: () => {
-              closeModal();
-              runHubModels((api) => api.update()).catch(showError);
-            },
-          },
-        ],
-      });
-    } catch (e) {
-      setModal({
-        title: t("sampler.model.updateTitle"),
-        message: t("hubUpdate.checkFailed", { error: message(e) }),
-        buttons: [
-          { text: t("common.ok"), style: "secondary", onPress: closeModal },
-        ],
-      });
-    } finally {
-      setLlamaChecking(false);
-    }
   };
 
   const llamaStateText = (status: LlamaStatus) => {
@@ -2389,28 +2275,13 @@ export default function SamplerScreen({
 
   const renderModelSettings = () => (
     <>
-      {modelsOn && settings && (
+      {modelsOn && modelsStatus && (
         <View style={styles.contentCard}>
-          {renderToggleRow(
-            t("settings.hub.shareProviders", { hub: hubName }),
-            t("settings.hub.shareProvidersHelp", { hub: hubName }),
-            settings.shareProviders,
-            (value) => changeSettings({ shareProviders: value }),
-            false,
-          )}
-          {renderToggleRow(
-            t("sampler.model.nightly"),
-            t("sampler.model.nightlyHelp"),
-            settings.modelsNightly,
-            (value) =>
-              llamaBundled ? explainBundled() : switchLlamaChannel(value),
-            !modelsStatus?.build,
-          )}
-          {modelsStatus && !modelsStatus.build && !llamaBundled && (
+          {!modelsStatus.build && !llamaBundled && (
             <View
               style={[
                 styles.settingRowVertical,
-                { marginBottom: 0, marginTop: Spacing.md },
+                { marginBottom: Spacing.md },
               ]}
             >
               <Group style={llamaBusy && styles.highlightGroupDisabled}>
@@ -2430,52 +2301,7 @@ export default function SamplerScreen({
               )}
             </View>
           )}
-          {modelsStatus?.build && (
-            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Group style={[styles.infoGroup, styles.groupSpacingTight]}>
-                <ActionButton
-                  label={t("sampler.model.build")}
-                  rightElement={
-                    <Text style={styles.infoValue} numberOfLines={1}>
-                      {modelsStatus.build}
-                    </Text>
-                  }
-                />
-              </Group>
-              <Group
-                style={
-                  (llamaBusy || llamaChecking) && styles.highlightGroupDisabled
-                }
-              >
-                <ActionButton
-                  icon={reconnectIcon}
-                  label={t(
-                    llamaChecking
-                      ? "sampler.model.checking"
-                      : "sampler.model.checkBuild",
-                  )}
-                  disabled={llamaBusy || llamaChecking}
-                  onPress={() =>
-                    llamaBundled ? explainBundled() : checkLlamaUpdate()
-                  }
-                />
-              </Group>
-              {llamaBusy && (
-                <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
-                  {t(
-                    modelsStatus.state === "installing" || llamaSwitching
-                      ? "sampler.model.checkAfterInstall"
-                      : "sampler.model.checkAfterDownloads",
-                  )}
-                </Text>
-              )}
-            </View>
-          )}
-          {modelsStatus && (
-            <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
-              {llamaStateText(modelsStatus)}
-            </Text>
-          )}
+          <Text style={styles.helpText}>{llamaStateText(modelsStatus)}</Text>
         </View>
       )}
       {modelsOn && renderModelOptions()}
@@ -2523,6 +2349,41 @@ export default function SamplerScreen({
     );
   };
 
+  const renderMcpPreferences = () => (
+    <>
+      {/* where the sampler looks for mcp servers */}
+      {online && isAdmin && registries && (
+        <View style={styles.contentCard}>
+          <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+            <Text style={styles.settingLabel}>{t("sampler.registries")}</Text>
+            <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+              {registryError ?? t("sampler.registriesHelp", { hub: hubName })}
+            </Text>
+            {registries.length > 0 && (
+              <Group style={styles.groupSpacingTight}>
+                {registries.map((url) => (
+                  <ActionButton
+                    key={url}
+                    icon={binIcon}
+                    label={url}
+                    onPress={() => confirmRemoveRegistry(url)}
+                  />
+                ))}
+              </Group>
+            )}
+            <Group>
+              <ActionButton
+                icon={add2Icon}
+                label={t("sampler.addRegistry")}
+                onPress={() => setRegistrySheet(true)}
+              />
+            </Group>
+          </View>
+        </View>
+      )}
+    </>
+  );
+
   const renderMcp = () => (
     <>
       {renderFeatureToggle(
@@ -2533,6 +2394,31 @@ export default function SamplerScreen({
       )}
       {canManageMcp && mcpOn && myMcpSection()}
       {showMcpOverview && mcpOn && renderMcpServers()}
+      {mcpOn && online && isAdmin && (
+        <Group style={styles.groupSpacing}>
+          <Pressable
+            style={pressStyle(
+              styles.toggleGroupRowItem,
+              styles.toggleGroupCardPressed,
+            )}
+            onPress={() => openPage("mcpPreferences")}
+          >
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("sampler.nav.preferences")}
+                </Text>
+                <Text style={styles.helpText}>{t("sampler.registries")}</Text>
+              </View>
+              <AppIcon
+                source={rightArrowIcon}
+                style={[styles.menuIcon, { marginRight: Spacing.md }]}
+                tintColor={Colors.textMuted}
+              />
+            </View>
+          </Pressable>
+        </Group>
+      )}
     </>
   );
 
@@ -2586,14 +2472,34 @@ export default function SamplerScreen({
         {/* what the hub does on its own */}
         {online && (!!settings || hasRelays) && (
           <View style={styles.contentCard}>
-            {settings &&
-              renderToggleRow(
-                t("settings.hub.lanDiscovery"),
-                t("settings.hub.lanDiscoveryHelp", { hub: hubName }),
-                settings.lanDiscovery,
-                (value) => changeSettings({ lanDiscovery: value }),
-                !hasRelays,
-              )}
+            {settings && (
+              <>
+                {renderToggleRow(
+                  t("settings.hub.lanDiscovery"),
+                  t("settings.hub.lanDiscoveryHelp", { hub: hubName }),
+                  settings.lanDiscovery,
+                  (value) => changeSettings({ lanDiscovery: value }),
+                  false,
+                )}
+                {renderToggleRow(
+                  t("settings.hub.shareProviders", { hub: hubName }),
+                  t("settings.hub.shareProvidersHelp", { hub: hubName }),
+                  settings.shareProviders,
+                  (value) => changeSettings({ shareProviders: value }),
+                  !hasRelays && !(showModels && modelsOn && !llamaBundled),
+                )}
+                {showModels &&
+                  modelsOn &&
+                  !llamaBundled &&
+                  renderToggleRow(
+                    t("sampler.model.nightly"),
+                    t("sampler.model.nightlyHelp"),
+                    settings.modelsNightly,
+                    switchLlamaChannel,
+                    !hasRelays,
+                  )}
+              </>
+            )}
             {/* only when not the public n0 relays */}
             {hasRelays && (
               <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -2610,37 +2516,6 @@ export default function SamplerScreen({
                 </Group>
               </View>
             )}
-          </View>
-        )}
-
-        {/* where the sampler looks for mcp servers */}
-        {online && isAdmin && registries && (
-          <View style={styles.contentCard}>
-            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Text style={styles.settingLabel}>{t("sampler.registries")}</Text>
-              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                {registryError ?? t("sampler.registriesHelp", { hub: hubName })}
-              </Text>
-              {registries.length > 0 && (
-                <Group style={styles.groupSpacingTight}>
-                  {registries.map((url) => (
-                    <ActionButton
-                      key={url}
-                      icon={binIcon}
-                      label={url}
-                      onPress={() => confirmRemoveRegistry(url)}
-                    />
-                  ))}
-                </Group>
-              )}
-              <Group>
-                <ActionButton
-                  icon={add2Icon}
-                  label={t("sampler.addRegistry")}
-                  onPress={() => setRegistrySheet(true)}
-                />
-              </Group>
-            </View>
           </View>
         )}
 
@@ -2691,6 +2566,7 @@ export default function SamplerScreen({
     performance: t("sampler.performance"),
     preferences: t("sampler.nav.preferences"),
     modelPreferences: t("sampler.nav.preferences"),
+    mcpPreferences: t("sampler.nav.preferences"),
     profile: profiles?.find((p) => p.id === profileId)?.name ?? "",
   };
 
@@ -2723,12 +2599,14 @@ export default function SamplerScreen({
     homeSheetVisible ||
     pairingVisible ||
     profileSheet !== null ||
+    passwordSheetVisible ||
     qrMode !== null ||
     selectedDeviceId !== null ||
     modelsSheetVisible ||
     hubLogsSheet ||
     mcpSheetVisible ||
     folderPick !== null ||
+    mcpLogsServerId !== null ||
     detail !== null ||
     selectedMcpServerId !== null ||
     myMcpDetail !== null;
@@ -2811,6 +2689,8 @@ export default function SamplerScreen({
         return renderPreferences();
       case "modelPreferences":
         return renderModelSettings();
+      case "mcpPreferences":
+        return renderMcpPreferences();
       default:
         return renderHome();
     }
@@ -3000,6 +2880,26 @@ export default function SamplerScreen({
     onReadyChange?.(ready);
   }, [ready, onReadyChange]);
 
+  useEffect(() => {
+    if (!visible || !loaded) return;
+    const topic: "welcome" | "models" | "mcp" | null = ready
+      ? shownPage === "models" || shownPage === "mcp"
+        ? shownPage
+        : null
+      : !(hubUp && onboarding && pairedHub && profile) && !pairedHub
+        ? "welcome"
+        : null;
+    if (!topic) return;
+    let cancelled = false;
+    shouldAutoOpenHelp(`sampler:${topic}`).then((shouldOpen) => {
+      if (cancelled || !shouldOpen) return;
+      openHelp(topic);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, loaded, ready, shownPage, hubUp, onboarding, pairedHub, profile]);
+
   //appears and slides in from left after the chat sidebar leaves
   const navTranslateX = useMemo(
     () =>
@@ -3143,6 +3043,17 @@ export default function SamplerScreen({
 
   const selectedMcpServer =
     overview?.find((s) => s.id === selectedMcpServerId) ?? null;
+  //keep last item mounted so close animation slides out with content
+  const [shownDetail, setShownDetail] = useState(detail);
+  if (detail && detail !== shownDetail) setShownDetail(detail);
+  const [shownMcpServer, setShownMcpServer] = useState(selectedMcpServer);
+  if (selectedMcpServer && selectedMcpServer !== shownMcpServer) {
+    setShownMcpServer(selectedMcpServer);
+  }
+  const [shownMyMcpDetail, setShownMyMcpDetail] = useState(myMcpDetail);
+  if (myMcpDetail && myMcpDetail !== shownMyMcpDetail) {
+    setShownMyMcpDetail(myMcpDetail);
+  }
 
   //installed model detail sheet
   const hubModelSheet = (
@@ -3165,8 +3076,11 @@ export default function SamplerScreen({
         contentContainerStyle={styles.sheetContent}
         keyboardShouldPersistTaps="handled"
       >
-        {detail && (
-          <HubModelPage selection={detail} onDeleted={() => setDetail(null)} />
+        {shownDetail && (
+          <HubModelPage
+            selection={shownDetail}
+            onDeleted={() => setDetail(null)}
+          />
         )}
       </SheetScrollView>
     </DrawerSheet>
@@ -3202,7 +3116,10 @@ export default function SamplerScreen({
   const myMcpServerSheet = (
     <DrawerSheet
       visible={myMcpDetail !== null}
-      onClose={() => setMyMcpDetail(null)}
+      onClose={() => {
+        setMcpLogsServerId(null);
+        setMyMcpDetail(null);
+      }}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3221,11 +3138,15 @@ export default function SamplerScreen({
         contentContainerStyle={styles.sheetContent}
         keyboardShouldPersistTaps="handled"
       >
-        {myMcpDetail && (
+        {shownMyMcpDetail && (
           <HubMcpServerPage
-            id={myMcpDetail.id}
-            onRemoved={() => setMyMcpDetail(null)}
+            id={shownMyMcpDetail.id}
+            onRemoved={() => {
+              setMcpLogsServerId(null);
+              setMyMcpDetail(null);
+            }}
             onPickFolder={(start, done) => setFolderPick({ start, done })}
+            onShowLogs={() => setMcpLogsServerId(shownMyMcpDetail.id)}
           />
         )}
       </SheetKeyboardAwareScrollView>
@@ -3481,7 +3402,6 @@ export default function SamplerScreen({
         thisDeviceId={thisDeviceId}
         isSelf={!selectedProfile || selectedProfile.id === profile?.id}
         canManage={isAdmin}
-        changePassword={profileSheet === "password"}
         startOnCreate={createAfterPairing}
         defaultName={Settings.getCached().name}
         onClose={() => {
@@ -3490,13 +3410,13 @@ export default function SamplerScreen({
           setSelectedProfile(null);
         }}
         onDone={handleProfileDone}
-        renderView={(showPassword) => {
+        renderView={() => {
           //the list holds the current role
           const shown =
             profiles?.find((p) => p.id === (selectedProfile ?? profile)?.id) ??
             selectedProfile ??
             profile;
-          return shown ? renderProfileDevices(shown, { showPassword }) : null;
+          return shown ? renderProfileDevices(shown, true) : null;
         }}
         onSelectDevice={(device) => {
           setProfileSheet(null);
@@ -3513,6 +3433,13 @@ export default function SamplerScreen({
           setProfileSheet(null);
           confirmRemoveProfile(target);
         }}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
+      <HubPasswordSheet
+        visible={passwordSheetVisible}
+        hub={pairedHub}
+        onClose={() => setPasswordSheetVisible(false)}
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
       />
@@ -3600,6 +3527,12 @@ export default function SamplerScreen({
       />
       {mcpServerSheet}
       {myMcpServerSheet}
+      <HubMcpLogsSheet
+        serverId={mcpLogsServerId}
+        onClose={() => setMcpLogsServerId(null)}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
       {registrySheetView}
       <HubFolderSheet
         visible={folderPick !== null}
@@ -4048,7 +3981,7 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingVertical: Spacing.md,
     },
     desktopCard: {
-      width: 560,
+      width: 720,
     },
     sheetContent: {
       paddingHorizontal: Spacing.lg2,

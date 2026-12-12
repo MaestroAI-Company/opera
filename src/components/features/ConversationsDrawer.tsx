@@ -22,13 +22,13 @@ import {
   ThemeColors,
 } from "../../../constants/theme";
 import { useResponsive } from "../../hooks/useResponsive";
-import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT, type TranslationFn } from "../../i18n";
 import { CloudSync } from "../../services/CloudSyncService";
 import { Conversation, DB } from "../../services/db/DatabaseService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
+import FloatingSearchBar from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
 import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
@@ -51,7 +51,6 @@ import arrowIcon from "../../../assets/icons/arrow2.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import optionsIcon from "../../../assets/icons/options2.svg";
 import pinIcon from "../../../assets/icons/pin2.svg";
-import search2Icon from "../../../assets/icons/search2.svg";
 import shareIcon from "../../../assets/icons/share2.svg";
 import unpinIcon from "../../../assets/icons/unpin2.svg";
 import { buzzPress } from "../ui/buzzPress";
@@ -126,7 +125,6 @@ export default function ConversationsDrawer({
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const insets = useSafeAreaInsets();
-  const shadowShift = useShadowShift();
   const { width, isTablet } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
 
@@ -383,39 +381,11 @@ export default function ConversationsDrawer({
         </>
       )}
       {onOpenSearch && (
-        <View
-          style={[
-            styles.floatingSearchWrapper,
-            { bottom: Spacing.xl2 + insets.bottom },
-          ]}
-          pointerEvents="box-none"
-        >
-          <View style={styles.floatingSearchShadowLayer}>
-            <Animated.View
-              style={[
-                styles.floatingSearchShadow,
-                { transform: shadowShift.getTranslateTransform() },
-              ]}
-              pointerEvents="none"
-            />
-            <Pressable
-              style={pressStyle(
-                styles.floatingSearchBar,
-                styles.floatingSearchBarPressed,
-              )}
-              onPress={buzzPress(onOpenSearch)}
-            >
-              <AppIcon
-                source={search2Icon}
-                style={styles.floatingSearchIcon}
-                tintColor={Colors.textPrimary}
-              />
-              <Text style={styles.floatingSearchLabel} numberOfLines={1}>
-                {t("conversations.search.action")}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+        <FloatingSearchBar
+          label={t("conversations.search.action")}
+          onPress={onOpenSearch}
+          bottom={Spacing.xl2 + insets.bottom}
+        />
       )}
     </View>
   );
@@ -887,52 +857,6 @@ const makeStyles = (Colors: ThemeColors) =>
       elevation: 10,
       width: 40,
       height: 40,
-    },
-    floatingSearchWrapper: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      alignItems: "center",
-      zIndex: 100,
-      elevation: 10,
-    },
-    floatingSearchShadowLayer: {
-      position: "relative",
-      width: "70%",
-      maxWidth: 230,
-    },
-    floatingSearchShadow: {
-      position: "absolute",
-      top: 4,
-      left: -4,
-      right: 4,
-      bottom: -4,
-      backgroundColor: Colors.shadowInk,
-      borderRadius: Radius.window,
-    },
-    floatingSearchBar: {
-      height: 44,
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: Spacing.xl,
-      gap: Spacing.md,
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.window,
-      position: "relative",
-      zIndex: 1,
-    },
-    floatingSearchBarPressed: {
-      backgroundColor: Colors.surfacePressed,
-    },
-    floatingSearchIcon: {
-      width: 18,
-      height: 18,
-    },
-    floatingSearchLabel: {
-      flex: 1,
-      fontSize: FontSizes.bodyMd,
-      fontFamily: Fonts.mono,
-      color: Colors.textMuted,
     },
     section: {
       marginBottom: Spacing.xl2,

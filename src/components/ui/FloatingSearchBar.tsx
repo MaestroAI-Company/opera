@@ -16,6 +16,9 @@ import { pressStyle } from "./pressStyle";
 export const FLOATING_SEARCH_BAR_HEIGHT = 44;
 export const FLOATING_SEARCH_SPACER_HEIGHT =
   FLOATING_SEARCH_BAR_HEIGHT + Spacing.xl2;
+const SEARCH_BAR_MAX_WIDTH = 230;
+const SEARCH_ICON_SIZE = 18;
+const SHADOW_OFFSET = Spacing.xs;
 
 type FloatingSearchBarProps = {
   label: string;
@@ -23,7 +26,7 @@ type FloatingSearchBarProps = {
   bottom?: number;
 };
 
-//floating search pill matching the conversations and settings drawers
+//floating search pill for drawers and sheets
 export default function FloatingSearchBar({
   label,
   onPress,
@@ -74,14 +77,14 @@ const makeStyles = (Colors: ThemeColors) =>
     shadowLayer: {
       position: "relative",
       width: "70%",
-      maxWidth: 230,
+      maxWidth: SEARCH_BAR_MAX_WIDTH,
     },
     shadow: {
       position: "absolute",
-      top: 4,
-      left: -4,
-      right: 4,
-      bottom: -4,
+      top: SHADOW_OFFSET,
+      left: -SHADOW_OFFSET,
+      right: SHADOW_OFFSET,
+      bottom: -SHADOW_OFFSET,
       backgroundColor: Colors.shadowInk,
       borderRadius: Radius.window,
     },
@@ -100,8 +103,8 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.surfacePressed,
     },
     icon: {
-      width: 18,
-      height: 18,
+      width: SEARCH_ICON_SIZE,
+      height: SEARCH_ICON_SIZE,
     },
     label: {
       flex: 1,

@@ -8,7 +8,6 @@ import {
     useState,
 } from "react";
 import {
-    Image,
     Keyboard,
     LayoutChangeEvent,
     Pressable,
@@ -67,6 +66,7 @@ import FloatingSearchBar, {
 import Group from "../ui/Group";
 import { LIFT_IN, LIFT_OUT, useHoldLift } from "../ui/holdLift";
 import { lockTextSelection } from "../ui/lockTextSelection";
+import LogoTile from "../ui/LogoTile";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
@@ -694,13 +694,11 @@ export default function HubModelsSheet({
       onPress={() => openModel(model.repo, model.name, model.file)}
       style={pressStyle(styles.card, "fade")}
     >
-      <View style={styles.cardTile}>
-        <Image
-          source={{ uri: hubModelAvatar(model.name, model.repo) }}
-          style={styles.tileImage}
-        />
-        <View pointerEvents="none" style={styles.tileBorder} />
-      </View>
+      <LogoTile
+        size={96}
+        uri={hubModelAvatar(model.name, model.repo)}
+        style={styles.cardTile}
+      />
       <Text style={styles.cardName} numberOfLines={2}>
         {model.name}
       </Text>
@@ -718,13 +716,7 @@ export default function HubModelsSheet({
         onPress={() => openModel(repo.repo, name)}
         style={pressStyle(styles.resultRow, "surface")}
       >
-        <View style={styles.resultTile}>
-          <Image
-            source={{ uri: hubModelAvatar(name, repo.repo) }}
-            style={styles.tileImage}
-          />
-          <View pointerEvents="none" style={styles.tileBorder} />
-        </View>
+        <LogoTile size={48} uri={hubModelAvatar(name, repo.repo)} />
         <View style={styles.resultInfo}>
           <Text style={styles.resultName} numberOfLines={1}>
             {name}
@@ -835,13 +827,7 @@ export default function HubModelsSheet({
       <>
         <View style={styles.contentCard}>
           <View style={styles.detailHeader}>
-            <View style={styles.detailTile}>
-              <Image
-                source={{ uri: hubModelAvatar(name, repo) }}
-                style={styles.tileImage}
-              />
-              <View pointerEvents="none" style={styles.tileBorder} />
-            </View>
+            <LogoTile size={120} uri={hubModelAvatar(name, repo)} />
             <View style={styles.detailInfo}>
               <Text style={styles.detailName}>{name}</Text>
               {!!publisher && (
@@ -1364,22 +1350,7 @@ const makeStyles = (Colors: ThemeColors) =>
       alignItems: "center",
     },
     cardTile: {
-      width: 96,
-      height: 96,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
       marginBottom: Spacing.md,
-      overflow: "hidden",
-    },
-    tileImage: {
-      width: "100%",
-      height: "100%",
-    },
-    tileBorder: {
-      ...StyleSheet.absoluteFill,
-      borderWidth: 2,
-      borderColor: Colors.border,
-      borderRadius: Radius.xxl,
     },
     cardName: {
       fontFamily: Fonts.mono,
@@ -1403,13 +1374,6 @@ const makeStyles = (Colors: ThemeColors) =>
       padding: Spacing.lg2,
       gap: Spacing.lg2,
     },
-    resultTile: {
-      width: 48,
-      height: 48,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
-    },
     resultArrow: {
       width: 18,
       height: 18,
@@ -1431,13 +1395,6 @@ const makeStyles = (Colors: ThemeColors) =>
     detailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
-    },
-    detailTile: {
-      width: 120,
-      height: 120,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
     },
     detailInfo: {
       flex: 1,

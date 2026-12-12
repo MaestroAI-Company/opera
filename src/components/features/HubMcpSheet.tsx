@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-    Image,
     Keyboard,
     Pressable,
     ScrollView,
@@ -48,6 +47,7 @@ import FloatingSearchBar, {
   FLOATING_SEARCH_SPACER_HEIGHT,
 } from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
+import LogoTile from "../ui/LogoTile";
 import NotificationCard from "../ui/NotificationCard";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
@@ -328,23 +328,15 @@ export default function HubMcpSheet({
     });
   };
 
-  const renderTile = (item: McpListing, style: object) => {
-    const avatar = mcpAvatar(item);
-    return (
-      <View style={style}>
-        {avatar ? (
-          <Image source={{ uri: avatar }} style={styles.tileImage} />
-        ) : (
-          <AppIcon
-            source={tool2Icon}
-            style={styles.tileIcon}
-            tintColor={Colors.textPrimary}
-          />
-        )}
-        <View pointerEvents="none" style={styles.tileBorder} />
-      </View>
-    );
-  };
+  const renderTile = (item: McpListing, size: number, marginBottom?: number) => (
+    <LogoTile
+      size={size}
+      uri={mcpAvatar(item)}
+      fallbackIcon={tool2Icon}
+      fallbackIconSize={32}
+      style={marginBottom ? { marginBottom } : undefined}
+    />
+  );
 
   const renderCard = (item: McpListing) => (
     <Pressable
@@ -352,7 +344,7 @@ export default function HubMcpSheet({
       onPress={() => openServer(item)}
       style={pressStyle(styles.card, "fade")}
     >
-      {renderTile(item, styles.cardTile)}
+      {renderTile(item, 96, Spacing.md)}
       <Text style={styles.cardName} numberOfLines={2}>
         {item.title}
       </Text>
@@ -368,7 +360,7 @@ export default function HubMcpSheet({
       onPress={() => openServer(item)}
       style={pressStyle(styles.resultRow, "surface")}
     >
-      {renderTile(item, styles.resultTile)}
+      {renderTile(item, 48)}
       <View style={styles.resultInfo}>
         <Text style={styles.resultName} numberOfLines={1}>
           {item.title}
@@ -442,7 +434,7 @@ export default function HubMcpSheet({
           )}
         <View style={styles.contentCard}>
           <View style={styles.detailHeader}>
-            {renderTile(listing, styles.detailTile)}
+            {renderTile(listing, 120)}
             <View style={styles.detailInfo}>
               <Text style={styles.detailName}>{listing.title}</Text>
               <Text style={styles.detailMeta}>{listing.publisher}</Text>
@@ -788,14 +780,6 @@ export default function HubMcpSheet({
         )}
       </SheetScrollView>
 
-      {(p === "browse" || p === "server") && (
-        <FloatingSearchBar
-          label={t("hubMcp.searchPlaceholder")}
-          onPress={openSearch}
-          bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
-        />
-      )}
-
       {/* floats over the scroll like the settings back button */}
       {p !== "browse" && (
         <View style={styles.backWrapper} pointerEvents="box-none">
@@ -845,6 +829,14 @@ export default function HubMcpSheet({
           onBack={handleBack}
           renderPage={renderPage}
         />
+        {/* stays pinned above page transitions */}
+        {(page === "browse" || page === "server") && (
+          <FloatingSearchBar
+            label={t("hubMcp.searchPlaceholder")}
+            onPress={openSearch}
+            bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+          />
+        )}
       </SheetBody>
 
       <NotificationModal
@@ -1083,30 +1075,6 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 96,
       alignItems: "center",
     },
-    cardTile: {
-      width: 96,
-      height: 96,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      marginBottom: Spacing.md,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    tileBorder: {
-      ...StyleSheet.absoluteFill,
-      borderWidth: 2,
-      borderColor: Colors.border,
-      borderRadius: Radius.xxl,
-    },
-    tileImage: {
-      width: "100%",
-      height: "100%",
-    },
-    tileIcon: {
-      width: 32,
-      height: 32,
-    },
     cardName: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.label,
@@ -1129,15 +1097,6 @@ const makeStyles = (Colors: ThemeColors) =>
       padding: Spacing.lg2,
       gap: Spacing.lg2,
     },
-    resultTile: {
-      width: 48,
-      height: 48,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center",
-    },
     resultArrow: {
       width: 18,
       height: 18,
@@ -1159,15 +1118,6 @@ const makeStyles = (Colors: ThemeColors) =>
     detailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
-    },
-    detailTile: {
-      width: 120,
-      height: 120,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center",
     },
     detailInfo: {
       flex: 1,

@@ -1,7 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { ReactNode, useEffect, useState } from "react";
 import {
-    Image,
     StyleSheet,
     Text,
     useWindowDimensions,
@@ -44,12 +43,14 @@ import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
 import CardGrid from "../ui/CardGrid";
 import Group from "../ui/Group";
+import LogoTile from "../ui/LogoTile";
 import NotificationModal from "../ui/NotificationModal";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
-import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
-
-const DESKTOP_LOG_CARD_WIDTH = 720;
+import DrawerSheet, {
+  DESKTOP_SHEET_WIDTH,
+  SheetScrollView,
+} from "./DrawerSheet";
 
 const message = hubErrorText;
 
@@ -202,7 +203,7 @@ type McpDetailHeaderProps = {
   footer?: ReactNode;
 };
 
-//shared header card for personal and admin mcp server sheets
+//shared header card for mcp server sheets
 function McpDetailHeader({
   title,
   repository,
@@ -212,23 +213,16 @@ function McpDetailHeader({
   footer,
 }: McpDetailHeaderProps) {
   const styles = useThemedStyles(makeStyles);
-  const Colors = useColors();
   const avatar = mcpAvatar({ repository });
   return (
     <View style={styles.sheetCard}>
       <View style={styles.detailHeader}>
-        <View style={styles.detailTile}>
-          {avatar ? (
-            <Image source={{ uri: avatar }} style={styles.tileImage} />
-          ) : (
-            <AppIcon
-              source={tool2Icon}
-              style={styles.tileIcon}
-              tintColor={Colors.textPrimary}
-            />
-          )}
-          <View pointerEvents="none" style={styles.tileBorder} />
-        </View>
+        <LogoTile
+          size={120}
+          uri={avatar}
+          fallbackIcon={tool2Icon}
+          fallbackIconSize={40}
+        />
         <View style={styles.detailInfo}>
           <View style={styles.detailHeaderTop}>
             <Text style={styles.detailName}>{title}</Text>
@@ -273,7 +267,7 @@ export function HubMcpServerPage({
   const [shownServer, setShownServer] = useState<HostedMcpServer | null>(
     liveServer,
   );
-  //values reset when another server opens, last server stays during close animation
+  //reset on switch keep while closing
   const [prevId, setPrevId] = useState(id);
   if (id !== prevId) {
     setPrevId(id);
@@ -544,7 +538,7 @@ type HubMcpOverviewPageProps = {
   onRemove: () => void;
 };
 
-//admin overview sheet for any profile's mcp server
+//admin overview sheet for mcp server
 export function HubMcpOverviewPage({
   server,
   owner,
@@ -644,7 +638,7 @@ type HubMcpLogsSheetProps = {
   isDesktop?: boolean;
 };
 
-//overlay sheet showing one server's recent log output
+//overlay sheet for server log output
 export function HubMcpLogsSheet({
   serverId,
   onClose,
@@ -660,7 +654,7 @@ export function HubMcpLogsSheet({
   const [logs, setLogs] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  //clear previous logs only when opening a new view
+  //clear previous logs when switching server
   const [openedId, setOpenedId] = useState<string | null>(null);
   if (serverId !== openedId) {
     setOpenedId(serverId);
@@ -817,29 +811,6 @@ const makeStyles = (Colors: ThemeColors) =>
       flexDirection: "row",
       gap: Spacing.lg2,
     },
-    detailTile: {
-      width: 120,
-      height: 120,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    tileBorder: {
-      ...StyleSheet.absoluteFill,
-      borderWidth: 2,
-      borderColor: Colors.border,
-      borderRadius: Radius.xxl,
-    },
-    tileImage: {
-      width: "100%",
-      height: "100%",
-    },
-    tileIcon: {
-      width: 40,
-      height: 40,
-    },
     toolList: {
       paddingHorizontal: Spacing.md,
     },
@@ -896,7 +867,7 @@ const makeStyles = (Colors: ThemeColors) =>
       overflow: "hidden",
     },
     desktopLogCard: {
-      width: DESKTOP_LOG_CARD_WIDTH,
+      width: DESKTOP_SHEET_WIDTH,
     },
     sheetHandleContainer: {
       position: "absolute",

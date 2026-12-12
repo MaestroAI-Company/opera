@@ -90,7 +90,6 @@ export const LightColors = {
   snackbarBg: "#444444",
   //logo tiles stay white in both themes
   logoTile: "#FFFFFF",
-  logoTileBorder: "#0000001A",
   //screensaver stays pure black for oled
   screensaverBackground: "#000000",
 } as const;

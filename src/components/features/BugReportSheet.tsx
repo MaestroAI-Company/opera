@@ -21,15 +21,16 @@ import Group from "../ui/Group";
 import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import Selector from "../ui/Selector";
 import TextInputField from "../ui/TextInputField";
-import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
+import DrawerSheet, {
+  DESKTOP_SHEET_WIDTH,
+  SheetScrollView,
+} from "./DrawerSheet";
 
 import copyIcon from "../../../assets/icons/copy2.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import penPlaceholderIcon from "../../../assets/icons/edit2.svg";
 import githubIcon from "../../../assets/icons/github.svg";
 import previewIcon from "../../../assets/icons/visibility2.svg";
-
-const DESKTOP_CARD_WIDTH = 720;
 
 type BugReportSheetProps = {
   visible: boolean;
@@ -383,7 +384,7 @@ const makeStyles = (Colors: ThemeColors) =>
       overflow: "hidden",
     },
     desktopCard: {
-      width: DESKTOP_CARD_WIDTH,
+      width: DESKTOP_SHEET_WIDTH,
     },
     sheetHandleContainer: {
       //floats so top edge matches sides

@@ -32,9 +32,12 @@ import deleteIcon from "../../../assets/icons/delete2.svg";
 //sections shrink to this while editing, the sides hold the buttons
 const EDIT_SCALE = 0.7;
 const EDIT_MS = 360;
-//each section follows the one above it in a wave
+//stagger delay between rows
 const EDIT_STAGGER_MS = 55;
 const EDIT_DAMPING = 0.76;
+//spring settle time margin on exit
+const EXIT_DURATION_MULTIPLIER = 1.5;
+const EXIT_SETTLE_BUFFER_MS = 60;
 //the grabbed section grows by this, the buttons stay clear of it
 const LIFT_SCALE = 1.08;
 const LIFT_MS = 220;
@@ -189,7 +192,7 @@ function HomeSectionRow({
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
   const t = useT();
-  //0 at rest, 1 once shrunk, staggered per row on enter and exit
+  //staggered edit progress per row
   const rowProgress = useSharedValue(editing ? 1 : 0);
   const prevEditing = useRef(editing);
   //natural height, 0 until measured
@@ -505,11 +508,14 @@ export default function HomeSections({
   }
 
   const exitMs =
-    Math.ceil(EDIT_MS * 1.5) +
+    Math.ceil(EDIT_MS * EXIT_DURATION_MULTIPLIER) +
     Math.max(0, sections.length - 1) * EDIT_STAGGER_MS;
   useEffect(() => {
     if (editing || lockedWidth === null) return;
-    const timer = setTimeout(() => setLockedWidth(null), exitMs + 60);
+    const timer = setTimeout(
+      () => setLockedWidth(null),
+      exitMs + EXIT_SETTLE_BUFFER_MS,
+    );
     return () => clearTimeout(timer);
   }, [editing, lockedWidth, exitMs]);
 

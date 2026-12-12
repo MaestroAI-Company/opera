@@ -1,38 +1,38 @@
 import { LinearGradient } from "expo-linear-gradient";
 import {
-    createContext,
-    forwardRef,
-    ReactNode,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-    useSyncExternalStore,
+  createContext,
+  forwardRef,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
 } from "react";
 import {
-    Animated,
-    BackHandler,
-    Keyboard,
-    LayoutChangeEvent,
-    PanResponder,
-    Platform,
-    Pressable,
-    ScrollView,
-    ScrollViewProps,
-    StyleProp,
-    StyleSheet,
-    useWindowDimensions,
-    View,
-    ViewProps,
-    ViewStyle,
+  Animated,
+  BackHandler,
+  Keyboard,
+  LayoutChangeEvent,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  ScrollViewProps,
+  StyleProp,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  ViewProps,
+  ViewStyle,
 } from "react-native";
 import {
-    KeyboardAwareScrollView,
-    KeyboardAwareScrollViewProps,
-    KeyboardAwareScrollViewRef,
-    useKeyboardState,
+  KeyboardAwareScrollView,
+  KeyboardAwareScrollViewProps,
+  KeyboardAwareScrollViewRef,
+  useKeyboardState,
 } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -45,11 +45,11 @@ import { LiftScrollContext } from "../ui/holdLift";
 import { useSliderDragging } from "../ui/lockTextSelection";
 import DrawerBackButton from "./DrawerBackButton";
 import {
-    dragDrawer,
-    gestureVelocity,
-    releaseOpens,
-    setSheetOpen,
-    settleDrawer,
+  dragDrawer,
+  gestureVelocity,
+  releaseOpens,
+  setSheetOpen,
+  settleDrawer,
 } from "./drawerAnimation";
 
 //slide fallback before real measure
@@ -63,6 +63,10 @@ const FADE_EXTRA = Spacing.xxl;
 const BOTTOM_BAND = Platform.OS === "ios" ? 20 : 10;
 //tablet sheet keeps a readable width
 const TABLET_SHEET_WIDTH = 720;
+//default desktop sheet width
+export const DESKTOP_SHEET_WIDTH = 720;
+//base z-index for overlay sheets
+const SHEET_BASE_Z = 1000;
 //shrink scale when covered by sheet
 const STACK_SCALE = 0.94;
 const STACK_SCALE_DEEP = 0.89;
@@ -138,8 +142,13 @@ function useSheetScroll(
   style: StyleProp<ViewStyle>,
   contentContainerStyle: StyleProp<ViewStyle>,
 ) {
-  const { bottom, fade, bled, roundedBottom, side: sheetSide } =
-    useContext(SheetInsetsContext);
+  const {
+    bottom,
+    fade,
+    bled,
+    roundedBottom,
+    side: sheetSide,
+  } = useContext(SheetInsetsContext);
   //widened to the sheet edge while a control is held
   const [wide, setWide] = useState(false);
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
@@ -450,15 +459,17 @@ export default function DrawerSheet({
     return () => removeSheet(stackEntry);
   }, [active, stackEntry]);
 
-  const { below, above } = useSyncExternalStore(
-    subscribeStack,
-    () => (active ? stackEntry.snapshot : EMPTY_SNAPSHOT),
+  const { below, above } = useSyncExternalStore(subscribeStack, () =>
+    active ? stackEntry.snapshot : EMPTY_SNAPSHOT,
   );
 
   //leave top space so covered sheets remain visible
   const stackedMaxHeight =
     !isLift && !isDesktop && below > 0
-      ? Math.max(0, windowHeight - safeArea.top - Spacing.xl2 - below * STACK_PEEK)
+      ? Math.max(
+          0,
+          windowHeight - safeArea.top - Spacing.xl2 - below * STACK_PEEK,
+        )
       : undefined;
   const callerMaxHeight =
     typeof flatSheetStyle?.maxHeight === "number"
@@ -719,7 +730,10 @@ export default function DrawerSheet({
     <View
       style={[
         styles.root,
-        below > 0 && { zIndex: 1000 + below, elevation: 1000 + below },
+        below > 0 && {
+          zIndex: SHEET_BASE_Z + below,
+          elevation: SHEET_BASE_Z + below,
+        },
       ]}
       pointerEvents={visible ? "auto" : "none"}
       {...(Platform.OS === "web" &&
@@ -814,8 +828,8 @@ const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     root: {
       ...StyleSheet.absoluteFill,
-      zIndex: 1000,
-      elevation: 1000,
+      zIndex: SHEET_BASE_Z,
+      elevation: SHEET_BASE_Z,
     },
     overlay: {
       ...StyleSheet.absoluteFill,

@@ -35,7 +35,11 @@ import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
 import DrawerBackButton from "./DrawerBackButton";
-import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
+import DrawerSheet, {
+  DESKTOP_SHEET_WIDTH,
+  SheetBody,
+  SheetScrollView,
+} from "./DrawerSheet";
 import PageStack from "./PageStack";
 import ProfileCard from "./ProfileCard";
 
@@ -60,7 +64,6 @@ const HUB_DEVICE_ICONS: Record<string, IconSource> = {
 const KINDS = ["phone", "desktop", "web"] as const;
 type DeviceKind = (typeof KINDS)[number] | "other";
 
-const DESKTOP_CARD_WIDTH = 720;
 const DESKTOP_CARD_WIDTH_NARROW = 560;
 //shorter passwords fall to a guessing hub
 export const MIN_PASSWORD_LENGTH = 8;
@@ -170,7 +173,7 @@ type HubPasswordSheetProps = {
   isDesktop?: boolean;
 };
 
-//dedicated password change sheet stacked over profile or people
+//password change sheet over profile
 export function HubPasswordSheet({
   visible,
   hub,
@@ -972,7 +975,7 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingVertical: Spacing.md,
     },
     desktopCard: {
-      width: DESKTOP_CARD_WIDTH,
+      width: DESKTOP_SHEET_WIDTH,
     },
     desktopCardNarrow: {
       width: DESKTOP_CARD_WIDTH_NARROW,

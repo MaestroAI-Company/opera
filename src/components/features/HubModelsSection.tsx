@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
     Fonts,
     FontSizes,
-    LightColors,
     Radius,
     Spacing,
     ThemeColors,
@@ -29,9 +28,9 @@ import {
 } from "../../services/ai/providers/sources";
 import { LLAMA_SERVER_URL } from "../../services/hub/modelOptions";
 import ActionButton from "../ui/ActionButton";
-import AppIcon from "../ui/AppIcon";
 import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Group from "../ui/Group";
+import LogoTile from "../ui/LogoTile";
 import NotificationModal from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
 
@@ -195,21 +194,11 @@ function HubProviderModelPage({
   return (
     <View style={styles.sheetCard}>
       <View style={styles.detailHeader}>
-        <View style={styles.detailTile}>
-          {publisher ? (
-            <Image
-              source={{ uri: hubModelAvatar(model) }}
-              style={styles.tileImage}
-            />
-          ) : (
-            <AppIcon
-              source={providerKind === "openai" ? cloudIcon : ollamaIcon}
-              style={styles.tileIcon}
-              tintColor={LightColors.textPrimary}
-            />
-          )}
-          <View pointerEvents="none" style={styles.tileBorder} />
-        </View>
+        <LogoTile
+          size={120}
+          uri={publisher ? hubModelAvatar(model) : null}
+          fallbackIcon={providerKind === "openai" ? cloudIcon : ollamaIcon}
+        />
         <View style={styles.detailInfo}>
           <Text style={styles.detailName}>{model}</Text>
           <Text style={styles.detailMeta}>{provider}</Text>
@@ -277,13 +266,7 @@ function HubDownloadPage({
       {/* model header section */}
       <View style={styles.sheetCard}>
         <View style={styles.detailHeader}>
-          <View style={styles.detailTile}>
-            <Image
-              source={{ uri: hubModelAvatar(name, repo) }}
-              style={styles.tileImage}
-            />
-            <View pointerEvents="none" style={styles.tileBorder} />
-          </View>
+          <LogoTile size={120} uri={hubModelAvatar(name, repo)} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
             {!!hubModelPublisher(name) && (
@@ -433,13 +416,7 @@ function HubInstalledPage({
     <>
       <View style={styles.sheetCard}>
         <View style={styles.detailHeader}>
-          <View style={styles.detailTile}>
-            <Image
-              source={{ uri: hubModelAvatar(name, repo) }}
-              style={styles.tileImage}
-            />
-            <View pointerEvents="none" style={styles.tileBorder} />
-          </View>
+          <LogoTile size={120} uri={hubModelAvatar(name, repo)} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
             {!!hubModelPublisher(name) && (
@@ -558,29 +535,6 @@ const makeStyles = (Colors: ThemeColors) =>
     detailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
-    },
-    detailTile: {
-      width: 120,
-      height: 120,
-      backgroundColor: Colors.logoTile,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    tileBorder: {
-      ...StyleSheet.absoluteFill,
-      borderWidth: 2,
-      borderColor: Colors.border,
-      borderRadius: Radius.xxl,
-    },
-    tileImage: {
-      width: "100%",
-      height: "100%",
-    },
-    tileIcon: {
-      width: 40,
-      height: 40,
     },
     detailInfo: {
       flex: 1,

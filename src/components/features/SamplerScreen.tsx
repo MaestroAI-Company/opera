@@ -71,6 +71,7 @@ import {
   useHubModels,
 } from "../../hooks/useHubModels";
 import { useResponsive } from "../../hooks/useResponsive";
+import { useRetainedValue } from "../../hooks/useRetainedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { getLocale, useT } from "../../i18n";
 import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
@@ -121,6 +122,7 @@ import { useSliderDragging } from "../ui/lockTextSelection";
 import { pressStyle } from "../ui/pressStyle";
 import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, {
+  DESKTOP_SHEET_WIDTH,
   SheetKeyboardAwareScrollView,
   SheetScrollView,
 } from "./DrawerSheet";
@@ -3043,17 +3045,10 @@ export default function SamplerScreen({
 
   const selectedMcpServer =
     overview?.find((s) => s.id === selectedMcpServerId) ?? null;
-  //keep last item mounted so close animation slides out with content
-  const [shownDetail, setShownDetail] = useState(detail);
-  if (detail && detail !== shownDetail) setShownDetail(detail);
-  const [shownMcpServer, setShownMcpServer] = useState(selectedMcpServer);
-  if (selectedMcpServer && selectedMcpServer !== shownMcpServer) {
-    setShownMcpServer(selectedMcpServer);
-  }
-  const [shownMyMcpDetail, setShownMyMcpDetail] = useState(myMcpDetail);
-  if (myMcpDetail && myMcpDetail !== shownMyMcpDetail) {
-    setShownMyMcpDetail(myMcpDetail);
-  }
+  //keep content mounted during close animation
+  const shownDetail = useRetainedValue(detail);
+  const shownMcpServer = useRetainedValue(selectedMcpServer);
+  const shownMyMcpDetail = useRetainedValue(myMcpDetail);
 
   //installed model detail sheet
   const hubModelSheet = (
@@ -3981,7 +3976,7 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingVertical: Spacing.md,
     },
     desktopCard: {
-      width: 720,
+      width: DESKTOP_SHEET_WIDTH,
     },
     sheetContent: {
       paddingHorizontal: Spacing.lg2,

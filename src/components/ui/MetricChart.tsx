@@ -143,55 +143,53 @@ export default function MetricChart({
           ))}
         </View>
       </View>
-      <Group>
-        <View style={styles.chartPad}>
-          <View
-            style={styles.chart}
-            onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-          >
-            {width > 0 && (
-              <Svg width={width} height={CHART_HEIGHT}>
-                <Defs>
-                  <LinearGradient id={barGradId} x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={Colors.primary} />
-                    <Stop offset="1" stopColor={Colors.primaryBright} />
-                  </LinearGradient>
-                </Defs>
-                {GUIDES.map((share) => (
-                  <Line
-                    key={share}
-                    x1={0}
-                    y1={CHART_HEIGHT * share}
-                    x2={width}
-                    y2={CHART_HEIGHT * share}
-                    stroke={Colors.border}
-                    strokeWidth={LINE_WIDTH}
-                    strokeDasharray="2 6"
-                    strokeLinecap="round"
+      <View style={styles.chartPad}>
+        <View
+          style={styles.chart}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        >
+          {width > 0 && (
+            <Svg width={width} height={CHART_HEIGHT}>
+              <Defs>
+                <LinearGradient id={barGradId} x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={Colors.primary} />
+                  <Stop offset="1" stopColor={Colors.primaryBright} />
+                </LinearGradient>
+              </Defs>
+              {GUIDES.map((share) => (
+                <Line
+                  key={share}
+                  x1={0}
+                  y1={CHART_HEIGHT * share}
+                  x2={width}
+                  y2={CHART_HEIGHT * share}
+                  stroke={Colors.border}
+                  strokeWidth={LINE_WIDTH}
+                  strokeDasharray="2 6"
+                  strokeLinecap="round"
+                />
+              ))}
+              {shown.map((_, j) => {
+                //newest bar on the right edge
+                const x =
+                  width - (shown.length - j) * (barWidth + BAR_GAP) + BAR_GAP;
+                return blocksOf(j).map((block) => (
+                  <Rect
+                    key={`${j}-${block.k}`}
+                    x={x}
+                    y={block.top}
+                    width={barWidth}
+                    height={block.bottom - block.top}
+                    rx={Radius.sm}
+                    fill={`url(#${barGradId})`}
+                    opacity={PART_OPACITIES[block.k % PART_OPACITIES.length]}
                   />
-                ))}
-                {shown.map((_, j) => {
-                  //newest bar on the right edge
-                  const x =
-                    width - (shown.length - j) * (barWidth + BAR_GAP) + BAR_GAP;
-                  return blocksOf(j).map((block) => (
-                    <Rect
-                      key={`${j}-${block.k}`}
-                      x={x}
-                      y={block.top}
-                      width={barWidth}
-                      height={block.bottom - block.top}
-                      rx={Radius.sm}
-                      fill={`url(#${barGradId})`}
-                      opacity={PART_OPACITIES[block.k % PART_OPACITIES.length]}
-                    />
-                  ));
-                })}
-              </Svg>
-            )}
-          </View>
+                ));
+              })}
+            </Svg>
+          )}
         </View>
-      </Group>
+      </View>
       {ranked && total > 0 && (
         <Group style={styles.infoGroup}>
           {ranked.map((part) => (

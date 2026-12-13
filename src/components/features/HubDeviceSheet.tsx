@@ -75,11 +75,32 @@ export default function HubDeviceSheet({
   const blurSavedAt = useRef(0);
   const [editing, setEditing] = useState(false);
 
+  const nextHasActions = isSelf ? !!onUnpairSelf : canManage;
+  //keep last device while sheet animates out
+  const [shown, setShown] = useState(
+    device
+      ? { device, isSelf, ownerName, hasActions: nextHasActions }
+      : null,
+  );
+  if (
+    device &&
+    (device !== shown?.device ||
+      isSelf !== shown?.isSelf ||
+      ownerName !== shown?.ownerName ||
+      nextHasActions !== shown?.hasActions)
+  ) {
+    setShown({ device, isSelf, ownerName, hasActions: nextHasActions });
+  }
+  const activeDevice = device ?? shown?.device ?? null;
+  const activeIsSelf = device ? isSelf : (shown?.isSelf ?? false);
+  const activeOwnerName = device ? ownerName : (shown?.ownerName ?? "");
+  const hasActions = device ? nextHasActions : (shown?.hasActions ?? false);
+
   //a newly opened device starts from its own name
-  const [prevDeviceId, setPrevDeviceId] = useState(device?.id);
-  if (device?.id !== prevDeviceId) {
-    setPrevDeviceId(device?.id);
-    setName(device?.name ?? "");
+  const [prevDeviceId, setPrevDeviceId] = useState(activeDevice?.id);
+  if (activeDevice && activeDevice.id !== prevDeviceId) {
+    setPrevDeviceId(activeDevice.id);
+    setName(activeDevice.name);
     setError(null);
     setEditing(false);
   }
@@ -119,21 +140,20 @@ export default function HubDeviceSheet({
     });
   };
 
-  const kind = KINDS.find((k) => k === device?.kind) ?? "other";
+  const kind = KINDS.find((k) => k === activeDevice?.kind) ?? "other";
   const date = (seconds?: number | null) =>
     seconds ? new Date(seconds * 1000).toLocaleDateString() : t("hubDevice.never");
-  const rows = device
+  const rows = activeDevice
     ? [
         { label: t("hubDevice.kind"), value: t(`hubDevice.kinds.${kind}`) },
-        { label: t("hubDevice.profile"), value: ownerName },
-        { label: t("hubDevice.pairedAt"), value: date(device.pairedAt) },
+        { label: t("hubDevice.profile"), value: activeOwnerName },
+        { label: t("hubDevice.pairedAt"), value: date(activeDevice.pairedAt) },
         {
           label: t("hubDevice.lastSeen"),
-          value: isSelf ? t("settings.hub.thisDevice") : date(device.lastSeen),
+          value: activeIsSelf ? t("settings.hub.thisDevice") : date(activeDevice.lastSeen),
         },
       ]
     : [];
-  const hasActions = isSelf ? !!onUnpairSelf : canManage;
   const unchanged = !device || !name.trim() || name.trim() === device.name;
 
   return (
@@ -168,7 +188,7 @@ export default function HubDeviceSheet({
                 if (Date.now() - blurSavedAt.current < 300) return;
                 if (editing) rename();
                 else {
-                  setName(device?.name ?? "");
+                  setName(activeDevice?.name ?? "");
                   setError(null);
                   setEditing(true);
                 }
@@ -195,7 +215,7 @@ export default function HubDeviceSheet({
                   numberOfLines={2}
                   onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
                 >
-                  {device?.name}
+                  {activeDevice?.name}
                 </Text>
               )}
             </View>
@@ -227,7 +247,7 @@ export default function HubDeviceSheet({
         {hasActions && (
           <View style={styles.contentCard}>
             <Group style={[styles.highlightGroup, busy && styles.highlightGroupDisabled]}>
-              {isSelf ? (
+              {activeIsSelf ? (
                 <ActionButton
                   icon={disconnectIcon}
                   label={t("settings.hub.unpair")}
@@ -251,7 +271,7 @@ export default function HubDeviceSheet({
 
       <NotificationModal
         visible={confirmRemove}
-        title={t("hubDevice.removeTitle", { name: device?.name ?? "" })}
+        title={t("hubDevice.removeTitle", { name: activeDevice?.name ?? "" })}
         message={t("hubDevice.removeMessage", { hub: hub?.name || getHubLabel() })}
         onClose={() => setConfirmRemove(false)}
         buttons={[

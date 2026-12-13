@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import { useResponsive } from "../../hooks/useResponsive";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
 import { pressStyle } from "./pressStyle";
@@ -11,6 +12,8 @@ export type GridCard = {
   title: string;
   status?: string;
   icon?: IconSource;
+  //raster model avatar, takes precedence over icon
+  avatarUri?: string | null;
   //small mark left of the title
   badge?: IconSource;
   error?: boolean;
@@ -29,22 +32,32 @@ type CardGridProps = {
   cards: GridCard[];
   //more than two columns on wide pages
   minCardWidth?: number;
+  maxColumns?: number;
   //side of the card icon, 32 by default
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
 };
 
 //framed tiles of the items a user added or installed
-export default function CardGrid({ cards, minCardWidth, iconSize, style }: CardGridProps) {
+export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, style }: CardGridProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
+  const { isMobile } = useResponsive();
   const [width, setWidth] = useState(0);
 
-  const columns = minCardWidth
-    ? Math.max(2, Math.floor((width + Spacing.md) / (minCardWidth + Spacing.md)))
-    : 2;
+  const computedColumns = isMobile
+    ? 1
+    : minCardWidth
+      ? Math.max(2, Math.floor((width + Spacing.md) / (minCardWidth + Spacing.md)))
+      : 2;
+  const columns = maxColumns ? Math.min(maxColumns, computedColumns) : computedColumns;
   //prevent wrapping subpixel overflow
-  const cardWidth = width > 0 ? Math.floor((width - Spacing.md * (columns - 1)) / columns) - 1 : "47%";
+  const cardWidth =
+    columns === 1
+      ? "100%"
+      : width > 0
+        ? Math.floor((width - Spacing.md * (columns - 1)) / columns) - 1
+        : "47%";
 
   return (
     <View
@@ -83,33 +96,41 @@ export default function CardGrid({ cards, minCardWidth, iconSize, style }: CardG
                 style={[styles.fill, { width: `${Math.max(0, Math.min(1, card.progress)) * 100}%` }]}
               />
             )}
-            {card.icon && (
-              <AppIcon
-                source={card.icon}
-                style={[styles.icon, iconSize !== undefined && { width: iconSize, height: iconSize }]}
-                tintColor={Colors.textPrimary}
-              />
+            {card.avatarUri ? (
+              <View style={[styles.avatarBox, iconSize !== undefined && { width: iconSize, height: iconSize }]}>
+                <Image source={{ uri: card.avatarUri }} style={styles.avatar} resizeMode="cover" />
+              </View>
+            ) : (
+              card.icon && (
+                <AppIcon
+                  source={card.icon}
+                  style={[styles.icon, iconSize !== undefined && { width: iconSize, height: iconSize }]}
+                  tintColor={card.active === false ? Colors.textMuted : Colors.textPrimary}
+                />
+              )
             )}
-            <View style={styles.titleRow}>
-              {card.badge && <AppIcon source={card.badge} style={styles.badge} tintColor={Colors.textMuted} />}
-              <Text style={[styles.title, card.active === false && styles.muted, card.selected && styles.titleSelected]} numberOfLines={1}>
-                {card.title}
-              </Text>
+            <View style={styles.textCol}>
+              <View style={[styles.titleRow, !!card.status && styles.titleRowWithStatus]}>
+                {card.badge && <AppIcon source={card.badge} style={styles.badge} tintColor={Colors.textMuted} />}
+                <Text style={[styles.title, card.active === false && styles.muted, card.selected && styles.titleSelected]} numberOfLines={1}>
+                  {card.title}
+                </Text>
+              </View>
+              {!!card.status && (
+                <Text
+                  style={[
+                    styles.status,
+                    card.active === true && styles.statusActive,
+                    card.active === false && styles.muted,
+                    card.error && styles.error,
+                    card.selected && styles.titleSelected,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {card.status}
+                </Text>
+              )}
             </View>
-            {!!card.status && (
-              <Text
-                style={[
-                  styles.status,
-                  card.active === true && styles.statusActive,
-                  card.active === false && styles.muted,
-                  card.error && styles.error,
-                  card.selected && styles.titleSelected,
-                ]}
-                numberOfLines={1}
-              >
-                {card.status}
-              </Text>
-            )}
           </Pressable>
         );
       })}
@@ -125,15 +146,15 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.md,
     },
     card: {
-      borderWidth: 2,
-      borderColor: Colors.border,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xl2,
+      borderWidth: 0,
       borderRadius: Radius.xxl,
       backgroundColor: Colors.surface,
-      paddingHorizontal: Spacing.md,
+      paddingHorizontal: Spacing.lg2,
       paddingVertical: Spacing.lg,
-      minHeight: 76,
-      justifyContent: "center",
-      alignItems: "center",
+      minHeight: 68,
       overflow: "hidden",
     },
     //grows from the left edge behind the content
@@ -149,7 +170,6 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     cardSelected: {
       backgroundColor: Colors.primary,
-      borderColor: Colors.borderOnPrimary,
     },
     titleSelected: {
       color: Colors.textOnPrimary,
@@ -157,15 +177,32 @@ const makeStyles = (Colors: ThemeColors) =>
     icon: {
       width: 32,
       height: 32,
-      marginBottom: Spacing.md,
+    },
+    avatarBox: {
+      width: 40,
+      height: 40,
+      borderRadius: Radius.xxl,
+      overflow: "hidden",
+    },
+    avatar: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.xxl,
+    },
+    textCol: {
+      flex: 1,
+      minWidth: 0,
+      justifyContent: "center",
     },
     titleRow: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
+      justifyContent: "flex-start",
       gap: Spacing.sm,
-      marginBottom: Spacing.xs,
       maxWidth: "100%",
+    },
+    titleRowWithStatus: {
+      marginBottom: Spacing.xs,
     },
     badge: {
       width: 14,
@@ -177,13 +214,13 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.body,
       lineHeight: 18,
       color: Colors.textPrimary,
-      textAlign: "center",
+      textAlign: "left",
     },
     status: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       color: Colors.textSecondary,
-      textAlign: "center",
+      textAlign: "left",
     },
     error: {
       color: Colors.error,

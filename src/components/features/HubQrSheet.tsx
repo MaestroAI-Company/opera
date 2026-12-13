@@ -51,6 +51,11 @@ export default function HubQrSheet({
   isDesktop = false,
 }: HubQrSheetProps) {
   const styles = useThemedStyles(makeStyles);
+  //keep last mode while sheet animates out
+  const [shownMode, setShownMode] = useState(mode);
+  if (visible && mode !== shownMode) {
+    setShownMode(mode);
+  }
 
   return (
     <DrawerSheet
@@ -70,7 +75,7 @@ export default function HubQrSheet({
           active={visible}
           onClose={onClose}
           hub={hub}
-          mode={mode}
+          mode={shownMode}
           horizontal={isLargeScreen || isDesktop}
         />
       </SheetScrollView>
@@ -104,7 +109,7 @@ export function HubQrContent({
   const [invite, setInvite] = useState<HubInvite | null>(null);
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(active);
   const [copied, setCopied] = useState(false);
   //a device typed the link code
   const [joining, setJoining] = useState<LinkJoining | null>(null);
@@ -147,16 +152,16 @@ export function HubQrContent({
     }
   }, [mode]);
 
-  //a closed sheet forgets its code
+  //reset when opening so closing keeps content
   const [prevVisible, setPrevVisible] = useState(active);
   if (active !== prevVisible) {
     setPrevVisible(active);
-    if (!active) {
+    if (active) {
       setInvite(null);
       setSvg(null);
       setJoining(null);
       setFailed(false);
-      setLoading(false);
+      setLoading(true);
     }
   }
   //each opening invalidates the previous code

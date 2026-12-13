@@ -65,6 +65,7 @@ import {
   Spacing,
   ThemeColors,
 } from "../../../constants/theme";
+import { mcpAvatar } from "../../hooks/useHubMcp";
 import {
   isHubModelsBusy,
   runHubModels,
@@ -1281,7 +1282,9 @@ export default function SamplerScreen({
         .filter((node) => node.connected)
         .map((node) => node.key),
     );
-    const deviceTiles: GridCard[] = targetDevices.map((d) => ({
+    const deviceTiles: GridCard[] = [...targetDevices]
+      .sort((a, b) => Number(connectedIds.has(b.id)) - Number(connectedIds.has(a.id)))
+      .map((d) => ({
       key: d.id,
       icon: HUB_DEVICE_ICONS[d.kind] ?? operaIcon,
       title: d.name,
@@ -1293,8 +1296,8 @@ export default function SamplerScreen({
       ]
         .filter(Boolean)
         .join(" · "),
-      //green status, others stay unmuted
-      active: connectedIds.has(d.id) || undefined,
+      //green when connected, muted when disconnected
+      active: connectedIds.has(d.id),
       onPress: () => {
         leaveSheet();
         setSelectedDeviceId(d.id);
@@ -1312,7 +1315,7 @@ export default function SamplerScreen({
       <View>
         {devicesLabel}
         {deviceTiles.length > 0 ? (
-          <CardGrid cards={deviceTiles} minCardWidth={TILE_MIN_WIDTH} />
+          <CardGrid cards={deviceTiles} minCardWidth={TILE_MIN_WIDTH} maxColumns={3} />
         ) : (
           <Text style={styles.helpText}>{t("hubProfile.noDevices")}</Text>
         )}
@@ -1497,7 +1500,18 @@ export default function SamplerScreen({
     );
     const count = targetDevices.length;
     const nextRole = target.role === "admin" ? "member" : "admin";
-    const targetDeviceTiles: GridCard[] = targetDevices.map((d) => {
+    const targetConnectedIds = new Set(
+      hubDeviceNodes(targetDevices, thisDeviceId, devicesAt)
+        .filter((node) => node.connected)
+        .map((node) => node.key),
+    );
+    const targetDeviceTiles: GridCard[] = [...targetDevices]
+      .sort(
+        (a, b) =>
+          Number(targetConnectedIds.has(b.id)) -
+          Number(targetConnectedIds.has(a.id)),
+      )
+      .map((d) => {
       const seen =
         d.id === thisDeviceId
           ? t("settings.hub.thisDevice")
@@ -1515,6 +1529,7 @@ export default function SamplerScreen({
         status: [seen ?? t(`hubDevice.kinds.${kind}`)]
           .filter(Boolean)
           .join(" · "),
+        active: targetConnectedIds.has(d.id),
         onPress:
           isAdmin || d.id === thisDeviceId
             ? () => setSelectedDeviceId(d.id)
@@ -1563,6 +1578,7 @@ export default function SamplerScreen({
               <CardGrid
                 cards={targetDeviceTiles}
                 minCardWidth={TILE_MIN_WIDTH}
+                maxColumns={3}
               />
             ) : (
               <Text style={styles.helpText}>{t("hubProfile.noDevices")}</Text>
@@ -1639,10 +1655,11 @@ export default function SamplerScreen({
               </View>
               {servers.length > 0 ? (
                 <CardGrid
-                  minCardWidth={TILE_MIN_WIDTH}
                   cards={servers.map((server) => ({
                     key: server.id,
                     title: server.title,
+                    avatarUri: mcpAvatar(server),
+                    icon: tool2Icon,
                     error: server.state === "failed",
                     active: mcpActive(server.state),
                     status: serverStatus(server),

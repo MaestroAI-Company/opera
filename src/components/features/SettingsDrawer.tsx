@@ -33,6 +33,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  PressableStateCallbackType,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -197,7 +198,6 @@ import IconButton from "../ui/IconButton";
 import IconSelector from "../ui/IconSelector";
 import ImageCard from "../ui/ImageCard";
 import { useSliderDragging } from "../ui/lockTextSelection";
-import LogoTile from "../ui/LogoTile";
 import NotificationBanner from "../ui/NotificationBanner";
 import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
@@ -220,6 +220,7 @@ import HelpSheet, {
   shouldAutoOpenHelp,
   type HelpSection,
 } from "./HelpSheet";
+import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
 import LogsSheet from "./LogsSheet";
 import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
@@ -327,6 +328,8 @@ import operaIcon from "../../../assets/icons/operaicon.svg";
 import personIcon from "../../../assets/icons/person2.svg";
 import phoneIcon from "../../../assets/icons/phone2.svg";
 import photoIcon from "../../../assets/icons/photo2.svg";
+import plugInIcon from "../../../assets/icons/plug-in2.svg";
+import plugOutIcon from "../../../assets/icons/plug-out2.svg";
 import profilIcon from "../../../assets/icons/profile.svg";
 import reconnectIcon from "../../../assets/icons/reload2.svg";
 import reportIcon from "../../../assets/icons/report2.svg";
@@ -1000,6 +1003,7 @@ const ModelToggleList = memo(function ModelToggleList({
       key: model,
       //path prefixes stay in the detail sheet
       title: label.slice(label.lastIndexOf("/") + 1),
+      icon: on ? plugInIcon : plugOutIcon,
       status: stateOf(on),
       active: on,
       badge: iconOf?.(model),
@@ -6118,6 +6122,10 @@ export default function SettingsDrawer({
                       {
                         key: "downloading",
                         title: getLiteRTModelLabel(downloadingLitert),
+                        avatarUri: modelAvatarUrl(
+                          getCatalogEntry(downloadingLitert),
+                          downloadingLitert,
+                        ),
                         progress: litertDownloadProgress?.progress ?? 0,
                         status: t("settings.litert.downloadingPercent", {
                           percent: Math.round(
@@ -6144,6 +6152,7 @@ export default function SettingsDrawer({
                   return {
                     key: model.id,
                     title: model.label,
+                    icon: on ? plugInIcon : plugOutIcon,
                     active: on,
                     status: t(
                       on ? "settings.service.on" : "settings.service.off",
@@ -6895,55 +6904,154 @@ export default function SettingsDrawer({
   //the hub query waits for enough chars
   const isLitertQuerying = hfModelInput.trim().length >= MIN_SEARCH_LENGTH;
 
+  const isLitertMobile = !isLargeScreen && !isDesktop;
+  const litertColumns = isLitertMobile ? 1 : isDesktop ? 3 : 2;
+  const litertGridInnerWidth = Math.max(
+    0,
+    addModelBodyWidth - Spacing.lg2 * 2 - Spacing.md * 2,
+  );
+  //leave a peek of the next column on the right edge to hint horizontal scroll
+  const litertCardWidth =
+    litertGridInnerWidth > 0
+      ? Math.floor(
+          (litertGridInnerWidth - Spacing.lg2 * litertColumns - 28) /
+            litertColumns,
+        )
+      : 280;
+
   const renderLitertCard = (repoId: string) => {
     const entry = getCatalogEntry(repoId);
+    const uri = modelAvatarUrl(entry, repoId);
+    const meta = isLiteRTModelDownloaded(repoId)
+      ? t("settings.litert.installed")
+      : familyPublisher(entry?.family ?? "");
     return (
       <Pressable
         key={repoId}
         onPress={() => openLitertDetail(repoId)}
-        style={pressStyle(styles.litertCard, "fade")}
+        style={styles.litertCard}
       >
-        <LogoTile
-          size={96}
-          uri={modelAvatarUrl(entry, repoId)}
-          style={styles.litertCardTile}
-        />
-        <Text style={styles.litertCardName} numberOfLines={2}>
-          {entry?.label ?? repoId.split("/").pop()}
-        </Text>
-        <Text style={styles.litertCardMeta} numberOfLines={1}>
-          {isLiteRTModelDownloaded(repoId)
-            ? t("settings.litert.installed")
-            : familyPublisher(entry?.family ?? "")}
-        </Text>
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => {
+          const active = pressed || hovered;
+          return (
+            <>
+              {active && (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <Image
+                    source={{ uri }}
+                    blurRadius={100}
+                    style={styles.litertCardBgImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.litertCardBgTint} />
+                </View>
+              )}
+              <View style={styles.litertCardLogoBox}>
+                <Image
+                  source={{ uri }}
+                  style={styles.litertCardLogo}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={styles.litertCardInfo}>
+                <Text style={styles.litertCardName} numberOfLines={2}>
+                  {entry?.label ?? repoId.split("/").pop()}
+                </Text>
+                <Text style={styles.litertCardMeta} numberOfLines={1}>
+                  {meta}
+                </Text>
+              </View>
+            </>
+          );
+        }}
       </Pressable>
     );
   };
 
-  const renderLitertSearchResult = (entry: CatalogEntry) => (
-    <Pressable
-      key={entry.repoId}
-      onPress={() => openLitertDetail(entry.repoId)}
-      style={pressStyle(styles.litertSearchResultRow, "surface")}
-    >
-      <LogoTile size={48} uri={modelAvatarUrl(entry, entry.repoId)} />
-      <View style={styles.litertSearchResultInfo}>
-        <Text style={styles.litertSearchResultName} numberOfLines={1}>
-          {entry.label}
-        </Text>
-        <Text style={styles.litertRowMeta}>
-          {isLiteRTModelDownloaded(entry.repoId)
-            ? t("settings.litert.installed")
-            : formatBytes(entry.sizeBytes)}
-        </Text>
-      </View>
-      <AppIcon
-        source={arrowIcon}
-        style={styles.menuIcon}
-        tintColor={Colors.textMuted}
-      />
-    </Pressable>
-  );
+  //pair models into two-row columns for horizontal scrolling
+  const renderLitertCarousel = (repoIds: string[]) => {
+    const columnsList: string[][] = [];
+    for (let i = 0; i < repoIds.length; i += 2) {
+      columnsList.push(repoIds.slice(i, i + 2));
+    }
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.litertCarousel}
+        snapToInterval={!isDesktop ? litertCardWidth + Spacing.lg2 : undefined}
+        snapToAlignment="start"
+        decelerationRate={!isDesktop ? "fast" : "normal"}
+      >
+        {columnsList.map((col, colIndex) => (
+          <View
+            key={col[0] ?? colIndex}
+            style={[styles.litertCarouselColumn, { width: litertCardWidth }]}
+          >
+            {col.map(renderLitertCard)}
+          </View>
+        ))}
+      </ScrollView>
+    );
+  };
+
+  const renderLitertSearchResult = (entry: CatalogEntry) => {
+    const uri = modelAvatarUrl(entry, entry.repoId);
+    return (
+      <Pressable
+        key={entry.repoId}
+        onPress={() => openLitertDetail(entry.repoId)}
+        style={styles.litertSearchResultRow}
+      >
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => {
+          const active = pressed || hovered;
+          return (
+            <>
+              {active && (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <Image
+                    source={{ uri }}
+                    blurRadius={100}
+                    style={styles.litertCardBgImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.litertCardBgTint} />
+                </View>
+              )}
+              <View style={styles.litertSearchResultLogoBox}>
+                <Image
+                  source={{ uri }}
+                  style={styles.litertSearchResultLogo}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={styles.litertSearchResultInfo}>
+                <Text style={styles.litertSearchResultName} numberOfLines={1}>
+                  {entry.label}
+                </Text>
+                <Text style={styles.litertRowMeta} numberOfLines={1}>
+                  {isLiteRTModelDownloaded(entry.repoId)
+                    ? t("settings.litert.installed")
+                    : formatBytes(entry.sizeBytes)}
+                </Text>
+              </View>
+              <AppIcon
+                source={arrowIcon}
+                style={styles.menuIcon}
+                tintColor={Colors.textMuted}
+              />
+            </>
+          );
+        }}
+      </Pressable>
+    );
+  };
 
   const renderLitertDetail = () => {
     if (!shownLitertDetail) return null;
@@ -6973,11 +7081,14 @@ export default function SettingsDrawer({
       },
     ].filter((section) => section.repoIds.length > 0);
 
+    const avatarUri = modelAvatarUrl(entry, repoId);
+
     return (
       <>
         <View style={styles.sheetCard}>
+          <ModelHeaderBackdrop uri={avatarUri} />
           <View style={styles.litertDetailHeader}>
-            <LogoTile size={120} uri={modelAvatarUrl(entry, repoId)} />
+            <ModelHeaderLogo uri={avatarUri} />
             <View style={styles.litertDetailInfo}>
               <Text style={styles.litertDetailName}>
                 {entry?.label ?? repoId.split("/").pop()}
@@ -7044,13 +7155,7 @@ export default function SettingsDrawer({
                 <Text style={[styles.settingLabel, styles.litertFamilyTitle]}>
                   {section.title}
                 </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.litertCarousel}
-                >
-                  {section.repoIds.map(renderLitertCard)}
-                </ScrollView>
+                {renderLitertCarousel(section.repoIds)}
               </View>
             ))}
           </View>
@@ -7070,13 +7175,7 @@ export default function SettingsDrawer({
           <Text style={[styles.settingLabel, styles.litertFamilyTitle]}>
             {litertFamilyName(family)}
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.litertCarousel}
-          >
-            {family.repoIds.map(renderLitertCard)}
-          </ScrollView>
+          {renderLitertCarousel(family.repoIds)}
         </View>
       ))}
     </View>
@@ -7092,9 +7191,16 @@ export default function SettingsDrawer({
       {t("settings.litert.loadFailed")}
     </Text>
   ) : litertSearchResults.length > 0 ? (
-    <View style={[styles.sheetCard, styles.litertSearchResultsCard]}>
-      {litertSearchResults.map(renderLitertSearchResult)}
-    </View>
+    <>
+      <View style={styles.litertSearchResultsHeader}>
+        <Text style={styles.litertSearchResultsTitle}>
+          {t("conversations.search.results")}
+        </Text>
+      </View>
+      <View style={[styles.sheetCard, styles.litertSearchResultsCard]}>
+        {litertSearchResults.map(renderLitertSearchResult)}
+      </View>
+    </>
   ) : (
     isLitertQuerying && (
       <Text style={[styles.helpText, { textAlign: "center" }]}>
@@ -7160,8 +7266,9 @@ export default function SettingsDrawer({
         </View>
 
         <View style={styles.sheetCard}>
+          <ModelHeaderBackdrop uri={modelAvatarUrl(entry, entry.repoId)} />
           <View style={styles.litertDetailHeader}>
-            <LogoTile size={120} uri={modelAvatarUrl(entry, entry.repoId)} />
+            <ModelHeaderLogo uri={modelAvatarUrl(entry, entry.repoId)} />
             <View style={styles.litertDetailInfo}>
               <Text style={styles.litertDetailName}>{entry.label}</Text>
               {!!publisher && (
@@ -7397,8 +7504,9 @@ export default function SettingsDrawer({
       <>
         {entry && (
           <View style={styles.sheetCard}>
+            <ModelHeaderBackdrop uri={modelAvatarUrl(entry, entry.repoId)} />
             <View style={styles.litertDetailHeader}>
-              <LogoTile size={120} uri={modelAvatarUrl(entry, entry.repoId)} />
+              <ModelHeaderLogo uri={modelAvatarUrl(entry, entry.repoId)} />
               <View style={styles.litertDetailInfo}>
                 <Text style={styles.litertDetailName}>{entry.label}</Text>
                 {!!publisher && (
@@ -10310,6 +10418,7 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+      overflow: "hidden",
     },
     gradientTop: {
       position: "absolute",
@@ -10466,26 +10575,57 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     litertCarousel: {
       gap: Spacing.lg2,
-      paddingHorizontal: Spacing.md,
+    },
+    litertCarouselColumn: {
+      gap: Spacing.lg2,
     },
     litertCard: {
-      width: 96,
+      width: "100%",
+      flexDirection: "row",
       alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
+      padding: Spacing.lg2,
+      gap: Spacing.lg2,
+      overflow: "hidden",
     },
-    litertCardTile: {
-      marginBottom: Spacing.md,
+    litertCardBgImage: {
+      ...StyleSheet.absoluteFill,
+      width: "100%",
+      height: "100%",
+    },
+    litertCardBgTint: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: Colors.surfaceBlurTint,
+    },
+    litertCardLogoBox: {
+      width: 64,
+      height: 64,
+      borderRadius: Radius.lg2,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    litertCardLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.lg2,
+    },
+    litertCardInfo: {
+      flex: 1,
+      justifyContent: "center",
+      gap: Spacing.xs2,
     },
     litertCardName: {
       fontFamily: Fonts.mono,
-      fontSize: FontSizes.label,
+      fontSize: FontSizes.bodyMd,
+      lineHeight: 18,
       color: Colors.textPrimary,
-      textAlign: "center",
     },
     litertCardMeta: {
       fontFamily: Fonts.body,
-      fontSize: FontSizes.labelSm,
-      color: Colors.textSecondary,
-      marginTop: Spacing.xs2,
+      fontSize: FontSizes.caption,
+      color: Colors.textMuted,
     },
     litertRowMeta: {
       fontFamily: Fonts.mono,
@@ -10529,15 +10669,40 @@ const makeStyles = (Colors: ThemeColors) =>
     modelRowTag: {
       color: Colors.textMuted,
     },
+    litertSearchResultsHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingLeft: Spacing.md,
+    },
+    litertSearchResultsTitle: {
+      fontSize: FontSizes.label,
+      fontFamily: Fonts.mono,
+      color: Colors.textMuted,
+      textTransform: "uppercase",
+    },
     litertSearchResultRow: {
       flexDirection: "row",
       alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
       padding: Spacing.lg2,
       gap: Spacing.lg2,
+      overflow: "hidden",
     },
     litertSearchResultsCard: {
-      padding: 0,
+      gap: Spacing.md,
+    },
+    litertSearchResultLogoBox: {
+      width: 48,
+      height: 48,
+      borderRadius: Radius.lg2,
       overflow: "hidden",
+    },
+    litertSearchResultLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.lg2,
     },
     litertSearchResultInfo: {
       flex: 1,

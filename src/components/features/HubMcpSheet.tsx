@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+    Image,
     Keyboard,
     Pressable,
+    PressableStateCallbackType,
     ScrollView,
     StyleSheet,
     Text,
@@ -47,19 +49,20 @@ import FloatingSearchBar, {
   FLOATING_SEARCH_SPACER_HEIGHT,
 } from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
-import LogoTile from "../ui/LogoTile";
 import NotificationCard from "../ui/NotificationCard";
 import NotificationModal from "../ui/NotificationModal";
-import { pressStyle } from "../ui/pressStyle";
 import Selector from "../ui/Selector";
 import TextInputField from "../ui/TextInputField";
 import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { McpFieldRows } from "./HubMcpSection";
+import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
 import PageStack from "./PageStack";
 
 const DESKTOP_CARD_WIDTH = 840;
 const DESKTOP_FOLDER_CARD_WIDTH = 720;
+//leave a peek of the next column on the right edge to hint horizontal scroll
+const CAROUSEL_PEEK = 28;
 
 type Page = "browse" | "search" | "server" | "configure" | "folders" | "manual";
 type SourceType = McpSource["type"];
@@ -252,7 +255,12 @@ export default function HubMcpSheet({
   const openServer = async (next: McpListing) => {
     if (!api) return;
     Keyboard.dismiss();
-    setServerFrom(page);
+    if (page === "server") {
+      //similar server swaps in place
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    } else {
+      setServerFrom(page);
+    }
     showPage("server");
     setError(null);
     setDrafts({});
@@ -328,54 +336,164 @@ export default function HubMcpSheet({
     });
   };
 
-  const renderTile = (item: McpListing, size: number, marginBottom?: number) => (
-    <LogoTile
-      size={size}
-      uri={mcpAvatar(item)}
-      fallbackIcon={tool2Icon}
-      fallbackIconSize={32}
-      style={marginBottom ? { marginBottom } : undefined}
-    />
+  const isMobile = !isLargeScreen && !isDesktop;
+  const columns = isMobile ? 1 : isDesktop ? 3 : 2;
+  const gridInnerWidth = Math.max(
+    0,
+    bodyWidth - Spacing.lg2 * 2 - Spacing.md * 2,
   );
+  const cardWidth =
+    gridInnerWidth > 0
+      ? Math.floor(
+          (gridInnerWidth - Spacing.lg2 * columns - CAROUSEL_PEEK) / columns,
+        )
+      : 280;
 
-  const renderCard = (item: McpListing) => (
-    <Pressable
-      key={item.id}
-      onPress={() => openServer(item)}
-      style={pressStyle(styles.card, "fade")}
-    >
-      {renderTile(item, 96, Spacing.md)}
-      <Text style={styles.cardName} numberOfLines={2}>
-        {item.title}
-      </Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>
-        {item.offline ? t("hubMcp.offline") : item.publisher}
-      </Text>
-    </Pressable>
-  );
-
-  const renderResult = (item: McpListing) => (
-    <Pressable
-      key={item.id}
-      onPress={() => openServer(item)}
-      style={pressStyle(styles.resultRow, "surface")}
-    >
-      {renderTile(item, 48)}
-      <View style={styles.resultInfo}>
-        <Text style={styles.resultName} numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>
-          {[mcpSourceLabel(item), item.license].filter(Boolean).join(" · ")}
-        </Text>
+  const renderCardBackdrop = (active: boolean, uri: string | null) =>
+    active ? (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {uri ? (
+          <>
+            <Image
+              source={{ uri }}
+              blurRadius={100}
+              style={styles.cardBgImage}
+              resizeMode="cover"
+            />
+            <View style={styles.cardBgTint} />
+          </>
+        ) : (
+          <View style={styles.cardBgPressed} />
+        )}
       </View>
-      <AppIcon
-        source={arrowIcon}
-        style={styles.resultArrow}
-        tintColor={Colors.textMuted}
-      />
-    </Pressable>
-  );
+    ) : null;
+
+  const renderCard = (item: McpListing) => {
+    const uri = mcpAvatar(item);
+    const meta = item.offline ? t("hubMcp.offline") : item.publisher;
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => openServer(item)}
+        style={styles.card}
+      >
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => {
+          const active = pressed || hovered;
+          return (
+            <>
+              {renderCardBackdrop(!!active, uri)}
+              <View style={styles.cardLogoBox}>
+                {uri ? (
+                  <Image
+                    source={{ uri }}
+                    style={styles.cardLogo}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <AppIcon
+                    source={tool2Icon}
+                    size={32}
+                    tintColor={Colors.textPrimary}
+                  />
+                )}
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={styles.cardName} numberOfLines={2}>
+                  {item.title}
+                </Text>
+                <Text style={styles.cardMeta} numberOfLines={1}>
+                  {meta}
+                </Text>
+              </View>
+            </>
+          );
+        }}
+      </Pressable>
+    );
+  };
+
+  //pair servers into two-row columns for horizontal scrolling
+  const renderCarousel = (items: McpListing[]) => {
+    const columnsList: McpListing[][] = [];
+    for (let i = 0; i < items.length; i += 2) {
+      columnsList.push(items.slice(i, i + 2));
+    }
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.carousel}
+        snapToInterval={!isDesktop ? cardWidth + Spacing.lg2 : undefined}
+        snapToAlignment="start"
+        decelerationRate={!isDesktop ? "fast" : "normal"}
+      >
+        {columnsList.map((col, colIndex) => (
+          <View
+            key={col[0]?.id ?? colIndex}
+            style={[styles.carouselColumn, { width: cardWidth }]}
+          >
+            {col.map(renderCard)}
+          </View>
+        ))}
+      </ScrollView>
+    );
+  };
+
+  const renderResult = (item: McpListing) => {
+    const uri = mcpAvatar(item);
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => openServer(item)}
+        style={styles.resultRow}
+      >
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => {
+          const active = pressed || hovered;
+          return (
+            <>
+              {renderCardBackdrop(!!active, uri)}
+              <View style={styles.resultLogoBox}>
+                {uri ? (
+                  <Image
+                    source={{ uri }}
+                    style={styles.resultLogo}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <AppIcon
+                    source={tool2Icon}
+                    size={24}
+                    tintColor={Colors.textPrimary}
+                  />
+                )}
+              </View>
+              <View style={styles.resultInfo}>
+                <Text style={styles.resultName} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                  {[mcpSourceLabel(item), item.license]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </View>
+              <AppIcon
+                source={arrowIcon}
+                style={styles.resultArrow}
+                tintColor={Colors.textMuted}
+              />
+            </>
+          );
+        }}
+      </Pressable>
+    );
+  };
 
   const renderSearchField = () => (
     <Group>
@@ -420,6 +538,8 @@ export default function HubMcpSheet({
     ];
     const next =
       listing.fields.length > 0 ? () => showPage("configure") : askInstall;
+    const avatarUri = mcpAvatar(listing);
+    const others = catalog.filter((item) => item.id !== listing.id);
     return (
       <>
         {listing.registry === null &&
@@ -433,8 +553,9 @@ export default function HubMcpSheet({
             />
           )}
         <View style={styles.contentCard}>
+          <ModelHeaderBackdrop uri={avatarUri} />
           <View style={styles.detailHeader}>
-            {renderTile(listing, 120)}
+            <ModelHeaderLogo uri={avatarUri} fallbackIcon={tool2Icon} />
             <View style={styles.detailInfo}>
               <Text style={styles.detailName}>{listing.title}</Text>
               <Text style={styles.detailMeta}>{listing.publisher}</Text>
@@ -463,17 +584,19 @@ export default function HubMcpSheet({
             <Text
               style={[
                 styles.helpText,
-                styles.detailSection,
-                { color: Colors.error },
+                { marginTop: Spacing.md, color: Colors.error },
               ]}
             >
               {error}
             </Text>
           )}
           {!!listing.description && (
-            <Text style={[styles.helpText, styles.detailSection]}>
-              {listing.description}
-            </Text>
+            <>
+              <Text style={[styles.settingLabel, styles.detailSection]}>
+                {t("settings.litert.description")}
+              </Text>
+              <Text style={styles.helpText}>{listing.description}</Text>
+            </>
           )}
         </View>
 
@@ -497,6 +620,17 @@ export default function HubMcpSheet({
             ))}
           </Group>
         </View>
+
+        {others.length > 0 && (
+          <View style={[styles.contentCard, styles.families]}>
+            <View>
+              <Text style={[styles.settingLabel, styles.familyTitle]}>
+                {t("hubMcp.otherServers")}
+              </Text>
+              {renderCarousel(others)}
+            </View>
+          </View>
+        )}
       </>
     );
   };
@@ -676,17 +810,7 @@ export default function HubMcpSheet({
         <Text style={[styles.settingLabel, styles.familyTitle]}>
           {t("hubMcp.selection")}
         </Text>
-        {isDesktop ? (
-          <View style={styles.carouselWrap}>{catalog.map(renderCard)}</View>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.carousel}
-          >
-            {catalog.map(renderCard)}
-          </ScrollView>
-        )}
+        {renderCarousel(catalog)}
       </View>
     );
 
@@ -787,7 +911,7 @@ export default function HubMcpSheet({
             kind="back"
             onPress={handleBack}
             scrolled={scrolled}
-            pulseKey={p}
+            pulseKey={p === "server" ? listing?.id : p}
           />
         </View>
       )}
@@ -1011,6 +1135,7 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+      overflow: "hidden",
     },
     settingRowVertical: {
       marginBottom: Spacing.xxl,
@@ -1059,44 +1184,94 @@ const makeStyles = (Colors: ThemeColors) =>
       textAlign: "right",
       maxWidth: "60%",
     },
+    families: {
+      gap: Spacing.xxl,
+    },
     familyTitle: {
       marginBottom: Spacing.md,
     },
     carousel: {
       gap: Spacing.lg2,
-      paddingHorizontal: Spacing.md,
     },
-    carouselWrap: {
-      flexDirection: "row",
-      flexWrap: "wrap",
+    carouselColumn: {
       gap: Spacing.lg2,
-      paddingHorizontal: Spacing.md,
     },
     card: {
-      width: 96,
+      width: "100%",
+      flexDirection: "row",
       alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
+      padding: Spacing.lg2,
+      gap: Spacing.lg2,
+      overflow: "hidden",
+    },
+    cardBgImage: {
+      ...StyleSheet.absoluteFill,
+      width: "100%",
+      height: "100%",
+    },
+    cardBgTint: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: Colors.surfaceBlurTint,
+    },
+    cardBgPressed: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: Colors.surfacePressed,
+    },
+    cardLogoBox: {
+      width: 64,
+      height: 64,
+      borderRadius: Radius.lg2,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    cardLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.lg2,
+    },
+    cardInfo: {
+      flex: 1,
+      justifyContent: "center",
+      gap: Spacing.xs2,
     },
     cardName: {
       fontFamily: Fonts.mono,
-      fontSize: FontSizes.label,
+      fontSize: FontSizes.bodyMd,
+      lineHeight: 18,
       color: Colors.textPrimary,
-      textAlign: "center",
     },
     cardMeta: {
       fontFamily: Fonts.body,
-      fontSize: FontSizes.labelSm,
-      color: Colors.textSecondary,
-      marginTop: Spacing.xs2,
+      fontSize: FontSizes.caption,
+      color: Colors.textMuted,
     },
     resultsCard: {
-      padding: 0,
-      overflow: "hidden",
+      gap: Spacing.md,
     },
     resultRow: {
       flexDirection: "row",
       alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
       padding: Spacing.lg2,
       gap: Spacing.lg2,
+      overflow: "hidden",
+    },
+    resultLogoBox: {
+      width: 48,
+      height: 48,
+      borderRadius: Radius.lg2,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    resultLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.lg2,
     },
     resultArrow: {
       width: 18,
@@ -1112,7 +1287,7 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textPrimary,
     },
     rowMeta: {
-      fontFamily: Fonts.body,
+      fontFamily: Fonts.mono,
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },

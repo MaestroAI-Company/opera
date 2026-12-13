@@ -91,6 +91,8 @@ export const LightColors = {
   snackbarBg: "#444444",
   //logo tiles stay white in both themes
   logoTile: "#FFFFFF",
+  //35% surface wash over blurred card artwork
+  surfaceBlurTint: "rgba(255,255,255,0.35)",
   //screensaver stays pure black for oled
   screensaverBackground: "#000000",
 } as const;
@@ -137,6 +139,7 @@ export const DarkColors: ThemeColors = {
   groupedBackgroundFade: "rgba(6,6,5,0.9)",
   groupedBackgroundClear: "rgba(6,6,5,0)",
   screensaverBackground: "#000000",
+  surfaceBlurTint: "rgba(20,20,20,0.35)",
   overlayShell: "rgba(20,20,20,0.72)",
 };
 

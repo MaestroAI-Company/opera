@@ -8,9 +8,11 @@ import {
     useState,
 } from "react";
 import {
+    Image,
     Keyboard,
     LayoutChangeEvent,
     Pressable,
+    PressableStateCallbackType,
     ScrollView,
     StyleSheet,
     Text,
@@ -66,12 +68,12 @@ import FloatingSearchBar, {
 import Group from "../ui/Group";
 import { LIFT_IN, LIFT_OUT, useHoldLift } from "../ui/holdLift";
 import { lockTextSelection } from "../ui/lockTextSelection";
-import LogoTile from "../ui/LogoTile";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
 import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
+import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
 import PageStack from "./PageStack";
 
 import arrowIcon from "../../../assets/icons/arrow2.svg";
@@ -80,6 +82,8 @@ import downloadIcon from "../../../assets/icons/import2.svg";
 const DESKTOP_CARD_WIDTH = 840;
 const DESKTOP_VERSIONS_WIDTH = 560;
 const OTHER_FAMILY = "other";
+//leave a peek of the next column on the right edge to hint horizontal scroll
+const CAROUSEL_PEEK = 28;
 
 const LONG_PRESS_DELAY = 180;
 const BREAK_RATIO = 0.85;
@@ -688,51 +692,152 @@ export default function HubModelsSheet({
     return formatBytes(size);
   };
 
-  const renderCard = (model: CatalogModel) => (
-    <Pressable
-      key={model.file}
-      onPress={() => openModel(model.repo, model.name, model.file)}
-      style={pressStyle(styles.card, "fade")}
-    >
-      <LogoTile
-        size={96}
-        uri={hubModelAvatar(model.name, model.repo)}
-        style={styles.cardTile}
-      />
-      <Text style={styles.cardName} numberOfLines={2}>
-        {model.name}
-      </Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>
-        {fileMeta(model.file, model.size)}
-      </Text>
-    </Pressable>
+  const isMobile = !isLargeScreen && !isDesktop;
+  const columns = isMobile ? 1 : isDesktop ? 3 : 2;
+  const gridInnerWidth = Math.max(
+    0,
+    bodyWidth - Spacing.lg2 * 2 - Spacing.md * 2,
   );
+  const cardWidth =
+    gridInnerWidth > 0
+      ? Math.floor(
+          (gridInnerWidth - Spacing.lg2 * columns - CAROUSEL_PEEK) / columns,
+        )
+      : 280;
+
+  const renderCard = (model: CatalogModel) => {
+    const uri = hubModelAvatar(model.name, model.repo);
+    const meta =
+      installed.has(model.file) || downloadOf(model.file)
+        ? fileMeta(model.file, model.size)
+        : (hubModelPublisher(model.name)?.publisher ??
+          model.repo.split("/")[0]);
+    return (
+      <Pressable
+        key={model.file}
+        onPress={() => openModel(model.repo, model.name, model.file)}
+        style={styles.card}
+      >
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => {
+          const active = pressed || hovered;
+          return (
+            <>
+              {active && (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <Image
+                    source={{ uri }}
+                    blurRadius={100}
+                    style={styles.cardBgImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.cardBgTint} />
+                </View>
+              )}
+              <View style={styles.cardLogoBox}>
+                <Image
+                  source={{ uri }}
+                  style={styles.cardLogo}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={styles.cardName} numberOfLines={2}>
+                  {model.name}
+                </Text>
+                <Text style={styles.cardMeta} numberOfLines={1}>
+                  {meta}
+                </Text>
+              </View>
+            </>
+          );
+        }}
+      </Pressable>
+    );
+  };
+
+  //pair models into two-row columns for horizontal scrolling
+  const renderCarousel = (models: CatalogModel[]) => {
+    const columnsList: CatalogModel[][] = [];
+    for (let i = 0; i < models.length; i += 2) {
+      columnsList.push(models.slice(i, i + 2));
+    }
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.carousel}
+        snapToInterval={!isDesktop ? cardWidth + Spacing.lg2 : undefined}
+        snapToAlignment="start"
+        decelerationRate={!isDesktop ? "fast" : "normal"}
+      >
+        {columnsList.map((col, colIndex) => (
+          <View
+            key={col[0]?.file ?? colIndex}
+            style={[styles.carouselColumn, { width: cardWidth }]}
+          >
+            {col.map(renderCard)}
+          </View>
+        ))}
+      </ScrollView>
+    );
+  };
 
   const renderResult = (repo: ModelRepo) => {
     const name = repoLabel(repo.repo);
+    const uri = hubModelAvatar(name, repo.repo);
     return (
       <Pressable
         key={repo.repo}
         onPress={() => openModel(repo.repo, name)}
-        style={pressStyle(styles.resultRow, "surface")}
+        style={styles.resultRow}
       >
-        <LogoTile size={48} uri={hubModelAvatar(name, repo.repo)} />
-        <View style={styles.resultInfo}>
-          <Text style={styles.resultName} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={styles.rowMeta} numberOfLines={1}>
-            {repo.repo.split("/")[0]} ·{" "}
-            {t("hubModels.downloads", {
-              count: repo.downloads.toLocaleString(),
-            })}
-          </Text>
-        </View>
-        <AppIcon
-          source={arrowIcon}
-          style={styles.resultArrow}
-          tintColor={Colors.textMuted}
-        />
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => {
+          const active = pressed || hovered;
+          return (
+            <>
+              {active && (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <Image
+                    source={{ uri }}
+                    blurRadius={100}
+                    style={styles.cardBgImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.cardBgTint} />
+                </View>
+              )}
+              <View style={styles.resultLogoBox}>
+                <Image
+                  source={{ uri }}
+                  style={styles.resultLogo}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={styles.resultInfo}>
+                <Text style={styles.resultName} numberOfLines={1}>
+                  {name}
+                </Text>
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                  {repo.repo.split("/")[0]} ·{" "}
+                  {t("hubModels.downloads", {
+                    count: repo.downloads.toLocaleString(),
+                  })}
+                </Text>
+              </View>
+              <AppIcon
+                source={arrowIcon}
+                style={styles.resultArrow}
+                tintColor={Colors.textMuted}
+              />
+            </>
+          );
+        }}
       </Pressable>
     );
   };
@@ -761,19 +866,7 @@ export default function HubModelsSheet({
                 ? t("settings.litert.familyOther")
                 : family.id}
             </Text>
-            {isDesktop ? (
-              <View style={styles.carouselWrap}>
-                {family.models.map(renderCard)}
-              </View>
-            ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.carousel}
-              >
-                {family.models.map(renderCard)}
-              </ScrollView>
-            )}
+            {renderCarousel(family.models)}
           </View>
         ))}
       </View>
@@ -823,11 +916,14 @@ export default function HubModelsSheet({
       !!files?.length && files.every((f) => installed.has(f.file));
     const others = catalog.filter((m) => m.repo !== repo);
 
+    const avatarUri = hubModelAvatar(name, repo);
+
     return (
       <>
         <View style={styles.contentCard}>
+          <ModelHeaderBackdrop uri={avatarUri} />
           <View style={styles.detailHeader}>
-            <LogoTile size={120} uri={hubModelAvatar(name, repo)} />
+            <ModelHeaderLogo uri={avatarUri} />
             <View style={styles.detailInfo}>
               <Text style={styles.detailName}>{name}</Text>
               {!!publisher && (
@@ -900,19 +996,7 @@ export default function HubModelsSheet({
               <Text style={[styles.settingLabel, styles.familyTitle]}>
                 {t("settings.litert.otherModels")}
               </Text>
-              {isDesktop ? (
-                <View style={styles.carouselWrap}>
-                  {others.map(renderCard)}
-                </View>
-              ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.carousel}
-                >
-                  {others.map(renderCard)}
-                </ScrollView>
-              )}
+              {renderCarousel(others)}
             </View>
           </View>
         )}
@@ -1215,6 +1299,7 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+      overflow: "hidden",
     },
     settingRowVertical: {
       marginBottom: Spacing.xxl,
@@ -1338,42 +1423,80 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     carousel: {
       gap: Spacing.lg2,
-      paddingHorizontal: Spacing.md,
     },
-    carouselWrap: {
-      flexDirection: "row",
-      flexWrap: "wrap",
+    carouselColumn: {
       gap: Spacing.lg2,
-      paddingHorizontal: Spacing.md,
     },
     card: {
-      width: 96,
+      width: "100%",
+      flexDirection: "row",
       alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
+      padding: Spacing.lg2,
+      gap: Spacing.lg2,
+      overflow: "hidden",
     },
-    cardTile: {
-      marginBottom: Spacing.md,
+    cardBgImage: {
+      ...StyleSheet.absoluteFill,
+      width: "100%",
+      height: "100%",
+    },
+    cardBgTint: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: Colors.surfaceBlurTint,
+    },
+    cardLogoBox: {
+      width: 64,
+      height: 64,
+      borderRadius: Radius.lg2,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    cardLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.lg2,
+    },
+    cardInfo: {
+      flex: 1,
+      justifyContent: "center",
+      gap: Spacing.xs2,
     },
     cardName: {
       fontFamily: Fonts.mono,
-      fontSize: FontSizes.label,
+      fontSize: FontSizes.bodyMd,
+      lineHeight: 18,
       color: Colors.textPrimary,
-      textAlign: "center",
     },
     cardMeta: {
       fontFamily: Fonts.body,
-      fontSize: FontSizes.labelSm,
-      color: Colors.textSecondary,
-      marginTop: Spacing.xs2,
+      fontSize: FontSizes.caption,
+      color: Colors.textMuted,
     },
     resultsCard: {
-      padding: 0,
-      overflow: "hidden",
+      gap: Spacing.md,
     },
     resultRow: {
       flexDirection: "row",
       alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
       padding: Spacing.lg2,
       gap: Spacing.lg2,
+      overflow: "hidden",
+    },
+    resultLogoBox: {
+      width: 48,
+      height: 48,
+      borderRadius: Radius.lg2,
+      overflow: "hidden",
+    },
+    resultLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.lg2,
     },
     resultArrow: {
       width: 18,

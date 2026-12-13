@@ -344,6 +344,15 @@ type AnimatedNumber =
   | Animated.AnimatedAddition<number>
   | Animated.AnimatedInterpolation<number>;
 
+function sumProgress(items: StackItem[], start: number) {
+  let total: Animated.Value | Animated.AnimatedAddition<number> =
+    items[start].progress;
+  for (let i = start + 1; i < items.length; i++) {
+    total = Animated.add(total, items[i].progress);
+  }
+  return total;
+}
+
 //lets an outside gesture drag a sheet one to one
 const sheetTravels = new WeakMap<Animated.Value, number>();
 export function sheetTravel(progress: Animated.Value): number {
@@ -463,12 +472,14 @@ export default function DrawerSheet({
     active ? stackEntry.snapshot : EMPTY_SNAPSHOT,
   );
 
+  //cap stack offset so deeper sheets cover earlier ones
+  const stackSlot = Math.min(below, 1);
   //leave top space so covered sheets remain visible
   const stackedMaxHeight =
-    !isLift && !isDesktop && below > 0
+    !isLift && !isDesktop && stackSlot > 0
       ? Math.max(
           0,
-          windowHeight - safeArea.top - Spacing.xl2 - below * STACK_PEEK,
+          windowHeight - safeArea.top - Spacing.xl2 - stackSlot * STACK_PEEK,
         )
       : undefined;
   const callerMaxHeight =
@@ -489,65 +500,61 @@ export default function DrawerSheet({
 
   const shrinkScale = useMemo(() => {
     if (above.length === 0) return 1;
-    let depth: Animated.Value | Animated.AnimatedAddition<number> =
-      above[0].progress;
-    for (let i = 1; i < above.length; i++) {
-      depth = Animated.add(depth, above[i].progress);
-    }
-    return depth.interpolate({
+    return sumProgress(above, 0).interpolate({
       inputRange: [0, 1, 2],
       outputRange: [1, STACK_SCALE, STACK_SCALE_DEEP],
       extrapolate: "clamp",
     });
   }, [above]);
 
-  //lift covered sheet continuously along covering sheet progress
+  //hide sheets buried two or more levels deep
+  const stackOpacity = useMemo<
+    Animated.AnimatedInterpolation<number> | number
+  >(() => {
+    if (above.length < 2) return 1;
+    return sumProgress(above, 1).interpolate({
+      inputRange: [0, 1],
+      outputRange: [1, 0],
+      extrapolate: "clamp",
+    });
+  }, [above]);
+
+  const layeredOpacity = useMemo(
+    () =>
+      stackOpacity === 1 ? progress : Animated.multiply(progress, stackOpacity),
+    [progress, stackOpacity],
+  );
+
+  //lift covered sheet continuously along immediate covering sheet progress
   const stackLiftY = useMemo<AnimatedNumber | number>(() => {
     if (contentHeight <= 0 || above.length === 0) return 0;
     if (isDesktop && anchored) return 0;
 
-    let prevNeed = 0;
-    let bound = isDesktop ? Infinity : 0;
-    const parts: AnimatedNumber[] = [];
+    const item = above[0];
+    if (item.height <= 0) return 0;
 
-    for (let i = 0; i < above.length; i++) {
-      const item = above[i];
-      if (item.height <= 0) continue;
-      const peek = i + 1;
-      const scaleAt = peek === 1 ? STACK_SCALE : STACK_SCALE_DEEP;
-
-      let need = 0;
-      if (isDesktop) {
-        const selfTop =
-          (below * STACK_PEEK) / 2 - (scaleAt * contentHeight) / 2;
-        const targetTop =
-          (item.below * STACK_PEEK) / 2 - item.height / 2 - peek * STACK_PEEK;
-        bound = Math.min(bound, targetTop);
-        need = Math.max(0, selfTop - bound);
-      } else {
-        bound = Math.max(bound, item.height + peek * STACK_PEEK);
-        need = Math.max(0, bound - scaleAt * contentHeight);
-      }
-
-      const delta = Math.max(0, need - prevNeed);
-      prevNeed = Math.max(prevNeed, need);
-      if (delta > 0) {
-        parts.push(
-          item.progress.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0, -delta],
-          }),
-        );
-      }
+    let need = 0;
+    if (isDesktop) {
+      const selfTop =
+        (stackSlot * STACK_PEEK) / 2 - (STACK_SCALE * contentHeight) / 2;
+      const targetTop =
+        (Math.min(item.below, 1) * STACK_PEEK) / 2 -
+        item.height / 2 -
+        STACK_PEEK;
+      need = Math.max(0, selfTop - targetTop);
+    } else {
+      need = Math.max(
+        0,
+        item.height + STACK_PEEK - STACK_SCALE * contentHeight,
+      );
     }
 
-    if (parts.length === 0) return 0;
-    let total = parts[0];
-    for (let i = 1; i < parts.length; i++) {
-      total = Animated.add(total, parts[i]);
-    }
-    return total;
-  }, [above, below, contentHeight, isDesktop, anchored]);
+    if (need <= 0) return 0;
+    return item.progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, -need],
+    });
+  }, [above, stackSlot, contentHeight, isDesktop, anchored]);
 
   useEffect(() => {
     sheetTravels.set(progress, travel);
@@ -743,7 +750,7 @@ export default function DrawerSheet({
         style={[
           styles.overlay,
           hideScrim && styles.overlayHidden,
-          { opacity: progress },
+          { opacity: layeredOpacity },
         ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
@@ -754,7 +761,9 @@ export default function DrawerSheet({
           style={[
             styles.desktopRootWrapper,
             !anchored &&
-              below > 0 && { paddingTop: Spacing.xxl2 + below * STACK_PEEK },
+              stackSlot > 0 && {
+                paddingTop: Spacing.xxl2 + stackSlot * STACK_PEEK,
+              },
           ]}
           pointerEvents="box-none"
         >
@@ -768,7 +777,7 @@ export default function DrawerSheet({
               styles.desktopCard,
               desktopStyle,
               {
-                opacity: progress,
+                opacity: layeredOpacity,
                 transform: [
                   { translateY: combinedTranslateYDesktop },
                   { scale: shrinkScale },
@@ -802,6 +811,7 @@ export default function DrawerSheet({
                 { scale: shrinkScale },
               ],
             },
+            stackOpacity !== 1 && { opacity: stackOpacity },
             !measured && styles.hidden,
           ]}
           {...(handleOnly ? undefined : panResponder.panHandlers)}

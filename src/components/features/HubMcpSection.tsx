@@ -43,7 +43,6 @@ import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
 import CardGrid from "../ui/CardGrid";
 import Group from "../ui/Group";
-import LogoTile from "../ui/LogoTile";
 import NotificationModal from "../ui/NotificationModal";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
@@ -51,6 +50,7 @@ import DrawerSheet, {
   DESKTOP_SHEET_WIDTH,
   SheetScrollView,
 } from "./DrawerSheet";
+import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
 
 const message = hubErrorText;
 
@@ -182,6 +182,8 @@ export default function HubMcpSection({ onOpenServer }: HubMcpSectionProps) {
             cards={servers.map((server) => ({
               key: server.id,
               title: server.listing.title,
+              avatarUri: mcpAvatar(server.listing),
+              icon: tool2Icon,
               status: stateLabel(server),
               error: server.state === "failed",
               active: mcpActive(server.state),
@@ -216,13 +218,9 @@ function McpDetailHeader({
   const avatar = mcpAvatar({ repository });
   return (
     <View style={styles.sheetCard}>
+      <ModelHeaderBackdrop uri={avatar} />
       <View style={styles.detailHeader}>
-        <LogoTile
-          size={120}
-          uri={avatar}
-          fallbackIcon={tool2Icon}
-          fallbackIconSize={40}
-        />
+        <ModelHeaderLogo uri={avatar} fallbackIcon={tool2Icon} />
         <View style={styles.detailInfo}>
           <View style={styles.detailHeaderTop}>
             <Text style={styles.detailName}>{title}</Text>
@@ -376,9 +374,12 @@ export function HubMcpServerPage({
               </Text>
             )}
             {!!listing.description && (
-              <Text style={[styles.helpText, styles.detailSection]}>
-                {listing.description}
-              </Text>
+              <>
+                <Text style={[styles.settingLabel, styles.detailSection]}>
+                  {t("settings.litert.description")}
+                </Text>
+                <Text style={styles.helpText}>{listing.description}</Text>
+              </>
             )}
           </>
         }
@@ -760,6 +761,7 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+      overflow: "hidden",
     },
     settingRowVertical: {
       marginBottom: Spacing.xxl,

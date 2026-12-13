@@ -37,6 +37,7 @@ import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import HubOrbit, { type OrbitNode } from "./HubOrbit";
 import PageStack from "./PageStack";
+import { pressStyle } from "../ui/pressStyle";
 import addIcon from "../../../assets/icons/add2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
@@ -552,23 +553,24 @@ export default function HubPairingSheet({
           />
         </View>
       </View>
-      {/* actions section, one group with no label */}
-      <View style={styles.contentCard}>
-        <Group>
-          {noWifi && (
+      {noWifi && (
+        <View style={styles.contentCard}>
+          <Group>
             <ActionButton
               icon={wifiIcon}
               label={t("hubPairing.wifiOn")}
               onPress={openWifiSettings}
             />
-          )}
-          <ActionButton
-            icon={addIcon}
-            label={t("hubPairing.manual")}
-            onPress={() => showPage("manual")}
-          />
-        </Group>
-      </View>
+          </Group>
+        </View>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => showPage("manual")}
+        style={pressStyle(styles.manualLink, "fade")}
+      >
+        <Text style={styles.manualLinkText}>{t("hubPairing.manual")}</Text>
+      </Pressable>
     </>
   );
 
@@ -781,6 +783,17 @@ const makeStyles = (Colors: ThemeColors) =>
       maxWidth: 420,
       marginTop: Spacing.md,
       marginBottom: Spacing.xxxl,
+    },
+    manualLink: {
+      alignSelf: "center",
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+    },
+    manualLinkText: {
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textMuted,
+      fontFamily: Fonts.mono,
+      textAlign: "center",
     },
     foundTitle: {
       fontSize: FontSizes.displayMd,

@@ -1,5 +1,6 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import {
     Fonts,
     FontSizes,
@@ -14,7 +15,7 @@ import {
     runHubModels,
     useHubModels,
 } from "../../hooks/useHubModels";
-import { useThemedStyles } from "../../hooks/useTheme";
+import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { AIModule } from "../../services/ai/AIModule";
 import {
@@ -28,9 +29,9 @@ import {
 } from "../../services/ai/providers/sources";
 import { LLAMA_SERVER_URL } from "../../services/hub/modelOptions";
 import ActionButton from "../ui/ActionButton";
+import AppIcon, { IconSource } from "../ui/AppIcon";
 import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Group from "../ui/Group";
-import LogoTile from "../ui/LogoTile";
 import NotificationModal from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
 
@@ -97,6 +98,7 @@ export default function HubModelsSection({
     ...(status?.downloads ?? []).map((d) => ({
       key: `download-${d.file}`,
       title: nameOf(d.file),
+      avatarUri: hubModelAvatar(nameOf(d.file), d.repo),
       error: !!d.error,
       progress: d.error ? undefined : d.total ? d.received / d.total : 0,
       status: d.error
@@ -110,6 +112,7 @@ export default function HubModelsSection({
     ...(status?.installed ?? []).map((m) => ({
       key: m.file,
       title: nameOf(m.file),
+      avatarUri: hubModelAvatar(nameOf(m.file), m.repo ?? undefined),
       status: formatBytes(m.size),
       onPress: () =>
         onOpenModel({ kind: "llama", file: m.file, name: nameOf(m.file) }),
@@ -118,6 +121,10 @@ export default function HubModelsSection({
       key: `${entry.url}|${entry.model}`,
       //path prefixes stay in the detail sheet
       title: entry.model.slice(entry.model.lastIndexOf("/") + 1),
+      avatarUri: hubModelPublisher(entry.model)
+        ? hubModelAvatar(entry.model)
+        : undefined,
+      icon: entry.providerKind === "openai" ? cloudIcon : ollamaIcon,
       status: entry.provider,
       badge: entry.providerKind === "openai" ? cloudIcon : undefined,
       onPress: () =>
@@ -135,9 +142,6 @@ export default function HubModelsSection({
       {/* models on the hub */}
       {cards.length > 0 && (
         <View style={styles.contentCard}>
-          <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-            {t("hubModels.current")}
-          </Text>
           <CardGrid cards={cards} />
         </View>
       )}
@@ -178,6 +182,82 @@ export function HubModelPage({
   return <HubInstalledPage file={selection.file} onDeleted={onDeleted} />;
 }
 
+//blurred model artwork fading from 35% surface tint to solid surface over the top band
+export function ModelHeaderBackdrop({ uri }: { uri?: string | null }) {
+  const Colors = useColors();
+  if (!uri) return null;
+  return (
+    <View pointerEvents="none" style={headerStyles.backdropWrap}>
+      <Image
+        source={{ uri }}
+        blurRadius={100}
+        style={headerStyles.backdropFill}
+        resizeMode="cover"
+      />
+      <LinearGradient
+        colors={[Colors.surfaceBlurTint, Colors.surface]}
+        style={headerStyles.backdropFill}
+      />
+    </View>
+  );
+}
+
+//borderless rounded model logo without forced tile background
+export function ModelHeaderLogo({
+  uri,
+  fallbackIcon,
+}: {
+  uri?: string | null;
+  fallbackIcon?: IconSource;
+}) {
+  const Colors = useColors();
+  return (
+    <View style={headerStyles.logoBox}>
+      {uri ? (
+        <Image
+          source={{ uri }}
+          style={headerStyles.logoImage}
+          resizeMode="cover"
+        />
+      ) : fallbackIcon ? (
+        <AppIcon
+          source={fallbackIcon}
+          size={48}
+          tintColor={Colors.textPrimary}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const headerStyles = StyleSheet.create({
+  backdropWrap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 180,
+  },
+  backdropFill: {
+    ...StyleSheet.absoluteFill,
+    width: "100%",
+    height: "100%",
+  },
+  logoBox: {
+    width: 120,
+    height: 120,
+    borderRadius: Radius.huge,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  logoImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: Radius.huge,
+  },
+});
+
 //detail sheet for a relayed model
 function HubProviderModelPage({
   provider,
@@ -190,13 +270,14 @@ function HubProviderModelPage({
 }) {
   const styles = useThemedStyles(makeStyles);
   const publisher = hubModelPublisher(model);
+  const uri = publisher ? hubModelAvatar(model) : null;
 
   return (
     <View style={styles.sheetCard}>
+      <ModelHeaderBackdrop uri={uri} />
       <View style={styles.detailHeader}>
-        <LogoTile
-          size={120}
-          uri={publisher ? hubModelAvatar(model) : null}
+        <ModelHeaderLogo
+          uri={uri}
           fallbackIcon={providerKind === "openai" ? cloudIcon : ollamaIcon}
         />
         <View style={styles.detailInfo}>
@@ -261,12 +342,14 @@ function HubDownloadPage({
   const eta = speed > 0 && total ? Math.round((total - received) / speed) : 0;
   const name = hubModelName(file, catalog);
   const repo = catalog.find((m) => m.file === file)?.repo;
+  const avatarUri = hubModelAvatar(name, repo);
   return (
     <>
       {/* model header section */}
       <View style={styles.sheetCard}>
+        <ModelHeaderBackdrop uri={avatarUri} />
         <View style={styles.detailHeader}>
-          <LogoTile size={120} uri={hubModelAvatar(name, repo)} />
+          <ModelHeaderLogo uri={avatarUri} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
             {!!hubModelPublisher(name) && (
@@ -412,11 +495,13 @@ function HubInstalledPage({
     }
   };
 
+  const avatarUri = hubModelAvatar(name, repo);
   return (
     <>
       <View style={styles.sheetCard}>
+        <ModelHeaderBackdrop uri={avatarUri} />
         <View style={styles.detailHeader}>
-          <LogoTile size={120} uri={hubModelAvatar(name, repo)} />
+          <ModelHeaderLogo uri={avatarUri} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
             {!!hubModelPublisher(name) && (
@@ -503,6 +588,7 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+      overflow: "hidden",
     },
     settingRowVertical: {
       marginBottom: Spacing.xxl,

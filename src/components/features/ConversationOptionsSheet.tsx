@@ -103,10 +103,67 @@ export default function ConversationOptionsSheet({
       }).format(new Date(shown.updatedAt))
     : "";
 
+  const headerTitle = shown ? (
+    <View style={styles.optionsHeaderNameRow}>
+      {onRenameConversation && (
+        <IconButton
+          icon={editing ? activateIcon : editIcon}
+          label={
+            editing ? t("settings.hub.renameSave") : t("hubDevice.rename")
+          }
+          size={18}
+          containerSize={32}
+          tintColor={Colors.textPrimary}
+          onPress={() => {
+            if (Date.now() - blurSavedAt.current < 300) return;
+            if (editing) saveName();
+            else {
+              setDraft(shown.name);
+              setEditing(true);
+            }
+          }}
+        />
+      )}
+      <View style={styles.optionsHeaderNameWrap}>
+        {onRenameConversation && editing ? (
+          <AutoWidthInput
+            initialWidth={nameWidth}
+            style={[styles.optionsHeaderName, styles.optionsHeaderInput]}
+            value={draft}
+            onChangeText={setDraft}
+            onBlur={() => {
+              blurSavedAt.current = Date.now();
+              saveName();
+            }}
+            onSubmitEditing={saveName}
+            returnKeyType="done"
+            maxLength={100}
+            autoCorrect={false}
+            autoFocus
+          />
+        ) : (
+          <Text
+            style={styles.optionsHeaderName}
+            numberOfLines={2}
+            onLayout={
+              onRenameConversation
+                ? (e) => setNameWidth(e.nativeEvent.layout.width)
+                : undefined
+            }
+          >
+            {shown.name}
+          </Text>
+        )}
+      </View>
+      {onRenameConversation && <View style={styles.optionsHeaderEditSpacer} />}
+    </View>
+  ) : undefined;
+
   return (
     <DrawerSheet
       visible={!!conversation}
       onClose={handleClose}
+      title={headerTitle}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -125,66 +182,6 @@ export default function ConversationOptionsSheet({
         {shown && (
           <>
             <View style={styles.optionsHeader}>
-              <View style={styles.optionsHeaderNameRow}>
-                {onRenameConversation && (
-                  <IconButton
-                    icon={editing ? activateIcon : editIcon}
-                    label={
-                      editing
-                        ? t("settings.hub.renameSave")
-                        : t("hubDevice.rename")
-                    }
-                    size={18}
-                    containerSize={32}
-                    tintColor={Colors.textPrimary}
-                    onPress={() => {
-                      if (Date.now() - blurSavedAt.current < 300) return;
-                      if (editing) saveName();
-                      else {
-                        setDraft(shown.name);
-                        setEditing(true);
-                      }
-                    }}
-                  />
-                )}
-                <View style={styles.optionsHeaderNameWrap}>
-                  {onRenameConversation && editing ? (
-                    <AutoWidthInput
-                      initialWidth={nameWidth}
-                      style={[
-                        styles.optionsHeaderName,
-                        styles.optionsHeaderInput,
-                      ]}
-                      value={draft}
-                      onChangeText={setDraft}
-                      onBlur={() => {
-                        blurSavedAt.current = Date.now();
-                        saveName();
-                      }}
-                      onSubmitEditing={saveName}
-                      returnKeyType="done"
-                      maxLength={100}
-                      autoCorrect={false}
-                      autoFocus
-                    />
-                  ) : (
-                    <Text
-                      style={styles.optionsHeaderName}
-                      numberOfLines={2}
-                      onLayout={
-                        onRenameConversation
-                          ? (e) => setNameWidth(e.nativeEvent.layout.width)
-                          : undefined
-                      }
-                    >
-                      {shown.name}
-                    </Text>
-                  )}
-                </View>
-                {onRenameConversation && (
-                  <View style={styles.optionsHeaderEditSpacer} />
-                )}
-              </View>
               <Text style={styles.optionsHeaderDate}>{formattedDate}</Text>
             </View>
 

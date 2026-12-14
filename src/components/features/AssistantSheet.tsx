@@ -31,6 +31,7 @@ export default function AssistantSheet({ visible, onClose, isLargeScreen = false
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("settings.overlay.default")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

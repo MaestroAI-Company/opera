@@ -560,6 +560,15 @@ const MODEL_CAPABILITY_ROWS = [
   "live",
 ] as const satisfies readonly ModelCapabilityId[];
 
+const MODEL_CAPABILITY_HELP_KEYS: Record<ModelCapabilityId, TranslationKey> = {
+  tools: "settings.model.capToolsHelp",
+  vision: "settings.model.capVisionHelp",
+  thinking: "settings.model.capThinkingHelp",
+  audio: "settings.model.capAudioHelp",
+  video: "settings.model.capVideoHelp",
+  live: "settings.model.capLiveHelp",
+};
+
 //prompt size row of model details
 const PromptTierSelector = memo(function PromptTierSelector({
   model,
@@ -628,28 +637,33 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   url,
   rows = MODEL_CAPABILITY_ROWS,
   onCapabilitiesChange,
-  style,
-  labelStyle,
+  onOpenCapability,
 }: {
   model: string;
   service: string;
   url: string;
   rows?: readonly ModelCapabilityId[];
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
-  style?: StyleProp<ViewStyle>;
-  labelStyle?: StyleProp<ViewStyle>;
+  onOpenCapability?: (
+    capability: ModelCapabilityId,
+    enabled: boolean,
+    onToggle: (on: boolean) => void,
+  ) => void;
 }) {
-  const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const [capabilities, setCapabilities] = useState<string[] | null>(null);
+  const capabilitiesRef = useRef<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     AIModule.getModelCapabilitiesFor(service, url, model)
       .catch(() => [] as string[])
       .then((caps) => {
-        if (!cancelled) setCapabilities(caps);
+        if (!cancelled) {
+          capabilitiesRef.current = caps;
+          setCapabilities(caps);
+        }
       });
     return () => {
       cancelled = true;
@@ -657,8 +671,10 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   }, [service, url, model]);
 
   const toggleCapability = (id: string, on: boolean) => {
-    const current = capabilities ?? [];
-    const next = rows.filter((c) => (c === id ? on : current.includes(c)));
+    const next = rows.filter((c) =>
+      c === id ? on : capabilitiesRef.current.includes(c),
+    );
+    capabilitiesRef.current = next;
     setCapabilities(next);
     onCapabilitiesChange(model, next);
   };
@@ -666,29 +682,26 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   if (!capabilities) return null;
   return (
     <View style={styles.sheetCard}>
-      <Text style={styles.settingLabel}>
+      <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
         {t("settings.ollama.capabilities")}
       </Text>
-      <View style={style}>
-        {rows.map((c) => (
-          <View key={c} style={styles.toggleGroupRow}>
-            <View style={[styles.litertCapability, labelStyle]}>
-              <AppIcon
-                source={MODEL_CAPABILITY_ICONS[c]}
-                style={styles.litertCapabilityIcon}
-                tintColor={Colors.textSecondary}
-              />
-              <Text style={styles.litertDetailMeta}>
-                {t(MODEL_CAPABILITY_KEYS[c])}
-              </Text>
-            </View>
-            <Checkbox
-              checked={capabilities.includes(c)}
-              onToggle={(v) => toggleCapability(c, v)}
-            />
-          </View>
-        ))}
-      </View>
+      <CardGrid
+        cards={rows.map((c) => {
+          const active = capabilities.includes(c);
+          return {
+            key: c,
+            title: t(MODEL_CAPABILITY_KEYS[c]),
+            icon: MODEL_CAPABILITY_ICONS[c],
+            active,
+            status: t(active ? "settings.service.on" : "settings.service.off"),
+            onPress: () =>
+              onOpenCapability
+                ? onOpenCapability(c, active, (on) => toggleCapability(c, on))
+                : toggleCapability(c, !active),
+            onLongPress: () => toggleCapability(c, !active),
+          };
+        })}
+      />
     </View>
   );
 });
@@ -704,15 +717,11 @@ const hubModelIcon = (key: string) => {
 //centered provider title with optional inline rename
 const ServerSheetHeader = memo(function ServerSheetHeader({
   title,
-  subtitle,
-  subtitleError = false,
   visible = false,
   serverKey = 0,
   onSave,
 }: {
   title: string;
-  subtitle?: string;
-  subtitleError?: boolean;
   visible?: boolean;
   serverKey?: string | number;
   onSave?: (nextName: string) => void;
@@ -806,16 +815,6 @@ const ServerSheetHeader = memo(function ServerSheetHeader({
         </View>
         {onSave && <View style={styles.serverHeaderEditSpacer} />}
       </View>
-      {!!subtitle && (
-        <Text
-          style={[
-            styles.serverHeaderSubtitle,
-            subtitleError && { color: Colors.error },
-          ]}
-        >
-          {subtitle}
-        </Text>
-      )}
     </View>
   );
 });
@@ -829,6 +828,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   enabled,
   onToggle,
   onCapabilitiesChange,
+  onOpenCapability,
   onPromptTierChange,
 }: {
   model: string;
@@ -838,6 +838,11 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   enabled: boolean;
   onToggle: (enabled: boolean) => void;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
+  onOpenCapability?: (
+    capability: ModelCapabilityId,
+    enabled: boolean,
+    onToggle: (on: boolean) => void,
+  ) => void;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
@@ -848,7 +853,6 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
       <View
         style={[
           styles.sheetCard,
-          styles.litertSearchWithBack,
           enabled && styles.contentCardLit,
         ]}
       >
@@ -876,8 +880,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
         service={service}
         url={url}
         onCapabilitiesChange={onCapabilitiesChange}
-        style={styles.cloudModelCapabilities}
-        labelStyle={styles.cloudModelCapabilityLabel}
+        onOpenCapability={onOpenCapability}
       />
       <View style={styles.sheetCard}>
         <PromptTierSelector
@@ -1284,34 +1287,39 @@ export default function SettingsDrawer({
   const [lastSyncSize, setLastSyncSize] = useState<number | null>(null);
 
   const [litertSheetVisible, setLitertSheetVisible] = useState(false);
+  const [capabilitySheet, setCapabilitySheet] = useState<{
+    capability: ModelCapabilityId;
+    enabled: boolean;
+    onToggle: (on: boolean) => void;
+  } | null>(null);
+  const shownCapabilitySheet = useRetainedValue(capabilitySheet);
+  const openCapabilitySheet = useCallback(
+    (
+      capability: ModelCapabilityId,
+      enabled: boolean,
+      onToggle: (on: boolean) => void,
+    ) => {
+      setCapabilitySheet({ capability, enabled, onToggle });
+    },
+    [],
+  );
   const [onDeviceDisabledModels, setOnDeviceDisabledModelsState] = useState<
     string[]
   >([]);
   const [openaiAddVisible, setOpenAIAddVisible] = useState(false);
   //navigation inside provider server sheets
-  const [serverPage, setServerPage] = useState<"main" | "model">("main");
+  const [serverPage, setServerPage] = useState<"main" | "list" | "search">(
+    "main",
+  );
+  const [serverModelKind, setServerModelKind] =
+    useState<ServerSheetKind | null>(null);
+  const shownServerModelKind = useRetainedValue(serverModelKind);
   const [serverModel, setServerModel] = useState<string | null>(null);
   const shownServerModel = useRetainedValue(serverModel);
-  const [serverPageScrolled, setServerPageScrolled] = useState(false);
   const [serverPageWidth, setServerPageWidth] = useState(320);
-  //shared models sheet over server sheets
-  const [serverListKind, setServerListKind] = useState<ServerSheetKind | null>(
-    null,
-  );
-  const shownServerListKind = useRetainedValue(serverListKind);
-  const [serverListPage, setServerListPage] = useState<
-    "list" | "search" | "model"
-  >("list");
-  const [serverListModelFrom, setServerListModelFrom] = useState<
-    "list" | "search"
-  >("list");
   const [serverModelsSearchQuery, setServerModelsSearchQuery] = useState("");
   const [serverModelsSearchHandoff, setServerModelsSearchHandoff] =
     useState(false);
-  const [serverListModel, setServerListModel] = useState<string | null>(null);
-  const shownServerListModel = useRetainedValue(serverListModel);
-  const [serverListScrolled, setServerListScrolled] = useState(false);
-  const [serverListWidth, setServerListWidth] = useState(320);
   const [mcpAddVisible, setMcpAddVisible] = useState(false);
   const [profileEditVisible, setProfileEditVisible] = useState(false);
   const [searchSheetVisible, setSearchSheetVisible] = useState(false);
@@ -1370,9 +1378,7 @@ export default function SettingsDrawer({
   const profileCardRef = useRef<View>(null);
   //measured width, the slide's push distance
   const [litertBodyWidth, setLitertBodyWidth] = useState(320);
-  const [litertScrolled, setLitertScrolled] = useState(false);
   const [addModelBodyWidth, setAddModelBodyWidth] = useState(320);
-  const [addModelScrolled, setAddModelScrolled] = useState(false);
   const isLitertSheetWide = wideAt(litertBodyWidth);
 
   const hubSupported = SamplerHub.isSupported();
@@ -1474,7 +1480,8 @@ export default function SettingsDrawer({
     hubDetailUrl !== null ||
     openaiAddVisible ||
     openaiDetailIndex !== null ||
-    serverListKind !== null ||
+    serverModel !== null ||
+    capabilitySheet !== null ||
     mcpAddVisible ||
     voiceDownloadVisible ||
     cloudSetupVisible ||
@@ -2642,65 +2649,43 @@ export default function SettingsDrawer({
 
   const resetServerSheet = () => {
     setServerPage("main");
+    setServerModelKind(null);
     setServerModel(null);
-    setServerPageScrolled(false);
-    setServerListKind(null);
-    setServerListPage("list");
-    setServerListModelFrom("list");
-    setServerListModel(null);
-    setServerListScrolled(false);
     setServerModelsSearchQuery("");
     setServerModelsSearchHandoff(false);
   };
 
   const openServerModel = (model: string) => {
     Keyboard.dismiss();
-    setServerPageScrolled(false);
+    const kind: ServerSheetKind | null =
+      ollamaDetailIndex !== null
+        ? "ollama"
+        : openaiDetailIndex !== null
+          ? "openai"
+          : hubDetailUrl !== null
+            ? "hub"
+            : null;
+    setServerModelKind(kind);
     setServerModel(model);
-    setServerPage("model");
   };
 
   const handleServerPageBack = () => {
     if (serverPage === "main") return false;
     Keyboard.dismiss();
-    setServerPageScrolled(false);
-    setServerPage("main");
+    setServerPage(serverPage === "search" ? "list" : "main");
     return true;
   };
 
-  const openServerModelsList = (kind: ServerSheetKind) => {
-    setServerListPage("list");
-    setServerListModelFrom("list");
-    setServerListModel(null);
-    setServerListScrolled(false);
+  const openServerModelsList = () => {
     setServerModelsSearchQuery("");
     setServerModelsSearchHandoff(false);
-    setServerListKind(kind);
+    setServerPage("list");
   };
 
   const openServerListSearch = () => {
-    setServerListScrolled(false);
     setServerModelsSearchQuery("");
     setServerModelsSearchHandoff(true);
-    setServerListPage("search");
-  };
-
-  const openServerListModel = (model: string, from: "list" | "search") => {
-    Keyboard.dismiss();
-    setServerListScrolled(false);
-    setServerListModelFrom(from);
-    setServerListModel(model);
-    setServerListPage("model");
-  };
-
-  const handleServerListBack = () => {
-    if (serverListPage === "list") return false;
-    Keyboard.dismiss();
-    setServerListScrolled(false);
-    setServerListPage(
-      serverListPage === "model" ? serverListModelFrom : "list",
-    );
-    return true;
+    setServerPage("search");
   };
 
   const openOllamaServer = (index: number) => {
@@ -3107,7 +3092,6 @@ export default function SettingsDrawer({
     setLitertSearchVisible(false);
     setLitertSearchHandoff(false);
     setLitertSearchResults([]);
-    setAddModelScrolled(false);
     setLitertBrowseVisible(true);
     //cache paints, hub refreshes behind
     const cached = getCachedFamilies();
@@ -3151,7 +3135,6 @@ export default function SettingsDrawer({
       setLitertSearchFailed(false);
     }
     setLitertDetail(null);
-    setAddModelScrolled(false);
     setLitertSearchHandoff(true);
     setLitertSearchVisible(true);
   };
@@ -5964,7 +5947,6 @@ export default function SettingsDrawer({
 
     return (
       <>
-        <ServerSheetHeader title={server.provider} />
         {renderProviderToggle(
           HUB_PROVIDER_ID,
           server.provider,
@@ -5989,7 +5971,7 @@ export default function SettingsDrawer({
           labelOf={hubModelLabel}
           iconOf={hubModelIcon}
           onChange={setHubDisabledKeys}
-          onShowAll={() => openServerModelsList("hub")}
+          onShowAll={openServerModelsList}
           onOpenModel={openServerModel}
           enabledOnly
           hideSearch
@@ -6079,7 +6061,6 @@ export default function SettingsDrawer({
 
     return (
       <>
-        <ServerSheetHeader title={t("settings.service.litert")} />
         {renderProviderToggle(
           onDeviceProviders,
           t("settings.service.litert"),
@@ -7239,7 +7220,6 @@ export default function SettingsDrawer({
         <View
           style={[
             styles.sheetCard,
-            styles.litertSearchWithBack,
             enabled && styles.contentCardLit,
           ]}
         >
@@ -7305,8 +7285,7 @@ export default function SettingsDrawer({
           url=""
           rows={LITERT_CAPABILITY_IDS}
           onCapabilitiesChange={setOnDeviceCapabilities}
-          style={styles.cloudModelCapabilities}
-          labelStyle={styles.cloudModelCapabilityLabel}
+          onOpenCapability={openCapabilitySheet}
         />
 
         <View style={styles.sheetCard}>
@@ -7390,7 +7369,6 @@ export default function SettingsDrawer({
         <View
           style={[
             styles.sheetCard,
-            styles.litertSearchWithBack,
             enabled && styles.contentCardLit,
           ]}
         >
@@ -7474,8 +7452,7 @@ export default function SettingsDrawer({
             url=""
             rows={LOCAL_CAPABILITY_IDS}
             onCapabilitiesChange={setOnDeviceCapabilities}
-            style={styles.cloudModelCapabilities}
-            labelStyle={styles.cloudModelCapabilityLabel}
+            onOpenCapability={openCapabilitySheet}
           />
         )}
 
@@ -7579,30 +7556,17 @@ export default function SettingsDrawer({
     );
   };
 
-  type LitertPage = "main" | "installed" | "local" | "download";
+  type LitertModelKind = "installed" | "local" | "download";
 
-  const litertPage: LitertPage =
+  const litertModelKind: LitertModelKind | null =
     installedModel !== null
       ? "installed"
       : selectedLocalModelId !== null && !!selectedLocalModel
         ? "local"
         : litertDownloadVisible && !!downloadingLitert
           ? "download"
-          : "main";
-
-  const handleLitertBack = () => {
-    if (litertPage === "main") return false;
-    Keyboard.dismiss();
-    setLitertScrolled(false);
-    if (litertPage === "installed") {
-      setInstalledModel(null);
-    } else if (litertPage === "local") {
-      setSelectedLocalModelId(null);
-    } else if (litertPage === "download") {
-      setLitertDownloadVisible(false);
-    }
-    return true;
-  };
+          : null;
+  const shownLitertModelKind = useRetainedValue(litertModelKind);
 
   type LitertAddModelPage = "browse" | "search" | "model";
 
@@ -7612,7 +7576,6 @@ export default function SettingsDrawer({
   const handleLitertAddModelBack = () => {
     if (litertAddModelPage === "browse") return false;
     Keyboard.dismiss();
-    setAddModelScrolled(false);
     if (litertAddModelPage === "model") {
       setLitertDetail(null);
     } else if (litertAddModelPage === "search") {
@@ -7634,9 +7597,8 @@ export default function SettingsDrawer({
         setInstalledModel(null);
         setSelectedLocalModelId(null);
         setLitertDownloadVisible(false);
-        setLitertScrolled(false);
       }}
-      onBackPress={handleLitertBack}
+      title={t("settings.service.litert")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -7645,67 +7607,72 @@ export default function SettingsDrawer({
       sheetStyle={[
         styles.addModelSheet,
         {
-          //stacked pages cannot size the sheet
-          height: sheetMaxHeight,
+          maxHeight: sheetMaxHeight,
         },
       ]}
       desktopStyle={styles.searchSheetDesktop}
     >
-      <SheetBody
-        style={styles.litertSheetBody}
+      <SheetScrollView
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
         onLayout={(e) => {
           const width = e.nativeEvent.layout.width;
           setLitertBodyWidth((prev) => (prev !== width ? width : prev));
         }}
       >
-        <PageStack
-          page={litertPage}
-          visible={litertSheetVisible}
-          width={litertBodyWidth}
-          parentOf={(p) => (p === "main" ? null : "main")}
-          onBack={handleLitertBack}
-          renderPage={(page, active) => (
-            <>
-              <SheetScrollView
-                contentContainerStyle={styles.addModelSheetContent}
-                keyboardShouldPersistTaps="handled"
-                onScroll={
-                  active
-                    ? (e) =>
-                        setLitertScrolled(e.nativeEvent.contentOffset.y > 4)
-                    : undefined
-                }
-                scrollEventThrottle={16}
-              >
-                {page === "main" && renderLitertContent()}
-                {page === "installed" && renderInstalledLitertDetail()}
-                {page === "local" && renderLocalModelDetail()}
-                {page === "download" && (
-                  <>
-                    <View style={styles.litertBackSpacer} />
-                    {renderLitertDownloadDetail()}
-                  </>
-                )}
-              </SheetScrollView>
+        {renderLitertContent()}
+      </SheetScrollView>
+    </DrawerSheet>
+  );
 
-              {page !== "main" && (
-                <View style={styles.litertBackWrapper} pointerEvents="box-none">
-                  <DrawerBackButton
-                    kind="back"
-                    onPress={handleLitertBack}
-                    scrolled={litertScrolled}
-                    pulseKey={page}
-                  />
-                </View>
-              )}
-            </>
-          )}
-        />
-      </SheetBody>
+  //on device model detail sheet
+  const litertModelSheet = (
+    <DrawerSheet
+      visible={litertModelKind !== null}
+      onClose={() => {
+        setInstalledModel(null);
+        setSelectedLocalModelId(null);
+        setLitertDownloadVisible(false);
+      }}
+      title={
+        shownLitertModelKind === "installed"
+          ? (shownInstalledModel?.id ?? t("settings.service.litert"))
+          : shownLitertModelKind === "local"
+            ? (shownLocalModel?.label ?? t("settings.service.litert"))
+            : shownLitertModelKind === "download"
+              ? (shownDownloadingLitert ?? t("settings.service.litert"))
+              : t("settings.service.litert")
+      }
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      avoidKeyboard
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.searchSheetDesktop}
+    >
+      <SheetScrollView
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {shownLitertModelKind === "installed" && renderInstalledLitertDetail()}
+        {shownLitertModelKind === "local" && renderLocalModelDetail()}
+        {shownLitertModelKind === "download" && renderLitertDownloadDetail()}
+      </SheetScrollView>
     </DrawerSheet>
   );
 
   //add-model browser sheet over on-device sheet
+  const litertAddTitleOf = (p: LitertAddModelPage) =>
+    p === "model"
+      ? (shownLitertDetail?.repoId ?? t("settings.litert.addModel"))
+      : t("settings.litert.addModel");
+
   const litertAddModelSheet = (
     <DrawerSheet
       visible={litertBrowseVisible}
@@ -7714,9 +7681,14 @@ export default function SettingsDrawer({
         setLitertSearchVisible(false);
         setLitertSearchHandoff(false);
         setLitertDetail(null);
-        setAddModelScrolled(false);
       }}
-      onBackPress={handleLitertAddModelBack}
+      onBack={litertAddModelPage !== "browse" ? handleLitertAddModelBack : undefined}
+      backPulseKey={
+        litertAddModelPage === "model"
+          ? (shownLitertDetail?.repoId ?? litertAddModelPage)
+          : litertAddModelPage
+      }
+      title={litertAddTitleOf(litertAddModelPage)}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -7752,60 +7724,34 @@ export default function SettingsDrawer({
                 : null
           }
           onBack={handleLitertAddModelBack}
-          renderPage={(page, active) => (
-            <>
-              <SheetScrollView
-                ref={page === "model" ? addModelScrollRef : undefined}
-                contentContainerStyle={styles.addModelSheetContent}
-                keyboardShouldPersistTaps="handled"
-                onScroll={
-                  active
-                    ? (e) =>
-                        setAddModelScrolled(e.nativeEvent.contentOffset.y > 4)
-                    : undefined
-                }
-                scrollEventThrottle={16}
-              >
-                {page === "browse" && (
-                  <>
-                    <View style={styles.sheetCard}>{litertList}</View>
-                    <View style={styles.floatingSearchSpacer} />
-                  </>
-                )}
-                {page === "search" && (
-                  <>
-                    <View
-                      style={[styles.sheetCard, styles.litertSearchWithBack]}
-                    >
-                      {renderLitertSearchField()}
-                    </View>
-                    {litertSearchList}
-                  </>
-                )}
-                {page === "model" && (
-                  <>
-                    <View style={styles.litertBackSpacer} />
-                    {renderLitertDetail()}
-                    <View style={styles.floatingSearchSpacer} />
-                  </>
-                )}
-              </SheetScrollView>
-
-              {page !== "browse" && (
-                <View style={styles.litertBackWrapper} pointerEvents="box-none">
-                  <DrawerBackButton
-                    kind="back"
-                    onPress={handleLitertAddModelBack}
-                    scrolled={addModelScrolled}
-                    pulseKey={
-                      page === "model"
-                        ? (shownLitertDetail?.repoId ?? page)
-                        : page
-                    }
-                  />
-                </View>
+          titleOf={litertAddTitleOf}
+          renderPage={(page) => (
+            <SheetScrollView
+              ref={page === "model" ? addModelScrollRef : undefined}
+              contentContainerStyle={styles.addModelSheetContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              {page === "browse" && (
+                <>
+                  <View style={styles.sheetCard}>{litertList}</View>
+                  <View style={styles.floatingSearchSpacer} />
+                </>
               )}
-            </>
+              {page === "search" && (
+                <>
+                  <View style={styles.sheetCard}>
+                    {renderLitertSearchField()}
+                  </View>
+                  {litertSearchList}
+                </>
+              )}
+              {page === "model" && (
+                <>
+                  {renderLitertDetail()}
+                  <View style={styles.floatingSearchSpacer} />
+                </>
+              )}
+            </SheetScrollView>
           )}
         />
         {/* floats above browse and model transitions */}
@@ -7957,12 +7903,6 @@ export default function SettingsDrawer({
   const ollamaServerContent =
     ollamaDetailServer && shownOllamaIndex !== null ? (
       <>
-        <ServerSheetHeader
-          title={ollamaServerLabel(ollamaDetailServer)}
-          visible={ollamaDetailIndex !== null && !!liveOllamaServer}
-          serverKey={shownOllamaIndex}
-          onSave={(name) => patchOllamaServer(shownOllamaIndex, { name })}
-        />
         {renderProviderToggle(
           "ollama",
           ollamaServerLabel(ollamaDetailServer),
@@ -8119,7 +8059,7 @@ export default function SettingsDrawer({
           onChange={(next) =>
             patchOllamaServer(shownOllamaIndex, { disabledModels: next })
           }
-          onShowAll={() => openServerModelsList("ollama")}
+          onShowAll={openServerModelsList}
           onOpenModel={openServerModel}
           enabledOnly
           hideSearch
@@ -8197,6 +8137,7 @@ export default function SettingsDrawer({
             capabilities: { ...server.capabilities, [m]: caps },
           })
         }
+        onOpenCapability={openCapabilitySheet}
         onPromptTierChange={(m, tier) => {
           const { [m]: _removed, ...rest } = server.promptTiers ?? {};
           patchHubServerPrefs(server.url, {
@@ -8237,12 +8178,6 @@ export default function SettingsDrawer({
   const openaiServerContent =
     openaiDetailServer && shownOpenAIIndex !== null ? (
       <>
-        <ServerSheetHeader
-          title={openaiDetailLabel}
-          visible={openaiDetailIndex !== null && !!liveOpenAIServer}
-          serverKey={shownOpenAIIndex}
-          onSave={(name) => patchOpenAIServer(shownOpenAIIndex, { name })}
-        />
         {renderProviderToggle(
           OPENAI_PROVIDER_ID,
           openaiDetailLabel,
@@ -8329,7 +8264,7 @@ export default function SettingsDrawer({
           onChange={(next) =>
             patchOpenAIServer(shownOpenAIIndex, { disabledModels: next })
           }
-          onShowAll={() => openServerModelsList("openai")}
+          onShowAll={openServerModelsList}
           onOpenModel={openServerModel}
           enabledOnly
           hideSearch
@@ -8384,6 +8319,7 @@ export default function SettingsDrawer({
             },
           })
         }
+        onOpenCapability={openCapabilitySheet}
         onPromptTierChange={(m, tier) => {
           const { [m]: _removed, ...rest } = server.promptTiers ?? {};
           patchServer(index, {
@@ -8404,130 +8340,8 @@ export default function SettingsDrawer({
     onChange: (next: string[]) => void;
   };
 
-  //provider server sheet with lateral model page
-  const renderServerSheet = (
-    kind: ServerSheetKind,
-    visible: boolean,
-    onClose: () => void,
-    mainContent: ReactNode,
-    onMainLayout?: (e: LayoutChangeEvent) => void,
-  ) => (
-    <DrawerSheet
-      visible={visible}
-      onClose={onClose}
-      onBackPress={handleServerPageBack}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          //stacked pages cannot size the sheet
-          height: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.searchSheetDesktop}
-    >
-      <SheetBody
-        style={styles.litertSheetBody}
-        onLayout={(e) => {
-          const width = e.nativeEvent.layout.width;
-          setServerPageWidth((prev) => (prev !== width ? width : prev));
-        }}
-      >
-        <PageStack
-          page={serverPage}
-          visible={visible}
-          width={serverPageWidth}
-          parentOf={(p) => (p === "model" ? "main" : null)}
-          onBack={handleServerPageBack}
-          renderPage={(page, active) => (
-            <>
-              <SheetKeyboardAwareScrollView
-                bottomOffset={Spacing.xl2}
-                contentContainerStyle={styles.addModelSheetContent}
-                keyboardShouldPersistTaps="handled"
-                onLayout={page === "main" ? onMainLayout : undefined}
-                onScroll={
-                  active
-                    ? (e) =>
-                        setServerPageScrolled(e.nativeEvent.contentOffset.y > 4)
-                    : undefined
-                }
-                scrollEventThrottle={16}
-              >
-                {page === "main" && mainContent}
-                {page === "model" &&
-                  shownServerModel &&
-                  renderServerModelDetail(kind, shownServerModel)}
-              </SheetKeyboardAwareScrollView>
-
-              {page === "model" && (
-                <View style={styles.litertBackWrapper} pointerEvents="box-none">
-                  <DrawerBackButton
-                    kind="back"
-                    onPress={handleServerPageBack}
-                    scrolled={serverPageScrolled}
-                    pulseKey={shownServerModel ?? page}
-                  />
-                </View>
-              )}
-            </>
-          )}
-        />
-      </SheetBody>
-    </DrawerSheet>
-  );
-
-  const ollamaServerSheet = renderServerSheet(
-    "ollama",
-    ollamaDetailIndex !== null && !!liveOllamaServer,
-    () => {
-      setOllamaDetailIndex(null);
-      resetServerSheet();
-    },
-    ollamaServerContent,
-    (e) => setSheetWidth(e.nativeEvent.layout.width),
-  );
-
-  const hubServerSheet = renderServerSheet(
-    "hub",
-    hubDetailUrl !== null && !!shownHubServer,
-    () => {
-      setHubDetailUrl(null);
-      resetServerSheet();
-    },
-    shownHubServer ? renderHubServerContent(shownHubServer) : null,
-  );
-
-  const openaiServerSheet = renderServerSheet(
-    "openai",
-    openaiDetailIndex !== null && !!liveOpenAIServer,
-    () => {
-      setOpenAIDetailIndex(null);
-      resetServerSheet();
-    },
-    openaiServerContent,
-  );
-
-  //models list sheet over server sheets
-  const serverModelsListVisible =
-    (serverListKind === "ollama" &&
-      ollamaDetailIndex !== null &&
-      !!liveOllamaServer) ||
-    (serverListKind === "openai" &&
-      openaiDetailIndex !== null &&
-      !!liveOpenAIServer) ||
-    (serverListKind === "hub" && hubDetailUrl !== null && !!shownHubServer);
-
-  const serverListConfig: ServerModelsConfig | null = (() => {
-    if (
-      shownServerListKind === "ollama" &&
-      ollamaDetailServer &&
-      shownOllamaIndex !== null
-    ) {
+  const serverListConfigFor = (kind: ServerSheetKind): ServerModelsConfig | null => {
+    if (kind === "ollama" && ollamaDetailServer && shownOllamaIndex !== null) {
       return {
         key: `ollama:${ollamaDetailUrl}`,
         models: ollamaModels,
@@ -8537,11 +8351,7 @@ export default function SettingsDrawer({
           patchOllamaServer(shownOllamaIndex, { disabledModels: next }),
       };
     }
-    if (
-      shownServerListKind === "openai" &&
-      openaiDetailServer &&
-      shownOpenAIIndex !== null
-    ) {
+    if (kind === "openai" && openaiDetailServer && shownOpenAIIndex !== null) {
       return {
         key: `openai:${openaiDetailUrl}`,
         models: openaiModels,
@@ -8551,7 +8361,7 @@ export default function SettingsDrawer({
           patchOpenAIServer(shownOpenAIIndex, { disabledModels: next }),
       };
     }
-    if (shownServerListKind === "hub" && shownHubServer) {
+    if (kind === "hub" && shownHubServer) {
       const disabledKeys = getHubServers().flatMap((s) =>
         (s.disabledModels ?? []).map((m) => hubModelKeyOf(s.url, m)),
       );
@@ -8566,84 +8376,88 @@ export default function SettingsDrawer({
       };
     }
     return null;
-  })();
+  };
 
-  const serverModelsSheet = (
-    <DrawerSheet
-      visible={serverModelsListVisible}
-      onClose={() => {
-        setServerListKind(null);
-        setServerListPage("list");
-        setServerListModel(null);
-        setServerModelsSearchHandoff(false);
-      }}
-      onBackPress={handleServerListBack}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          //stacked pages cannot size the sheet
-          height: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.searchSheetDesktop}
-    >
-      <SheetBody
-        style={styles.litertSheetBody}
-        onLayout={(e) => {
-          const width = e.nativeEvent.layout.width;
-          setServerListWidth((prev) => (prev !== width ? width : prev));
-        }}
+  //provider server sheet with model pages
+  const renderServerSheet = (
+    kind: ServerSheetKind,
+    visible: boolean,
+    onClose: () => void,
+    mainContent: ReactNode,
+    onMainLayout?: (e: LayoutChangeEvent) => void,
+    sheetTitle?: ReactNode,
+  ) => {
+    const listConfig = visible ? serverListConfigFor(kind) : null;
+    const titleOf = (p: "main" | "list" | "search") =>
+      p === "main" ? sheetTitle : t("settings.ollama.models");
+    return (
+      <DrawerSheet
+        visible={visible}
+        onClose={onClose}
+        onBack={serverPage !== "main" ? handleServerPageBack : undefined}
+        backPulseKey={serverPage}
+        title={titleOf(serverPage)}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard
+        sheetStyle={[
+          styles.addModelSheet,
+          {
+            //stacked pages cannot size the sheet
+            height: sheetMaxHeight,
+          },
+        ]}
+        desktopStyle={styles.searchSheetDesktop}
       >
-        <PageStack
-          page={serverListPage}
-          visible={serverModelsListVisible}
-          width={serverListWidth}
-          parentOf={(p) =>
-            p === "model" ? serverListModelFrom : p === "search" ? "list" : null
-          }
-          onBack={handleServerListBack}
-          renderPage={(page, active) => (
-            <>
-              <SheetScrollView
+        <SheetBody
+          style={styles.litertSheetBody}
+          onLayout={(e) => {
+            const width = e.nativeEvent.layout.width;
+            setServerPageWidth((prev) => (prev !== width ? width : prev));
+          }}
+        >
+          <PageStack
+            page={serverPage}
+            visible={visible}
+            width={serverPageWidth}
+            parentOf={(p) =>
+              p === "search" ? "list" : p === "list" ? "main" : null
+            }
+            gestureEnabled={serverModel === null}
+            onBack={handleServerPageBack}
+            titleOf={titleOf}
+            renderPage={(page) => (
+              <SheetKeyboardAwareScrollView
+                bottomOffset={Spacing.xl2}
                 contentContainerStyle={styles.addModelSheetContent}
                 keyboardShouldPersistTaps="handled"
-                onScroll={
-                  active
-                    ? (e) =>
-                        setServerListScrolled(e.nativeEvent.contentOffset.y > 4)
-                    : undefined
-                }
-                scrollEventThrottle={16}
+                onLayout={page === "main" ? onMainLayout : undefined}
               >
-                {page === "list" && serverListConfig && (
+                {page === "main" && mainContent}
+                {page === "list" && listConfig && (
                   <>
                     <ModelToggleList
-                      key={serverListConfig.key}
-                      models={serverListConfig.models}
-                      loading={serverListConfig.loading}
-                      disabled={serverListConfig.disabled}
-                      labelOf={serverListConfig.labelOf}
-                      iconOf={serverListConfig.iconOf}
-                      onChange={serverListConfig.onChange}
-                      onOpenModel={(m) => openServerListModel(m, "list")}
+                      key={listConfig.key}
+                      models={listConfig.models}
+                      loading={listConfig.loading}
+                      disabled={listConfig.disabled}
+                      labelOf={listConfig.labelOf}
+                      iconOf={listConfig.iconOf}
+                      onChange={listConfig.onChange}
+                      onOpenModel={openServerModel}
                       showAll
                       hideSearch
                     />
-                    {serverListConfig.models.length > MODEL_SEARCH_MIN && (
+                    {listConfig.models.length > MODEL_SEARCH_MIN && (
                       <View style={styles.floatingSearchSpacer} />
                     )}
                   </>
                 )}
                 {page === "search" && (
                   <>
-                    <View
-                      style={[styles.sheetCard, styles.litertSearchWithBack]}
-                    >
+                    <View style={styles.sheetCard}>
                       <Group>
                         <TextInputField
                           variant="search"
@@ -8655,17 +8469,17 @@ export default function SettingsDrawer({
                         />
                       </Group>
                     </View>
-                    {serverListConfig &&
+                    {listConfig &&
                       serverModelsSearchQuery.trim().length > 0 && (
                         <ModelToggleList
-                          key={serverListConfig.key}
-                          models={serverListConfig.models}
-                          loading={serverListConfig.loading}
-                          disabled={serverListConfig.disabled}
-                          labelOf={serverListConfig.labelOf}
-                          iconOf={serverListConfig.iconOf}
-                          onChange={serverListConfig.onChange}
-                          onOpenModel={(m) => openServerListModel(m, "search")}
+                          key={listConfig.key}
+                          models={listConfig.models}
+                          loading={listConfig.loading}
+                          disabled={listConfig.disabled}
+                          labelOf={listConfig.labelOf}
+                          iconOf={listConfig.iconOf}
+                          onChange={listConfig.onChange}
+                          onOpenModel={openServerModel}
                           showAll
                           hideSearch
                           searchQuery={serverModelsSearchQuery}
@@ -8673,41 +8487,117 @@ export default function SettingsDrawer({
                       )}
                   </>
                 )}
-                {page === "model" &&
-                  shownServerListKind &&
-                  shownServerListModel &&
-                  renderServerModelDetail(
-                    shownServerListKind,
-                    shownServerListModel,
-                  )}
-              </SheetScrollView>
+              </SheetKeyboardAwareScrollView>
+            )}
+          />
+          {/* stays pinned above page transitions */}
+          {serverPage === "list" &&
+            listConfig &&
+            listConfig.models.length > MODEL_SEARCH_MIN && (
+              <FloatingSearchBar
+                label={t("settings.ollama.searchModels")}
+                onPress={openServerListSearch}
+                bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+              />
+            )}
+        </SheetBody>
+      </DrawerSheet>
+    );
+  };
 
-              {page !== "list" && (
-                <View style={styles.litertBackWrapper} pointerEvents="box-none">
-                  <DrawerBackButton
-                    kind="back"
-                    onPress={handleServerListBack}
-                    scrolled={serverListScrolled}
-                    pulseKey={
-                      page === "model" ? (shownServerListModel ?? page) : page
-                    }
-                  />
-                </View>
-              )}
-            </>
-          )}
-        />
-        {/* stays pinned above page transitions */}
-        {serverListPage === "list" &&
-          serverListConfig &&
-          serverListConfig.models.length > MODEL_SEARCH_MIN && (
-            <FloatingSearchBar
-              label={t("settings.ollama.searchModels")}
-              onPress={openServerListSearch}
-              bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
-            />
-          )}
-      </SheetBody>
+  const ollamaServerSheet = renderServerSheet(
+    "ollama",
+    ollamaDetailIndex !== null && !!liveOllamaServer,
+    () => {
+      setOllamaDetailIndex(null);
+      resetServerSheet();
+    },
+    ollamaServerContent,
+    (e) => setSheetWidth(e.nativeEvent.layout.width),
+    ollamaDetailServer && shownOllamaIndex !== null ? (
+      <ServerSheetHeader
+        title={ollamaServerLabel(ollamaDetailServer)}
+        visible={ollamaDetailIndex !== null && !!liveOllamaServer}
+        serverKey={shownOllamaIndex}
+        onSave={(name) => patchOllamaServer(shownOllamaIndex, { name })}
+      />
+    ) : undefined,
+  );
+
+  const hubServerSheet = renderServerSheet(
+    "hub",
+    hubDetailUrl !== null && !!shownHubServer,
+    () => {
+      setHubDetailUrl(null);
+      resetServerSheet();
+    },
+    shownHubServer ? renderHubServerContent(shownHubServer) : null,
+    undefined,
+    shownHubServer?.provider,
+  );
+
+  const openaiServerSheet = renderServerSheet(
+    "openai",
+    openaiDetailIndex !== null && !!liveOpenAIServer,
+    () => {
+      setOpenAIDetailIndex(null);
+      resetServerSheet();
+    },
+    openaiServerContent,
+    undefined,
+    openaiDetailServer && shownOpenAIIndex !== null ? (
+      <ServerSheetHeader
+        title={openaiDetailLabel}
+        visible={openaiDetailIndex !== null && !!liveOpenAIServer}
+        serverKey={shownOpenAIIndex}
+        onSave={(name) => patchOpenAIServer(shownOpenAIIndex, { name })}
+      />
+    ) : undefined,
+  );
+
+  //model detail sheet over server sheets
+  const activeServerKind: ServerSheetKind | null =
+    ollamaDetailIndex !== null && liveOllamaServer
+      ? "ollama"
+      : openaiDetailIndex !== null && liveOpenAIServer
+        ? "openai"
+        : hubDetailUrl !== null && shownHubServer
+          ? "hub"
+          : null;
+
+  const serverModelSheet = (
+    <DrawerSheet
+      visible={serverModel !== null && activeServerKind !== null}
+      onClose={() => setServerModel(null)}
+      title={
+        shownServerModel
+          ? shownServerModelKind === "hub"
+            ? hubModelLabel(shownServerModel)
+            : shownServerModel
+          : undefined
+      }
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      avoidKeyboard
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.searchSheetDesktop}
+    >
+      <SheetKeyboardAwareScrollView
+        bottomOffset={Spacing.xl2}
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {shownServerModelKind &&
+          shownServerModel &&
+          renderServerModelDetail(shownServerModelKind, shownServerModel)}
+      </SheetKeyboardAwareScrollView>
     </DrawerSheet>
   );
 
@@ -8715,6 +8605,7 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={openaiAddVisible}
       onClose={() => setOpenAIAddVisible(false)}
+      title={t("settings.service.newProvider")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8817,7 +8708,7 @@ export default function SettingsDrawer({
                 label={
                   serverDraftBusy
                     ? t("settings.server.checking")
-                    : t("settings.server.add")
+                    : t("settings.service.addProvider")
                 }
                 variant="highlight"
                 disabled={serverDraftBusy || !serverDraft.url.trim()}
@@ -8834,6 +8725,7 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={mcpAddVisible}
       onClose={() => setMcpAddVisible(false)}
+      title={t("sampler.home.mcp")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -9033,6 +8925,20 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={mcpDetailId !== null && !!liveMcpServer}
       onClose={() => setMcpDetailId(null)}
+      title={
+        shownMcp ? (
+          <ServerSheetHeader
+            title={shownMcp.server.name}
+            visible={mcpDetailId !== null && !!liveMcpServer}
+            serverKey={shownMcp.server.id}
+            onSave={
+              !shownMcp.hosted
+                ? (name) => saveMcpServer(shownMcp.server.id, { name })
+                : undefined
+            }
+          />
+        ) : undefined
+      }
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -9059,18 +8965,16 @@ export default function SettingsDrawer({
               contentContainerStyle={styles.addModelSheetContent}
               keyboardShouldPersistTaps="handled"
             >
-              <ServerSheetHeader
-                title={server.name}
-                subtitle={status.error ?? mcpStatusLabel(server.id)}
-                subtitleError={!!status.error}
-                visible={mcpDetailId !== null && !!liveMcpServer}
-                serverKey={server.id}
-                onSave={
-                  !hosted
-                    ? (name) => saveMcpServer(server.id, { name })
-                    : undefined
-                }
-              />
+              <Text
+                style={[
+                  styles.serverHeaderSubtitle,
+                  { textAlign: "center" },
+                  !!status.error && { color: Colors.error },
+                ]}
+                numberOfLines={2}
+              >
+                {status.error ?? mcpStatusLabel(server.id)}
+              </Text>
 
               {status.state !== "connected" && (
                 <ServerReconnectCard
@@ -9295,6 +9199,11 @@ export default function SettingsDrawer({
           CloudSync.setBackupMode(false);
         }
       }}
+      title={
+        cloudBackupPicking && !cloudSetupVisible
+          ? t("settings.cloud.backupAccount")
+          : getCloudProviderDefinition(cloudSetupId)?.label
+      }
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -9347,6 +9256,67 @@ export default function SettingsDrawer({
     </DrawerSheet>
   );
 
+  const capabilityDetailSheet = (
+    <DrawerSheet
+      visible={capabilitySheet !== null}
+      onClose={() => setCapabilitySheet(null)}
+      title={
+        shownCapabilitySheet
+          ? t(MODEL_CAPABILITY_KEYS[shownCapabilitySheet.capability])
+          : undefined
+      }
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          maxHeight: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.addModelSheetDesktop}
+    >
+      <SheetScrollView contentContainerStyle={styles.addModelSheetContent}>
+        {shownCapabilitySheet && (
+          <>
+            <View
+              style={[
+                styles.sheetCard,
+                shownCapabilitySheet.enabled && styles.contentCardLit,
+              ]}
+            >
+              <View style={styles.toggleGroupRow}>
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    shownCapabilitySheet.enabled && styles.litText,
+                  ]}
+                >
+                  {t(MODEL_CAPABILITY_KEYS[shownCapabilitySheet.capability])}
+                </Text>
+                <Toggle
+                  checked={shownCapabilitySheet.enabled}
+                  onToggle={(on) => {
+                    shownCapabilitySheet.onToggle(on);
+                    setCapabilitySheet((prev) =>
+                      prev ? { ...prev, enabled: on } : null,
+                    );
+                  }}
+                />
+              </View>
+            </View>
+            <View style={styles.sheetCard}>
+              <Text style={styles.helpText}>
+                {t(MODEL_CAPABILITY_HELP_KEYS[shownCapabilitySheet.capability])}
+              </Text>
+            </View>
+          </>
+        )}
+      </SheetScrollView>
+    </DrawerSheet>
+  );
+
   //voice pack download detail sheet
   const voiceDownloadSheet = (
     <VoiceDownloadSheet
@@ -9369,6 +9339,7 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={instructionsSheetVisible}
       onClose={() => setInstructionsSheetVisible(false)}
+      title={t("settings.profile.instructions")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -9440,6 +9411,7 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={profileEditVisible}
       onClose={() => setProfileEditVisible(false)}
+      title={t("settings.profile.name")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -9931,6 +9903,7 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={searchSheetVisible}
       onClose={() => setSearchSheetVisible(false)}
+      title={t("settings.nav.search.title")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -10059,18 +10032,20 @@ export default function SettingsDrawer({
   const overlaySheets = (
     <>
       {litertSheet}
+      {litertModelSheet}
       {litertAddModelSheet}
       {helpSheet}
       {ollamaServerSheet}
       {hubServerSheet}
       {openaiServerSheet}
-      {serverModelsSheet}
+      {serverModelSheet}
       {personalitySheet}
       {bugReportSheet}
       {openaiAddServerSheet}
       {mcpAddServerSheet}
       {mcpDetailSheet}
       {cloudSetupSheet}
+      {capabilityDetailSheet}
       {voiceDownloadSheet}
       {instructionsSheet}
       {profileEditSheet}
@@ -10559,14 +10534,6 @@ const makeStyles = (Colors: ThemeColors) =>
       marginTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
     },
-    cloudModelCapabilityLabel: {
-      paddingHorizontal: Spacing.md,
-      gap: Spacing.md,
-    },
-    cloudModelCapabilities: {
-      gap: Spacing.md,
-      marginTop: Spacing.md,
-    },
     litertFamilies: {
       gap: Spacing.xxl,
     },
@@ -10716,28 +10683,12 @@ const makeStyles = (Colors: ThemeColors) =>
     litertSheetBody: {
       flex: 1,
     },
-    litertBackWrapper: {
-      position: "absolute",
-      top: Spacing.md + 4,
-      left: Spacing.lg2,
-      width: 40,
-      height: 40,
-      zIndex: 10,
-      elevation: 10,
-    },
-    litertSearchWithBack: {
-      marginLeft: 40 + Spacing.md,
-    },
-    litertBackSpacer: {
-      height: 40 + Spacing.md,
-    },
     addModelSheetContent: {
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
     },
     serverSheetHeader: {
       alignItems: "center",
-      paddingTop: Spacing.lg2,
     },
     serverHeaderNameRow: {
       flexDirection: "row",

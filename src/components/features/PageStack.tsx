@@ -16,6 +16,7 @@ import {
     View,
 } from "react-native";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
+import { SheetPageTitle } from "./DrawerSheet";
 import {
     DRAWER_NATIVE_DRIVER,
     gestureVelocity,
@@ -131,6 +132,7 @@ type PageStackProps<K extends string> = {
   gestureEnabled?: boolean;
   edgeSwipeEnabled?: boolean;
   onBack: () => void;
+  titleOf?: (page: K) => ReactNode;
   renderPage: (page: K, active: boolean) => ReactNode;
 };
 
@@ -155,6 +157,7 @@ export default function PageStack<K extends string>({
   gestureEnabled = true,
   edgeSwipeEnabled = Platform.OS === "ios",
   onBack,
+  titleOf,
   renderPage,
 }: PageStackProps<K>) {
   const [shown, setShown] = useState(page);
@@ -294,7 +297,14 @@ export default function PageStack<K extends string>({
             !shifts ? 0 : p === transition?.from ? shifts.from : shifts.to
           }
           active={p === page}
-          render={() => renderPage(p, p === page)}
+          render={() => {
+            const content = renderPage(p, p === page);
+            return titleOf ? (
+              <SheetPageTitle title={titleOf(p)}>{content}</SheetPageTitle>
+            ) : (
+              content
+            );
+          }}
         />
       ))}
     </View>

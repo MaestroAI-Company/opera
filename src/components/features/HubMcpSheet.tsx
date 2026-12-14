@@ -53,7 +53,6 @@ import NotificationCard from "../ui/NotificationCard";
 import NotificationModal from "../ui/NotificationModal";
 import Selector from "../ui/Selector";
 import TextInputField from "../ui/TextInputField";
-import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { McpFieldRows } from "./HubMcpSection";
 import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
@@ -167,7 +166,6 @@ export default function HubMcpSheet({
   const [error, setError] = useState<string | null>(null);
   const [confirmPartial, setConfirmPartial] = useState(false);
   const [bodyWidth, setBodyWidth] = useState(0);
-  const [scrolled, setScrolled] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   //each opening starts on the selection
@@ -209,10 +207,7 @@ export default function HubMcpSheet({
     };
   }, [query, visible, api]);
 
-  const showPage = (next: Page) => {
-    setScrolled(false);
-    setPage(next);
-  };
+  const showPage = (next: Page) => setPage(next);
 
   const parentOf = (p: Page): Page | null => {
     switch (p) {
@@ -844,85 +839,68 @@ export default function HubMcpSheet({
 
   //selection, search and server push like settings pages
   const renderPage = (p: Page, active: boolean) => (
-    <>
-      <SheetScrollView
-        ref={active ? scrollRef : undefined}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        onScroll={
-          active
-            ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4)
-            : undefined
-        }
-        scrollEventThrottle={16}
-      >
-        {p === "browse" ? (
-          <>
-            <View style={styles.contentCard}>{browseList}</View>
-            <View style={styles.contentCard}>
-              <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                <Group>
-                  <ActionButton
-                    icon={addIcon}
-                    label={t("hubMcp.manual")}
-                    onPress={() => showPage("manual")}
-                  />
-                </Group>
-              </View>
-            </View>
-          </>
-        ) : (
-          <>
-            {p === "search" ? (
-              <View style={[styles.contentCard, styles.searchWithBack]}>
-                {renderSearchField()}
-              </View>
-            ) : (
-              <View style={styles.backSpacer} />
-            )}
-            {p === "search" && searchList}
-            {p === "server" && renderServer()}
-            {p === "configure" && renderConfigure()}
-            {p === "manual" && renderManual()}
-            {p === "folders" && (
-              <View style={styles.contentCard}>
-                <McpFolderList
-                  folders={folders}
-                  onOpen={openFolders}
-                  onUse={(path) => {
-                    if (folderKey)
-                      setDrafts((prev) => ({ ...prev, [folderKey]: path }));
-                    showPage("configure");
-                  }}
+    <SheetScrollView
+      ref={active ? scrollRef : undefined}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      {p === "browse" ? (
+        <>
+          <View style={styles.contentCard}>{browseList}</View>
+          <View style={styles.contentCard}>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Group>
+                <ActionButton
+                  icon={addIcon}
+                  label={t("hubMcp.manual")}
+                  onPress={() => showPage("manual")}
                 />
-              </View>
-            )}
-          </>
-        )}
-        {(p === "browse" || p === "server") && (
-          <View style={styles.floatingSearchSpacer} />
-        )}
-      </SheetScrollView>
-
-      {/* floats over the scroll like the settings back button */}
-      {p !== "browse" && (
-        <View style={styles.backWrapper} pointerEvents="box-none">
-          <DrawerBackButton
-            kind="back"
-            onPress={handleBack}
-            scrolled={scrolled}
-            pulseKey={p === "server" ? listing?.id : p}
-          />
-        </View>
+              </Group>
+            </View>
+          </View>
+        </>
+      ) : (
+        <>
+          {p === "search" && (
+            <View style={styles.contentCard}>{renderSearchField()}</View>
+          )}
+          {p === "search" && searchList}
+          {p === "server" && renderServer()}
+          {p === "configure" && renderConfigure()}
+          {p === "manual" && renderManual()}
+          {p === "folders" && (
+            <View style={styles.contentCard}>
+              <McpFolderList
+                folders={folders}
+                onOpen={openFolders}
+                onUse={(path) => {
+                  if (folderKey)
+                    setDrafts((prev) => ({ ...prev, [folderKey]: path }));
+                  showPage("configure");
+                }}
+              />
+            </View>
+          )}
+        </>
       )}
-    </>
+      {(p === "browse" || p === "server") && (
+        <View style={styles.floatingSearchSpacer} />
+      )}
+    </SheetScrollView>
   );
+
+  const titleOf = (p: Page) =>
+    p === "server"
+      ? (listing?.title ?? t("sampler.home.mcp"))
+      : t("sampler.home.mcp");
 
   return (
     <DrawerSheet
       visible={visible}
       onClose={onClose}
-      onBackPress={handleBack}
+      onBack={page !== "browse" ? handleBack : undefined}
+      backPulseKey={page === "server" ? listing?.id : page}
+      title={titleOf(page)}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -951,6 +929,7 @@ export default function HubMcpSheet({
           width={bodyWidth}
           parentOf={parentOf}
           onBack={handleBack}
+          titleOf={titleOf}
           renderPage={renderPage}
         />
         {/* stays pinned above page transitions */}
@@ -1000,6 +979,7 @@ export function HubFolderSheet({
   isDesktop = false,
 }: HubFolderSheetProps) {
   const styles = useThemedStyles(makeStyles);
+  const t = useT();
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { api } = useHubMcp(visible);
@@ -1037,6 +1017,7 @@ export function HubFolderSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("sampler.home.mcp")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -1095,18 +1076,6 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
     },
-    backWrapper: {
-      position: "absolute",
-      top: Spacing.md + 4,
-      left: Spacing.lg2,
-      width: 40,
-      height: 40,
-      zIndex: 10,
-      elevation: 10,
-    },
-    searchWithBack: {
-      marginLeft: 40 + Spacing.md,
-    },
     searchResultsHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -1118,10 +1087,6 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.mono,
       color: Colors.textMuted,
       textTransform: "uppercase",
-    },
-    //room for the floating back button
-    backSpacer: {
-      height: 40 + Spacing.md,
     },
     floatingSearchSpacer: {
       height: FLOATING_SEARCH_SPACER_HEIGHT,

@@ -692,6 +692,7 @@ export function HubMcpLogsSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("hubMcp.log")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -706,14 +707,6 @@ export function HubMcpLogsSheet({
     >
       <SheetScrollView contentContainerStyle={styles.sheetContent}>
         <View style={styles.sheetCard}>
-          <Text
-            style={[
-              styles.settingLabel,
-              hasLogs && { marginBottom: Spacing.md },
-            ]}
-          >
-            {t("hubMcp.log")}
-          </Text>
           {(error || logs === null) && (
             <Text
               style={[

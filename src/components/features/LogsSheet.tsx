@@ -82,6 +82,7 @@ export default function LogsSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={title}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -94,7 +95,6 @@ export default function LogsSheet({
     >
       <SheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.sheetCard}>
-          <Text style={styles.settingLabel}>{title}</Text>
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
             {help}
           </Text>
@@ -161,13 +161,6 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.surface,
       borderRadius: Radius.xxl + Spacing.md,
       padding: Spacing.md,
-    },
-    settingLabel: {
-      fontSize: FontSizes.body,
-      color: Colors.textPrimary,
-      fontFamily: Fonts.mono,
-      paddingTop: Spacing.xs,
-      paddingHorizontal: Spacing.md,
     },
     helpText: {
       fontSize: FontSizes.bodyMd,

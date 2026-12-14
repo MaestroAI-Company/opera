@@ -1373,6 +1373,7 @@ export function ModelSelectorDrawer({
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
         anchored={anchored}
+        hideHeader
         hideScrim={hideScrim}
         sheetStyle={[styles.mobileSheet]}
         desktopStyle={
@@ -1463,6 +1464,7 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     centeredCard: {
       width: CENTERED_CARD_WIDTH,
+      paddingTop: Spacing.lg2,
     },
     desktopBody: {
       flexDirection: "row",

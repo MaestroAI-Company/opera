@@ -33,7 +33,6 @@ import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
 import SliderToggle from "../ui/SliderToggle";
 import TextInputField from "../ui/TextInputField";
-import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import HubOrbit, { type OrbitNode } from "./HubOrbit";
 import PageStack from "./PageStack";
@@ -116,7 +115,6 @@ export default function HubPairingSheet({
   const [picked, setPicked] = useState<NearbyHub | null>(null);
   const [noWifi, setNoWifi] = useState(false);
   const [bodyWidth, setBodyWidth] = useState(0);
-  const [scrolled, setScrolled] = useState(false);
 
   //a reopened sheet starts clean
   const [prevVisible, setPrevVisible] = useState(visible);
@@ -245,10 +243,7 @@ export default function HubPairingSheet({
     ).catch(() => {});
   };
 
-  const showPage = (next: Page) => {
-    setScrolled(false);
-    setPage(next);
-  };
+  const showPage = (next: Page) => setPage(next);
 
   //android back steps up before the sheet closes
   const handleBack = () => {
@@ -422,23 +417,27 @@ export default function HubPairingSheet({
       <Text style={styles.foundTitle} numberOfLines={1}>
         {hub.name}
       </Text>
-      <AppIcon
-        source={laptopIcon}
-        style={styles.foundIcon}
-        tintColor={Colors.textPrimary}
-      />
-      <Text style={styles.foundText}>{t("hubPairing.found")}</Text>
-      <Text style={styles.foundId} numberOfLines={1}>
-        {hub.id.slice(0, 8)}
-      </Text>
-      <Group style={styles.highlightGroup}>
-        <ActionButton
-          icon={linkIcon}
-          label={t("hubPairing.link", { name: hub.name })}
-          variant="highlight"
-          onPress={onLink}
+      <View style={!isDesktop && styles.foundIconStage}>
+        <AppIcon
+          source={laptopIcon}
+          style={styles.foundIcon}
+          tintColor={Colors.textPrimary}
         />
-      </Group>
+      </View>
+      <View>
+        <Text style={styles.foundText}>{t("hubPairing.found")}</Text>
+        <Text style={styles.foundId} numberOfLines={1}>
+          {hub.id.slice(0, 8)}
+        </Text>
+        <Group style={styles.highlightGroup}>
+          <ActionButton
+            icon={linkIcon}
+            label={t("hubPairing.link", { name: hub.name })}
+            variant="highlight"
+            onPress={onLink}
+          />
+        </Group>
+      </View>
     </>
   );
 
@@ -511,7 +510,7 @@ export default function HubPairingSheet({
 
   //switches between the camera and the code row
   const renderModeSwitch = () => (
-    <View style={[styles.contentCard, styles.switchWithBack]}>
+    <View style={styles.contentCard}>
       <Group>
         <SliderToggle
           selectedValue={codeMode ? "code" : "qr"}
@@ -529,7 +528,6 @@ export default function HubPairingSheet({
   const renderOrbit = () => (
     <>
       <View style={styles.orbitPage}>
-        <Text style={styles.searchTitle}>{t("hubPairing.searching")}</Text>
         <Text style={styles.searchHelp}>
           {noWifi
             ? t("hubPairing.noWifi")
@@ -575,54 +573,52 @@ export default function HubPairingSheet({
   );
 
   //pages push like settings pages
-  const renderPage = (p: Page, active: boolean) => {
-    //switch beside the back button
+  const renderPage = (p: Page) => {
     const showSwitch = p === "manual" && paged && mode !== "code" && !found;
+    const fillFound = !isDesktop && (p === "nearby" || (p === "manual" && !!found));
     return (
-      <>
-        <SheetScrollView
-          contentContainerStyle={[
-            styles.content,
-            p !== "orbit" && styles.contentWithBack,
-            showSwitch && styles.contentWithSwitch,
-            p === "orbit" && styles.contentFill,
-          ]}
-          keyboardShouldPersistTaps="handled"
-          onScroll={
-            active ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4) : undefined
-          }
-          scrollEventThrottle={16}
-        >
-          {showSwitch && renderModeSwitch()}
-          {p === "orbit" ? (
-            renderOrbit()
-          ) : p === "nearby" ? (
-            picked && (
-              <View style={styles.contentCard}>
-                {renderFound(picked, () => onNearby?.(picked))}
-              </View>
-            )
-          ) : (
-            <View style={styles.contentCard}>{renderContent()}</View>
-          )}
-        </SheetScrollView>
-
-        {/* floats like the settings back button */}
-        {p !== "orbit" && !found && (
-          <View style={styles.backWrapper} pointerEvents="box-none">
-            <DrawerBackButton kind="back" onPress={handleBack} scrolled={scrolled} />
+      <SheetScrollView
+        contentContainerStyle={[
+          styles.content,
+          (p === "orbit" || fillFound) && styles.contentFill,
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {showSwitch && renderModeSwitch()}
+        {p === "orbit" ? (
+          renderOrbit()
+        ) : p === "nearby" ? (
+          picked && (
+            <View style={[styles.contentCard, fillFound && styles.contentCardFill]}>
+              {renderFound(picked, () => onNearby?.(picked))}
+            </View>
+          )
+        ) : (
+          <View style={[styles.contentCard, fillFound && styles.contentCardFill]}>
+            {renderContent()}
           </View>
         )}
-      </>
+      </SheetScrollView>
     );
   };
+
+  const titleOf = (p: Page) =>
+    found
+      ? t("hubQr.title")
+      : p === "orbit"
+        ? t("hubPairing.searching")
+        : p === "manual"
+          ? t("hubPairing.manual")
+          : t("hubQr.title");
 
   return (
     <>
       <DrawerSheet
         visible={visible}
         onClose={handleClose}
-        onBackPress={handleBack}
+        onBack={paged && page !== "orbit" && !found ? handleBack : undefined}
+        backPulseKey={page}
+        title={paged ? titleOf(page) : t("hubQr.title")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -653,6 +649,7 @@ export default function HubPairingSheet({
               width={bodyWidth}
               parentOf={(p) => (p === "orbit" ? null : "orbit")}
               onBack={handleBack}
+              titleOf={titleOf}
               renderPage={renderPage}
             />
           </SheetBody>
@@ -707,25 +704,6 @@ const makeStyles = (Colors: ThemeColors) =>
     body: {
       flex: 1,
     },
-    //room for the floating back button
-    contentWithBack: {
-      paddingTop: 40 + Spacing.xxl,
-    },
-    contentWithSwitch: {
-      paddingTop: 0,
-    },
-    switchWithBack: {
-      marginLeft: 40 + Spacing.md,
-    },
-    backWrapper: {
-      position: "absolute",
-      top: Spacing.md + 4,
-      left: Spacing.lg2,
-      width: 40,
-      height: 40,
-      zIndex: 10,
-      elevation: 10,
-    },
     content: {
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
@@ -735,6 +713,9 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+    },
+    contentCardFill: {
+      flex: 1,
     },
     settingLabel: {
       fontSize: FontSizes.body,
@@ -768,12 +749,6 @@ const makeStyles = (Colors: ThemeColors) =>
       width: "100%",
       justifyContent: "center",
     },
-    searchTitle: {
-      fontSize: FontSizes.displayMd,
-      color: Colors.textPrimary,
-      fontFamily: Fonts.display,
-      textAlign: "center",
-    },
     searchHelp: {
       fontSize: FontSizes.bodyMd,
       color: Colors.textMuted,
@@ -802,9 +777,13 @@ const makeStyles = (Colors: ThemeColors) =>
       textAlign: "center",
       paddingHorizontal: Spacing.md,
     },
+    foundIconStage: {
+      flex: 1,
+      justifyContent: "center",
+    },
     foundIcon: {
-      width: 120,
-      height: 120,
+      width: 180,
+      height: 180,
       alignSelf: "center",
       marginVertical: Spacing.xl2,
     },

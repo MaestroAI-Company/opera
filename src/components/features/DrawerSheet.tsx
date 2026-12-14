@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,8 @@ import {
   BackHandler,
   Keyboard,
   LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   PanResponder,
   Platform,
   Pressable,
@@ -23,6 +26,7 @@ import {
   ScrollViewProps,
   StyleProp,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
   ViewProps,
@@ -36,7 +40,7 @@ import {
 } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useKeyboardLift } from "../../hooks/useKeyboardLift";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
@@ -112,6 +116,93 @@ const DESKTOP_INSETS: SheetInsets = {
 const fadeBottomStyle = StyleSheet.create({
   fade: { position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 1 },
 });
+
+type SheetHeaderContextValue = {
+  showHeader?: boolean;
+  title?: ReactNode;
+  onScrolledChange?: (scrolled: boolean) => void;
+  registerScroll?: () => () => void;
+};
+const SheetHeaderContext = createContext<SheetHeaderContextValue>({});
+
+//override sheet title for page layer
+export function SheetPageTitle({
+  title,
+  children,
+}: {
+  title?: ReactNode;
+  children: ReactNode;
+}) {
+  const parent = useContext(SheetHeaderContext);
+  const value = useMemo(
+    () =>
+      title !== undefined && parent.showHeader ? { ...parent, title } : parent,
+    [parent, title],
+  );
+  return (
+    <SheetHeaderContext.Provider value={value}>
+      {children}
+    </SheetHeaderContext.Provider>
+  );
+}
+
+function SheetTitleRow({
+  title,
+  inset = false,
+  scrollGap = 0,
+}: {
+  title?: ReactNode;
+  inset?: boolean;
+  scrollGap?: number;
+}) {
+  const styles = useThemedStyles(makeTitleStyles);
+  //normalize spacing below title row
+  const gapOffset = scrollGap > Spacing.md ? -(scrollGap - Spacing.md) : 0;
+  //strip namespace prefix before slash
+  const displayTitle =
+    typeof title === "string" ? title.slice(title.lastIndexOf("/") + 1) : title;
+  return (
+    <View
+      style={[
+        styles.row,
+        inset && styles.rowInset,
+        gapOffset !== 0 && { marginBottom: gapOffset },
+      ]}
+    >
+      {typeof displayTitle === "string" ? (
+        <Text style={styles.title} numberOfLines={1}>
+          {displayTitle}
+        </Text>
+      ) : displayTitle ? (
+        <View style={styles.slot}>{displayTitle}</View>
+      ) : null}
+    </View>
+  );
+}
+
+const makeTitleStyles = (Colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      minHeight: 40,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 40 + Spacing.sm,
+    },
+    rowInset: {
+      paddingHorizontal: Spacing.lg2 + 40 + Spacing.sm,
+      marginBottom: Spacing.sm,
+    },
+    title: {
+      textAlign: "center",
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.md,
+      color: Colors.textPrimary,
+    },
+    slot: {
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  });
 //basis auto keeps auto height sheets sized
 const scrollFill = { flexGrow: 1, flexShrink: 1 } as const;
 
@@ -156,6 +247,7 @@ function useSheetScroll(
   const side = Number(content.paddingHorizontal ?? 0);
   return {
     setWide,
+    scrollGap: Number(content.gap ?? 0),
     wrapStyle: [
       style,
       scrollWrap,
@@ -204,29 +296,75 @@ export function SheetBody({ style, ...props }: ViewProps) {
   );
 }
 
+function useSheetScrollView({
+  style,
+  contentContainerStyle,
+  onScroll,
+  scrollEventThrottle,
+  scrollEnabled,
+  children,
+}: Pick<
+  ScrollViewProps,
+  | "style"
+  | "contentContainerStyle"
+  | "onScroll"
+  | "scrollEventThrottle"
+  | "scrollEnabled"
+  | "children"
+>) {
+  const {
+    setWide,
+    scrollGap,
+    wrapStyle,
+    contentContainerStyle: mergedContent,
+  } = useSheetScroll(style, contentContainerStyle);
+  const { bled } = useContext(SheetInsetsContext);
+  const { showHeader, title, onScrolledChange, registerScroll } =
+    useContext(SheetHeaderContext);
+  const sliderDragging = useSliderDragging();
+  useLayoutEffect(() => registerScroll?.(), [registerScroll]);
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      onScrolledChange?.(e.nativeEvent.contentOffset.y > 4);
+      onScroll?.(e);
+    },
+    [onScrolledChange, onScroll],
+  );
+  return {
+    setWide,
+    bled,
+    wrapStyle,
+    scrollProps: {
+      bounces: false,
+      showsVerticalScrollIndicator: false,
+      showsHorizontalScrollIndicator: false,
+      onScroll: handleScroll,
+      scrollEventThrottle: scrollEventThrottle ?? 16,
+      scrollEnabled: !sliderDragging && scrollEnabled !== false,
+      style: scrollFill,
+      contentContainerStyle: mergedContent,
+    },
+    content: (
+      <>
+        {showHeader && <SheetTitleRow title={title} scrollGap={scrollGap} />}
+        {children}
+      </>
+    ),
+  };
+}
+
 //no ios rubber band, it exposes the sheet edge
 //drop-in ScrollView for a sheet body
 export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
   function SheetScrollView(props, ref) {
-    const { setWide, wrapStyle, contentContainerStyle } = useSheetScroll(
-      props.style,
-      props.contentContainerStyle,
-    );
-    const { bled } = useContext(SheetInsetsContext);
-    const sliderDragging = useSliderDragging();
+    const { setWide, bled, wrapStyle, scrollProps, content } =
+      useSheetScrollView(props);
     return (
       <LiftScrollContext.Provider value={setWide}>
         <View style={wrapStyle}>
-          <ScrollView
-            bounces={false}
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            {...props}
-            scrollEnabled={!sliderDragging && props.scrollEnabled !== false}
-            ref={ref}
-            style={scrollFill}
-            contentContainerStyle={contentContainerStyle}
-          />
+          <ScrollView {...props} {...scrollProps} ref={ref}>
+            {content}
+          </ScrollView>
         </View>
         {!bled && <SheetFade />}
       </LiftScrollContext.Provider>
@@ -238,25 +376,14 @@ export const SheetKeyboardAwareScrollView = forwardRef<
   KeyboardAwareScrollViewRef,
   KeyboardAwareScrollViewProps
 >(function SheetKeyboardAwareScrollView(props, ref) {
-  const { setWide, wrapStyle, contentContainerStyle } = useSheetScroll(
-    props.style,
-    props.contentContainerStyle,
-  );
-  const { bled } = useContext(SheetInsetsContext);
-  const sliderDragging = useSliderDragging();
+  const { setWide, bled, wrapStyle, scrollProps, content } =
+    useSheetScrollView(props);
   return (
     <LiftScrollContext.Provider value={setWide}>
       <View style={wrapStyle}>
-        <KeyboardAwareScrollView
-          bounces={false}
-          showsVerticalScrollIndicator={false}
-          showsHorizontalScrollIndicator={false}
-          {...props}
-          scrollEnabled={!sliderDragging && props.scrollEnabled !== false}
-          ref={ref}
-          style={scrollFill}
-          contentContainerStyle={contentContainerStyle}
-        />
+        <KeyboardAwareScrollView {...props} {...scrollProps} ref={ref}>
+          {content}
+        </KeyboardAwareScrollView>
       </View>
       {!bled && <SheetFade />}
     </LiftScrollContext.Provider>
@@ -374,6 +501,12 @@ export type DrawerSheetProps = {
   //android back/gesture checks this first; true means it navigated inside the
   //sheet itself, so the sheet stays open instead of dismissing
   onBackPress?: () => boolean;
+  title?: ReactNode;
+  //switch close button to back
+  onBack?: () => void;
+  backPulseKey?: string;
+  //keep handle layout without header
+  hideHeader?: boolean;
   children: ReactNode;
   sheetStyle?: StyleProp<ViewStyle>;
   //size and placement only, the card look is shared
@@ -395,6 +528,10 @@ export default function DrawerSheet({
   liftOffset = 0,
   avoidKeyboard = false,
   onBackPress,
+  title,
+  onBack,
+  backPulseKey,
+  hideHeader = false,
   children,
   sheetStyle,
   desktopStyle,
@@ -621,11 +758,18 @@ export default function DrawerSheet({
   );
 
   //android back gesture pulls the sheet down, release closes it
-  //unless onBackPress claims it to navigate inside the sheet instead
+  //unless onBackPress or onBack claims it
   usePredictiveBack(visible, {
     onProgress: (p) => dragDrawer(progress, 1 - p),
     onCancel: () => settle(true),
-    onBack: () => (onBackPress?.() ? settle(true) : dismiss()),
+    onBack: () => {
+      if (onBackPress?.()) return settle(true);
+      if (onBack) {
+        onBack();
+        return settle(true);
+      }
+      dismiss();
+    },
   });
 
   //overlay only: hardware back and desktop escape dismiss it, lift sits inside a screen
@@ -634,11 +778,15 @@ export default function DrawerSheet({
     if (isLift || !visible) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (onBackPress?.()) return true;
+      if (onBack) {
+        onBack();
+        return true;
+      }
       dismiss();
       return true;
     });
     return () => sub.remove();
-  }, [isLift, visible, dismiss, onBackPress]);
+  }, [isLift, visible, dismiss, onBackPress, onBack]);
 
   const dismissRef = useRef(dismiss);
   useEffect(() => {
@@ -671,6 +819,59 @@ export default function DrawerSheet({
     >
       <View style={[styles.handle, handleStyle]} />
     </View>
+  );
+
+  const showHeader = !hideHeader && !anchored;
+  const hasBack = Boolean(onBack);
+  const scrollResetKey = `${visible}:${backPulseKey ?? ""}:${hasBack}`;
+  const [scrollState, setScrollState] = useState({ key: "", value: false });
+  const scrolled = scrollState.key === scrollResetKey && scrollState.value;
+  const handleScrolledChange = useCallback(
+    (value: boolean) => setScrollState({ key: scrollResetKey, value }),
+    [scrollResetKey],
+  );
+  const [scrollCount, setScrollCount] = useState(0);
+  const registerScroll = useCallback(() => {
+    setScrollCount((c) => c + 1);
+    return () => setScrollCount((c) => Math.max(0, c - 1));
+  }, []);
+  const hasScroll = scrollCount > 0;
+  const headerCtx = useMemo<SheetHeaderContextValue>(
+    () => ({
+      showHeader,
+      title: showHeader ? title : undefined,
+      onScrolledChange: handleScrolledChange,
+      registerScroll,
+    }),
+    [showHeader, title, handleScrolledChange, registerScroll],
+  );
+
+  //pulse only after navigating into a subpage
+  const [hasNavigated, setHasNavigated] = useState(false);
+  if (visible && hasBack && !hasNavigated) setHasNavigated(true);
+  if (!visible && hasNavigated) setHasNavigated(false);
+  const headerPulseKey = hasNavigated
+    ? (backPulseKey ?? (hasBack ? "back" : "close"))
+    : undefined;
+
+  const floatingButton = (
+    <View style={styles.floatingButton} pointerEvents="box-none">
+      <DrawerBackButton
+        kind={onBack ? "back" : "close"}
+        onPress={onBack ?? (() => dismiss())}
+        scrolled={scrolled}
+        pulseKey={headerPulseKey}
+      />
+    </View>
+  );
+
+  const renderSheetContent = (insetsValue: SheetInsets) => (
+    <SheetHeaderContext.Provider value={headerCtx}>
+      <SheetInsetsContext.Provider value={insetsValue}>
+        {showHeader && !hasScroll && <SheetTitleRow title={title} inset />}
+        {children}
+      </SheetInsetsContext.Provider>
+    </SheetHeaderContext.Provider>
   );
 
   if (isLift) {
@@ -775,6 +976,7 @@ export default function DrawerSheet({
             }
             style={[
               styles.desktopCard,
+              showHeader && styles.desktopCardWithHeader,
               desktopStyle,
               {
                 opacity: layeredOpacity,
@@ -785,14 +987,8 @@ export default function DrawerSheet({
               },
             ]}
           >
-            {!anchored && (
-              <View style={styles.desktopHeader}>
-                <DrawerBackButton kind="close" onPress={() => dismiss()} />
-              </View>
-            )}
-            <SheetInsetsContext.Provider value={DESKTOP_INSETS}>
-              {children}
-            </SheetInsetsContext.Provider>
+            {showHeader && floatingButton}
+            {renderSheetContent(DESKTOP_INSETS)}
           </Animated.View>
         </View>
       ) : (
@@ -816,10 +1012,8 @@ export default function DrawerSheet({
           ]}
           {...(handleOnly ? undefined : panResponder.panHandlers)}
         >
-          {handle}
-          <SheetInsetsContext.Provider value={insets}>
-            {children}
-          </SheetInsetsContext.Provider>
+          {showHeader ? floatingButton : handle}
+          {renderSheetContent(insets)}
           {avoidKeyboard && <KeyboardSpacer />}
         </Animated.View>
       )}
@@ -867,10 +1061,17 @@ const makeStyles = (Colors: ThemeColors) =>
       //the card leaves room under the scroll
       paddingBottom: Spacing.lg,
     },
-    desktopHeader: {
+    desktopCardWithHeader: {
       paddingTop: Spacing.lg2,
-      paddingHorizontal: Spacing.lg2,
-      paddingBottom: Spacing.md,
+    },
+    floatingButton: {
+      position: "absolute",
+      top: Spacing.lg2,
+      left: Spacing.lg2,
+      width: 40,
+      height: 40,
+      zIndex: 10,
+      elevation: 10,
     },
     //anchor mobile shrink to bottom edge
     mobileSheet: {

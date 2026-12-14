@@ -488,6 +488,7 @@ export const de: Translations = {
   "hubProfile.unlockHelp": "Das Passwort dieses Profils. Deine Unterhaltungen kommen zurück, sobald es entsperrt ist.",
   "hubProfile.unlocking": "Entsperre...",
   "hubProfile.unlock": "Entsperren",
+  "hubProfile.unlockTitle": "Profilverbindung",
   "hubProfile.name": "Name",
   "hubProfile.namePlaceholder": "Dein Name",
   "hubProfile.setPassword": "Passwort festlegen",
@@ -1012,6 +1013,8 @@ export const de: Translations = {
   "settings.service.ollamaHelp":
     "Nutze deine Ollama-Server, um leistungsstarke KI-Modelle zu Hause auszuführen.",
   "settings.service.cloudapi": "Cloud-API",
+  "settings.service.newProvider": "Neuer Anbieter",
+  "settings.service.addProvider": "Anbieter hinzufügen",
   "settings.service.cloudapiHelp":
     "Verbinde Mistral, LM Studio oder jeden Server, der die OpenAI-API spricht.",
   "settings.service.local": "Integriert",
@@ -1046,12 +1049,18 @@ export const de: Translations = {
   "settings.local.noBackend": "Dieses Gerät hat kein integriertes KI-Modell.",
 
   "settings.model.capTools": "Werkzeuge",
+  "settings.model.capToolsHelp": "Ermöglicht dem Modell, externe Werkzeuge und MCP-Server aufzurufen.",
   "settings.model.promptToolsTitle": "Werkzeuge über den Prompt",
   "settings.model.promptToolsMessage": "Dieses Modell unterstützt Werkzeuge nicht nativ. Opera beschreibt die Werkzeuge im Prompt und liest die Aufrufe aus der Antwort. Das funktioniert mit jedem Modell, ist aber weniger zuverlässig: Das Modell kann ein Werkzeug ignorieren oder den Aufruf falsch schreiben.",
   "settings.model.capVision": "Bilder",
+  "settings.model.capVisionHelp": "Ermöglicht dem Modell, angehängte Bilder in deinen Nachrichten zu analysieren.",
   "settings.model.capThinking": "Denken",
+  "settings.model.capThinkingHelp": "Aktiviert schrittweises Nachdenken vor der Antwort des Modells.",
   "settings.model.capAudio": "Audio",
+  "settings.model.capAudioHelp": "Ermöglicht dem Modell, angehängte Audiodateien zu verstehen.",
   "settings.model.capVideo": "Video",
+  "settings.model.capVideoHelp": "Ermöglicht dem Modell, angehängte Videos zu analysieren.",
+  "settings.model.capLiveHelp": "Aktiviert Echtzeit-Sprachgespräche mit diesem Modell.",
 
   "settings.service.litert": "Auf dem Gerät",
   "settings.service.litertHelp":

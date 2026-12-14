@@ -496,6 +496,7 @@ export const en = {
   "hubProfile.unlockHelp": "The password of this profile. Your conversations come back once it is unlocked.",
   "hubProfile.unlocking": "Unlocking...",
   "hubProfile.unlock": "Unlock",
+  "hubProfile.unlockTitle": "Profile connection",
   "hubProfile.name": "Name",
   "hubProfile.namePlaceholder": "Your name",
   "hubProfile.setPassword": "Set a password",
@@ -1039,6 +1040,8 @@ export const en = {
   "settings.service.ollamaHelp":
     "Use your Ollama servers to run powerful AI models at home.",
   "settings.service.cloudapi": "Cloud API",
+  "settings.service.newProvider": "New Provider",
+  "settings.service.addProvider": "Add provider",
   "settings.service.cloudapiHelp":
     "Connect Mistral, LM Studio or any server that speaks the OpenAI API.",
   "settings.service.local": "Built-in",
@@ -1073,13 +1076,19 @@ export const en = {
   "settings.local.noBackend": "This device has no built-in AI model.",
 
   "settings.model.capTools": "Tools",
+  "settings.model.capToolsHelp": "Lets the model call external tools and MCP servers.",
   "settings.model.promptToolsTitle": "Tools via the prompt",
   "settings.model.promptToolsMessage": "This model does not support tools natively. Opera will describe the tools in its prompt and read the calls from its reply. It works with any model but is less reliable: the model may ignore a tool or write the call incorrectly.",
   "settings.model.capVision": "Vision",
+  "settings.model.capVisionHelp": "Lets the model analyze images attached to your messages.",
   "settings.model.capThinking": "Thinking",
+  "settings.model.capThinkingHelp": "Enables step-by-step reasoning before the model answers.",
   "settings.model.capAudio": "Audio",
+  "settings.model.capAudioHelp": "Lets the model understand audio clips attached to your messages.",
   "settings.model.capVideo": "Video",
+  "settings.model.capVideoHelp": "Lets the model analyze video clips attached to your messages.",
   "settings.model.capLive": "Live voice",
+  "settings.model.capLiveHelp": "Enables real-time voice conversations with this model.",
 
   "settings.service.litert": "On-Device",
   "settings.service.litertHelp":

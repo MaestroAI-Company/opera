@@ -130,7 +130,7 @@ export default function BugReportSheet({
   const renderForm = () => (
     <>
       <View style={styles.sheetCard}>
-        {crash ? (
+        {crash && (
           <View style={styles.settingRowVertical}>
             <Text style={styles.settingLabel}>{t("bugReport.crashTitle")}</Text>
             <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
@@ -143,10 +143,6 @@ export default function BugReportSheet({
                 renderInfoRow(t("bugReport.crashVersion"), crash.version)}
             </Group>
           </View>
-        ) : (
-          <Text style={[styles.settingLabel, styles.titleRow]}>
-            {t("bugReport.title")}
-          </Text>
         )}
 
         <View style={styles.settingRowVertical}>
@@ -297,7 +293,6 @@ export default function BugReportSheet({
   const renderPreview = () => (
     <View style={styles.sheetCard}>
       <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-        <Text style={styles.settingLabel}>{t("bugReport.previewTitle")}</Text>
         <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
           {t("bugReport.previewHelp")}
         </Text>
@@ -322,6 +317,7 @@ export default function BugReportSheet({
       <DrawerSheet
         visible={visible}
         onClose={handleClose}
+        title={crash ? t("bugReport.crashTitle") : t("bugReport.title")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -344,6 +340,7 @@ export default function BugReportSheet({
       <DrawerSheet
         visible={previewVisible}
         onClose={() => setPreviewVisible(false)}
+        title={t("bugReport.previewTitle")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -414,9 +411,6 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.mono,
       paddingTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
-    },
-    titleRow: {
-      marginBottom: Spacing.xxl,
     },
     helpText: {
       fontSize: FontSizes.bodyMd,

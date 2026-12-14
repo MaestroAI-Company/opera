@@ -64,6 +64,7 @@ export default function WhatsNewSheet({ release, onClose, onOpenGithub, onInstal
     <DrawerSheet
       visible={!!release}
       onClose={onClose}
+      title={shown ? t("whatsNew.title", { version: shown.version }) : undefined}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -78,7 +79,6 @@ export default function WhatsNewSheet({ release, onClose, onOpenGithub, onInstal
             {banner && banner === loadedBanner && (
               <ImageCard source={{ uri: banner, ...BANNER_SIZE }} width="100%" style={styles.banner} />
             )}
-            <Text style={styles.title}>{t("whatsNew.title", { version: shown.version })}</Text>
             <View style={styles.notes}>{notes}</View>
             {onOpenGithub && (
               <>
@@ -137,14 +137,6 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   banner: {
     marginBottom: Spacing.md,
-  },
-  title: {
-    fontSize: FontSizes.body,
-    color: Colors.textPrimary,
-    fontFamily: Fonts.mono,
-    paddingTop: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    marginBottom: Spacing.sm,
   },
   notes: {
     paddingHorizontal: Spacing.md,

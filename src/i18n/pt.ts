@@ -488,6 +488,7 @@ export const pt: Translations = {
   "hubProfile.unlockHelp": "A palavra-passe deste perfil. As tuas conversas voltam quando for desbloqueado.",
   "hubProfile.unlocking": "A desbloquear...",
   "hubProfile.unlock": "Desbloquear",
+  "hubProfile.unlockTitle": "Conexão ao perfil",
   "hubProfile.name": "Nome",
   "hubProfile.namePlaceholder": "O teu nome",
   "hubProfile.setPassword": "Define uma palavra-passe",
@@ -1012,6 +1013,8 @@ export const pt: Translations = {
   "settings.service.ollamaHelp":
     "Usa os teus servidores Ollama para executar modelos de IA poderosos em casa.",
   "settings.service.cloudapi": "API na nuvem",
+  "settings.service.newProvider": "Novo fornecedor",
+  "settings.service.addProvider": "Adicionar fornecedor",
   "settings.service.cloudapiHelp":
     "Liga o Mistral, o LM Studio ou qualquer servidor que fale a API da OpenAI.",
   "settings.service.local": "Integrado",
@@ -1046,12 +1049,18 @@ export const pt: Translations = {
   "settings.local.noBackend": "Este dispositivo não tem um modelo de IA integrado.",
 
   "settings.model.capTools": "Ferramentas",
+  "settings.model.capToolsHelp": "Permite que o modelo chame ferramentas externas e servidores MCP.",
   "settings.model.promptToolsTitle": "Ferramentas pelo prompt",
   "settings.model.promptToolsMessage": "Este modelo não suporta ferramentas nativamente. O Opera vai descrever as ferramentas no prompt e ler as chamadas na resposta. Funciona com qualquer modelo, mas é menos confiável: o modelo pode ignorar uma ferramenta ou escrever a chamada errado.",
   "settings.model.capVision": "Visão",
+  "settings.model.capVisionHelp": "Permite que o modelo analise imagens anexadas às tuas mensagens.",
   "settings.model.capThinking": "Raciocínio",
+  "settings.model.capThinkingHelp": "Ativa o raciocínio passo a passo antes de responder.",
   "settings.model.capAudio": "Áudio",
+  "settings.model.capAudioHelp": "Permite que o modelo compreenda clipes de áudio anexados.",
   "settings.model.capVideo": "Vídeo",
+  "settings.model.capVideoHelp": "Permite que o modelo analise vídeos anexados às tuas mensagens.",
+  "settings.model.capLiveHelp": "Ativa conversas de voz em tempo real com este modelo.",
 
   "settings.service.litert": "No dispositivo",
   "settings.service.litertHelp":

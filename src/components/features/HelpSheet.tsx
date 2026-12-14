@@ -64,6 +64,7 @@ export default function HelpSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={title}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -75,7 +76,6 @@ export default function HelpSheet({
         {cards.map((sections, index) => (
           <View key={index} style={styles.contentCard}>
             {index === 0 && animation && <View style={styles.image}>{animation}</View>}
-            {index === 0 && <Text style={styles.title}>{title}</Text>}
             {sections.map((section, i) => (
               <View key={i}>
                 {!!section.title && <Text style={styles.sectionTitle}>{section.title}</Text>}
@@ -125,14 +125,6 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.xxl + Spacing.md,
     borderWidth: 0,
     padding: Spacing.md,
-  },
-  title: {
-    fontSize: FontSizes.body,
-    color: Colors.textPrimary,
-    fontFamily: Fonts.mono,
-    paddingTop: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    marginBottom: Spacing.sm,
   },
   sectionTitle: {
     fontSize: FontSizes.body,

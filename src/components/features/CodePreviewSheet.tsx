@@ -88,6 +88,7 @@ export default function CodePreviewSheet({
     <DrawerSheet
       visible={!!code}
       onClose={onClose}
+      title={shown?.title || shown?.language}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

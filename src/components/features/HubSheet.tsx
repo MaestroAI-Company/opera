@@ -49,6 +49,7 @@ export default function HubSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("sampler.home.hub")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

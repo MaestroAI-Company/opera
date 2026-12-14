@@ -497,6 +497,7 @@ export const tr = {
   "hubProfile.unlockHelp": "Bu profilin şifresi. Kilidi açıldığında sohbetleriniz geri gelir.",
   "hubProfile.unlocking": "Kilit açılıyor...",
   "hubProfile.unlock": "Kilidi aç",
+  "hubProfile.unlockTitle": "Profil bağlantısı",
   "hubProfile.name": "Ad",
   "hubProfile.namePlaceholder": "Adınız",
   "hubProfile.setPassword": "Bir şifre belirleyin",
@@ -1040,6 +1041,8 @@ export const tr = {
   "settings.service.ollamaHelp":
     "Evde güçlü yapay zeka modelleri çalıştırmak için Ollama sunucularınızı kullanın.",
   "settings.service.cloudapi": "Bulut API",
+  "settings.service.newProvider": "Yeni Sağlayıcı",
+  "settings.service.addProvider": "Sağlayıcı ekle",
   "settings.service.cloudapiHelp":
     "Mistral, LM Studio veya OpenAI API ile konuşan herhangi bir sunucuyu bağlayın.",
   "settings.service.local": "Yerleşik",
@@ -1074,13 +1077,19 @@ export const tr = {
   "settings.local.noBackend": "Bu cihazda yerleşik yapay zeka modeli yok.",
 
   "settings.model.capTools": "Araçlar",
+  "settings.model.capToolsHelp": "Modelin harici araçları ve MCP sunucularını çağırmasına olanak tanır.",
   "settings.model.promptToolsTitle": "İstem üzerinden araçlar",
   "settings.model.promptToolsMessage": "Bu model araçları yerel olarak desteklemiyor. Opera araçları isteminde tanımlar ve çağrıları yanıtından okur. Her modelle çalışır ancak daha az güvenilirdir: model bir aracı yok sayabilir veya çağrıyı hatalı yazabilir.",
   "settings.model.capVision": "Görsel",
+  "settings.model.capVisionHelp": "Modelin mesajlarınıza eklenen görselleri analiz etmesini sağlar.",
   "settings.model.capThinking": "Düşünme",
+  "settings.model.capThinkingHelp": "Model yanıt vermeden önce adım adım akıl yürütmeyi etkinleştirir.",
   "settings.model.capAudio": "Ses",
+  "settings.model.capAudioHelp": "Modelin mesajlarınıza eklenen ses dosyalarını anlamasını sağlar.",
   "settings.model.capVideo": "Video",
+  "settings.model.capVideoHelp": "Modelin mesajlarınıza eklenen videoları analiz etmesini sağlar.",
   "settings.model.capLive": "Canlı ses",
+  "settings.model.capLiveHelp": "Bu modelle gerçek zamanlı sesli sohbetleri etkinleştirir.",
 
   "settings.service.litert": "Cihaz İçi",
   "settings.service.litertHelp":

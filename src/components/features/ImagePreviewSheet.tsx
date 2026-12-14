@@ -133,6 +133,7 @@ export default function ImagePreviewSheet({
     <DrawerSheet
       visible={!!image}
       onClose={onClose}
+      title={info?.name || t("attachment.photos")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

@@ -16,6 +16,7 @@ import {
   Spacing,
   ThemeColors,
 } from "../../../constants/theme";
+import { useRetainedValue } from "../../hooks/useRetainedValue";
 import { useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { getHubLabel } from "../../services/ai/providers/sources";
@@ -34,7 +35,6 @@ import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
-import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, {
   DESKTOP_SHEET_WIDTH,
   SheetBody,
@@ -234,6 +234,7 @@ export function HubPasswordSheet({
       <DrawerSheet
         visible={visible}
         onClose={onClose}
+        title={t("hubProfile.changeMyPassword")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -364,7 +365,6 @@ export default function HubProfileSheet({
   const [error, setError] = useState<string | null>(null);
   //unlock failures show in an overlay
   const [alert, setAlert] = useState<string | null>(null);
-  const [scrolled, setScrolled] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   //parents pass a fresh callback each render
   const onDoneRef = useRef(onDone);
@@ -373,6 +373,7 @@ export default function HubProfileSheet({
   }, [onDone]);
 
   const effectiveProfile = profileProp ?? selfProfile;
+  const shownProfile = useRetainedValue(visible ? effectiveProfile : null);
   const effectiveDevices = devicesProp ?? loadedDevices;
   const effectiveThisDeviceId = thisDeviceIdProp ?? loadedDeviceId;
   const effectiveIsSelf =
@@ -483,7 +484,6 @@ export default function HubProfileSheet({
 
   const showPage = (next: Page) => {
     Keyboard.dismiss();
-    setScrolled(false);
     setError(null);
     setPassword("");
     setConfirm("");
@@ -562,38 +562,46 @@ export default function HubProfileSheet({
   );
 
   const renderPick = () => (
-    <View style={styles.contentCard}>
-      <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-        <Text style={styles.settingLabel}>{t("hubProfile.pickTitle")}</Text>
-        <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-          {error ??
-            (profiles === null
-              ? t("hubProfile.loading")
-              : profiles.length === 0
-                ? t("hubProfile.none", { hub: hub?.name || getHubLabel() })
-                : t("hubProfile.pickHelp"))}
-        </Text>
-        {!!profiles?.length && (
-          <View style={styles.grid}>
-            {profiles.map((profile) => (
-              <Pressable
-                key={profile.id}
-                style={pressStyle([styles.gridCard, isDesktop && styles.gridCardDesktop], "fadeLight")}
-                onPress={buzzPress(() => {
-                  setChosen(profile);
-                  showPage("unlock");
-                })}
-              >
-                <ProfileCard
-                  name={profile.name}
-                  butterfly={profile.butterfly}
-                  createdAt={profile.createdAt * 1000}
-                  compact
-                />
-              </Pressable>
-            ))}
-          </View>
-        )}
+    <View style={[styles.contentCard, !isDesktop && styles.contentCardFill]}>
+      <View
+        style={[
+          styles.settingRowVertical,
+          { marginBottom: 0 },
+          !isDesktop && styles.pickFill,
+        ]}
+      >
+        <View>
+          <Text style={styles.settingLabel}>{t("hubProfile.pickTitle")}</Text>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {error ??
+              (profiles === null
+                ? t("hubProfile.loading")
+                : profiles.length === 0
+                  ? t("hubProfile.none", { hub: hub?.name || getHubLabel() })
+                  : t("hubProfile.pickHelp"))}
+          </Text>
+          {!!profiles?.length && (
+            <View style={styles.grid}>
+              {profiles.map((profile) => (
+                <Pressable
+                  key={profile.id}
+                  style={pressStyle([styles.gridCard, isDesktop && styles.gridCardDesktop], "fadeLight")}
+                  onPress={buzzPress(() => {
+                    setChosen(profile);
+                    showPage("unlock");
+                  })}
+                >
+                  <ProfileCard
+                    name={profile.name}
+                    butterfly={profile.butterfly}
+                    createdAt={profile.createdAt * 1000}
+                    compact
+                  />
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
         {allowCreate && profiles !== null && (
           <Group>
             <ActionButton
@@ -819,50 +827,41 @@ export default function HubProfileSheet({
   };
 
   const renderPage = (p: Page, active: boolean) => (
-    <>
-      <SheetScrollView
-        ref={active ? scrollRef : undefined}
-        contentContainerStyle={[
-          styles.content,
-          parentOf(p) && styles.contentWithBack,
-        ]}
-        keyboardShouldPersistTaps="handled"
-        onScroll={
-          active
-            ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4)
-            : undefined
-        }
-        scrollEventThrottle={16}
-        onContentSizeChange={
-          active && isDesktop ? (_, height) => setPageHeight(height) : undefined
-        }
-      >
-        {p === "pick" && renderPick()}
-        {p === "unlock" && renderUnlock()}
-        {p === "create" && renderCreate()}
-        {p === "profile" && renderProfileView()}
-      </SheetScrollView>
-
-      {/* floats over the scroll like the settings back button */}
-      {parentOf(p) && (
-        <View style={styles.backWrapper} pointerEvents="box-none">
-          <DrawerBackButton
-            kind="back"
-            onPress={handleBack}
-            scrolled={scrolled}
-            pulseKey={p}
-          />
-        </View>
-      )}
-    </>
+    <SheetScrollView
+      ref={active ? scrollRef : undefined}
+      contentContainerStyle={[
+        styles.content,
+        !isDesktop && p === "pick" && styles.contentFill,
+      ]}
+      keyboardShouldPersistTaps="handled"
+      onContentSizeChange={
+        active && isDesktop ? (_, height) => setPageHeight(height) : undefined
+      }
+    >
+      {p === "pick" && renderPick()}
+      {p === "unlock" && renderUnlock()}
+      {p === "create" && renderCreate()}
+      {p === "profile" && renderProfileView()}
+    </SheetScrollView>
   );
+
+  const titleOf = (p: Page) =>
+    p === "pick"
+      ? t("hubProfile.pickTitle")
+      : p === "unlock"
+        ? t("hubProfile.unlockTitle")
+        : p === "create"
+          ? t("hubProfile.create")
+          : shownProfile?.name || t("settings.hub.profile");
 
   return (
     <>
       <DrawerSheet
         visible={visible}
         onClose={onClose}
-        onBackPress={handleBack}
+        onBack={parentOf(page) ? handleBack : undefined}
+        backPulseKey={page}
+        title={titleOf(page)}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -899,6 +898,7 @@ export default function HubProfileSheet({
             width={bodyWidth}
             parentOf={parentOf}
             onBack={handleBack}
+            titleOf={titleOf}
             renderPage={renderPage}
           />
         </SheetBody>
@@ -985,18 +985,8 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
     },
-    //room for the floating back button
-    contentWithBack: {
-      paddingTop: 40 + Spacing.xxl,
-    },
-    backWrapper: {
-      position: "absolute",
-      top: Spacing.md + 4,
-      left: Spacing.lg2,
-      width: 40,
-      height: 40,
-      zIndex: 10,
-      elevation: 10,
+    contentFill: {
+      flexGrow: 1,
     },
     profileRow: {
       flexDirection: "row",
@@ -1028,6 +1018,13 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.xxl + Spacing.md,
       borderWidth: 0,
       padding: Spacing.md,
+    },
+    contentCardFill: {
+      flex: 1,
+    },
+    pickFill: {
+      flex: 1,
+      justifyContent: "space-between",
     },
     settingRowVertical: {
       marginBottom: Spacing.xxl,

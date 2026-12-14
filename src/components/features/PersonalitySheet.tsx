@@ -84,11 +84,13 @@ export default function PersonalitySheet({
   isDesktop = false,
 }: PersonalitySheetProps) {
   const styles = useThemedStyles(makeStyles);
+  const t = useT();
 
   return (
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("settings.personality.title")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

@@ -71,7 +71,6 @@ import { lockTextSelection } from "../ui/lockTextSelection";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
-import DrawerBackButton from "./DrawerBackButton";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
 import PageStack from "./PageStack";
@@ -520,7 +519,6 @@ export default function HubModelsSheet({
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bodyWidth, setBodyWidth] = useState(0);
-  const [scrolled, setScrolled] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   //each opening starts on the catalog
@@ -585,10 +583,7 @@ export default function HubModelsSheet({
     [],
   );
 
-  const showPage = (next: Page) => {
-    setScrolled(false);
-    setPage(next);
-  };
+  const showPage = (next: Page) => setPage(next);
 
   const parentOf = (p: Page): Page | null =>
     p === "model" ? modelFrom : p === "search" ? "browse" : null;
@@ -1019,57 +1014,40 @@ export default function HubModelsSheet({
 
   //catalog, search and model push like settings pages
   const renderPage = (p: Page, active: boolean) => (
-    <>
-      <SheetScrollView
-        ref={active ? scrollRef : undefined}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        onScroll={
-          active
-            ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4)
-            : undefined
-        }
-        scrollEventThrottle={16}
-      >
-        {p === "browse" ? (
-          <View style={styles.contentCard}>{browseList}</View>
-        ) : (
-          <>
-            {p === "search" ? (
-              <View style={[styles.contentCard, styles.searchWithBack]}>
-                {renderSearchField()}
-              </View>
-            ) : (
-              <View style={styles.backSpacer} />
-            )}
-            {p === "model" ? renderDetail() : searchList}
-          </>
-        )}
-        {(p === "browse" || p === "model") && (
-          <View style={styles.floatingSearchSpacer} />
-        )}
-      </SheetScrollView>
-
-      {/* floats over the scroll like the settings back button */}
-      {p !== "browse" && (
-        <View style={styles.backWrapper} pointerEvents="box-none">
-          <DrawerBackButton
-            kind="back"
-            onPress={handleBack}
-            scrolled={scrolled}
-            pulseKey={p === "model" ? detail?.repo : p}
-          />
-        </View>
+    <SheetScrollView
+      ref={active ? scrollRef : undefined}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      {p === "browse" ? (
+        <View style={styles.contentCard}>{browseList}</View>
+      ) : (
+        <>
+          {p === "search" && (
+            <View style={styles.contentCard}>{renderSearchField()}</View>
+          )}
+          {p === "model" ? renderDetail() : searchList}
+        </>
       )}
-    </>
+      {(p === "browse" || p === "model") && (
+        <View style={styles.floatingSearchSpacer} />
+      )}
+    </SheetScrollView>
   );
+
+  const titleOf = (p: Page) =>
+    p === "model"
+      ? (detail?.repo ?? t("sampler.home.models"))
+      : t("sampler.home.models");
 
   return (
     <>
       <DrawerSheet
         visible={visible}
         onClose={onClose}
-        onBackPress={handleBack}
+        onBack={page !== "browse" ? handleBack : undefined}
+        backPulseKey={page === "model" ? detail?.repo : page}
+        title={titleOf(page)}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -1098,6 +1076,7 @@ export default function HubModelsSheet({
             width={bodyWidth}
             parentOf={parentOf}
             onBack={handleBack}
+            titleOf={titleOf}
             renderPage={renderPage}
           />
           {/* stays pinned above browse and model page transitions */}
@@ -1114,6 +1093,7 @@ export default function HubModelsSheet({
       <DrawerSheet
         visible={versionsVisible && !!detail && !!detailFiles?.length}
         onClose={() => setVersionsVisible(false)}
+        title={t("hubModels.versions")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -1263,21 +1243,6 @@ const makeStyles = (Colors: ThemeColors) =>
     content: {
       paddingHorizontal: Spacing.lg2,
       gap: Spacing.xxl2,
-    },
-    backWrapper: {
-      position: "absolute",
-      top: Spacing.md + 4,
-      left: Spacing.lg2,
-      width: 40,
-      height: 40,
-      zIndex: 10,
-      elevation: 10,
-    },
-    searchWithBack: {
-      marginLeft: 40 + Spacing.md,
-    },
-    backSpacer: {
-      height: 40 + Spacing.md,
     },
     floatingSearchSpacer: {
       height: FLOATING_SEARCH_SPACER_HEIGHT,

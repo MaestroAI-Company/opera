@@ -7,7 +7,6 @@ import CardGrid from "../ui/CardGrid";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
 const DESKTOP_CARD_WIDTH = 720;
-const TILE_ICON = 24;
 
 export type HomeSectionChoice = {
   id: string;
@@ -57,7 +56,6 @@ export default function HomeAddSheet({
       <SheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.sheetCard}>
           <CardGrid
-            iconSize={TILE_ICON}
             cards={choices.map((choice) => ({
               key: choice.id,
               title: choice.label,

@@ -156,10 +156,60 @@ export default function HubDeviceSheet({
     : [];
   const unchanged = !device || !name.trim() || name.trim() === device.name;
 
+  const headerTitle = (
+    <View style={styles.headerNameRow}>
+      <IconButton
+        icon={editing ? activateIcon : pencilIcon}
+        label={t("hubDevice.rename")}
+        size={18}
+        containerSize={32}
+        tintColor={Colors.textPrimary}
+        disabled={busy}
+        onPress={() => {
+          if (Date.now() - blurSavedAt.current < 300) return;
+          if (editing) rename();
+          else {
+            setName(activeDevice?.name ?? "");
+            setError(null);
+            setEditing(true);
+          }
+        }}
+      />
+      <View style={styles.headerNameWrap}>
+        {editing ? (
+          <AutoWidthInput
+            initialWidth={nameWidth}
+            style={[styles.headerName, styles.headerInput]}
+            value={name}
+            onChangeText={setName}
+            onBlur={() => {
+              blurSavedAt.current = Date.now();
+              rename();
+            }}
+            maxLength={64}
+            autoCorrect={false}
+            autoFocus
+          />
+        ) : (
+          <Text
+            style={styles.headerName}
+            numberOfLines={2}
+            onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
+          >
+            {activeDevice?.name}
+          </Text>
+        )}
+      </View>
+      {/*balances left button to center name*/}
+      <View style={styles.headerEditSpacer} />
+    </View>
+  );
+
   return (
     <DrawerSheet
       visible={!!device}
       onClose={onClose}
+      title={headerTitle}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -176,52 +226,6 @@ export default function HubDeviceSheet({
       <SheetScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* device header */}
         <View style={styles.header}>
-          <View style={styles.headerNameRow}>
-            <IconButton
-              icon={editing ? activateIcon : pencilIcon}
-              label={t("hubDevice.rename")}
-              size={18}
-              containerSize={32}
-              tintColor={Colors.textPrimary}
-              disabled={busy}
-              onPress={() => {
-                if (Date.now() - blurSavedAt.current < 300) return;
-                if (editing) rename();
-                else {
-                  setName(activeDevice?.name ?? "");
-                  setError(null);
-                  setEditing(true);
-                }
-              }}
-            />
-            <View style={styles.headerNameWrap}>
-              {editing ? (
-                <AutoWidthInput
-                  initialWidth={nameWidth}
-                  style={[styles.headerName, styles.headerInput]}
-                  value={name}
-                  onChangeText={setName}
-                  onBlur={() => {
-                    blurSavedAt.current = Date.now();
-                    rename();
-                  }}
-                  maxLength={64}
-                  autoCorrect={false}
-                  autoFocus
-                />
-              ) : (
-                <Text
-                  style={styles.headerName}
-                  numberOfLines={2}
-                  onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
-                >
-                  {activeDevice?.name}
-                </Text>
-              )}
-            </View>
-            {/*balances left button to center name*/}
-            <View style={styles.headerEditSpacer} />
-          </View>
           {editing && error && <Text style={styles.headerError}>{error}</Text>}
           <AppIcon source={KIND_ICONS[kind]} style={styles.headerIcon} tintColor={Colors.textPrimary} />
         </View>

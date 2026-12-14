@@ -51,6 +51,7 @@ export default function HubQrSheet({
   isDesktop = false,
 }: HubQrSheetProps) {
   const styles = useThemedStyles(makeStyles);
+  const t = useT();
   //keep last mode while sheet animates out
   const [shownMode, setShownMode] = useState(mode);
   if (visible && mode !== shownMode) {
@@ -61,6 +62,7 @@ export default function HubQrSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={shownMode === "link" ? t("hubQr.linkTitle") : t("hubQr.title")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

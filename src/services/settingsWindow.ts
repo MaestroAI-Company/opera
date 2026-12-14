@@ -3,6 +3,7 @@ import { CloudSync } from './CloudSyncService';
 import { HubSync } from './hub/HubSync';
 import { McpService } from './mcp/McpService';
 import { PluginRegistry } from './plugins/PluginRegistry';
+import { rawLogs } from './logging/Logger';
 import { isTauri } from './platform';
 import { Settings } from './settings/SettingsService';
 
@@ -12,6 +13,12 @@ export const settingsInWindow = isTauri && Platform.OS === 'web';
 const CLOSED_EVENT = 'settings-window-closed';
 const DATA_EVENT = 'settings-data-changed';
 const NAVIGATE_EVENT = 'settings-navigate';
+const LOGS_REQUEST_EVENT = 'logs-request';
+const LOGS_REPLY_EVENT = 'logs-reply';
+
+//each window has its own buffer
+const isSettingsWindow =
+  settingsInWindow && new URLSearchParams(window.location.search).get('window') === 'settings';
 
 //opens the window or brings the open one forward
 export async function openSettingsWindow(page: string | null, pairLink: string | null): Promise<void> {
@@ -43,6 +50,10 @@ export async function watchSettingsWindow(
       onClosed();
     }),
     listen(DATA_EVENT, () => onDataChanged()),
+    listen(LOGS_REQUEST_EVENT, async () => {
+      const { emit } = await import('@tauri-apps/api/event');
+      await emit(LOGS_REPLY_EVENT, rawLogs());
+    }),
     //back from the settings window, catch what no event announced
     getCurrentWindow().onFocusChanged(({ payload: focused }) => {
       if (focused && windowOpened()) {
@@ -51,6 +62,30 @@ export async function watchSettingsWindow(
     }),
   ]);
   return () => stops.forEach((stop) => stop());
+}
+
+//merges chat window lines
+export async function collectRawLogs(): Promise<string[]> {
+  const own = rawLogs();
+  if (!isSettingsWindow) return own;
+  let stop = () => {};
+  try {
+    const { emit, once } = await import('@tauri-apps/api/event');
+    const reply = new Promise<string[]>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('no reply')), 1000);
+      once<string[]>(LOGS_REPLY_EVENT, ({ payload }) => {
+        clearTimeout(timer);
+        resolve(payload);
+      }).then((unlisten) => (stop = unlisten));
+    });
+    await emit(LOGS_REQUEST_EVENT);
+    //iso timestamps sort as text
+    return [...(await reply), ...own].sort();
+  } catch {
+    return own;
+  } finally {
+    stop();
+  }
 }
 
 //settings window side

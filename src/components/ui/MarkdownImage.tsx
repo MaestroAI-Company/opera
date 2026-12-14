@@ -108,11 +108,7 @@ export default function MarkdownImage({
   };
 
   const cardBg = Colors.surface;
-  const borderColor = incognito
-    ? Colors.incognito
-    : isDark
-      ? Colors.responseBorder
-      : Colors.border;
+  const borderColor = incognito ? Colors.incognito : Colors.border;
   const titleColor = isDark ? Colors.responseTextStrong : Colors.textPrimary;
   const bodyColor = isDark ? Colors.responseText : Colors.textSecondary;
   const mutedColor = isDark ? Colors.responseTextMuted : Colors.textMuted;

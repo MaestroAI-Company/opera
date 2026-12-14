@@ -25,7 +25,7 @@ export default function ToolConsentCard({ data, incognito }: { data: { id: strin
   if (status === 'answered') return null;
 
   const cardBg = isDark ? Colors.responseSurface : Colors.surface;
-  const borderColor = incognito ? Colors.incognito : isDark ? Colors.responseBorder : Colors.border;
+  const borderColor = incognito ? Colors.incognito : Colors.border;
   const titleColor = isDark ? Colors.responseTextStrong : Colors.textPrimary;
   const bodyColor = isDark ? Colors.responseText : Colors.textSecondary;
 

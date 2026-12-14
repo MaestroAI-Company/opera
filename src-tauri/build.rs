@@ -6,6 +6,12 @@ fn link_apple_fm() {
     SwiftLinker::new("12.0")
         .with_package("AppleFM", "./swift/AppleFM")
         .link();
+    //swift 6.4+ outputs to swift-rs/<pkg>/<profile>
+    if let (Ok(out_dir), Ok(profile)) = (std::env::var("OUT_DIR"), std::env::var("PROFILE")) {
+        println!("cargo:rustc-link-search=native={out_dir}/swift-rs/AppleFM/{profile}");
+    }
+    //needed for @rpath/libswift_Concurrency.dylib
+    println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
     //older macos has no such framework
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,FoundationModels");
     println!("cargo:rerun-if-changed=swift/AppleFM/Package.swift");

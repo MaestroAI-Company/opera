@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { openExternalUrl } from '../services/ai/utils/openExternalUrl';
 import { buildBody, buildIssueUrl, buildTitle, type ReportPayload } from '../services/github/GitHubIssues';
 import { clearPendingCrash, type Crash } from '../services/logging/CrashReporter';
+import { loadHubWarnings } from '../services/logging/HubLogs';
 import { getRelevantLogs } from '../services/logging/Logger';
 import { getReportContext, type ReportArea } from '../services/logging/ReportContext';
 import { t } from '../i18n';
 import { copyScreenshot } from '../services/logging/ReportScreenshot';
+import { collectRawLogs, settingsInWindow } from '../services/settingsWindow';
 
 export type NotifyFn = (title: string, message: string, buttons?: { text: string; onPress: () => void }[]) => void;
 
@@ -23,6 +25,11 @@ export function useBugReport(notify: NotifyFn) {
   const [screenshot, setScreenshot] = useState<string | null>(null);
   //preview matches what is sent
   const [recentLogs, setRecentLogs] = useState<string[]>([]);
+  const [hubLogs, setHubLogs] = useState<string[] | null>(null);
+  //null follows the area
+  const [hubChoice, setHubChoice] = useState<boolean | null>(null);
+  //stale answers are dropped
+  const request = useRef(0);
 
   const reset = useCallback((pendingCrash: Crash | null = null, shot: string | null = null) => {
     setArea('other');
@@ -34,7 +41,21 @@ export function useBugReport(notify: NotifyFn) {
     setScreenshot(shot);
     //crash ships its own captured logs
     setRecentLogs(pendingCrash ? pendingCrash.logs : getRelevantLogs(REPORT_LOG_LINES));
+    const id = ++request.current;
+    setHubLogs(null);
+    setHubChoice(null);
+    //settings window asks chat window
+    if (!pendingCrash && settingsInWindow) {
+      collectRawLogs().then((raw) => {
+        if (id === request.current) setRecentLogs(getRelevantLogs(REPORT_LOG_LINES, raw));
+      });
+    }
+    loadHubWarnings().then((lines) => {
+      if (id === request.current) setHubLogs(lines);
+    });
   }, []);
+
+  const attachHubLogs = hubChoice ?? area === 'sampler';
 
   const payload = useMemo<ReportPayload>(() => ({
     area,
@@ -42,8 +63,9 @@ export function useBugReport(notify: NotifyFn) {
     happened,
     crash,
     logs: attachLogs ? recentLogs : null,
+    hubLogs: attachHubLogs ? hubLogs : null,
     context: attachContext ? getReportContext(area) : null,
-  }), [area, goal, happened, crash, attachLogs, recentLogs, attachContext]);
+  }), [area, goal, happened, crash, attachLogs, recentLogs, attachHubLogs, hubLogs, attachContext]);
 
   //a crash report is sendable without text
   const canSend = goal.trim().length > 0 || happened.trim().length > 0 || !!crash;
@@ -73,6 +95,8 @@ export function useBugReport(notify: NotifyFn) {
     attachLogs, setAttachLogs,
     attachContext, setAttachContext,
     logCount: recentLogs.length,
+    hubLogCount: hubLogs?.length ?? 0,
+    attachHubLogs, setAttachHubLogs: setHubChoice,
     crash,
     screenshot, setScreenshot,
     canSend, send, reset, deleteCrash,

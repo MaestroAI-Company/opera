@@ -19,6 +19,7 @@ export interface ReportPayload {
   goal: string;
   happened: string;
   logs: string[] | null;
+  hubLogs?: string[] | null;
   context: string[] | null;
   crash?: Crash | null;
 }
@@ -45,12 +46,18 @@ export function buildBody(payload: ReportPayload): string {
   if (payload.context?.length) parts.push(block('Context', payload.context.join('\n')));
 
   //trim logs so body fences stay closed
-  const room = MAX_BODY - parts.join('\n\n').length - MARKER.length - 60;
-  if (payload.logs?.length && room > 0) {
-    let logs = payload.logs.join('\n');
-    if (logs.length > room) logs = `_truncated_\n${logs.slice(-room)}`;
-    parts.push(block(payload.crash ? 'Logs before the crash' : 'Logs', logs));
+  const hub = payload.hubLogs?.length ? payload.hubLogs : null;
+  const room = MAX_BODY - parts.join('\n\n').length - MARKER.length - 60 - (hub ? 60 : 0);
+  //hub keeps a third
+  const hubRoom = hub ? Math.floor(room / 3) : 0;
+  const fit = (lines: string[], size: number) => {
+    const text = lines.join('\n');
+    return text.length > size ? `_truncated_\n${text.slice(-size)}` : text;
+  };
+  if (payload.logs?.length && room - hubRoom > 0) {
+    parts.push(block(payload.crash ? 'Logs before the crash' : 'Logs', fit(payload.logs, room - hubRoom)));
   }
+  if (hub && hubRoom > 0) parts.push(block('Sampler-Hub logs', fit(hub, hubRoom)));
   parts.push(MARKER);
   return parts.join('\n\n');
 }

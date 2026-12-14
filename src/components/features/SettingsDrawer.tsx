@@ -90,7 +90,10 @@ import {
     subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
 import { LocalModelSheet } from "../../services/ai/providers/LocalProvider";
-import { OpenAIProvider } from "../../services/ai/providers/OpenAIProvider";
+import {
+  OpenAIProvider,
+  getModelsError,
+} from "../../services/ai/providers/OpenAIProvider";
 import {
     buildSources,
     getEnabledProviders,
@@ -127,7 +130,7 @@ import {
     quickFlowOptionId,
 } from "../../services/ai/quickFlow";
 import { ITool } from "../../services/ai/tools/ITool";
-import { ToolManager } from "../../services/ai/tools/ToolManager";
+import { ToolManager, WIDGET_OPTION } from "../../services/ai/tools/ToolManager";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
 import {
     isDefaultAssistant,
@@ -167,13 +170,17 @@ import {
     isScreenSaverActive,
     openScreenSaverSettings,
 } from "../../services/screensaver/ScreenSaver";
+import { exportLogs, logsFileName } from "../../services/logging/exportLogs";
+import { recentLogs } from "../../services/logging/Logger";
+import { getReportContext } from "../../services/logging/ReportContext";
 import { AppSettings, Settings } from "../../services/settings/SettingsService";
+import { collectRawLogs } from "../../services/settingsWindow";
 import { TTS_SPEEDS } from "../../services/speech/engines";
 import { STT, WhisperSTT } from "../../services/speech/STTService";
 import { TTS } from "../../services/speech/TTSService";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
-import CardGrid from "../ui/CardGrid";
+import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Checkbox from "../ui/Checkbox";
 import DownloadProgress, { throttleProgress } from "../ui/DownloadProgress";
 import FloatingButton from "../ui/FloatingButton";
@@ -196,6 +203,7 @@ import DrawerSheet, {
     SheetScrollView,
 } from "./DrawerSheet";
 import HelpSheet, { type HelpSection } from "./HelpSheet";
+import LogsSheet from "./LogsSheet";
 import { selectVoice, useVoice, VOICE_OPTIONS } from "./maestroButterfly";
 import MaestroCard from "./MaestroCard";
 import PersonalitySheet, {
@@ -452,6 +460,7 @@ export type SubPage =
   | "confidentiality"
   | "reports"
   | "tools"
+  | "tool"
   | "profile"
   | "cloud"
   | "cloudbackup"
@@ -477,6 +486,7 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   confidentiality: "main",
   reports: "main",
   tools: "main",
+  tool: "tools",
   profile: "main",
   cloud: "main",
   cloudbackup: "cloud",
@@ -502,10 +512,15 @@ const sectionOf = (page: SubPage): SubPage => {
 const DESKTOP_ENTRY_PAGE: SubPage = "general";
 //settings rows stay readable on wide screens
 const DESKTOP_WINDOW_MAX_WIDTH = 960;
+//match sampler page content width
+const PAGE_MAX_WIDTH = 840 - 2 * Spacing.xl2;
 //slider beside its text on desktop
 const SLIDER_WIDTH = 320;
+//narrower slider so tablet sheets keep text readable
+const TABLET_SHEET_SLIDER_WIDTH = 260;
 //switch to vertical when narrow
 const WIDE_SETTINGS_WIDTH = 580;
+const TABLET_WIDE_SHEET_WIDTH = 480;
 
 type LitertPage =
   | "provider"
@@ -686,6 +701,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   service,
   url,
   enabled,
+  withBackOffset,
   onToggle,
   onCapabilitiesChange,
   onPromptTierChange,
@@ -695,6 +711,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   service: string;
   url: string;
   enabled: boolean;
+  withBackOffset?: boolean;
   onToggle: (enabled: boolean) => void;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   onPromptTierChange: (model: string, tier: PromptTier | undefined) => void;
@@ -704,7 +721,13 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   return (
     <>
       {/* lit while the model is enabled */}
-      <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+      <View
+        style={[
+          styles.sheetCard,
+          withBackOffset && styles.litertSearchWithBack,
+          enabled && styles.contentCardLit,
+        ]}
+      >
         <View style={styles.toggleGroupRow}>
           <View style={styles.toggleGroupContent}>
             <Text style={[styles.settingLabel, enabled && styles.litText]}>
@@ -821,46 +844,24 @@ const ModelToggleList = memo(function ModelToggleList({
   const visible = shown.slice(0, limit);
   const allShownOn = shown.every((m) => !disabledSet.has(m));
 
-  const renderModelRow = (model: string) => {
+  const stateOf = (on: boolean) =>
+    t(on ? "settings.service.on" : "settings.service.off");
+  const cardOf = (model: string): GridCard => {
     const on = !disabledSet.has(model);
     const label = labelOf?.(model) ?? model;
-    //ollama tags read as a muted suffix
-    const tagAt = label.lastIndexOf(":");
-    const name = tagAt > 0 ? label.slice(0, tagAt) : label;
-    const tag = tagAt > 0 ? label.slice(tagAt) : "";
-    const badge = iconOf?.(model);
-    return (
-      <Pressable
-        key={model}
-        onPress={() => onOpenModel(model)}
-        style={pressStyle(styles.modelRow, "surface")}
-      >
-        {badge && (
-          <AppIcon
-            source={badge}
-            style={styles.litertCapabilityIcon}
-            tintColor={Colors.textSecondary}
-          />
-        )}
-        <Text style={styles.modelRowName} numberOfLines={1}>
-          {name}
-          {tag !== "" && <Text style={styles.modelRowTag}>{tag}</Text>}
-        </Text>
-        <Checkbox
-          checked={on}
-          onToggle={(v) =>
-            onChange(
-              v ? disabled.filter((m) => m !== model) : [...disabled, model],
-            )
-          }
-        />
-        <AppIcon
-          source={arrowIcon}
-          style={styles.menuIcon}
-          tintColor={Colors.textMuted}
-        />
-      </Pressable>
-    );
+    return {
+      key: model,
+      //path prefixes stay in the detail sheet
+      title: label.slice(label.lastIndexOf("/") + 1),
+      status: stateOf(on),
+      active: on,
+      badge: iconOf?.(model),
+      onPress: () => onOpenModel(model),
+      onLongPress: () =>
+        onChange(
+          on ? [...disabled, model] : disabled.filter((m) => m !== model),
+        ),
+    };
   };
 
   return (
@@ -908,7 +909,7 @@ const ModelToggleList = memo(function ModelToggleList({
             </Text>
           ) : (
             <View>
-              {visible.map(renderModelRow)}
+              <CardGrid cards={visible.map(cardOf)} />
               {shown.length > limit && (
                 <Pressable
                   onPress={
@@ -916,7 +917,10 @@ const ModelToggleList = memo(function ModelToggleList({
                       ? () => onShowAll(search)
                       : () => setLimit((l) => l + pageSize)
                   }
-                  style={pressStyle(styles.modelRow, "surface")}
+                  style={pressStyle(
+                    [styles.modelRow, styles.modelListReconnect],
+                    "surface",
+                  )}
                 >
                   <Text style={[styles.modelRowName, styles.modelRowNameOff]}>
                     {t("settings.ollama.showMore", {
@@ -968,6 +972,9 @@ export default function SettingsDrawer({
   const t = useT();
   const { width } = useResponsive();
   const drawerWidth = drawerWidthFor(width);
+  const isSplitLayout = isDesktop || isLargeScreen;
+  const isTabletFull = isLargeScreen && !isDesktop && !windowed;
+  const panDragWidth = isTabletFull ? width : drawerWidth;
   const progress = settingsProgress;
   const panResponder = useMemo(
     () =>
@@ -979,17 +986,17 @@ export default function SettingsDrawer({
           );
         },
         onPanResponderMove: (_, gestureState) => {
-          dragDrawer(progress, 1 - gestureState.dx / drawerWidth);
+          dragDrawer(progress, 1 - gestureState.dx / panDragWidth);
         },
         onPanResponderRelease: (_, gestureState) => {
           const open = releaseOpens(
-            1 - gestureState.dx / drawerWidth,
+            1 - gestureState.dx / panDragWidth,
             -gestureState.vx,
           );
           settleDrawer(
             progress,
             open,
-            -gestureVelocity(gestureState.vx, drawerWidth),
+            -gestureVelocity(gestureState.vx, panDragWidth),
           );
           if (!open) onClose();
         },
@@ -997,7 +1004,7 @@ export default function SettingsDrawer({
           settleDrawer(progress, true);
         },
       }),
-    [onClose, drawerWidth, progress],
+    [onClose, panDragWidth, progress],
   );
 
   const [activeSubPage, setActiveSubPage] = useState<SubPage>(
@@ -1106,7 +1113,14 @@ export default function SettingsDrawer({
     setShownOllamaModel(ollamaModel);
   }
   const [sheetWidth, setSheetWidth] = useState(0);
-  const isSheetWide = isDesktop && sheetWidth >= WIDE_SETTINGS_WIDTH;
+  const wideAt = (width: number) =>
+    isDesktop
+      ? width >= WIDE_SETTINGS_WIDTH
+      : isLargeScreen && width >= TABLET_WIDE_SHEET_WIDTH;
+  const isSheetWide = wideAt(sheetWidth);
+  const sheetSliderStyle = isDesktop
+    ? styles.sliderGroup
+    : styles.tabletSliderGroup;
   //raw text of the tuning fields
   const [ollamaContextDraft, setOllamaContextDraft] = useState("");
   const [ollamaKeepAliveDraft, setOllamaKeepAliveDraft] = useState("");
@@ -1225,6 +1239,7 @@ export default function SettingsDrawer({
   const profileCardRef = useRef<View>(null);
   //measured width, the slide's push distance
   const [litertBodyWidth, setLitertBodyWidth] = useState(320);
+  const isLitertSheetWide = wideAt(litertBodyWidth);
 
   const hubSupported = SamplerHub.isSupported();
   const [pairedHub, setPairedHub] = useState<PairedHub | null>(null);
@@ -1457,6 +1472,7 @@ export default function SettingsDrawer({
       .catch(() => {});
   }, [visible]);
   const [bugReportSheetVisible, setBugReportSheetVisible] = useState(false);
+  const [logsSheetVisible, setLogsSheetVisible] = useState(false);
   const [instruction, setInstructionState] = useState("");
   const [name, setNameState] = useState("");
   //only feeds the card's look, so it doesn't redesign on every keystroke
@@ -1483,6 +1499,7 @@ export default function SettingsDrawer({
     useState(false);
   const [shareInstanceUrl, setShareInstanceUrlState] = useState("");
   const [showRemoteImages, setShowRemoteImagesState] = useState(false);
+  const [lockScreenConsent, setLockScreenConsentState] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   //plugin enabled states (tool name or widget id -> bool)
@@ -1507,6 +1524,8 @@ export default function SettingsDrawer({
   const [serverDraftBusy, setServerDraftBusy] = useState(false);
   //active detail server
   const [mcpDetailId, setMcpDetailId] = useState<string | null>(null);
+  //tool shown on its page
+  const [toolDetailName, setToolDetailName] = useState<string | null>(null);
   //triggers repaint on connection change
   const [mcpTick, setMcpTick] = useState(0);
 
@@ -1915,6 +1934,7 @@ export default function SettingsDrawer({
       setModelFailoverState(s.modelFailover);
       setShareInstanceUrlState(s.shareInstanceUrl || "");
       setShowRemoteImagesState(s.showRemoteImages);
+      setLockScreenConsentState(s.lockScreenConsent);
       setLitertForceLoadState(s.litertForceLoad);
       setLitertContextLengthState(String(s.litertContextLength));
       setOnDeviceDisabledModelsState(getOnDeviceDisabledModels());
@@ -2058,7 +2078,12 @@ export default function SettingsDrawer({
 
   //load plugin states when settings tab opens
   useEffect(() => {
-    if (activeSubPage !== "tools" && mcpDetailId === null) return;
+    if (
+      activeSubPage !== "tools" &&
+      activeSubPage !== "tool" &&
+      mcpDetailId === null
+    )
+      return;
     const states: Record<string, boolean> = {};
     for (const tool of ToolManager.getAllTools()) {
       const name = tool.definition.function.name;
@@ -2146,6 +2171,13 @@ export default function SettingsDrawer({
     if (status.state === "needs_auth") return t("settings.mcp.signInRequired");
     if (status.state === "error") return t("settings.mcp.unreachable");
     return t("settings.mcp.notConnected");
+  };
+
+  //red when connected, muted when off, error color on failure
+  const mcpActive = (id: string) => {
+    const state = McpService.getStatus(id).state;
+    if (state === "error") return undefined;
+    return !mcpConnecting[id] && state === "connected";
   };
 
   //the sign-in state shows an icon instead of a label
@@ -2262,7 +2294,7 @@ export default function SettingsDrawer({
       if (!(await new OpenAIProvider(url, openaiKeyDraft).isAvailable())) {
         showAlert(
           t("settings.ollama.unreachableTitle"),
-          t("settings.cloudapi.unreachableInfo"),
+          `${t("settings.cloudapi.unreachableInfo")}\n\n${getModelsError(url)}`.trim(),
           undefined,
           { messageAlign: "left" },
         );
@@ -2823,6 +2855,34 @@ export default function SettingsDrawer({
     setLitertSheetVisible(true);
   };
 
+  //ask once before hugging face
+  const askHuggingFace = async (then: () => void) => {
+    if (await Settings.getLocal("huggingFaceAllowed")) {
+      then();
+      return;
+    }
+    showAlert(
+      t("settings.litert.huggingFaceTitle"),
+      t("settings.litert.huggingFaceMessage"),
+      [
+        {
+          text: t("common.cancel"),
+          style: "secondary",
+          onPress: () => setAlertModalVisible(false),
+        },
+        {
+          text: t("settings.litert.huggingFaceAllow"),
+          style: "primary",
+          onPress: () => {
+            setAlertModalVisible(false);
+            Settings.setLocal("huggingFaceAllowed", "1");
+            then();
+          },
+        },
+      ],
+    );
+  };
+
   const openAddModelSheet = async () => {
     setLitertDetail(null);
     setHfModelInput("");
@@ -3270,6 +3330,11 @@ export default function SettingsDrawer({
   const setShowRemoteImages = (v: boolean) => {
     setShowRemoteImagesState(v);
     Settings.set("showRemoteImages", v);
+  };
+
+  const setLockScreenConsent = (v: boolean) => {
+    setLockScreenConsentState(v);
+    Settings.set("lockScreenConsent", v);
   };
 
   //same modal stays open between cloud steps
@@ -3741,13 +3806,13 @@ export default function SettingsDrawer({
   const [navScrolled, setNavScrolled] = useState(false);
   const [desktopPageWidth, setDesktopPageWidth] = useState(0);
   //initial page width before layout
-  const initialDesktopPageWidth = isDesktop
-    ? windowed
+  const initialDesktopPageWidth = isSplitLayout
+    ? windowed || isTabletFull
       ? width - 320
       : Math.min(width - Spacing.xxl2 * 2, DESKTOP_WINDOW_MAX_WIDTH) - 320
     : 0;
   const isWide =
-    isDesktop &&
+    isSplitLayout &&
     (desktopPageWidth || initialDesktopPageWidth) >= WIDE_SETTINGS_WIDTH;
   const desktopPage =
     activeSubPage === "main" ? DESKTOP_ENTRY_PAGE : activeSubPage;
@@ -3756,7 +3821,7 @@ export default function SettingsDrawer({
   useEffect(() => {
     if (visible) {
       Keyboard.dismiss();
-      if (isDesktop) {
+      if (isSplitLayout && !isTabletFull) {
         settleLayoutDrawer(largeScreenAnim, true);
       } else {
         settleDrawer(progress, true);
@@ -3774,7 +3839,12 @@ export default function SettingsDrawer({
         setHubModelKey(null);
         setOpenAIDetailIndex(null);
       };
-      if (isDesktop) {
+      if (isTabletFull) {
+        settleDrawer(progress, false, undefined, undefined, () => {
+          reset();
+          setNavScrolled(false);
+        });
+      } else if (isSplitLayout) {
         settleLayoutDrawer(largeScreenAnim, false, () => {
           reset();
           setDesktopMounted(false);
@@ -3784,7 +3854,7 @@ export default function SettingsDrawer({
         settleDrawer(progress, false, undefined, undefined, reset);
       }
     }
-  }, [visible, isDesktop, largeScreenAnim, progress]);
+  }, [visible, isSplitLayout, isTabletFull, largeScreenAnim, progress]);
 
   //back header for subpages
   const renderSubPageHeader = (title: string, right?: ReactNode) => (
@@ -3803,7 +3873,8 @@ export default function SettingsDrawer({
       [
         styles.navItem,
         last && styles.navItemLast,
-        isDesktop && desktopSection === page && styles.navItemPressed,
+        isSplitLayout && styles.sidebarButton,
+        isSplitLayout && desktopSection === page && styles.navItemPressed,
       ],
       styles.navItemPressed,
     );
@@ -3903,7 +3974,7 @@ export default function SettingsDrawer({
       {/* desktop keeps the row for its close button */}
       <View style={styles.header}>
         <View style={styles.headerSpacer} />
-        {!isDesktop && (
+        {!isSplitLayout && (
           <Text style={styles.title} numberOfLines={1}>
             {t("settings.title")}
           </Text>
@@ -4115,7 +4186,7 @@ export default function SettingsDrawer({
       <View style={styles.contentCard}>
         <Pressable style={styles.settingRowVertical} onPress={openChangelog}>
           <Text style={styles.settingLabel}>{t("settings.info.version")}</Text>
-          <Text style={styles.helpText}>Opera Beta v{appVersion}</Text>
+          <Text style={styles.helpText}>Opera v{appVersion}</Text>
         </Pressable>
 
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
@@ -4314,6 +4385,25 @@ export default function SettingsDrawer({
             <Toggle checked={showRemoteImages} onToggle={setShowRemoteImages} />
           </View>
         </View>
+
+        {Platform.OS === "android" && (
+          <View style={styles.settingRowVertical}>
+            <View style={styles.toggleGroupRow}>
+              <View style={styles.toggleGroupContent}>
+                <Text style={styles.settingLabel}>
+                  {t("settings.privacy.lockScreenConsent")}
+                </Text>
+                <Text style={styles.helpText}>
+                  {t("settings.privacy.lockScreenConsentHelp")}
+                </Text>
+              </View>
+              <Toggle
+                checked={lockScreenConsent}
+                onToggle={setLockScreenConsent}
+              />
+            </View>
+          </View>
+        )}
 
         <View
           style={[styles.settingRowVertical, !isTauri && { marginBottom: 0 }]}
@@ -4615,6 +4705,34 @@ export default function SettingsDrawer({
               onSelect={handleSelectQuickFlow}
               title={t("settings.quickFlow.select")}
               fullWidth
+            />
+          </Group>
+        </View>
+      </View>
+
+      {/* opera logs card */}
+      <View style={styles.contentCard}>
+        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+          <Text style={styles.settingLabel}>{t("settings.support.logs")}</Text>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {t("settings.support.logsHelp")}
+          </Text>
+          <Group>
+            <ActionButton
+              icon={visionIcon}
+              label={t("logs.show")}
+              onPress={() => setLogsSheetVisible(true)}
+            />
+            <ActionButton
+              icon={exportIcon}
+              label={t("logs.export")}
+              onPress={() =>
+                loadOperaLogs()
+                  .then(({ header, lines }) =>
+                    exportLogs(header, lines, logsFileName("opera-logs")),
+                  )
+                  .catch(() => {})
+              }
             />
           </Group>
         </View>
@@ -5417,8 +5535,10 @@ export default function SettingsDrawer({
   });
 
   //off wins over the connection state
+  const serverCardActive = (provider: string, server: OllamaServer) =>
+    enabledProviders.includes(provider) && !server.disabled;
   const serverCardStatus = (provider: string, server: OllamaServer) =>
-    enabledProviders.includes(provider) && !server.disabled
+    serverCardActive(provider, server)
       ? ollamaStatusLabel(server)
       : t("settings.service.off");
 
@@ -5480,6 +5600,9 @@ export default function SettingsDrawer({
                       key: "ondevice",
                       icon: phoneIcon,
                       title: t("settings.service.litert"),
+                      active: onDeviceProviders.some((id) =>
+                        enabledProviders.includes(id),
+                      ),
                       status: t(
                         onDeviceProviders.some((id) =>
                           enabledProviders.includes(id),
@@ -5496,6 +5619,7 @@ export default function SettingsDrawer({
                 icon: ollamaIcon,
                 title: ollamaServerLabel(server),
                 status: serverCardStatus("ollama", server),
+                active: serverCardActive("ollama", server),
                 error: serverErrors[server.url.trim()] === true,
                 onPress: () => openOllamaServer(index),
               })),
@@ -5504,6 +5628,7 @@ export default function SettingsDrawer({
                 icon: providerCloudIcon,
                 title: openAIServerLabel(index),
                 status: serverCardStatus(OPENAI_PROVIDER_ID, server),
+                active: serverCardActive(OPENAI_PROVIDER_ID, server),
                 error: serverErrors[server.url.trim()] === true,
                 onPress: () => openOpenAIServer(index),
               })),
@@ -5514,6 +5639,9 @@ export default function SettingsDrawer({
                       //local servers live inside the hub sheet
                       icon: sampler2Icon,
                       title: hubMainServer.provider,
+                      active:
+                        enabledProviders.includes(HUB_PROVIDER_ID) &&
+                        !hubMainServer.disabled,
                       status: t(
                         enabledProviders.includes(HUB_PROVIDER_ID) &&
                           !hubMainServer.disabled
@@ -5774,78 +5902,49 @@ export default function SettingsDrawer({
               )}
             </Text>
           ) : (
-            <View>
-              {!!downloadingLitert && (
-                <Pressable
-                  onPress={openLitertDownload}
-                  style={pressStyle(styles.modelRow, "surface")}
-                >
-                  <Text style={styles.modelRowName} numberOfLines={1}>
-                    {getLiteRTModelLabel(downloadingLitert)}
-                    <Text style={styles.modelRowTag}>
-                      {` · ${t("settings.litert.downloadingPercent", {
-                        percent: Math.round(
-                          (litertDownloadProgress?.progress ?? 0) * 100,
-                        ),
-                      })}`}
-                    </Text>
-                  </Text>
-                  <AppIcon
-                    source={arrowIcon}
-                    style={styles.menuIcon}
-                    tintColor={Colors.textMuted}
-                  />
-                </Pressable>
-              )}
-              {localModels.map((model) => (
-                <Pressable
-                  key={model.id}
-                  onPress={() => openLocalModel(model.id)}
-                  style={pressStyle(styles.modelRow, "surface")}
-                >
-                  <Text style={styles.modelRowName} numberOfLines={1}>
-                    {model.label}
-                    {model.status && model.status !== "available" && (
-                      <Text style={styles.modelRowTag}>
-                        {` · ${t(`settings.local.status.${model.status}`)}`}
-                      </Text>
-                    )}
-                  </Text>
-                  <Checkbox
-                    checked={!disabledSet.has(model.id)}
-                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
-                  />
-                  <AppIcon
-                    source={arrowIcon}
-                    style={styles.menuIcon}
-                    tintColor={Colors.textMuted}
-                  />
-                </Pressable>
-              ))}
-              {installedLitertModels.map((model) => (
-                <Pressable
-                  key={model.id}
-                  onPress={() => openInstalledLitert(model.id)}
-                  style={pressStyle(styles.modelRow, "surface")}
-                >
-                  <Text style={styles.modelRowName} numberOfLines={1}>
-                    {model.label}
-                    <Text style={styles.modelRowTag}>
-                      {` · ${model.sizeStr}`}
-                    </Text>
-                  </Text>
-                  <Checkbox
-                    checked={!disabledSet.has(model.id)}
-                    onToggle={(v) => toggleOnDeviceModel(model.id, v)}
-                  />
-                  <AppIcon
-                    source={arrowIcon}
-                    style={styles.menuIcon}
-                    tintColor={Colors.textMuted}
-                  />
-                </Pressable>
-              ))}
-            </View>
+            <CardGrid
+              cards={[
+                ...(downloadingLitert
+                  ? [
+                      {
+                        key: "downloading",
+                        title: getLiteRTModelLabel(downloadingLitert),
+                        progress: litertDownloadProgress?.progress ?? 0,
+                        status: t("settings.litert.downloadingPercent", {
+                          percent: Math.round(
+                            (litertDownloadProgress?.progress ?? 0) * 100,
+                          ),
+                        }),
+                        onPress: openLitertDownload,
+                      },
+                    ]
+                  : []),
+                ...[
+                  ...localModels.map((model) => ({
+                    id: model.id,
+                    label: model.label,
+                    onPress: () => openLocalModel(model.id),
+                  })),
+                  ...installedLitertModels.map((model) => ({
+                    id: model.id,
+                    label: model.label,
+                    onPress: () => openInstalledLitert(model.id),
+                  })),
+                ].map((model) => {
+                  const on = !disabledSet.has(model.id);
+                  return {
+                    key: model.id,
+                    title: model.label,
+                    active: on,
+                    status: t(
+                      on ? "settings.service.on" : "settings.service.off",
+                    ),
+                    onPress: model.onPress,
+                    onLongPress: () => toggleOnDeviceModel(model.id, !on),
+                  };
+                }),
+              ]}
+            />
           )}
 
           {/* web has the built-in model only */}
@@ -5862,7 +5961,7 @@ export default function SettingsDrawer({
                 label={t("settings.litert.addModel")}
                 variant="highlight"
                 disabled={!!downloadingLitert}
-                onPress={openAddModelSheet}
+                onPress={() => askHuggingFace(openAddModelSheet)}
               />
             </Group>
           )}
@@ -5874,23 +5973,23 @@ export default function SettingsDrawer({
               style={[
                 styles.settingRowVertical,
                 { marginBottom: 0 },
-                isSheetWide && styles.toggleGroupRow,
+                isLitertSheetWide && styles.toggleGroupRow,
               ]}
             >
-              <View style={isSheetWide && styles.toggleGroupContent}>
+              <View style={isLitertSheetWide && styles.toggleGroupContent}>
                 <Text style={styles.settingLabel}>
                   {t("settings.litert.contextTitle")}
                 </Text>
                 <Text
                   style={[
                     styles.helpText,
-                    !isSheetWide && { marginBottom: Spacing.md },
+                    !isLitertSheetWide && { marginBottom: Spacing.md },
                   ]}
                 >
                   {t("settings.litert.contextHelp")}
                 </Text>
               </View>
-              <Group style={isSheetWide && styles.sliderGroup}>
+              <Group style={isLitertSheetWide && sheetSliderStyle}>
                 <Slider
                   icon={message2Icon}
                   options={litertContextLengthOptions}
@@ -6064,6 +6163,12 @@ export default function SettingsDrawer({
     </View>
   );
 
+  //settings window asks chat window
+  const loadOperaLogs = async () => ({
+    header: getReportContext("other")[0],
+    lines: recentLogs(2000, await collectRawLogs()),
+  });
+
   // reports subpage content
   const renderReportsSubPage = () => (
     <View style={styles.subPageContainer}>
@@ -6136,43 +6241,164 @@ export default function SettingsDrawer({
     </Pressable>
   );
 
-  //toggle rows shared by the assistant and mobile tool cards
+  const setToolEnabled = async (tool: ITool, v: boolean) => {
+    const name = tool.definition.function.name;
+    setPluginStates((prev) => ({ ...prev, [`tool:${name}`]: v }));
+    await PluginRegistry.setEnabled("tool", name, v);
+    if (v) await tool.requestPermission?.();
+  };
+
+  const optionOn = (name: string, id: string, defaultOn: boolean) =>
+    pluginStates[`option:${name}.${id}`] ??
+    PluginRegistry.isEnabled("option", `${name}.${id}`, defaultOn);
+
+  const setOption = async (name: string, id: string, v: boolean) => {
+    setPluginStates((prev) => ({ ...prev, [`option:${name}.${id}`]: v }));
+    await PluginRegistry.setEnabled("option", `${name}.${id}`, v);
+  };
+
+  const toolRequiredNames = (tool: ITool) =>
+    (tool.requires ?? []).map(
+      (id) =>
+        ToolManager.getAllTools().find((x) => x.definition.function.name === id)
+          ?.displayName ?? id,
+    );
+
+  const toolOptions = (tool: ITool) => [
+    ...(tool.options ?? []).map((o) => ({ ...o })),
+    ...(tool.widget
+      ? [
+          {
+            id: WIDGET_OPTION,
+            label: "settings.tools.option.widget" as const,
+            help: "settings.tools.option.widgetHelp" as const,
+            default: true,
+          },
+        ]
+      : []),
+  ];
+
+  //nav rows with a trailing toggle, shared by the assistant and mobile tool cards
   const renderToolToggles = (list: ITool[]) =>
-    list.map((tool, index) => {
+    list.map((tool) => {
       const name = tool.definition.function.name;
-      const key = `tool:${name}`;
-      const enabled = pluginStates[key] ?? tool.enabledByDefault ?? false;
-      return (
-        <View
-          key={name}
-          style={[
-            styles.settingRowVertical,
-            index === list.length - 1 && { marginBottom: 0 },
-          ]}
-        >
-          <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>
-                {tool.displayName ?? name}
-              </Text>
-              {tool.displayDescription ? (
-                <Text style={styles.helpText}>
-                  {shortDescription(tool.displayDescription)}
-                </Text>
-              ) : null}
-            </View>
-            <Toggle
-              checked={enabled}
-              onToggle={async (v) => {
-                setPluginStates((prev) => ({ ...prev, [key]: v }));
-                await PluginRegistry.setEnabled("tool", name, v);
-                if (v) await tool.requestPermission?.();
-              }}
-            />
-          </View>
+      const enabled =
+        pluginStates[`tool:${name}`] ?? tool.enabledByDefault ?? false;
+      const label = (
+        <View style={styles.toggleGroupContent}>
+          <Text style={styles.settingLabel}>{tool.displayName ?? name}</Text>
+          {tool.displayDescription ? (
+            <Text style={styles.helpText}>
+              {shortDescription(tool.displayDescription)}
+            </Text>
+          ) : null}
         </View>
       );
+      const toggle = (
+        <Toggle checked={enabled} onToggle={(v) => setToolEnabled(tool, v)} />
+      );
+      //no subpage without requirements or options
+      if (!toolRequiredNames(tool).length && !toolOptions(tool).length)
+        return (
+          <View key={name} style={styles.toggleGroupRowItem}>
+            <View style={styles.toggleGroupRow}>
+              {label}
+              {toggle}
+            </View>
+          </View>
+        );
+      return (
+        <Pressable
+          key={name}
+          style={pressStyle(
+            styles.toggleGroupRowItem,
+            styles.toggleGroupCardPressed,
+          )}
+          onPress={() => {
+            setToolDetailName(name);
+            setActiveSubPage("tool");
+          }}
+        >
+          <View style={styles.toggleGroupRow}>
+            {label}
+            <View style={styles.toggleDivider} />
+            {toggle}
+          </View>
+        </Pressable>
+      );
     });
+
+  //one tool: info and options
+  const renderToolSubPage = () => {
+    const tool = ToolManager.getBuiltInTools().find(
+      (x) => x.definition.function.name === toolDetailName,
+    );
+    if (!tool) return renderToolsSubPage();
+    const name = tool.definition.function.name;
+    const title = tool.displayName ?? name;
+    const enabled =
+      pluginStates[`tool:${name}`] ?? tool.enabledByDefault ?? false;
+    const required = toolRequiredNames(tool);
+    const options = toolOptions(tool);
+    return (
+      <View style={styles.subPageContainer}>
+        {renderSubPageHeader(title)}
+
+        {/* toggle card turns the tool on or off */}
+        {renderProviderToggle(name, title, tool.displayDescription ?? "", {
+          checked: enabled,
+          onToggle: (v) => setToolEnabled(tool, v),
+        })}
+
+        {required.length > 0 && (
+          <View style={styles.contentCard}>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              <Group style={styles.infoGroup}>
+                <ActionButton
+                  label={t("settings.tools.info.requires")}
+                  rightElement={
+                    <Text
+                      style={styles.infoValue}
+                      numberOfLines={1}
+                      ellipsizeMode="middle"
+                    >
+                      {required.join(", ")}
+                    </Text>
+                  }
+                />
+              </Group>
+            </View>
+          </View>
+        )}
+
+        {/* options show while the tool is on */}
+        {enabled && options.length > 0 && (
+          <View style={styles.contentCard}>
+            {options.map((option, index) => (
+              <View
+                key={option.id}
+                style={[
+                  styles.settingRowVertical,
+                  index === options.length - 1 && { marginBottom: 0 },
+                ]}
+              >
+                <View style={styles.toggleGroupRow}>
+                  <View style={styles.toggleGroupContent}>
+                    <Text style={styles.settingLabel}>{t(option.label)}</Text>
+                    <Text style={styles.helpText}>{t(option.help)}</Text>
+                  </View>
+                  <Toggle
+                    checked={optionOn(name, option.id, option.default)}
+                    onToggle={(v) => setOption(name, option.id, v)}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
 
   const renderToolsSubPage = () => (
     <View style={styles.subPageContainer}>
@@ -6191,11 +6417,15 @@ export default function SettingsDrawer({
       </Group>
 
       {/* built-in tools card */}
-      <View style={styles.contentCard}>{renderToolToggles(generalTools)}</View>
+      <Group style={styles.groupSpacing}>
+        {renderToolToggles(generalTools)}
+      </Group>
 
       {/* mobile actions card, phone only */}
       {(!isDesktop || Platform.OS === "android") && (
-        <View style={styles.contentCard}>{renderToolToggles(mobileTools)}</View>
+        <Group style={styles.groupSpacing}>
+          {renderToolToggles(mobileTools)}
+        </Group>
       )}
     </View>
   );
@@ -6220,6 +6450,7 @@ export default function SettingsDrawer({
                 title: server.name,
                 status: mcpStatusLabel(server.id),
                 error: McpService.getStatus(server.id).state === "error",
+                active: mcpActive(server.id),
                 onPress: () => {
                   setMcpDetailId(server.id);
                 },
@@ -6231,6 +6462,7 @@ export default function SettingsDrawer({
                 title: server.name,
                 status: mcpStatusLabel(server.id),
                 error: McpService.getStatus(server.id).state === "error",
+                active: mcpActive(server.id),
                 onPress: () => {
                   setMcpDetailId(server.id);
                 },
@@ -6244,6 +6476,8 @@ export default function SettingsDrawer({
 
   const getSubPageContent = (page: SubPage) => {
     switch (page) {
+      case "tool":
+        return renderToolSubPage();
       case "profile":
         return renderProfileSubPage();
       case "cloud":
@@ -6340,17 +6574,26 @@ export default function SettingsDrawer({
           onScroll={active ? handleScroll : undefined}
           scrollEventThrottle={16}
           contentContainerStyle={{
-            paddingTop: isDesktop ? Spacing.xxl2 : 60,
+            paddingTop: isSplitLayout ? Spacing.xxl2 : 60,
             paddingBottom:
-              page === "main" ? 96 + (isDesktop ? 0 : insets.bottom) : 40,
+              page === "main"
+                ? 96 + (isDesktop ? 0 : insets.bottom)
+                : 40 + (isTabletFull ? insets.bottom : 0),
             flexGrow: 1,
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ flex: 1 }}>{getSubPageContent(page)}</View>
+          <View
+            style={[
+              { flex: 1 },
+              isSplitLayout && styles.desktopPageContent,
+            ]}
+          >
+            {getSubPageContent(page)}
+          </View>
         </KeyboardAwareScrollView>
         {/* in the page so the add button sits above it */}
-        {!isDesktop && (
+        {!isSplitLayout && (
           <LinearGradient
             colors={[
               Colors.groupedBackgroundClear,
@@ -6380,15 +6623,17 @@ export default function SettingsDrawer({
   const innerContent = (
     <View style={styles.innerContainer}>
       <View
-        style={[styles.fixedBackWrapper, { top: 60 }]}
+        style={[styles.backWrapper, { top: 60 }]}
         pointerEvents="box-none"
       >
-        <DrawerBackButton
-          kind={activeSubPage === "main" ? "close" : "back"}
-          onPress={handleBack}
-          scrolled={isScrolled}
-          pulseKey={activeSubPage}
-        />
+        <View style={styles.backColumn} pointerEvents="box-none">
+          <DrawerBackButton
+            kind={activeSubPage === "main" ? "close" : "back"}
+            onPress={handleBack}
+            scrolled={isScrolled}
+            pulseKey={activeSubPage}
+          />
+        </View>
       </View>
 
       <PageStack
@@ -6766,7 +7011,13 @@ export default function SettingsDrawer({
     return (
       <>
         {/* lit while the model is enabled */}
-        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+        <View
+          style={[
+            styles.sheetCard,
+            styles.litertSearchWithBack,
+            enabled && styles.contentCardLit,
+          ]}
+        >
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
               <Text style={[styles.settingLabel, enabled && styles.litText]}>
@@ -6915,7 +7166,13 @@ export default function SettingsDrawer({
     return (
       <>
         {/* lit while the model is enabled */}
-        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+        <View
+          style={[
+            styles.sheetCard,
+            styles.litertSearchWithBack,
+            enabled && styles.contentCardLit,
+          ]}
+        >
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
               <Text style={[styles.settingLabel, enabled && styles.litText]}>
@@ -7137,15 +7394,15 @@ export default function SettingsDrawer({
                 litertSearchList
               )}
             </>
+          ) : page === "installed" ? (
+            renderInstalledLitertDetail()
+          ) : page === "local" ? (
+            renderLocalModelDetail()
           ) : (
             <>
               {/* band for the floating back button */}
               <View style={styles.hubModelBackBand} />
-              {page === "installed"
-                ? renderInstalledLitertDetail()
-                : page === "local"
-                  ? renderLocalModelDetail()
-                  : renderLitertDownloadDetail()}
+              {renderLitertDownloadDetail()}
             </>
           )}
         </SheetScrollView>
@@ -7192,7 +7449,7 @@ export default function SettingsDrawer({
         },
       ]}
       //fills the settings window, stacked pages cannot size it
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
+      desktopStyle={[styles.providerSheetDesktop, { height: "100%" }]}
     >
       <SheetBody
         style={styles.litertSheetBody}
@@ -7356,7 +7613,7 @@ export default function SettingsDrawer({
           maxHeight: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      desktopStyle={styles.providerSheetDesktop}
     >
       <SheetKeyboardAwareScrollView
         bottomOffset={Spacing.xl2}
@@ -7452,7 +7709,7 @@ export default function SettingsDrawer({
                     {t("settings.ollama.contextHelp")}
                   </Text>
                 </View>
-                <Group style={isSheetWide && styles.sliderGroup}>
+                <Group style={isSheetWide && sheetSliderStyle}>
                   {advancedMode ? (
                     <TextInputField
                       icon={message2Icon}
@@ -7500,7 +7757,7 @@ export default function SettingsDrawer({
                       : t("settings.ollama.keepAliveHelp")}
                   </Text>
                 </View>
-                <Group style={isSheetWide && styles.sliderGroup}>
+                <Group style={isSheetWide && sheetSliderStyle}>
                   {advancedMode ? (
                     <TextInputField
                       icon={time2Icon}
@@ -7585,7 +7842,7 @@ export default function SettingsDrawer({
           maxHeight: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.addModelSheetDesktop}
+      desktopStyle={styles.providerSheetDesktop}
     >
       <SheetScrollView
         contentContainerStyle={styles.addModelSheetContent}
@@ -7647,13 +7904,24 @@ export default function SettingsDrawer({
   );
 
   const bugReportSheet = (
-    <BugReportSheet
-      visible={bugReportSheetVisible}
-      onClose={() => setBugReportSheetVisible(false)}
-      autoFocus
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-    />
+    <>
+      <BugReportSheet
+        visible={bugReportSheetVisible}
+        onClose={() => setBugReportSheetVisible(false)}
+        autoFocus
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
+      <LogsSheet
+        visible={logsSheetVisible}
+        onClose={() => setLogsSheetVisible(false)}
+        title={t("settings.support.logs")}
+        load={loadOperaLogs}
+        fileName={logsFileName("opera-logs")}
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+      />
+    </>
   );
 
   const shownHubModel = shownHubModelKey
@@ -7675,6 +7943,7 @@ export default function SettingsDrawer({
         service={HUB_PROVIDER_ID}
         url={server.url}
         enabled={!disabled.includes(model)}
+        withBackOffset
         onToggle={(on) =>
           patchHubServerPrefs(server.url, {
             disabledModels: on
@@ -7722,8 +7991,6 @@ export default function SettingsDrawer({
             onScroll={onScroll}
             scrollEventThrottle={16}
           >
-            {/* band for the floating back button */}
-            <View style={styles.hubModelBackBand} />
             {shownHubModelServer &&
               shownHubModel &&
               renderHubModelContent(shownHubModelServer, shownHubModel.model)}
@@ -7765,7 +8032,7 @@ export default function SettingsDrawer({
           height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
+      desktopStyle={[styles.providerSheetDesktop, { height: "100%" }]}
     >
       <SheetBody
         style={styles.litertSheetBody}
@@ -7884,7 +8151,7 @@ export default function SettingsDrawer({
                     onRightIconPress={() =>
                       showAlert(
                         t("settings.ollama.unreachableTitle"),
-                        t("settings.cloudapi.unreachableInfo"),
+                        `${t("settings.cloudapi.unreachableInfo")}\n\n${getModelsError(url)}`.trim(),
                         undefined,
                         { messageAlign: "left" },
                       )
@@ -8052,7 +8319,7 @@ export default function SettingsDrawer({
           height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={[styles.addModelSheetDesktop, { height: "100%" }]}
+      desktopStyle={[styles.providerSheetDesktop, { height: "100%" }]}
     >
       <SheetBody
         style={styles.litertSheetBody}
@@ -9072,6 +9339,17 @@ export default function SettingsDrawer({
         showRemoteImages,
         setShowRemoteImages,
       ),
+      ...(Platform.OS === "android"
+        ? [
+            toggle(
+              "lockScreenConsent",
+              t("settings.privacy.lockScreenConsent"),
+              t("settings.privacy.lockScreenConsentHelp"),
+              lockScreenConsent,
+              setLockScreenConsent,
+            ),
+          ]
+        : []),
       toggle(
         "advancedMode",
         t("settings.general.advancedMode"),
@@ -9399,8 +9677,8 @@ export default function SettingsDrawer({
     </DrawerSheet>
   );
 
-  if (isDesktop) {
-    if (!desktopMounted) {
+  if (isSplitLayout) {
+    if (!isTabletFull && !desktopMounted) {
       if (!sheetHostMounted) return null;
       //drawer closed, only the provider sheets show
       return (
@@ -9428,10 +9706,17 @@ export default function SettingsDrawer({
       inputRange: [0, 1],
       outputRange: [-10, 0],
     });
+    const tabletTranslateX = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [width, 0],
+    });
 
     return (
-      <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
-        {!windowed && (
+      <View
+        style={styles.root}
+        pointerEvents={visible ? "auto" : sheetOnly ? "box-none" : "none"}
+      >
+        {!windowed && !isTabletFull && (
           <Animated.View style={[styles.overlay, { opacity: largeScreenAnim }]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           </Animated.View>
@@ -9440,24 +9725,32 @@ export default function SettingsDrawer({
         <View
           style={[
             styles.desktopWindowWrapper,
-            windowed && styles.windowedWrapper,
+            (windowed || isTabletFull) && styles.windowedWrapper,
             //clears the android caption bar
-            { top: insets.top },
+            { top: isTabletFull ? 0 : insets.top },
           ]}
           pointerEvents="box-none"
         >
           <Animated.View
             style={[
               styles.desktopWindow,
-              windowed && styles.windowedWindow,
-              {
-                opacity: largeScreenAnim,
-                transform: [{ translateY: windowTranslateY }],
-              },
+              (windowed || isTabletFull) && styles.windowedWindow,
+              isTabletFull
+                ? { transform: [{ translateX: tabletTranslateX }] }
+                : {
+                    opacity: largeScreenAnim,
+                    transform: [{ translateY: windowTranslateY }],
+                  },
             ]}
+            pointerEvents={visible ? "auto" : "none"}
+            {...(isTabletFull ? panResponder.panHandlers : {})}
           >
             <View
-              style={[styles.desktopNav, windowed && styles.windowedColumn]}
+              style={[
+                styles.desktopNav,
+                windowed && styles.windowedColumn,
+                isTabletFull && { paddingTop: insets.top },
+              ]}
             >
               {windowed ? (
                 renderSidebar()
@@ -9484,7 +9777,7 @@ export default function SettingsDrawer({
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{
                       paddingTop: Spacing.xxl2,
-                      paddingBottom: 96,
+                      paddingBottom: 96 + (isTabletFull ? insets.bottom : 0),
                     }}
                   >
                     {renderMainPage()}
@@ -9495,21 +9788,27 @@ export default function SettingsDrawer({
             </View>
 
             <View
-              style={[styles.desktopPage, windowed && styles.windowedColumn]}
+              style={[
+                styles.desktopPage,
+                windowed && styles.windowedColumn,
+                isTabletFull && { paddingTop: insets.top },
+              ]}
               onLayout={(e) => setDesktopPageWidth(e.nativeEvent.layout.width)}
             >
               <View style={styles.innerContainer}>
                 {SUB_PAGE_PARENT[desktopPage] !== "main" && (
                   <View
-                    style={[styles.fixedBackWrapper, { top: Spacing.xxl2 }]}
+                    style={[styles.backWrapper, { top: Spacing.xxl2 }]}
                     pointerEvents="box-none"
                   >
-                    <DrawerBackButton
-                      kind="back"
-                      onPress={handleBack}
-                      scrolled={isScrolled}
-                      pulseKey={desktopPage}
-                    />
+                    <View style={styles.backColumn} pointerEvents="box-none">
+                      <DrawerBackButton
+                        kind="back"
+                        onPress={handleBack}
+                        scrolled={isScrolled}
+                        pulseKey={desktopPage}
+                      />
+                    </View>
                   </View>
                 )}
                 {/* switching section swaps pages, only nested pages push */}
@@ -9682,6 +9981,11 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.lg2,
       overflow: "hidden",
     },
+    desktopPageContent: {
+      width: "100%",
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: "center",
+    },
     innerContainer: {
       flex: 1,
       position: "relative",
@@ -9738,6 +10042,18 @@ const makeStyles = (Colors: ThemeColors) =>
       elevation: 10,
       width: 40,
       height: 40,
+    },
+    backWrapper: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      zIndex: 100,
+      elevation: 10,
+    },
+    backColumn: {
+      width: "100%",
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: "center",
     },
     header: {
       flexDirection: "row",
@@ -9836,6 +10152,10 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     addModelSheetDesktop: {
       width: 560,
+    },
+    //provider details need room for the model grid
+    providerSheetDesktop: {
+      width: 720,
     },
     searchRecentHeader: {
       flexDirection: "row",
@@ -9982,9 +10302,7 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },
-    //select all box above row boxes
     modelListHeader: {
-      paddingRight: Spacing.md * 2 + 18,
       marginBottom: Spacing.md,
     },
     modelListSearch: {
@@ -10205,6 +10523,9 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     sliderGroup: {
       width: SLIDER_WIDTH,
+    },
+    tabletSliderGroup: {
+      width: TABLET_SHEET_SLIDER_WIDTH,
     },
     toggleGroupRowItem: {
       paddingHorizontal: Spacing.md,

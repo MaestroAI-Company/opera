@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import type {
   ExpoSpeechRecognitionErrorEvent,
@@ -39,6 +40,22 @@ function matchLocale(locale: string, supported: string[]): string {
   const sameLang = supported.filter((l) => l.split('-')[0] === lang).sort();
   const preferred = [device, `${lang}-${lang.toUpperCase()}`, `${lang}-US`];
   return preferred.find((l) => sameLang.includes(l)) ?? sameLang[0] ?? locale;
+}
+
+type AudioApi = typeof import('react-native-audio-api');
+
+//stop cues from dropping the mic
+function alignCueSession(recording: boolean) {
+  if (Platform.OS !== 'ios') return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { AudioManager } = require('react-native-audio-api') as AudioApi;
+    AudioManager.setAudioSessionOptions(
+      recording
+        ? { iosCategory: 'playAndRecord', iosMode: 'measurement', iosOptions: ['defaultToSpeaker', 'allowBluetoothHFP'] }
+        : { iosCategory: 'playback', iosMode: 'default', iosOptions: [] },
+    );
+  } catch {}
 }
 
 class SpeechToTextService {
@@ -111,6 +128,7 @@ class SpeechToTextService {
       }),
       ExpoSpeechRecognitionModule.addListener('end', () => {
         this.listening = false;
+        alignCueSession(false);
         listeners.forEach((s) => s.remove());
         if (this.subscribers === listeners) this.subscribers = [];
         callbacks.onDone?.();
@@ -118,6 +136,7 @@ class SpeechToTextService {
     ];
     this.subscribers = listeners;
     this.listening = true;
+    alignCueSession(true);
 
     try {
       ExpoSpeechRecognitionModule.start({
@@ -131,6 +150,7 @@ class SpeechToTextService {
       });
     } catch (e) {
       this.listening = false;
+      alignCueSession(false);
       listeners.forEach((s) => s.remove());
       this.subscribers = [];
       throw e;

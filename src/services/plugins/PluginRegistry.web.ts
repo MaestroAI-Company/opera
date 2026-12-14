@@ -1,5 +1,5 @@
 //consent records a tool approval
-type PluginType = 'tool' | 'widget' | 'consent';
+type PluginType = 'tool' | 'widget' | 'consent' | 'confidential' | 'option';
 
 // manages enabled/disabled state for tools and widgets on web (localStorage)
 class PluginRegistryService {

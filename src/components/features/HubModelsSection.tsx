@@ -117,7 +117,8 @@ export default function HubModelsSection({
     })),
     ...relayed.map((entry) => ({
       key: `${entry.url}|${entry.model}`,
-      title: entry.model,
+      //path prefixes stay in the detail sheet
+      title: entry.model.slice(entry.model.lastIndexOf("/") + 1),
       status: entry.provider,
       badge: entry.providerKind === "openai" ? cloudIcon : undefined,
       onPress: () =>

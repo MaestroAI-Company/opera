@@ -69,6 +69,7 @@ class SamplerHubModule: NSObject {
         mcpServers: settings["mcpServers"] as? Bool ?? false,
         models: settings["models"] as? Bool ?? false,
         modelsNightly: settings["modelsNightly"] as? Bool ?? false,
+        modelsHuggingface: settings["modelsHuggingface"] as? Bool ?? false,
         ctxSize: UInt32(settings["ctxSize"] as? Double ?? 0),
         keepAlive: UInt32(settings["keepAlive"] as? Double ?? 0),
         parallel: UInt32(settings["parallel"] as? Double ?? 0),
@@ -78,9 +79,9 @@ class SamplerHubModule: NSObject {
     }
   }
 
-  @objc func modelsCatalog(_ deviceKey: String, hub: [String: Any], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+  @objc func modelsCatalog(_ deviceKey: String, hub: [String: Any], refresh: Bool, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
     run(resolve, reject) {
-      try await self.client(deviceKey).modelsCatalog(hub: self.hubFromMap(hub)).map { model in
+      try await self.client(deviceKey).modelsCatalog(hub: self.hubFromMap(hub), refresh: refresh).map { model in
         ["repo": model.repo, "file": model.file, "name": model.name, "size": Double(model.size)] as [String: Any]
       }
     }
@@ -110,6 +111,10 @@ class SamplerHubModule: NSObject {
 
   @objc func modelsDelete(_ deviceKey: String, hub: [String: Any], file: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
     run(resolve, reject) { self.statusToMap(try await self.client(deviceKey).modelsDelete(hub: self.hubFromMap(hub), file: file)) }
+  }
+
+  @objc func hubLogs(_ deviceKey: String, hub: [String: Any], limit: Double, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) { try await self.client(deviceKey).hubLogs(hub: self.hubFromMap(hub), limit: UInt32(limit)) }
   }
 
   @objc func modelsStatus(_ deviceKey: String, hub: [String: Any], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
@@ -494,6 +499,8 @@ class SamplerHubModule: NSObject {
           "error": opt(download.error),
         ] as [String: Any]
       },
+      "totalMemory": opt(status.totalMemory.map(Double.init)),
+      "diskRoom": opt(status.diskRoom.map(Double.init)),
     ]
   }
 
@@ -518,6 +525,7 @@ class SamplerHubModule: NSObject {
       "mcpServers": settings.mcpServers,
       "models": settings.models,
       "modelsNightly": settings.modelsNightly,
+      "modelsHuggingface": settings.modelsHuggingface,
       "ctxSize": Double(settings.ctxSize),
       "keepAlive": Double(settings.keepAlive),
       "parallel": Double(settings.parallel),

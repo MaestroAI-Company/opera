@@ -237,6 +237,8 @@ pub fn run() {
             #[cfg(desktop)]
             hub::hub_models_cancel,
             hub::hub_models_update,
+            hub::hub_models_check,
+            hub::hub_logs,
             #[cfg(desktop)]
             hub::hub_models_delete,
             #[cfg(desktop)]

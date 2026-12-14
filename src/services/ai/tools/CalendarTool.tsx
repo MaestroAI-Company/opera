@@ -28,6 +28,7 @@ export class CalendarTool implements ITool {
   displayName = 'Calendar';
   displayDescription = 'Allow the assistant to check, create, update, and delete events in your calendar.';
   enabledByDefault = false;
+  confidential: ITool['confidential'] = { title: 'tools.confidential.title', message: 'tools.confidential.calendar' };
   platforms: ITool['platforms'] = ['ios', 'android'];
 
   definition: ToolDefinition = {

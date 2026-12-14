@@ -699,7 +699,7 @@ export function CodeContent({ code, language, incognito, maxHeight, radius, back
   const textStyle = { fontFamily: Fonts.mono, fontSize: FontSizes.code, lineHeight: 18 } as const;
   //light text only reads on a dark surface
   const onDark = dark ?? themeDark;
-  const codeBorderColor = incognito ? Colors.incognito : (onDark ? Colors.responseBorder : Colors.border);
+  const codeBorderColor = incognito ? Colors.incognito : Colors.border;
 
   return (
     <View style={[s.codeContent, { maxHeight, borderColor: codeBorderColor, backgroundColor: background ?? Colors.surface, borderRadius: radius ?? s.codeContent.borderRadius }]}>
@@ -786,7 +786,8 @@ const CodeBlock = React.memo(function CodeBlock({
             icon={fullIcon}
             label={t("common.expand")}
             onPress={handleOpen}
-            containerSize={32}
+            size={18}
+            containerSize={28}
             pressedColor={isDark ? Colors.overlayHover : Colors.surfacePressed}
             tintColor={isDark ? Colors.responseTextMuted : Colors.textSecondary}
           />
@@ -794,7 +795,8 @@ const CodeBlock = React.memo(function CodeBlock({
             icon={downloadIcon}
             label={t("common.download")}
             onPress={handleDownload}
-            containerSize={32}
+            size={18}
+            containerSize={28}
             pressedColor={isDark ? Colors.overlayHover : Colors.surfacePressed}
             tintColor={isDark ? Colors.responseTextMuted : Colors.textSecondary}
           />
@@ -802,7 +804,8 @@ const CodeBlock = React.memo(function CodeBlock({
             icon={copyIcon}
             label={t("common.copy")}
             onPress={handleCopy}
-            containerSize={32}
+            size={18}
+            containerSize={28}
             pressedColor={isDark ? Colors.overlayHover : Colors.surfacePressed}
             tintColor={isDark ? Colors.responseTextMuted : Colors.textSecondary}
           />
@@ -821,7 +824,7 @@ export function renderMarkdown(md: string, incognito?: boolean, dark?: boolean):
   const textColor = dark ? Colors.responseText : undefined;
   const headingColor = dark ? Colors.responseTextStrong : undefined;
   const mutedColor = dark ? Colors.responseTextMuted : Colors.textMuted;
-  const borderColor = dark ? Colors.responseBorder : Colors.codeBlockText;
+  const borderColor = dark ? Colors.border : Colors.codeBlockText;
 
   const lines = md.split("\n");
   const elements: React.ReactNode[] = [];
@@ -1002,7 +1005,7 @@ export function renderMarkdown(md: string, incognito?: boolean, dark?: boolean):
         while (out.length < colCount) out.push("");
         return out;
       };
-      const borderColor = incognito ? Colors.incognito : (dark ? Colors.responseBorder : Colors.border);
+      const borderColor = incognito ? Colors.incognito : Colors.border;
       const headerBg = incognito ? Colors.incognito : (dark ? Colors.whiteFaint : Colors.primary);
       const headerTextColor = incognito ? Colors.textOnPrimary : (dark ? textColor : Colors.textOnPrimary);
       const headerBorderColor = dark ? borderColor : Colors.borderOnPrimary;

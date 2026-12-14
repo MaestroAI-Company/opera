@@ -107,7 +107,10 @@ export function screenContextSegment(messages: Pick<Message, 'screenContext'>[])
       }
     }
     if (text) parts.push(`Visible text on screen:\n"""\n${text}\n"""`);
-    return parts.length > 1 ? parts.join('\n') : '';
+    if (parts.length === 1) return '';
+    //without this the model treats the screen as inert data
+    parts.splice(1, 0, 'This is what the user is looking at right now, behind this chat. When their message has no other subject ("summarize", "translate", "explain this", "reply to it") or says "this", "here", "the article", it refers to this screen: act on it directly. Never ask what to summarize and never say you cannot see the screen.');
+    return parts.join('\n');
   }
   return '';
 }
@@ -152,7 +155,7 @@ export function estimateContextTokens(model: string, userInstruction: string, me
   const later = messages.slice(start).reduce((sum, m) => sum + estimateMessageTokens(m), 0);
   if (start > 0) return exact + later;
 
-  const prompt = buildSystemPrompt(model, userInstruction) + AIModule.buildContextBlock();
+  const prompt = buildSystemPrompt(model, userInstruction) + AIModule.buildContextBlock(model);
   //small models get tools only via mentions
   const tools = modelTier(model) === 'small' ? [] : ToolManager.getDefinitions();
   return estimateTokens(prompt) + estimateTokens(JSON.stringify(tools)) + later;

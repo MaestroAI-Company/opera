@@ -21,6 +21,7 @@ import {
     fileStem,
     hubModelAvatar,
     hubModelPublisher,
+    refreshHubCatalog,
     repoLabel,
     runHubModels,
     useHubModels,
@@ -121,6 +122,11 @@ export default function HubModelsSheet({
       setError(null);
     }
   }
+
+  //hub refreshes the list on open
+  useEffect(() => {
+    if (visible && api) refreshHubCatalog().catch(() => {});
+  }, [visible, api]);
 
   //typing settles before a round trip
   useEffect(() => {
@@ -231,6 +237,14 @@ export default function HubModelsSheet({
       );
     }
   };
+
+  //disk blocks, memory only warns
+  const noRoom =
+    !!pending && status?.diskRoom != null && pending.size > status.diskRoom;
+  const tooBig =
+    !!pending &&
+    !!status?.totalMemory &&
+    pending.size > status.totalMemory / 2;
 
   const fileMeta = (file: string, size: number) => {
     const running = downloadOf(file);
@@ -373,7 +387,10 @@ export default function HubModelsSheet({
   const renderDetail = () => {
     if (!detail) return null;
     const { repo, name, files, description } = detail;
-    const chosen = files?.find((f) => f.file === detail.file);
+    //fall back when pick is missing
+    const chosen =
+      files?.find((f) => f.file === detail.file) ??
+      (files ? recommendedFile(files) : undefined);
     const publisher = hubModelPublisher(name)?.publisher;
     const busy =
       !chosen || installed.has(chosen.file) || !!downloadOf(chosen.file);
@@ -608,10 +625,25 @@ export default function HubModelsSheet({
         title={t("hubModels.downloadTitle", {
           name: pending ? fileStem(pending.file) : "",
         })}
-        message={t("hubModels.downloadMessage", {
-          hub: getHubLabel(),
-          size: formatBytes(pending?.size ?? 0),
-        })}
+        message={
+          noRoom
+            ? t("hubModels.noSpace", {
+                hub: getHubLabel(),
+                size: formatBytes(pending?.size ?? 0),
+                free: formatBytes(status?.diskRoom ?? 0),
+              })
+            : t("hubModels.downloadMessage", {
+                hub: getHubLabel(),
+                size: formatBytes(pending?.size ?? 0),
+              }) +
+              (tooBig
+                ? ` ${t("hubModels.memoryWarning", { hub: getHubLabel() })}`
+                : "") +
+              //first model brings llama.cpp
+              (status && !status.build && !status.bundled
+                ? ` ${t("hubModels.downloadFirst")}`
+                : "")
+        }
         onClose={() => setPending(null)}
         buttons={[
           {
@@ -622,6 +654,7 @@ export default function HubModelsSheet({
           {
             text: t("hubModels.download"),
             style: "primary",
+            disabled: noRoom,
             onPress: download,
           },
         ]}

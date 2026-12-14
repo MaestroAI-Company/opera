@@ -1,5 +1,6 @@
 import { ITool, ToolContext, ToolDefinition, ToolPlatform } from './ITool';
 import { SearchBridge } from '../../search/SearchBridge';
+import { PluginRegistry } from '../../plugins/PluginRegistry';
 
 export class SearchTool implements ITool {
   displayName = 'Web Search';
@@ -48,7 +49,7 @@ export class SearchTool implements ITool {
         return `### Result ${i + 1}: ${r.title}\n**URL:** ${r.url}\n**Snippet:** ${r.snippet || 'No snippet available.'}`;
       });
 
-      return `Search results for "${query}":\n\n${formatted.join('\n\n---\n\n')}\n\nNow call fetch_pages on up to 2 of the most relevant URLs above to read their full contents. Add a focus when you only need specific details from the page. Prioritize official and trusted sources.`;
+      return `Search results for "${query}":\n\n${formatted.join('\n\n---\n\n')}\n\nNow call fetch_pages on up to 2 of the most relevant URLs above to read their full contents. ${PluginRegistry.isEnabled('option', 'fetch_pages.focus', false) ? 'Add a focus when you only need specific details from the page. ' : ''}Prioritize official and trusted sources.`;
     } catch (e: any) {
       console.error('[SearchTool] error:', e?.message || e);
       throw new Error(`search failed: ${e?.message || e}`);

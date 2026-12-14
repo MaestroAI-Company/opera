@@ -80,7 +80,10 @@ export function redact(text: string): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
     .replace(/\b(sk|pk|rk|hf|ghp|gho|xox[bp])[-_][\w-]{8,}/gi, "$1-[masked]")
     .replace(/\b(bearer)\s+[\w.~+/=-]{8,}/gi, "$1 [masked]")
-    .replace(/(\/Users\/|\/home\/|[A-Z]:\\Users\\)[^/\\\s]+/g, "$1[user]");
+    .replace(/(\/Users\/|\/home\/|[A-Z]:\\Users\\)[^/\\\s]+/g, "$1[user]")
+    .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "[ip]")
+    //endpoint ids are 64 hex characters
+    .replace(/\b[0-9a-f]{32,}\b/gi, (id) => `${id.slice(0, 6)}…`);
 }
 
 //build paths repeat on every frame
@@ -113,9 +116,28 @@ function dedupe(lines: string[]): string[] {
 //post error share of window
 const TAIL_RATIO = 4;
 
+//copy of the raw buffer
+export function rawLogs(): string[] {
+  return [...buffer];
+}
+
+//newest lines cleaned for sharing
+export function recentLogs(limit: number, source: string[] = buffer): string[] {
+  return dedupe(source.filter((line) => !NOISE.some((re) => re.test(line))).map(clean)).slice(-limit);
+}
+
+//level follows the timestamp
+const HUB_PROBLEM = /^\S+\s+(WARN|ERROR)\s/;
+
+//hub lines cleaned for sharing
+export function cleanHubLines(lines: string[], limit: number, onlyProblems = false): string[] {
+  const kept = onlyProblems ? lines.filter((line) => HUB_PROBLEM.test(line)) : lines;
+  return dedupe(kept.map(clean)).slice(-limit);
+}
+
 //context lines around last error
-export function getRelevantLogs(limit: number): string[] {
-  const lines = buffer.filter((line) => !NOISE.some((re) => re.test(line))).map(clean);
+export function getRelevantLogs(limit: number, source: string[] = buffer): string[] {
+  const lines = source.filter((line) => !NOISE.some((re) => re.test(line))).map(clean);
   let errorAt = -1;
   for (let i = lines.length - 1; i >= 0; i--) {
     if (lines[i].includes("[error]")) {

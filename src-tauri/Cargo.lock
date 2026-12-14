@@ -6318,8 +6318,8 @@ dependencies = [
 
 [[package]]
 name = "sampler-hub"
-version = "0.15.3"
-source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.15.3#c4f20c259de9aaf7435987d40baae12023001762"
+version = "0.17.0"
+source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.17.0#ee205299a98d2f0c47376eb7483b7f11f4623d55"
 dependencies = [
  "anyhow",
  "chacha20poly1305",
@@ -6359,8 +6359,8 @@ dependencies = [
 
 [[package]]
 name = "sampler-hub-client"
-version = "0.15.3"
-source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.15.3#c4f20c259de9aaf7435987d40baae12023001762"
+version = "0.17.0"
+source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.17.0#ee205299a98d2f0c47376eb7483b7f11f4623d55"
 dependencies = [
  "anyhow",
  "argon2",
@@ -6396,8 +6396,8 @@ dependencies = [
 
 [[package]]
 name = "sampler-hub-proto"
-version = "0.15.3"
-source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.15.3#c4f20c259de9aaf7435987d40baae12023001762"
+version = "0.17.0"
+source = "git+https://github.com/MaestroAI-Company/sampler-hub?tag=v0.17.0#ee205299a98d2f0c47376eb7483b7f11f4623d55"
 dependencies = [
  "anyhow",
  "argon2",

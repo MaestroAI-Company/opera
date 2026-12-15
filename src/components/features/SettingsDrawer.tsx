@@ -2157,7 +2157,12 @@ export default function SettingsDrawer({
 
   //all reachable models, one row each
   useEffect(() => {
-    if (activeSubPage !== "advanced") return;
+    const onGeneral =
+      activeSubPage === "general" ||
+      (isSplitLayout && activeSubPage === "main");
+    if (!visible || !quickFlowEnabled || (!onGeneral && !searchSheetVisible)) {
+      return;
+    }
     let cancelled = false;
     (async () => {
       const sources = buildSources(localAvailable);
@@ -2186,7 +2191,18 @@ export default function SettingsDrawer({
     return () => {
       cancelled = true;
     };
-  }, [activeSubPage, localAvailable, ollamaServers, enabledProviders, t]);
+  }, [
+    visible,
+    quickFlowEnabled,
+    activeSubPage,
+    isSplitLayout,
+    searchSheetVisible,
+    localAvailable,
+    ollamaServers,
+    openaiServers,
+    enabledProviders,
+    t,
+  ]);
 
   //built-in facts, read on page open
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { CaptureRegion, DetectionInput, ScreenCapture } from './screenCapture';
 
@@ -18,7 +19,7 @@ const MODEL_SOURCES = [
 ];
 
 type Executorch = typeof import('react-native-executorch');
-type Model = InstanceType<Executorch['ExecutorchModule']>;
+type Model = import('react-native-executorch').Model;
 type Box = { x1: number; y1: number; x2: number; y2: number };
 type Candidate = Box & { score: number; label: number };
 
@@ -38,9 +39,9 @@ function touchIdleTimer() {
 function executorch(): Executorch | null {
   if (runtime === undefined) {
     try {
+      //throws when the native module is missing
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const lib = require('react-native-executorch') as Executorch;
-      runtime = lib.isAvailable ? lib : null;
+      runtime = require('react-native-executorch') as Executorch;
     } catch {
       runtime = null;
     }
@@ -54,15 +55,16 @@ async function load(): Promise<Model | null> {
   if (!lib) return null;
 
   for (const { backend, source } of MODEL_SOURCES) {
-    const model = new lib.ExecutorchModule();
     const startedAt = Date.now();
     try {
-      await model.load(source);
+      //bundled asset to a local path, loaders take no file://
+      const asset = await Asset.fromModule(source).downloadAsync();
+      const uri = asset.localUri ?? asset.uri;
+      const model = await lib.wrapAsync(lib.loadModel)(decodeURIComponent(uri.replace(/^file:\/\//, '')));
       console.log(`[Detector] model loaded on ${backend} in ${Date.now() - startedAt} ms`);
       return model;
     } catch (e) {
       console.warn(`[Detector] ${backend} failed to load, trying the next backend:`, e);
-      model.delete();
     }
   }
   console.warn('[Detector] no backend could load the model, selection runs without snapping');
@@ -104,12 +106,6 @@ async function resolveInputTensor(input: DetectionInput): Promise<Float32Array |
     return toInputTensor(input.data);
   }
   return null;
-}
-
-function toFloats(buffer: unknown): Float32Array {
-  if (buffer instanceof Float32Array) return buffer;
-  if (ArrayBuffer.isView(buffer)) return new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4);
-  return new Float32Array(buffer as ArrayBuffer);
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
@@ -171,6 +167,29 @@ function suppress(candidates: Candidate[]): Candidate[] {
   return kept;
 }
 
+//constants match this export
+const OUTPUT_SHAPE = [1, 4 + CLASSES, ANCHORS];
+
+type Tensor = import('react-native-executorch').Tensor;
+
+//runs on the executorch worklet thread
+function forward(model: Model, input: Tensor, output: Tensor): void {
+  'worklet';
+  model.execute('forward', [input], [output]);
+}
+
+async function run(lib: Executorch, model: Model, input: Float32Array): Promise<Float32Array> {
+  const tIn = lib.tensor('float32', [1, 3, INPUT_SIZE, INPUT_SIZE], input);
+  const tOut = lib.tensor('float32', OUTPUT_SHAPE);
+  try {
+    await lib.wrapAsync(forward)(model, tIn, tOut);
+    return tOut.getData(new Float32Array(tOut.numel));
+  } finally {
+    tIn.dispose();
+    tOut.dispose();
+  }
+}
+
 export const ObjectDetector = {
   //load on demand and unload idle
   prepare(): Promise<Model | null> {
@@ -190,7 +209,7 @@ export const ObjectDetector = {
     const model = await pending;
     if (model) {
       try {
-        model.delete();
+        model.dispose();
       } catch (e) {
         console.warn('[Detector] failed to delete model:', e);
       }
@@ -214,18 +233,7 @@ export const ObjectDetector = {
       const startedAt = Date.now();
       const tensor = await resolveInputTensor(input);
       if (!tensor) return null;
-      const output = await model.forward([{
-        dataPtr: tensor,
-        sizes: [1, 3, INPUT_SIZE, INPUT_SIZE],
-        scalarType: lib.ScalarType.FLOAT,
-      }]);
-
-      const data = toFloats(output[0]?.dataPtr);
-      //constants match this export
-      if (data.length < (4 + CLASSES) * ANCHORS) {
-        console.warn('[Detector] unexpected model output of', data.length, 'values');
-        return null;
-      }
+      const data = await run(lib, model, tensor);
 
       const boxes = suppress(decode(data, input));
       console.log(`[Detector] ${boxes.length} elements detected in ${Date.now() - startedAt} ms`);

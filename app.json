@@ -258,6 +258,7 @@
       ],
       "react-native-quick-crypto",
       "react-native-litert-lm",
+      "react-native-blob-util",
       [
         "react-native-audio-api",
         {

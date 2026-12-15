@@ -6,9 +6,9 @@ let runtime: Executorch | null | undefined;
 export function executorch(): Executorch | null {
   if (runtime === undefined) {
     try {
+      //throws when the native module is missing
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const lib = require('react-native-executorch') as Executorch;
-      runtime = lib.isAvailable ? lib : null;
+      runtime = require('react-native-executorch') as Executorch;
     } catch {
       runtime = null;
     }

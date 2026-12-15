@@ -25,7 +25,7 @@ React, React Native, React Native Web, Expo and the expo-_ modules,
 @expo/ui, react-native-_ libraries (gesture-handler, reanimated, worklets,
 screens, safe-area-context, svg, webview, view-shot, keyboard-controller,
 quick-base64, quick-crypto, get-random-values, audio-api, executorch,
-executorch-expo-resource-fetcher, litert-lm, nitro-modules,
+blob-util, litert-lm, nitro-modules,
 code-highlighter), expo-paste-input, expo-quick-actions,
 expo-speech-recognition, onnxruntime-react-native and ONNX Runtime
 (Microsoft, native Android library and onnxruntime-web), KaTeX (code and

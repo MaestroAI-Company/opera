@@ -1,8 +1,10 @@
 import { File, Paths } from 'expo-file-system';
 import { executorch } from './executorch';
 
-//expo fetcher stores files here
-const RNE_DIR = 'react-native-executorch';
+//where the 0.9 expo fetcher stored files
+const LEGACY_DIR = 'react-native-executorch';
+const legacyName = (source: string) =>
+  source.replace(/^https?:\/\//, '').split('#')[0].replace(/[^a-zA-Z0-9._-]/g, '_');
 
 function requireExecutorch() {
   const lib = executorch();
@@ -10,9 +12,18 @@ function requireExecutorch() {
   return lib;
 }
 
+function cachedFile(source: string): File {
+  return new File(`file://${requireExecutorch().getResourceCachePath(source)}`);
+}
+
+function legacyFile(source: string): File {
+  return new File(Paths.document, LEGACY_DIR, legacyName(source));
+}
+
+//files fetched before 1.0 stay usable, no re-download
 function localFile(source: string): File {
-  const lib = requireExecutorch();
-  return new File(Paths.document, RNE_DIR, lib.ResourceFetcherUtils.getFilenameFromUri(source));
+  const legacy = legacyFile(source);
+  return legacy.exists ? legacy : cachedFile(source);
 }
 
 //downloads go through the executorch fetcher
@@ -31,41 +42,34 @@ export function isDownloaded(sources: string[]): boolean {
 }
 
 //fetcher skips files already on disk
-let fetching = false;
+let controller: AbortController | null = null;
 
 export async function downloadFiles(sources: string[], onProgress: (progress: number) => void): Promise<void> {
-  fetching = true;
+  const lib = requireExecutorch();
+  controller = new AbortController();
   try {
-    await requireExecutorch().ResourceFetcher.fetch(onProgress, ...sources);
+    const missing = sources.filter((source) => !legacyFile(source).exists);
+    await lib.download(missing, { onProgress, signal: controller.signal });
   } finally {
-    fetching = false;
+    controller = null;
   }
 }
 
-//only the expo fetcher can stop a running download
 export function canCancelDownload(): boolean {
   return !!executorch();
 }
 
-export async function cancelDownload(sources: string[]): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { ExpoResourceFetcher } = require('react-native-executorch-expo-resource-fetcher');
-  //cancel throws when nothing is downloading
-  while (fetching) {
-    try {
-      await ExpoResourceFetcher.cancelFetching(...sources);
-      return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
+//partial bytes are kept, the next download resumes
+export async function cancelDownload(_sources: string[]): Promise<void> {
+  controller?.abort();
 }
 
 export async function removeFiles(sources: string[]): Promise<void> {
   if (!executorch()) return;
   for (const source of sources) {
-    const file = localFile(source);
-    if (file.exists) file.delete();
+    for (const file of [legacyFile(source), cachedFile(source)]) {
+      if (file.exists) file.delete();
+    }
   }
 }
 

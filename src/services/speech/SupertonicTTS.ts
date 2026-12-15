@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { executorch, Executorch } from './executorch';
 import { canCancelDownload, cancelDownload, canStoreModels, downloadFiles, isDownloaded, modelInput, readText, removeFiles } from './modelFiles';
 import { NeuralTTSEngine, SerialQueue, SynthesisOptions, VoiceOption } from './NeuralEngine';
@@ -23,10 +22,10 @@ const ONNX_SOURCES = [
 const MLX_SIZE_BYTES = 400_434_434;
 const XNNPACK_SIZE_BYTES = 147_558_918;
 
-//android vulkan is slower and broken in 1.0
 function variant(lib: Executorch): { config: Config; label: string } {
   const group = lib.models.textToSpeech.SUPERTONIC;
-  const config: Config = Platform.OS === 'android' ? group.XNNPACK_INT8 : group.DEFAULT;
+  //vulkan export is broken until the next rne
+  const config: Config = group.DEFAULT === group.VULKAN_FP16 ? group.XNNPACK_INT8 : group.DEFAULT;
   return { config, label: config === group.MLX_FP32 ? 'mlx' : 'xnnpack' };
 }
 

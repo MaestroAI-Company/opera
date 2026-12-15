@@ -1,5 +1,4 @@
 import { vibrate } from "@/services/haptics";
-import LottieView from "lottie-react-native";
 import {
     memo,
     useCallback,
@@ -97,11 +96,10 @@ import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import ProgressBar from "../ui/ProgressBar";
+import Skeleton from "../ui/Skeleton";
 import SliderToggle, { SliderToggleOption } from "../ui/SliderToggle";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 import { buzzPress } from "../ui/buzzPress";
-
-const loadingAnimation = require("../../../assets/animations/loading.json");
 
 export const REFLECTION_ICONS = { none: quickIcon, low: lowIcon, high: brainIcon };
 //built-in and litert models in one tab
@@ -126,6 +124,8 @@ const ROW_GAP = 4;
 const MAX_MODELS_HEIGHT = 240;
 const DESKTOP_MODELS_HEIGHT = 400;
 const MODELS_PADDING = 6;
+const DEFAULT_SKELETON_COUNT = 3;
+const DEFAULT_SKELETON_HEIGHT = 39;
 //stepped window, buffered both sides
 const WINDOW_STEP = 10;
 const WINDOW_BUFFER = 20;
@@ -959,7 +959,7 @@ export function ModelSelectorDrawer({
   };
 
   const scrollModelIntoView = () => {
-    if (!pendingModelScroll.current) return;
+    if (loading || !pendingModelScroll.current) return;
     //rows may be previous source
     if (shownKey.current !== browsedSource?.key) return;
     if (!rowHeight || !listViewport) return;
@@ -989,7 +989,7 @@ export function ModelSelectorDrawer({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- window follows the native scroll
     scrollModelIntoView();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- retries once rows or selection settle
-  }, [rowLayouts, selectedIndex, listViewport]);
+  }, [loading, rowLayouts, selectedIndex, listViewport]);
 
   const previewCrossed = (index: number) => {
     setPreviewIndex(index);
@@ -1170,6 +1170,20 @@ export function ModelSelectorDrawer({
     </Reanimated.View>
   );
 
+  const getSkeletonCount = () => {
+    const key = browsedSource?.key ?? "";
+    //use live count before cache hydrates
+    const cached =
+      modelsKey === key ? models.length : getCachedModels(key).length;
+    const maxVisible = Math.ceil(
+      (isDesktop ? DESKTOP_MODELS_HEIGHT : MAX_MODELS_HEIGHT) /
+        ((rowHeight || DEFAULT_SKELETON_HEIGHT) + ROW_GAP),
+    );
+    return cached > 0
+      ? Math.min(cached, maxVisible)
+      : DEFAULT_SKELETON_COUNT;
+  };
+
   const modelsContent = (
     <>
       <View style={styles.contentCard}>
@@ -1202,17 +1216,15 @@ export function ModelSelectorDrawer({
               <Text style={styles.emptyText}>
                 {t("modelSelector.noProvider")}
               </Text>
-            ) : loading && models.length === 0 ? (
-              <View style={styles.loadingRow}>
-                <LottieView
-                  source={loadingAnimation}
-                  autoPlay
-                  loop
-                  style={{ width: 24, height: 16 }}
-                />
-                <Text style={styles.modelStatus}>
-                  {t("modelSelector.loading")}
-                </Text>
+            ) : loading ? (
+              <View style={styles.skeletonList}>
+                {Array.from({ length: getSkeletonCount() }, (_, i) => (
+                  <Skeleton
+                    key={i}
+                    height={rowHeight || DEFAULT_SKELETON_HEIGHT}
+                    borderRadius={Radius.md}
+                  />
+                ))}
               </View>
             ) : models.length === 0 ? (
               <View>
@@ -1276,7 +1288,7 @@ export function ModelSelectorDrawer({
             )}
           </ScrollView>
           {/* held copy over the list, outside its scroll clip */}
-          {pillShown && (
+          {!loading && pillShown && (
             <Reanimated.View
               pointerEvents="none"
               style={[styles.pill, styles.pillFloating, floatingPillStyle]}
@@ -1562,17 +1574,8 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: 6,
       paddingVertical: MODELS_PADDING,
     },
-    loadingRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      gap: 8,
-    },
-    modelStatus: {
-      fontSize: FontSizes.label,
-      color: Colors.textMuted,
-      fontStyle: "italic",
+    skeletonList: {
+      gap: ROW_GAP,
     },
     emptyText: {
       color: Colors.error,

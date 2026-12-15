@@ -91,12 +91,21 @@ import {
   LiteRTModelInfo,
   subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
-import { LocalModelSheet } from "../../services/ai/providers/LocalProvider";
+import {
+  isLocalModel,
+  LocalModelSheet,
+} from "../../services/ai/providers/LocalProvider";
+import {
+  getCachedModels,
+  hydrateModelCache,
+  setCachedModels,
+} from "../../services/ai/providers/modelCache";
 import {
   getModelsError,
   OpenAIProvider,
 } from "../../services/ai/providers/OpenAIProvider";
 import {
+  activeSourceKey,
   buildSources,
   getEnabledProviders,
   getHubLabel,
@@ -186,7 +195,7 @@ import { TTS } from "../../services/speech/TTSService";
 import { SyncPrefs, SyncPrefsStore } from "../../services/SyncPrefs";
 import ActionButton from "../ui/ActionButton";
 import AutoWidthInput from "../ui/AutoWidthInput";
-import CardGrid, { type GridCard } from "../ui/CardGrid";
+import CardGrid, { CardGridSkeleton, type GridCard } from "../ui/CardGrid";
 import Checkbox from "../ui/Checkbox";
 import DownloadProgress, { throttleProgress } from "../ui/DownloadProgress";
 import FloatingButton from "../ui/FloatingButton";
@@ -204,6 +213,7 @@ import ProgressBar from "../ui/ProgressBar";
 import Selector, { SelectorOption } from "../ui/Selector";
 import Slider from "../ui/Slider";
 import SliderToggle from "../ui/SliderToggle";
+import Skeleton from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import AssistantOverlayAnimation from "./AssistantOverlayAnimation";
@@ -545,6 +555,8 @@ const MODEL_PAGE_SIZE = 50;
 const MODEL_PREVIEW_SIZE = 8;
 //short lists need no search
 const MODEL_SEARCH_MIN = 8;
+const DEFAULT_SKELETON_COUNT = 3;
+const MAX_SKELETON_COUNT = 12;
 const NO_DISABLED_MODELS: string[] = [];
 const PROMPT_TIER_KEYS = {
   small: "settings.model.promptSmall",
@@ -630,6 +642,17 @@ const PromptTierSelector = memo(function PromptTierSelector({
   );
 });
 
+const DescriptionSkeleton = () => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.descriptionSkeleton}>
+      <Skeleton height={14} borderRadius={Radius.sm} />
+      <Skeleton width="90%" height={14} borderRadius={Radius.sm} />
+      <Skeleton width="65%" height={14} borderRadius={Radius.sm} />
+    </View>
+  );
+};
+
 //override wins over server caps
 const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
   model,
@@ -679,29 +702,34 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
     onCapabilitiesChange(model, next);
   };
 
-  if (!capabilities) return null;
   return (
     <View style={styles.sheetCard}>
       <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
         {t("settings.ollama.capabilities")}
       </Text>
-      <CardGrid
-        cards={rows.map((c) => {
-          const active = capabilities.includes(c);
-          return {
-            key: c,
-            title: t(MODEL_CAPABILITY_KEYS[c]),
-            icon: MODEL_CAPABILITY_ICONS[c],
-            active,
-            status: t(active ? "settings.service.on" : "settings.service.off"),
-            onPress: () =>
-              onOpenCapability
-                ? onOpenCapability(c, active, (on) => toggleCapability(c, on))
-                : toggleCapability(c, !active),
-            onLongPress: () => toggleCapability(c, !active),
-          };
-        })}
-      />
+      {!capabilities ? (
+        <CardGridSkeleton count={rows.length} />
+      ) : (
+        <CardGrid
+          cards={rows.map((c) => {
+            const active = capabilities.includes(c);
+            return {
+              key: c,
+              title: t(MODEL_CAPABILITY_KEYS[c]),
+              icon: MODEL_CAPABILITY_ICONS[c],
+              active,
+              status: t(active ? "settings.service.on" : "settings.service.off"),
+              onPress: () =>
+                onOpenCapability
+                  ? onOpenCapability(c, active, (on) =>
+                      toggleCapability(c, on),
+                    )
+                  : toggleCapability(c, !active),
+              onLongPress: () => toggleCapability(c, !active),
+            };
+          })}
+        />
+      )}
     </View>
   );
 });
@@ -923,6 +951,7 @@ const ServerReconnectCard = memo(function ServerReconnectCard({
 //local search avoids drawer redraws
 const ModelToggleList = memo(function ModelToggleList({
   models,
+  cacheKey,
   loading,
   disabled = NO_DISABLED_MODELS,
   onChange,
@@ -939,6 +968,7 @@ const ModelToggleList = memo(function ModelToggleList({
   iconOf,
 }: {
   models: string[];
+  cacheKey?: string;
   //models are keys here, these show them
   labelOf?: (model: string) => string;
   iconOf?: (model: string) => IconSource | undefined;
@@ -997,6 +1027,22 @@ const ModelToggleList = memo(function ModelToggleList({
   const remainingCount =
     (enabledOnly && onShowAll ? models.length : shown.length) - visible.length;
 
+  const getSkeletonCount = () => {
+    const cached = cacheKey ? getCachedModels(cacheKey) : [];
+    const enabledCached = cached.filter((m) => !disabledSet.has(m)).length;
+    const known =
+      models.length > 0
+        ? enabledOnly
+          ? enabledCount
+          : models.length
+        : enabledOnly
+          ? enabledCached
+          : enabledCached + disabled.length;
+    return known > 0
+      ? Math.min(known, pageSize, MAX_SKELETON_COUNT)
+      : DEFAULT_SKELETON_COUNT;
+  };
+
   const stateOf = (on: boolean) =>
     t(on ? "settings.service.on" : "settings.service.off");
   const cardOf = (model: string): GridCard => {
@@ -1022,23 +1068,21 @@ const ModelToggleList = memo(function ModelToggleList({
     <View style={[styles.sheetCard, style]}>
       <View style={[styles.toggleGroupRow, styles.modelListHeader]}>
         <Text style={[styles.settingLabel, styles.toggleGroupContent]}>
-          {models.length > 0
+          {!loading && models.length > 0
             ? t("settings.ollama.modelsCount", {
                 count: `${enabledCount}/${models.length}`,
               })
             : t("settings.ollama.models")}
         </Text>
         {/* one box replaces enable all and disable all */}
-        {bulkTargets.length > 0 && (
+        {!loading && bulkTargets.length > 0 && (
           <Checkbox checked={allShownOn} onToggle={setShown} />
         )}
       </View>
-      {models.length === 0 ? (
-        <Text style={styles.helpText}>
-          {loading
-            ? t("settings.ollama.modelsLoading")
-            : t("settings.ollama.noModels")}
-        </Text>
+      {loading ? (
+        <CardGridSkeleton count={getSkeletonCount()} />
+      ) : models.length === 0 ? (
+        <Text style={styles.helpText}>{t("settings.ollama.noModels")}</Text>
       ) : (
         <>
           {!hideSearch && models.length > MODEL_SEARCH_MIN && (
@@ -1229,6 +1273,9 @@ export default function SettingsDrawer({
   const [aiService, setAiServiceState] = useState("ollama");
   const [localAvailable, setLocalAvailable] = useState(false);
   const [localSheet, setLocalSheet] = useState<LocalModelSheet | null>(null);
+  const [localSheetReady, setLocalSheetReady] = useState(false);
+  const localSheetLoading =
+    localAvailable && localSheet === null && !localSheetReady;
   const [localDownload, setLocalDownload] = useState<{
     progress: number;
     sizeStr: string;
@@ -2204,6 +2251,11 @@ export default function SettingsDrawer({
     t,
   ]);
 
+  //warm model cache before opening sheets
+  useEffect(() => {
+    hydrateModelCache().catch(() => {});
+  }, []);
+
   //built-in facts, read on page open
   useEffect(() => {
     if (!litertSheetVisible || !localAvailable) return;
@@ -2212,7 +2264,10 @@ export default function SettingsDrawer({
       .then((sheet) => {
         if (!cancelled) setLocalSheet(sheet);
       })
-      .catch((e) => console.warn("Failed to load local model sheet", e));
+      .catch((e) => console.warn("Failed to load local model sheet", e))
+      .finally(() => {
+        if (!cancelled) setLocalSheetReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -2644,6 +2699,18 @@ export default function SettingsDrawer({
     tuneOllamaServer(index, { keepAlive: isNaN(parsed) ? undefined : parsed });
   };
 
+  const cacheEnabledModels = (
+    key: string,
+    models: string[],
+    disabled: string[] = [],
+  ) => {
+    const disabledSet = new Set(disabled);
+    setCachedModels(
+      key,
+      models.filter((m) => !disabledSet.has(m)),
+    );
+  };
+
   const loadOllamaModels = async (url: string, service = "ollama") => {
     const target = url.trim();
     const request = ++ollamaModelsRequest.current;
@@ -2653,8 +2720,16 @@ export default function SettingsDrawer({
     }
     setOllamaModelsLoading(true);
     try {
+      await hydrateModelCache();
       const models = await AIModule.getModelsFor(service, target, true);
-      if (ollamaModelsRequest.current === request) setOllamaModels(models);
+      if (ollamaModelsRequest.current === request) {
+        setOllamaModels(models);
+        cacheEnabledModels(
+          activeSourceKey(service, target),
+          models,
+          ollamaServers.find((s) => s.url.trim() === target)?.disabledModels,
+        );
+      }
     } catch {
       if (ollamaModelsRequest.current === request) setOllamaModels([]);
     } finally {
@@ -2731,6 +2806,7 @@ export default function SettingsDrawer({
   const loadHubModels = async () => {
     const request = ++ollamaModelsRequest.current;
     setOllamaModelsLoading(true);
+    await hydrateModelCache();
     const lists = await Promise.all(
       getHubServers().map((s) =>
         AIModule.getModelsFor(HUB_PROVIDER_ID, s.url, true)
@@ -2739,7 +2815,15 @@ export default function SettingsDrawer({
       ),
     );
     if (ollamaModelsRequest.current !== request) return;
-    setOllamaModels(lists.flat());
+    const allModels = lists.flat();
+    setOllamaModels(allModels);
+    cacheEnabledModels(
+      HUB_PROVIDER_ID,
+      allModels,
+      getHubServers().flatMap((s) =>
+        (s.disabledModels ?? []).map((m) => hubModelKeyOf(s.url, m)),
+      ),
+    );
     setOllamaModelsLoading(false);
   };
 
@@ -2840,12 +2924,20 @@ export default function SettingsDrawer({
     }
     setOpenAIModelsLoading(true);
     try {
+      await hydrateModelCache();
       const models = await AIModule.getModelsFor(
         OPENAI_PROVIDER_ID,
         target,
         true,
       );
-      if (openaiModelsRequest.current === request) setOpenAIModels(models);
+      if (openaiModelsRequest.current === request) {
+        setOpenAIModels(models);
+        cacheEnabledModels(
+          activeSourceKey(OPENAI_PROVIDER_ID, target),
+          models,
+          openaiServers.find((s) => s.url.trim() === target)?.disabledModels,
+        );
+      }
     } catch {
       if (openaiModelsRequest.current === request) setOpenAIModels([]);
     } finally {
@@ -5982,6 +6074,7 @@ export default function SettingsDrawer({
         <ModelToggleList
           key={url}
           models={ollamaModels}
+          cacheKey={HUB_PROVIDER_ID}
           loading={ollamaModelsLoading}
           disabled={disabledKeys}
           labelOf={hubModelLabel}
@@ -6075,6 +6168,16 @@ export default function SettingsDrawer({
       );
     };
 
+    const cachedLocal = getCachedModels("local");
+    const cachedLocalCount =
+      cachedLocal.length > 0
+        ? cachedLocal.length
+        : getCachedModels("litert").filter(isLocalModel).length;
+    const localSkeletonCount =
+      cachedLocalCount +
+        installedLitertModels.length +
+        (downloadingLitert ? 1 : 0) || DEFAULT_SKELETON_COUNT;
+
     return (
       <>
         {renderProviderToggle(
@@ -6092,18 +6195,20 @@ export default function SettingsDrawer({
         <View style={styles.sheetCard}>
           <View style={[styles.toggleGroupRow, styles.modelListHeader]}>
             <Text style={[styles.settingLabel, styles.toggleGroupContent]}>
-              {allModelIds.length > 0
+              {!localSheetLoading && allModelIds.length > 0
                 ? t("settings.ollama.modelsCount", {
                     count: `${enabledCount}/${allModelIds.length}`,
                   })
                 : t("settings.litert.modelTitle")}
             </Text>
-            {allModelIds.length > 0 && (
+            {!localSheetLoading && allModelIds.length > 0 && (
               <Checkbox checked={allOn} onToggle={setAllOn} />
             )}
           </View>
 
-          {allModelIds.length === 0 && !downloadingLitert ? (
+          {localSheetLoading ? (
+            <CardGridSkeleton count={localSkeletonCount} />
+          ) : allModelIds.length === 0 && !downloadingLitert ? (
             <Text style={styles.helpText}>
               {t(
                 litertSupported
@@ -7093,13 +7198,20 @@ export default function SettingsDrawer({
               {!!publisher && (
                 <Text style={styles.litertDetailMeta}>{publisher}</Text>
               )}
-              <Text style={styles.litertDetailMeta}>
-                {loading
-                  ? t("settings.litert.loading")
-                  : resolved
+              {loading ? (
+                <Skeleton
+                  width={72}
+                  height={14}
+                  borderRadius={Radius.sm}
+                  style={{ marginTop: Spacing.xs2 }}
+                />
+              ) : (
+                <Text style={styles.litertDetailMeta}>
+                  {resolved
                     ? formatBytes(resolved.sizeBytes)
                     : t("settings.litert.unavailable")}
-              </Text>
+                </Text>
+              )}
               {capabilities.map((capability) => (
                 <View key={capability.id} style={styles.litertCapability}>
                   <AppIcon
@@ -7138,11 +7250,13 @@ export default function SettingsDrawer({
           <Text style={[styles.settingLabel, styles.litertDetailSection]}>
             {t("settings.litert.description")}
           </Text>
-          <Text style={styles.helpText}>
-            {description === undefined
-              ? t("settings.litert.loading")
-              : (description ?? t("settings.litert.noDescription"))}
-          </Text>
+          {description === undefined ? (
+            <DescriptionSkeleton />
+          ) : (
+            <Text style={styles.helpText}>
+              {description ?? t("settings.litert.noDescription")}
+            </Text>
+          )}
         </View>
 
         {sections.length > 0 && (
@@ -7162,7 +7276,29 @@ export default function SettingsDrawer({
   };
 
   const litertList = litertBrowserLoading ? (
-    <Text style={styles.helpText}>{t("settings.litert.loading")}</Text>
+    <View style={styles.litertFamilies}>
+      {[0, 1].map((familyIndex) => (
+        <View key={familyIndex}>
+          <Skeleton
+            width={120}
+            height={18}
+            borderRadius={Radius.sm}
+            style={styles.litertFamilyTitle}
+          />
+          <View style={styles.litertCarouselSkeleton}>
+            {[0, 1].map((colIndex) => (
+              <View
+                key={colIndex}
+                style={[styles.litertCarouselColumn, { width: litertCardWidth }]}
+              >
+                <Skeleton height={88} borderRadius={Radius.huge} />
+                <Skeleton height={88} borderRadius={Radius.huge} />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
   ) : litertBrowserFailed ? (
     <Text style={styles.helpText}>{t("settings.litert.loadFailed")}</Text>
   ) : (
@@ -7180,9 +7316,11 @@ export default function SettingsDrawer({
 
   //nothing until a query goes out
   const litertSearchList = litertSearchLoading ? (
-    <Text style={[styles.helpText, { textAlign: "center" }]}>
-      {t("settings.litert.loading")}
-    </Text>
+    <View style={[styles.sheetCard, styles.litertSearchResultsCard]}>
+      {Array.from({ length: DEFAULT_SKELETON_COUNT }, (_, i) => (
+        <Skeleton key={i} height={72} borderRadius={Radius.huge} />
+      ))}
+    </View>
   ) : litertSearchFailed ? (
     <Text style={[styles.helpText, { textAlign: "center" }]}>
       {t("settings.litert.loadFailed")}
@@ -7286,12 +7424,14 @@ export default function SettingsDrawer({
           <Text style={[styles.settingLabel, styles.litertDetailSection]}>
             {t("settings.litert.description")}
           </Text>
-          <Text style={styles.helpText}>
-            {shownInstalledModel.description === undefined
-              ? t("settings.litert.loading")
-              : (shownInstalledModel.description ??
-                t("settings.litert.noDescription"))}
-          </Text>
+          {shownInstalledModel.description === undefined ? (
+            <DescriptionSkeleton />
+          ) : (
+            <Text style={styles.helpText}>
+              {shownInstalledModel.description ??
+                t("settings.litert.noDescription")}
+            </Text>
+          )}
         </View>
 
         <ModelCapabilityToggles
@@ -8070,6 +8210,7 @@ export default function SettingsDrawer({
         <ModelToggleList
           key={ollamaDetailUrl}
           models={ollamaModels}
+          cacheKey={activeSourceKey("ollama", ollamaDetailUrl)}
           loading={ollamaModelsLoading}
           disabled={ollamaDetailServer.disabledModels}
           onChange={(next) =>
@@ -8275,6 +8416,7 @@ export default function SettingsDrawer({
         <ModelToggleList
           key={openaiDetailUrl}
           models={openaiModels}
+          cacheKey={activeSourceKey(OPENAI_PROVIDER_ID, openaiDetailUrl)}
           loading={openaiModelsLoading}
           disabled={openaiDetailServer.disabledModels}
           onChange={(next) =>
@@ -8348,6 +8490,7 @@ export default function SettingsDrawer({
 
   type ServerModelsConfig = {
     key: string;
+    cacheKey: string;
     models: string[];
     loading: boolean;
     disabled?: string[];
@@ -8360,6 +8503,7 @@ export default function SettingsDrawer({
     if (kind === "ollama" && ollamaDetailServer && shownOllamaIndex !== null) {
       return {
         key: `ollama:${ollamaDetailUrl}`,
+        cacheKey: activeSourceKey("ollama", ollamaDetailUrl),
         models: ollamaModels,
         loading: ollamaModelsLoading,
         disabled: ollamaDetailServer.disabledModels,
@@ -8370,6 +8514,7 @@ export default function SettingsDrawer({
     if (kind === "openai" && openaiDetailServer && shownOpenAIIndex !== null) {
       return {
         key: `openai:${openaiDetailUrl}`,
+        cacheKey: activeSourceKey(OPENAI_PROVIDER_ID, openaiDetailUrl),
         models: openaiModels,
         loading: openaiModelsLoading,
         disabled: openaiDetailServer.disabledModels,
@@ -8383,6 +8528,7 @@ export default function SettingsDrawer({
       );
       return {
         key: `hub:${shownHubServer.url}`,
+        cacheKey: HUB_PROVIDER_ID,
         models: ollamaModels,
         loading: ollamaModelsLoading,
         disabled: disabledKeys,
@@ -8457,6 +8603,7 @@ export default function SettingsDrawer({
                     <ModelToggleList
                       key={listConfig.key}
                       models={listConfig.models}
+                      cacheKey={listConfig.cacheKey}
                       loading={listConfig.loading}
                       disabled={listConfig.disabled}
                       labelOf={listConfig.labelOf}
@@ -8490,6 +8637,7 @@ export default function SettingsDrawer({
                         <ModelToggleList
                           key={listConfig.key}
                           models={listConfig.models}
+                          cacheKey={listConfig.cacheKey}
                           loading={listConfig.loading}
                           disabled={listConfig.disabled}
                           labelOf={listConfig.labelOf}
@@ -10558,6 +10706,15 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     litertCarousel: {
       gap: Spacing.lg2,
+    },
+    litertCarouselSkeleton: {
+      flexDirection: "row",
+      gap: Spacing.lg2,
+      overflow: "hidden",
+    },
+    descriptionSkeleton: {
+      gap: Spacing.sm,
+      marginTop: Spacing.xs,
     },
     litertCarouselColumn: {
       gap: Spacing.lg2,

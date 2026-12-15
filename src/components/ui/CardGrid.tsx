@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { Image, LayoutChangeEvent, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
+import Skeleton from "./Skeleton";
 import { pressStyle } from "./pressStyle";
 import { vibrate } from "@/services/haptics";
 
@@ -38,10 +39,7 @@ type CardGridProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-//framed tiles of the items a user added or installed
-export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, style }: CardGridProps) {
-  const styles = useThemedStyles(makeStyles);
-  const Colors = useColors();
+function useCardGridLayout(minCardWidth?: number, maxColumns?: number) {
   const { isMobile } = useResponsive();
   const [width, setWidth] = useState(0);
 
@@ -54,19 +52,57 @@ export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, st
   //prevent wrapping subpixel overflow
   const cardWidth =
     columns === 1
-      ? "100%"
+      ? ("100%" as const)
       : width > 0
         ? Math.floor((width - Spacing.md * (columns - 1)) / columns) - 1
-        : "47%";
+        : ("47%" as const);
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const measured = e.nativeEvent.layout.width;
+    if (measured > 0 && measured !== width) setWidth(measured);
+  };
+
+  return { columns, cardWidth, onLayout };
+}
+
+export function CardGridSkeleton({
+  count,
+  minCardWidth,
+  maxColumns,
+  style,
+}: Pick<CardGridProps, "minCardWidth" | "maxColumns" | "style"> & {
+  count: number;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { columns, cardWidth, onLayout } = useCardGridLayout(minCardWidth, maxColumns);
 
   return (
-    <View
-      style={[styles.grid, style]}
-      onLayout={(e) => {
-        const measured = e.nativeEvent.layout.width;
-        if (measured > 0 && measured !== width) setWidth(measured);
-      }}
-    >
+    <View style={[styles.grid, style]} onLayout={onLayout}>
+      {Array.from({ length: count }, (_, index) => {
+        //a lone last card takes the row
+        const lone = count % columns === 1 && index === count - 1;
+        return (
+          <Skeleton
+            key={index}
+            width={cardWidth}
+            height={lone ? 70 : 68}
+            borderRadius={Radius.xxl}
+            style={styles.skeletonCard}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+//framed tiles of the items a user added or installed
+export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, style }: CardGridProps) {
+  const styles = useThemedStyles(makeStyles);
+  const Colors = useColors();
+  const { columns, cardWidth, onLayout } = useCardGridLayout(minCardWidth, maxColumns);
+
+  return (
+    <View style={[styles.grid, style]} onLayout={onLayout}>
       {cards.map((card, index) => {
         //a lone last card takes the row
         const lone = cards.length % columns === 1 && index === cards.length - 1;
@@ -144,6 +180,9 @@ const makeStyles = (Colors: ThemeColors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       gap: Spacing.md,
+    },
+    skeletonCard: {
+      flexGrow: 1,
     },
     card: {
       flexDirection: "row",

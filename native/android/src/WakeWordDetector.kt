@@ -1,10 +1,10 @@
 package __PACKAGE_NAME__
 
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import android.content.Context
-import java.nio.FloatBuffer
+import org.pytorch.executorch.EValue
+import org.pytorch.executorch.Module
+import org.pytorch.executorch.Tensor
+import java.io.File
 
 //incremental livekit predict on 2 s
 class WakeWordDetector(context: Context) : AutoCloseable {
@@ -27,16 +27,10 @@ class WakeWordDetector(context: Context) : AutoCloseable {
     private const val FRESH = HOP - 128
   }
 
-  private val env = OrtEnvironment.getEnvironment()
-  private val options = OrtSession.SessionOptions().apply {
-    setIntraOpNumThreads(1)
-    //idle spinning keeps a core busy
-    addConfigEntry("session.intra_op.allow_spinning", "0")
-  }
   //cut before the global max
-  private val mel = load(context, "melspectrogram_raw.onnx")
-  private val embedding = load(context, "embedding_model.onnx")
-  private val classifier = load(context, "maestro.onnx")
+  private val mel = load(context, "melspectrogram_raw.pte")
+  private val embedding = load(context, "embedding_model.pte")
+  private val classifier = load(context, "maestro.pte")
 
   private val tail = FloatArray(TAIL)
   private var hops = 0
@@ -48,8 +42,16 @@ class WakeWordDetector(context: Context) : AutoCloseable {
   private val embInput = FloatArray(EMB_FRAMES * BINS)
   private val clfInput = FloatArray(EMB_COUNT * EMB_SIZE)
 
-  private fun load(context: Context, name: String): OrtSession =
-    env.createSession(context.assets.open("wakeword/$name").use { it.readBytes() }, options)
+  private fun load(context: Context, name: String): Module {
+    val dir = File(context.cacheDir, "wakeword").apply { mkdirs() }
+    val out = File(dir, name)
+    //executorch needs a filesystem path
+    val bytes = context.assets.open("wakeword/$name").use { it.readBytes() }
+    if (!out.exists() || out.length() != bytes.size.toLong()) {
+      out.writeBytes(bytes)
+    }
+    return Module.load(out.absolutePath, Module.LOAD_MODE_MMAP, 1)
+  }
 
   fun reset() {
     hops = 0
@@ -104,18 +106,12 @@ class WakeWordDetector(context: Context) : AutoCloseable {
     return run(classifier, clfInput, longArrayOf(1, EMB_COUNT.toLong(), EMB_SIZE.toLong()))[0]
   }
 
-  private fun run(session: OrtSession, data: FloatArray, shape: LongArray): FloatArray =
-    OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape).use { tensor ->
-      session.run(mapOf(session.inputNames.first() to tensor)).use { result ->
-        val out = (result[0] as OnnxTensor).floatBuffer
-        FloatArray(out.remaining()).also { out.get(it) }
-      }
-    }
+  private fun run(module: Module, data: FloatArray, shape: LongArray): FloatArray =
+    module.forward(EValue.from(Tensor.fromBlob(data, shape)))[0].toTensor().dataAsFloatArray
 
   override fun close() {
     mel.close()
     embedding.close()
     classifier.close()
-    options.close()
   }
 }

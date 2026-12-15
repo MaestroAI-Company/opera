@@ -230,8 +230,8 @@ function withNativeAndroid(config) {
       const drawableDir = path.join(projectRoot, 'app', 'src', 'main', 'res', 'drawable-nodpi');
       fs.mkdirSync(drawableDir, { recursive: true });
       fs.copyFileSync(path.join(TEMPLATES_DIR, 'res/drawable-nodpi/dream_preview.png'), path.join(drawableDir, 'dream_preview.png'));
-      //same models the web serves
-      const wakeWordSrc = path.resolve(__dirname, '..', 'public', 'wakeword');
+      //executorch wakeword models for android
+      const wakeWordSrc = path.join(TEMPLATES_DIR, 'assets', 'wakeword');
       const wakeWordDir = path.join(projectRoot, 'app', 'src', 'main', 'assets', 'wakeword');
       fs.mkdirSync(wakeWordDir, { recursive: true });
       for (const file of fs.readdirSync(wakeWordSrc)) {
@@ -407,8 +407,6 @@ function withNativeAndroid(config) {
       //play services models reduce apk size
       'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1',
       'com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1',
-      //same version as the js runtime
-      `com.microsoft.onnxruntime:onnxruntime-android:${require('onnxruntime-react-native/package.json').version}`,
       //needed by the uniffi bindings
       ...(HAS_HUB_CLIENT
         ? ['net.java.dev.jna:jna:5.17.0@aar', 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2']
@@ -419,6 +417,13 @@ function withNativeAndroid(config) {
       contents = contents.replace(
         'dependencies {',
         'dependencies {\n' + missing.map(dep => `    implementation("${dep}")`).join('\n')
+      );
+    }
+    const executorchJar = 'react-native-executorch/third-party/android/libs/executorch.jar';
+    if (!contents.includes(executorchJar)) {
+      contents = contents.replace(
+        'dependencies {',
+        `dependencies {\n    //executorch java api bundled by rne\n    compileOnly(files("../../node_modules/${executorchJar}"))`
       );
     }
     config.modResults.contents = contents;

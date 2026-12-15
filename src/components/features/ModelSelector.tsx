@@ -44,7 +44,6 @@ import videoIcon from "../../../assets/icons/camera2.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import micIcon from "../../../assets/icons/microphone2.svg";
 import quickIcon from "../../../assets/icons/quick2.svg";
-import tokenIcon from "../../../assets/icons/token.svg";
 import toolIcon from "../../../assets/icons/tool2.svg";
 import visionIcon from "../../../assets/icons/visibility2.svg";
 import lowIcon from "../../../assets/icons/weak2.svg";
@@ -1313,7 +1312,7 @@ export function ModelSelectorDrawer({
 
       {showTokenWindow && (
         <View style={[styles.contentCard, styles.downloadProgressRow]}>
-          <ProgressBar progress={usedTokens / contextWindow} icon={tokenIcon} />
+          <ProgressBar progress={usedTokens / contextWindow} animated={false} />
           <Text style={styles.tokenMaxLabel}>
             {t("modelSelector.tokenWindow")} : {usedTokens} / {contextWindow}
           </Text>

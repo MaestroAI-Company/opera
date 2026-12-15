@@ -1182,6 +1182,7 @@ export const tr = {
   "settings.tts.pack.title": "Maestro seslerini indir",
   "settings.tts.pack.help": "Maestro'nun sesini kullanmak ve kişiselleştirmek için ses paketini yükleyin.",
   "settings.tts.pack.download": "Maestro seslerini indir",
+  "settings.tts.pack.downloading": "İndiriliyor...",
   "settings.tts.speed": "Konuşma hızı",
   "settings.tts.downloading": "{engine} indiriliyor...",
   "settings.tts.downloadSuccess": "{engine} sesi başarıyla indirildi.",

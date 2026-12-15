@@ -1181,6 +1181,7 @@ export const en = {
   "settings.tts.pack.title": "Download Maestro voices",
   "settings.tts.pack.help": "Install the voice pack to use and personalize Maestro's voice.",
   "settings.tts.pack.download": "Download Maestro voices",
+  "settings.tts.pack.downloading": "Downloading...",
   "settings.tts.speed": "Speaking speed",
   "settings.tts.downloading": "Downloading {engine}...",
   "settings.tts.downloadSuccess": "{engine} voice downloaded successfully.",

@@ -1153,6 +1153,7 @@ export const es: Translations = {
   "settings.tts.pack.title": "Descargar las voces de Maestro",
   "settings.tts.pack.help": "Instala el paquete de voces para usar y personalizar la voz de Maestro.",
   "settings.tts.pack.download": "Descargar las voces de Maestro",
+  "settings.tts.pack.downloading": "Descargando...",
   "settings.tts.speed": "Velocidad de habla",
   "settings.tts.downloading": "Descargando {engine}...",
   "settings.tts.downloadSuccess": "Voz {engine} descargada correctamente.",

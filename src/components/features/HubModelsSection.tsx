@@ -38,7 +38,6 @@ import ProgressBar from "../ui/ProgressBar";
 import cancelIcon from "../../../assets/icons/cancel2.svg";
 import cloudIcon from "../../../assets/icons/cloud2.svg";
 import binIcon from "../../../assets/icons/delete2.svg";
-import downloadIcon from "../../../assets/icons/import2.svg";
 import ollamaIcon from "../../../assets/icons/ollama.svg";
 
 export type HubModelSelection =
@@ -375,10 +374,7 @@ function HubDownloadPage({
           </Text>
         )}
         <Group style={styles.infoGroup}>
-          <ProgressBar
-            progress={total ? received / total : 0}
-            icon={downloadIcon}
-          />
+          <ProgressBar progress={total ? received / total : 0} />
           <ActionButton
             label={t("settings.litert.downloaded")}
             rightElement={

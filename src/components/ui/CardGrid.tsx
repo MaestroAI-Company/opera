@@ -1,12 +1,27 @@
+import { vibrate } from "@/services/haptics";
 import { useState } from "react";
-import { Image, LayoutChangeEvent, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
-import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import {
+    Image,
+    LayoutChangeEvent,
+    Pressable,
+    StyleProp,
+    StyleSheet,
+    Text,
+    View,
+    ViewStyle,
+} from "react-native";
+import {
+    FontSizes,
+    Fonts,
+    Radius,
+    Spacing,
+    ThemeColors,
+} from "../../../constants/theme";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
-import Skeleton from "./Skeleton";
+import Skeleton, { ProgressFill } from "./Skeleton";
 import { pressStyle } from "./pressStyle";
-import { vibrate } from "@/services/haptics";
 
 export type GridCard = {
   key: string;
@@ -46,9 +61,14 @@ function useCardGridLayout(minCardWidth?: number, maxColumns?: number) {
   const computedColumns = isMobile
     ? 1
     : minCardWidth
-      ? Math.max(2, Math.floor((width + Spacing.md) / (minCardWidth + Spacing.md)))
+      ? Math.max(
+          2,
+          Math.floor((width + Spacing.md) / (minCardWidth + Spacing.md)),
+        )
       : 2;
-  const columns = maxColumns ? Math.min(maxColumns, computedColumns) : computedColumns;
+  const columns = maxColumns
+    ? Math.min(maxColumns, computedColumns)
+    : computedColumns;
   //prevent wrapping subpixel overflow
   const cardWidth =
     columns === 1
@@ -74,7 +94,10 @@ export function CardGridSkeleton({
   count: number;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const { columns, cardWidth, onLayout } = useCardGridLayout(minCardWidth, maxColumns);
+  const { columns, cardWidth, onLayout } = useCardGridLayout(
+    minCardWidth,
+    maxColumns,
+  );
 
   return (
     <View style={[styles.grid, style]} onLayout={onLayout}>
@@ -96,10 +119,19 @@ export function CardGridSkeleton({
 }
 
 //framed tiles of the items a user added or installed
-export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, style }: CardGridProps) {
+export default function CardGrid({
+  cards,
+  minCardWidth,
+  maxColumns,
+  iconSize,
+  style,
+}: CardGridProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
-  const { columns, cardWidth, onLayout } = useCardGridLayout(minCardWidth, maxColumns);
+  const { columns, cardWidth, onLayout } = useCardGridLayout(
+    minCardWidth,
+    maxColumns,
+  );
 
   return (
     <View style={[styles.grid, style]} onLayout={onLayout}>
@@ -111,7 +143,12 @@ export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, st
             key={card.key}
             disabled={card.disabled || !card.onPress}
             style={pressStyle(
-              [styles.card, { width: cardWidth, flexGrow: 1 }, lone && styles.cardWide, card.selected && styles.cardSelected],
+              [
+                styles.card,
+                { width: cardWidth, flexGrow: 1 },
+                lone && styles.cardWide,
+                card.selected && styles.cardSelected,
+              ],
               card.selected ? "primary" : "surface",
             )}
             onPress={() => {
@@ -127,28 +164,65 @@ export default function CardGrid({ cards, minCardWidth, maxColumns, iconSize, st
             }
           >
             {card.progress !== undefined && (
-              <View
-                pointerEvents="none"
-                style={[styles.fill, { width: `${Math.max(0, Math.min(1, card.progress)) * 100}%` }]}
-              />
+              <ProgressFill progress={card.progress} />
             )}
             {card.avatarUri ? (
-              <View style={[styles.avatarBox, iconSize !== undefined && { width: iconSize, height: iconSize }]}>
-                <Image source={{ uri: card.avatarUri }} style={styles.avatar} resizeMode="cover" />
+              <View
+                style={[
+                  styles.avatarBox,
+                  iconSize !== undefined && {
+                    width: iconSize,
+                    height: iconSize,
+                  },
+                ]}
+              >
+                <Image
+                  source={{ uri: card.avatarUri }}
+                  style={styles.avatar}
+                  resizeMode="cover"
+                />
               </View>
             ) : (
               card.icon && (
                 <AppIcon
                   source={card.icon}
-                  style={[styles.icon, iconSize !== undefined && { width: iconSize, height: iconSize }]}
-                  tintColor={card.active === false ? Colors.textMuted : Colors.textPrimary}
+                  style={[
+                    styles.icon,
+                    iconSize !== undefined && {
+                      width: iconSize,
+                      height: iconSize,
+                    },
+                  ]}
+                  tintColor={
+                    card.active === false
+                      ? Colors.textMuted
+                      : Colors.textPrimary
+                  }
                 />
               )
             )}
             <View style={styles.textCol}>
-              <View style={[styles.titleRow, !!card.status && styles.titleRowWithStatus]}>
-                {card.badge && <AppIcon source={card.badge} style={styles.badge} tintColor={Colors.textMuted} />}
-                <Text style={[styles.title, card.active === false && styles.muted, card.selected && styles.titleSelected]} numberOfLines={1}>
+              <View
+                style={[
+                  styles.titleRow,
+                  !!card.status && styles.titleRowWithStatus,
+                ]}
+              >
+                {card.badge && (
+                  <AppIcon
+                    source={card.badge}
+                    style={styles.badge}
+                    tintColor={Colors.textMuted}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.title,
+                    card.active === false && styles.muted,
+                    card.selected && styles.titleSelected,
+                  ]}
+                  numberOfLines={1}
+                >
                   {card.title}
                 </Text>
               </View>
@@ -195,14 +269,6 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingVertical: Spacing.lg,
       minHeight: 68,
       overflow: "hidden",
-    },
-    //grows from the left edge behind the content
-    fill: {
-      position: "absolute",
-      left: 0,
-      top: 0,
-      bottom: 0,
-      backgroundColor: Colors.primary,
     },
     cardWide: {
       minHeight: 70,

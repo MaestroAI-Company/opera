@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
 import { useVoicePackInstalled } from "../../hooks/useVoicePackInstalled";
@@ -16,10 +16,8 @@ import {
 } from "../../services/speech/engines";
 import ActionButton from "../ui/ActionButton";
 import Group from "../ui/Group";
-import ProgressBar from "../ui/ProgressBar";
 
 import downloadIcon from "../../../assets/icons/import2.svg";
-import { buzzPress } from "../ui/buzzPress";
 
 export const TTS_ENGINE_KEYS = {
   supertonic: "settings.tts.supertonic",
@@ -57,9 +55,17 @@ export default function VoiceEngineCard({ onOpenDownload }: { onOpenDownload: ()
       <Text style={[styles.helpText, styles.labelGap]}>{t("settings.tts.pack.help")}</Text>
       <Group>
         {download ? (
-          <Pressable onPress={buzzPress(onOpenDownload)}>
-            <ProgressBar progress={download.snapshot.progress} icon={downloadIcon} />
-          </Pressable>
+          <ActionButton
+            icon={downloadIcon}
+            label={t("settings.tts.pack.downloading")}
+            progress={download.snapshot.progress}
+            rightElement={
+              <Text style={styles.percentText}>
+                {Math.round(Math.max(0, Math.min(1, download.snapshot.progress)) * 100)}%
+              </Text>
+            }
+            onPress={onOpenDownload}
+          />
         ) : (
           <ActionButton icon={downloadIcon} label={t("settings.tts.pack.download")} onPress={handleDownloadPack} />
         )}
@@ -95,5 +101,10 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textMuted,
       marginTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
+    },
+    percentText: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.label,
+      color: Colors.textPrimary,
     },
   });

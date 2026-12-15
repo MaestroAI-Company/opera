@@ -7662,10 +7662,7 @@ export default function SettingsDrawer({
             </Text>
 
             <Group style={styles.infoGroup}>
-              <ProgressBar
-                progress={litertDownloadProgress?.progress ?? 0}
-                icon={download2Icon}
-              />
+              <ProgressBar progress={litertDownloadProgress?.progress ?? 0} />
               <ActionButton
                 label={t("settings.litert.downloaded")}
                 rightElement={

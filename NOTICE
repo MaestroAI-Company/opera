@@ -27,8 +27,7 @@ screens, safe-area-context, svg, webview, view-shot, keyboard-controller,
 quick-base64, quick-crypto, get-random-values, audio-api, executorch,
 blob-util, litert-lm, nitro-modules,
 code-highlighter), expo-paste-input, expo-quick-actions,
-expo-speech-recognition, onnxruntime-react-native and ONNX Runtime
-(Microsoft, native Android library and onnxruntime-web), KaTeX (code and
+expo-speech-recognition, ONNX Runtime (Microsoft, onnxruntime-web), KaTeX (code and
 fonts, embedded in src/components/ui/katexAssets.ts), fflate, buffer,
 @lottiefiles/dotlottie-react, core-js (bundled in pdf.js), Mermaid (loaded
 from a CDN), Tauri plugins (oauth, deep-link, http, opener)

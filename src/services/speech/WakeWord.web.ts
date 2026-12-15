@@ -1,5 +1,4 @@
-import type { InferenceSession } from 'onnxruntime-react-native';
-import type { Ort } from './ortRuntime';
+import type { Ort, OrtSession as InferenceSession } from './ortRuntime';
 import { ORT_BASE } from './ortRuntime.web';
 
 //v3b starting threshold

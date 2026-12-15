@@ -495,11 +495,6 @@ function withNativeAndroid(config) {
     const jvmargs = config.modResults.find((p) => p.key === 'org.gradle.jvmargs');
     if (jvmargs) jvmargs.value = value;
     else config.modResults.push({ type: 'property', key: 'org.gradle.jvmargs', value });
-    //both onnx runtimes ship this lib
-    const pickFirsts = 'android.packagingOptions.pickFirsts';
-    if (!config.modResults.some((p) => p.key === pickFirsts)) {
-      config.modResults.push({ type: 'property', key: pickFirsts, value: '**/libonnxruntime.so' });
-    }
     return config;
   });
 

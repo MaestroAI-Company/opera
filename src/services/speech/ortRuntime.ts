@@ -1,24 +1,39 @@
-import { NativeModules } from 'react-native';
-import type { InferenceSession } from 'onnxruntime-react-native';
+export type OrtSessionOptions = {
+  executionProviders?: string[];
+  intraOpNumThreads?: number;
+};
 
-export type Ort = typeof import('onnxruntime-react-native');
+export type OrtTensor = {
+  type: string;
+  data: Float32Array | BigInt64Array | Int32Array | Uint8Array | unknown;
+  dims: readonly number[];
+};
 
-//little cores slow the work
-const THREADS = 4;
+export type OrtSession = {
+  inputNames: readonly string[];
+  outputNames: readonly string[];
+  run(feeds: Record<string, OrtTensor>): Promise<Record<string, OrtTensor>>;
+  release(): Promise<void>;
+};
 
-export const RUNTIME_LABEL = `cpu, ${THREADS} threads`;
+export type Ort = {
+  Tensor: new (type: string, data: Float32Array | BigInt64Array | Int32Array | Uint8Array, dims: readonly number[]) => OrtTensor;
+  InferenceSession: {
+    create(source: string | Uint8Array, options?: OrtSessionOptions): Promise<OrtSession>;
+  };
+};
 
-//lib throws without its native module
+export const RUNTIME_LABEL = 'unavailable';
+
+//mobile uses executorch, web overrides this file
 export function ortAvailable(): boolean {
-  return !!NativeModules.Onnxruntime;
+  return false;
 }
 
 export async function loadOrt(): Promise<Ort> {
-  if (!ortAvailable()) throw new Error('ONNX Runtime is not available');
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require('onnxruntime-react-native') as Ort;
+  throw new Error('ONNX Runtime is not available on mobile');
 }
 
-export function sessionOptions(): InferenceSession.SessionOptions {
-  return { intraOpNumThreads: THREADS };
+export function sessionOptions(): OrtSessionOptions {
+  return {};
 }

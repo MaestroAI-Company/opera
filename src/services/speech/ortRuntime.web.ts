@@ -1,5 +1,4 @@
-import type { InferenceSession } from 'onnxruntime-react-native';
-import type { Ort } from './ortRuntime';
+import type { Ort, OrtSessionOptions } from './ortRuntime';
 import { NativeOrt } from './ortNative';
 
 export type { Ort };
@@ -45,6 +44,6 @@ export function loadOrt(): Promise<Ort> {
 }
 
 //wasm fallback when webgpu fails
-export function sessionOptions(): InferenceSession.SessionOptions {
+export function sessionOptions(): OrtSessionOptions {
   return { executionProviders: hasWebGpu() ? ['webgpu', 'wasm'] : ['wasm'] };
 }

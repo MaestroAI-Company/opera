@@ -59,7 +59,6 @@
     "fflate": "^0.8.3",
     "katex": "^0.18.2",
     "lottie-react-native": "~7.5.0",
-    "onnxruntime-react-native": "^1.24.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",

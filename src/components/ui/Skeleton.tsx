@@ -56,13 +56,7 @@ const WaveBucket = memo(function WaveBucket({
     return { fillOpacity: t * t };
   });
 
-  return (
-    <AnimatedPath
-      d={d}
-      fill={color}
-      animatedProps={animatedProps}
-    />
-  );
+  return <AnimatedPath d={d} fill={color} animatedProps={animatedProps} />;
 });
 
 //pixelated diagonal wave overlay
@@ -91,7 +85,11 @@ export const PixelWave = memo(function PixelWave({
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;
-    if (w > 0 && h > 0 && (w !== measuredSize.width || h !== measuredSize.height)) {
+    if (
+      w > 0 &&
+      h > 0 &&
+      (w !== measuredSize.width || h !== measuredSize.height)
+    ) {
       setMeasuredSize({ width: w, height: h });
     }
   };
@@ -140,7 +138,8 @@ export const PixelWave = memo(function PixelWave({
           style={[
             StyleSheet.absoluteFill,
             //disable svg edge antialiasing on web
-            Platform.OS === "web" && ({ shapeRendering: "crispEdges" } as ViewStyle),
+            Platform.OS === "web" &&
+              ({ shapeRendering: "crispEdges" } as ViewStyle),
           ]}
           pointerEvents="none"
         >

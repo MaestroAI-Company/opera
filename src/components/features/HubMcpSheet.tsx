@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
-    Image,
-    Keyboard,
-    Pressable,
-    PressableStateCallbackType,
-    ScrollView,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  Image,
+  Keyboard,
+  Pressable,
+  PressableStateCallbackType,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import addIcon from "../../../assets/icons/add2.svg";
@@ -21,27 +21,27 @@ import downloadIcon from "../../../assets/icons/import2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import {
-    Fonts,
-    FontSizes,
-    Radius,
-    Spacing,
-    ThemeColors,
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import {
-    mcpAvatar,
-    mcpSourceLabel,
-    runHubMcp,
-    useHubMcp,
+  mcpAvatar,
+  mcpSourceLabel,
+  runHubMcp,
+  useHubMcp,
 } from "../../hooks/useHubMcp";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { MIN_SEARCH_LENGTH } from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import {
-    hubErrorText,
-    McpFolders,
-    McpListing,
-    McpSource,
+  hubErrorText,
+  McpFolders,
+  McpListing,
+  McpSource,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
@@ -595,7 +595,7 @@ export default function HubMcpSheet({
               {error}
             </Text>
           )}
-          {(preparing && !listing.description) ? (
+          {preparing && !listing.description ? (
             <>
               <Text style={[styles.settingLabel, styles.detailSection]}>
                 {t("settings.litert.description")}

@@ -41,7 +41,13 @@ import {
 } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import {
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
+} from "../../../constants/theme";
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useKeyboardLift } from "../../hooks/useKeyboardLift";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
@@ -485,9 +491,7 @@ function notifyStack() {
           ? EMPTY_PROGRESSES
           : nextAbove.map((item) => item.progress);
       const rawDeepProgresses =
-        nextAbove.length < 2
-          ? EMPTY_PROGRESSES
-          : rawAboveProgresses.slice(1);
+        nextAbove.length < 2 ? EMPTY_PROGRESSES : rawAboveProgresses.slice(1);
       const aboveProgresses = sameProgresses(
         entry.snapshot.aboveProgresses,
         rawAboveProgresses,
@@ -1186,7 +1190,9 @@ const makeStyles = (Colors: ThemeColors) =>
       boxShadow: `-6px 6px 0px ${Colors.shadowInk}`,
       elevation: 5,
       overflow: CLIP_OVERFLOW,
-      ...(Platform.OS === "web" ? ({ isolation: "isolate" } as ViewStyle) : null),
+      ...(Platform.OS === "web"
+        ? ({ isolation: "isolate" } as ViewStyle)
+        : null),
       //content scrolls instead of leaving the screen
       maxWidth: "100%",
       maxHeight: "100%",

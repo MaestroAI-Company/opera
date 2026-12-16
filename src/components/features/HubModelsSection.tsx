@@ -246,7 +246,7 @@ const headerStyles = StyleSheet.create({
   logoBox: {
     width: 120,
     height: 120,
-    borderRadius: Radius.huge,
+    borderRadius: Radius.xxl,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
@@ -254,7 +254,7 @@ const headerStyles = StyleSheet.create({
   logoImage: {
     width: "100%",
     height: "100%",
-    borderRadius: Radius.huge,
+    borderRadius: Radius.xxl,
   },
 });
 

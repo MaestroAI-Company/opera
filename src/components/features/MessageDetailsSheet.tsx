@@ -61,6 +61,7 @@ export default function MessageDetailsSheet({ details, onClose, showAdvanced = f
     <DrawerSheet
       visible={!!details}
       onClose={onClose}
+      title={t("common.details")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

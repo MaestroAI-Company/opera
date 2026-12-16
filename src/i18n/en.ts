@@ -931,6 +931,7 @@ export const en = {
   "settings.quickFlow.help":
     "Generates conversation titles and reply suggestions in the background. Some tools use its model too. A small, fast model is recommended.",
   "settings.quickFlow.select": "Select Smart flow model",
+  "settings.quickFlow.none": "None",
   "settings.quickFlow.sameAsMain": "Same as main model",
 
   "settings.transcribeLocally.label": "Always Transcribe Locally",

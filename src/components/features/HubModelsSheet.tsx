@@ -1,64 +1,64 @@
 import { vibrate } from "@/services/haptics";
 import {
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 import {
-    Image,
-    Keyboard,
-    LayoutChangeEvent,
-    Pressable,
-    PressableStateCallbackType,
-    ScrollView,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  Image,
+  Keyboard,
+  LayoutChangeEvent,
+  Pressable,
+  PressableStateCallbackType,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, {
-    Easing,
-    interpolate,
-    interpolateColor,
-    runOnJS,
-    useAnimatedStyle,
-    useSharedValue,
-    withSequence,
-    withTiming,
+  Easing,
+  interpolate,
+  interpolateColor,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-    Fonts,
-    FontSizes,
-    Radius,
-    Spacing,
-    ThemeColors,
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import {
-    fileStem,
-    hubModelAvatar,
-    hubModelPublisher,
-    refreshHubCatalog,
-    repoLabel,
-    runHubModels,
-    useHubModels,
+  fileStem,
+  hubModelAvatar,
+  hubModelPublisher,
+  refreshHubCatalog,
+  repoLabel,
+  runHubModels,
+  useHubModels,
 } from "../../hooks/useHubModels";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import {
-    fetchModelDescription,
-    formatBytes,
-    MIN_SEARCH_LENGTH,
+  fetchModelDescription,
+  formatBytes,
+  MIN_SEARCH_LENGTH,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import {
-    CatalogModel,
-    ModelFile,
-    ModelRepo,
+  CatalogModel,
+  ModelFile,
+  ModelRepo,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
@@ -179,9 +179,7 @@ function VersionRowContent({
         )}
         {isInstalled && (
           <View style={[styles.versionBadge, styles.installedBadge]}>
-            <Text
-              style={[styles.versionBadgeText, styles.installedBadgeText]}
-            >
+            <Text style={[styles.versionBadgeText, styles.installedBadgeText]}>
               {t("settings.litert.installed")}
             </Text>
           </View>
@@ -587,8 +585,7 @@ export default function HubModelsSheet({
 
   const showPage = (next: Page) => setPage(next);
 
-  const parentOf = (p: Page): Page | null =>
-    p === "search" ? "browse" : null;
+  const parentOf = (p: Page): Page | null => (p === "search" ? "browse" : null);
 
   //android back steps up the pages before the sheet closes
   const handleBack = () => {
@@ -668,9 +665,7 @@ export default function HubModelsSheet({
   const noRoom =
     !!pending && status?.diskRoom != null && pending.size > status.diskRoom;
   const tooBig =
-    !!pending &&
-    !!status?.totalMemory &&
-    pending.size > status.totalMemory / 2;
+    !!pending && !!status?.totalMemory && pending.size > status.totalMemory / 2;
 
   const fileMeta = (file: string, size: number) => {
     const running = downloadOf(file);

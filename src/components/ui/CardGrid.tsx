@@ -2,6 +2,7 @@ import { vibrate } from "@/services/haptics";
 import { useState } from "react";
 import {
     Image,
+    ImageSourcePropType,
     LayoutChangeEvent,
     Pressable,
     StyleProp,
@@ -30,6 +31,8 @@ export type GridCard = {
   icon?: IconSource;
   //raster model avatar, takes precedence over icon
   avatarUri?: string | null;
+  //local raster avatar, takes precedence over icon
+  avatar?: ImageSourcePropType;
   //small mark left of the title
   badge?: IconSource;
   error?: boolean;
@@ -166,7 +169,7 @@ export default function CardGrid({
             {card.progress !== undefined && (
               <ProgressFill progress={card.progress} />
             )}
-            {card.avatarUri ? (
+            {card.avatar || card.avatarUri ? (
               <View
                 style={[
                   styles.avatarBox,
@@ -177,7 +180,7 @@ export default function CardGrid({
                 ]}
               >
                 <Image
-                  source={{ uri: card.avatarUri }}
+                  source={card.avatar ?? { uri: card.avatarUri! }}
                   style={styles.avatar}
                   resizeMode="cover"
                 />

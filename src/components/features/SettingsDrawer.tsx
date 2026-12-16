@@ -55,6 +55,12 @@ import {
   Spacing,
   ThemeColors,
 } from "../../../constants/theme";
+import {
+  hubModelAvatar,
+  hubModelName,
+  hubModelPublisher,
+  useHubModels,
+} from "../../hooks/useHubModels";
 import { AIModule } from "../../services/ai/AIModule";
 import {
   autoPromptTier,
@@ -307,6 +313,8 @@ import PageStack from "./PageStack";
 
 import addIcon from "../../../assets/icons/add.svg";
 import add2Icon from "../../../assets/icons/add2.svg";
+const aicoreIcon = require("../../../assets/icons/aicore.png");
+const appleFmIcon = require("../../../assets/icons/apple-fm.png");
 import arrowIcon from "../../../assets/icons/arrow2.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import reportsIcon from "../../../assets/icons/bug.svg";
@@ -329,6 +337,7 @@ import download2Icon from "../../../assets/icons/import2.svg";
 import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
+import laptopIcon from "../../../assets/icons/laptop2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import live2Icon from "../../../assets/icons/live2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
@@ -731,6 +740,11 @@ const hubModelIcon = (key: string) => {
   if (url === LLAMA_SERVER_URL) return undefined;
   return hubProviderKind(url) === "openai" ? providerCloudIcon : ollamaIcon;
 };
+const localModelAvatar = (id: string) => {
+  if (id.startsWith("aicore-")) return aicoreIcon;
+  if (id.startsWith("apple-fm-")) return appleFmIcon;
+  return undefined;
+};
 
 //centered provider title with optional inline rename
 const ServerSheetHeader = memo(function ServerSheetHeader({
@@ -956,12 +970,14 @@ const ModelToggleList = memo(function ModelToggleList({
   style,
   labelOf,
   iconOf,
+  avatarOf,
 }: {
   models: string[];
   cacheKey?: string;
   //models are keys here, these show them
   labelOf?: (model: string) => string;
   iconOf?: (model: string) => IconSource | undefined;
+  avatarOf?: (model: string) => string | undefined;
   loading: boolean;
   disabled?: string[];
   onChange: (next: string[]) => void;
@@ -1042,6 +1058,7 @@ const ModelToggleList = memo(function ModelToggleList({
       key: model,
       //path prefixes stay in the detail sheet
       title: label.slice(label.lastIndexOf("/") + 1),
+      avatarUri: avatarOf?.(model),
       icon: on ? plugInIcon : plugOutIcon,
       status: stateOf(on),
       active: on,
@@ -1304,6 +1321,25 @@ export default function SettingsDrawer({
   const [ollamaModelsLoading, setOllamaModelsLoading] = useState(false);
   const [hubDetailUrl, setHubDetailUrl] = useState<string | null>(null);
   const shownHubUrl = useRetainedValue(hubDetailUrl);
+  const hubModelsSnap = useHubModels(hubDetailUrl !== null);
+  const hubModelAvatarOf = useCallback(
+    (key: string) => {
+      const { url, model } = splitHubModelKey(key);
+      if (url === LLAMA_SERVER_URL) {
+        const installed = hubModelsSnap.status?.installed.find(
+          (m) =>
+            m.file === model ||
+            hubModelName(m.file, hubModelsSnap.catalog) === model,
+        );
+        const name = installed
+          ? hubModelName(installed.file, hubModelsSnap.catalog)
+          : model;
+        return hubModelAvatar(name, installed?.repo ?? undefined);
+      }
+      return hubModelPublisher(model) ? hubModelAvatar(model) : undefined;
+    },
+    [hubModelsSnap.status, hubModelsSnap.catalog],
+  );
   //hub server prefs live outside react state
   const [, setHubPrefsTick] = useState(0);
   //ignore stale server answers
@@ -1611,9 +1647,8 @@ export default function SettingsDrawer({
     setAlertConfig({ title, message, buttons, ...extraProps });
     setAlertModalVisible(true);
   };
-  //empty id means chores follow the main model
+  //empty id means chores follow the main model, "none" disables smart flow
   const [quickFlowId, setQuickFlowIdState] = useState("");
-  const [quickFlowEnabled, setQuickFlowEnabledState] = useState(true);
   const voice = useVoice();
   const [ttsSpeed, setTtsSpeedState] = useState(
     () => Settings.getCached().ttsSpeed,
@@ -2087,15 +2122,16 @@ export default function SettingsDrawer({
       setOllamaServersState(getOllamaServers());
       setOpenAIServersState(getOpenAIServers());
       setEnabledProvidersState(getEnabledProviders());
-      setQuickFlowEnabledState(s.quickFlowEnabled);
       setQuickFlowIdState(
-        s.quickFlowModel
-          ? quickFlowOptionId(
-              s.quickFlowService,
-              s.quickFlowUrl,
-              s.quickFlowModel,
-            )
-          : "",
+        !s.quickFlowEnabled
+          ? "none"
+          : s.quickFlowModel
+            ? quickFlowOptionId(
+                s.quickFlowService,
+                s.quickFlowUrl,
+                s.quickFlowModel,
+              )
+            : "",
       );
       setWhisperModelState(s.whisperModel);
       setWhisperLanguageState(s.whisperLanguage);
@@ -2196,13 +2232,14 @@ export default function SettingsDrawer({
     const onGeneral =
       activeSubPage === "general" ||
       (isSplitLayout && activeSubPage === "main");
-    if (!visible || !quickFlowEnabled || (!onGeneral && !searchSheetVisible)) {
+    if (!visible || (!onGeneral && !searchSheetVisible)) {
       return;
     }
     let cancelled = false;
     (async () => {
       const sources = buildSources(localAvailable);
       const rows: SelectorOption[] = [
+        { id: "none", label: t("settings.quickFlow.none") },
         { id: "", label: t("settings.quickFlow.sameAsMain") },
       ];
       //query all sources in parallel
@@ -2229,7 +2266,6 @@ export default function SettingsDrawer({
     };
   }, [
     visible,
-    quickFlowEnabled,
     activeSubPage,
     isSplitLayout,
     searchSheetVisible,
@@ -2283,15 +2319,15 @@ export default function SettingsDrawer({
     }
   };
 
-  const setQuickFlowEnabled = (v: boolean) => {
-    setQuickFlowEnabledState(v);
-    Settings.set("quickFlowEnabled", v);
-  };
-
   const handleSelectQuickFlow = (id: string) => {
     setQuickFlowIdState(id);
+    if (id === "none") {
+      Settings.set("quickFlowEnabled", false);
+      return;
+    }
     const { service, url, model } = parseQuickFlowOptionId(id);
     Settings.setMany({
+      quickFlowEnabled: true,
       quickFlowService: service,
       quickFlowUrl: url,
       quickFlowModel: model,
@@ -4757,19 +4793,21 @@ export default function SettingsDrawer({
       {/* smart flow card */}
       <View style={styles.contentCard}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
+          <View style={isWide && styles.toggleGroupRow}>
+            <View style={isWide && styles.toggleGroupContent}>
               <Text style={styles.settingLabel}>
                 {t("settings.quickFlow.label")}
               </Text>
-              <Text style={styles.helpText}>
+              <Text
+                style={[
+                  styles.helpText,
+                  !isWide && { marginBottom: Spacing.md },
+                ]}
+              >
                 {t("settings.quickFlow.help")}
               </Text>
             </View>
-            <Toggle checked={quickFlowEnabled} onToggle={setQuickFlowEnabled} />
-          </View>
-          {quickFlowEnabled && (
-            <Group style={{ marginTop: Spacing.md }}>
+            <Group style={isWide && styles.sliderGroup}>
               <Selector
                 options={quickFlowOptions}
                 selectedValue={quickFlowId}
@@ -4778,7 +4816,7 @@ export default function SettingsDrawer({
                 fullWidth
               />
             </Group>
-          )}
+          </View>
         </View>
       </View>
 
@@ -5905,7 +5943,7 @@ export default function SettingsDrawer({
                 ? [
                     {
                       key: "ondevice",
-                      icon: phoneIcon,
+                      icon: isDesktop ? laptopIcon : phoneIcon,
                       title: t("settings.service.litert"),
                       active: onDeviceProviders.some((id) =>
                         enabledProviders.includes(id),
@@ -6064,6 +6102,7 @@ export default function SettingsDrawer({
           disabled={disabledKeys}
           labelOf={hubModelLabel}
           iconOf={hubModelIcon}
+          avatarOf={hubModelAvatarOf}
           onChange={setHubDisabledKeys}
           onShowAll={openServerModelsList}
           onOpenModel={openServerModel}
@@ -6227,11 +6266,18 @@ export default function SettingsDrawer({
                   ...localModels.map((model) => ({
                     id: model.id,
                     label: model.label,
+                    avatar: localModelAvatar(model.id),
+                    avatarUri: undefined,
                     onPress: () => openLocalModel(model.id),
                   })),
                   ...installedLitertModels.map((model) => ({
                     id: model.id,
                     label: model.label,
+                    avatar: undefined,
+                    avatarUri: modelAvatarUrl(
+                      getCatalogEntry(model.id),
+                      model.id,
+                    ),
                     onPress: () => openInstalledLitert(model.id),
                   })),
                 ].map((model) => {
@@ -6239,6 +6285,8 @@ export default function SettingsDrawer({
                   return {
                     key: model.id,
                     title: model.label,
+                    avatar: model.avatar,
+                    avatarUri: model.avatarUri,
                     icon: on ? plugInIcon : plugOutIcon,
                     active: on,
                     status: t(
@@ -8474,6 +8522,7 @@ export default function SettingsDrawer({
     disabled?: string[];
     labelOf?: (model: string) => string;
     iconOf?: (model: string) => IconSource | undefined;
+    avatarOf?: (model: string) => string | undefined;
     onChange: (next: string[]) => void;
   };
 
@@ -8512,6 +8561,7 @@ export default function SettingsDrawer({
         disabled: disabledKeys,
         labelOf: hubModelLabel,
         iconOf: hubModelIcon,
+        avatarOf: hubModelAvatarOf,
         onChange: setHubDisabledKeys,
       };
     }
@@ -8578,6 +8628,7 @@ export default function SettingsDrawer({
                       disabled={listConfig.disabled}
                       labelOf={listConfig.labelOf}
                       iconOf={listConfig.iconOf}
+                      avatarOf={listConfig.avatarOf}
                       onChange={listConfig.onChange}
                       onOpenModel={openServerModel}
                       showAll
@@ -8612,6 +8663,7 @@ export default function SettingsDrawer({
                           disabled={listConfig.disabled}
                           labelOf={listConfig.labelOf}
                           iconOf={listConfig.iconOf}
+                          avatarOf={listConfig.avatarOf}
                           onChange={listConfig.onChange}
                           onOpenModel={openServerModel}
                           showAll
@@ -9831,28 +9883,17 @@ export default function SettingsDrawer({
         advancedMode,
         setAdvancedMode,
       ),
-      toggle(
-        "quickFlowEnabled",
+      control(
+        "quickFlow",
         t("settings.quickFlow.label"),
-        t("settings.quickFlow.help"),
-        quickFlowEnabled,
-        setQuickFlowEnabled,
+        <Selector
+          options={quickFlowOptions}
+          selectedValue={quickFlowId}
+          onSelect={handleSelectQuickFlow}
+          title={t("settings.quickFlow.select")}
+          fullWidth
+        />,
       ),
-      ...(quickFlowEnabled
-        ? [
-            control(
-              "quickFlow",
-              t("settings.quickFlow.select"),
-              <Selector
-                options={quickFlowOptions}
-                selectedValue={quickFlowId}
-                onSelect={handleSelectQuickFlow}
-                title={t("settings.quickFlow.select")}
-                fullWidth
-              />,
-            ),
-          ]
-        : []),
       ...(isTauri
         ? [
             toggle(

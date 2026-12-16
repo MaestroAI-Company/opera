@@ -907,6 +907,7 @@ export const de: Translations = {
   "settings.quickFlow.help":
     "Erstellt Titel von Unterhaltungen und Antwortvorschläge im Hintergrund. Einige Werkzeuge nutzen auch sein Modell. Ein kleines, schnelles Modell wird empfohlen.",
   "settings.quickFlow.select": "Smart-flow-Modell auswählen",
+  "settings.quickFlow.none": "Keins",
   "settings.quickFlow.sameAsMain": "Wie das Hauptmodell",
 
   "settings.transcribeLocally.label": "Immer lokal transkribieren",

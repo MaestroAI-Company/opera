@@ -932,6 +932,7 @@ export const tr = {
   "settings.quickFlow.help":
     "Sohbet başlıklarını ve yanıt önerilerini arka planda oluşturur. Bazı araçlar da modelini kullanır. Küçük ve hızlı bir model önerilir.",
   "settings.quickFlow.select": "Smart flow modelini seçin",
+  "settings.quickFlow.none": "Yok",
   "settings.quickFlow.sameAsMain": "Ana modelle aynı",
 
   "settings.transcribeLocally.label": "Her Zaman Yerel Olarak Yazıya Dök",

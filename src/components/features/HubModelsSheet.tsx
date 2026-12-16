@@ -70,6 +70,7 @@ import { LIFT_IN, LIFT_OUT, useHoldLift } from "../ui/holdLift";
 import { lockTextSelection } from "../ui/lockTextSelection";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
+import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
@@ -96,7 +97,7 @@ const rubberBand = (d: number, dim: number) => {
   return sign * dim * (1 - 1 / (1 + Math.abs(d) / dim));
 };
 
-type Page = "browse" | "search" | "model";
+type Page = "browse" | "search";
 type Detail = {
   repo: string;
   name: string;
@@ -508,24 +509,25 @@ export default function HubModelsSheet({
   const insets = useSafeAreaInsets();
   const { api, status, catalog } = useHubModels(visible);
   const [page, setPage] = useState<Page>("browse");
-  const [modelFrom, setModelFrom] = useState<Page>("browse");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ModelRepo[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [handoff, setHandoff] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [detailVisible, setDetailVisible] = useState(false);
   const [versionsVisible, setVersionsVisible] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bodyWidth, setBodyWidth] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const detailScrollRef = useRef<ScrollView>(null);
 
   //each opening starts on the catalog
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
     setVersionsVisible(false);
+    setDetailVisible(false);
     setPending(null);
     if (visible) {
       setPage("browse");
@@ -586,7 +588,7 @@ export default function HubModelsSheet({
   const showPage = (next: Page) => setPage(next);
 
   const parentOf = (p: Page): Page | null =>
-    p === "model" ? modelFrom : p === "search" ? "browse" : null;
+    p === "search" ? "browse" : null;
 
   //android back steps up the pages before the sheet closes
   const handleBack = () => {
@@ -594,19 +596,15 @@ export default function HubModelsSheet({
     if (parent === null) return false;
     Keyboard.dismiss();
     setHandoff(false);
-    setVersionsVisible(false);
     showPage(parent);
     return true;
   };
 
-  //a model found by search steps back to its results
   const openSearch = () => {
-    if (page !== "model" || modelFrom !== "search") {
-      setQuery("");
-      setResults([]);
-      setSearchLoading(false);
-      setSearchFailed(false);
-    }
+    setQuery("");
+    setResults([]);
+    setSearchLoading(false);
+    setSearchFailed(false);
     setHandoff(true);
     showPage("search");
   };
@@ -615,13 +613,12 @@ export default function HubModelsSheet({
     if (!api) return;
     Keyboard.dismiss();
     setVersionsVisible(false);
-    if (page === "model") {
+    if (detailVisible) {
       //similar model swaps in place
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      detailScrollRef.current?.scrollTo({ y: 0, animated: false });
     } else {
-      setModelFrom(page);
+      setDetailVisible(true);
     }
-    showPage("model");
     setError(null);
     setDetail({ repo, name, file, files: null });
     fetchModelDescription(repo).then((description) =>
@@ -655,6 +652,7 @@ export default function HubModelsSheet({
     try {
       await runHubModels((models) => models.download(target.repo, target.file));
       setVersionsVisible(false);
+      setDetailVisible(false);
       onClose();
     } catch (e) {
       setVersionsVisible(false);
@@ -924,13 +922,20 @@ export default function HubModelsSheet({
               {!!publisher && (
                 <Text style={styles.detailMeta}>{publisher}</Text>
               )}
-              <Text style={styles.detailMeta}>
-                {!files
-                  ? t("settings.litert.loading")
-                  : chosen
+              {!files ? (
+                <Skeleton
+                  width={72}
+                  height={14}
+                  borderRadius={Radius.sm}
+                  style={{ marginTop: Spacing.xs2 }}
+                />
+              ) : (
+                <Text style={styles.detailMeta}>
+                  {chosen
                     ? fileMeta(chosen.file, chosen.size)
                     : t("hubModels.noFiles")}
-              </Text>
+                </Text>
+              )}
               {!!chosen && (
                 <Text style={styles.detailMeta}>{fileStem(chosen.file)}</Text>
               )}
@@ -978,11 +983,13 @@ export default function HubModelsSheet({
           <Text style={[styles.settingLabel, styles.detailSection]}>
             {t("settings.litert.description")}
           </Text>
-          <Text style={styles.helpText}>
-            {description === undefined
-              ? t("settings.litert.loading")
-              : (description ?? t("settings.litert.noDescription"))}
-          </Text>
+          {description === undefined ? (
+            <DescriptionSkeleton />
+          ) : (
+            <Text style={styles.helpText}>
+              {description ?? t("settings.litert.noDescription")}
+            </Text>
+          )}
         </View>
 
         {others.length > 0 && (
@@ -1012,10 +1019,9 @@ export default function HubModelsSheet({
     </Group>
   );
 
-  //catalog, search and model push like settings pages
-  const renderPage = (p: Page, active: boolean) => (
+  //catalog and search push like settings pages
+  const renderPage = (p: Page) => (
     <SheetScrollView
-      ref={active ? scrollRef : undefined}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
@@ -1023,22 +1029,13 @@ export default function HubModelsSheet({
         <View style={styles.contentCard}>{browseList}</View>
       ) : (
         <>
-          {p === "search" && (
-            <View style={styles.contentCard}>{renderSearchField()}</View>
-          )}
-          {p === "model" ? renderDetail() : searchList}
+          <View style={styles.contentCard}>{renderSearchField()}</View>
+          {searchList}
         </>
       )}
-      {(p === "browse" || p === "model") && (
-        <View style={styles.floatingSearchSpacer} />
-      )}
+      {p === "browse" && <View style={styles.floatingSearchSpacer} />}
     </SheetScrollView>
   );
-
-  const titleOf = (p: Page) =>
-    p === "model"
-      ? (detail?.repo ?? t("sampler.home.models"))
-      : t("sampler.home.models");
 
   return (
     <>
@@ -1046,8 +1043,8 @@ export default function HubModelsSheet({
         visible={visible}
         onClose={onClose}
         onBack={page !== "browse" ? handleBack : undefined}
-        backPulseKey={page === "model" ? detail?.repo : page}
-        title={titleOf(page)}
+        backPulseKey={page}
+        title={t("sampler.home.models")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -1072,15 +1069,11 @@ export default function HubModelsSheet({
         >
           <PageStack
             page={page}
-            visible={visible}
-            width={bodyWidth}
             parentOf={parentOf}
             onBack={handleBack}
-            titleOf={titleOf}
             renderPage={renderPage}
           />
-          {/* stays pinned above browse and model page transitions */}
-          {(page === "browse" || page === "model") && (
+          {page === "browse" && (
             <FloatingSearchBar
               label={t("hubModels.searchPlaceholder")}
               onPress={openSearch}
@@ -1088,6 +1081,34 @@ export default function HubModelsSheet({
             />
           )}
         </SheetBody>
+      </DrawerSheet>
+
+      <DrawerSheet
+        visible={detailVisible && !!detail}
+        onClose={() => {
+          setVersionsVisible(false);
+          setDetailVisible(false);
+        }}
+        title={detail?.repo ?? t("sampler.home.models")}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        sheetStyle={[
+          styles.sheet,
+          {
+            height: windowHeight - insets.top - Spacing.xl2,
+          },
+        ]}
+        desktopStyle={[styles.desktopCard, { height: "100%" }]}
+      >
+        <SheetScrollView
+          ref={detailScrollRef}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {renderDetail()}
+        </SheetScrollView>
       </DrawerSheet>
 
       <DrawerSheet

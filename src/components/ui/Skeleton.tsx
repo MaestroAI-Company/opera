@@ -19,7 +19,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
-import { Radius } from "../../../constants/theme";
+import { Radius, Spacing } from "../../../constants/theme";
 import { useColors } from "../../hooks/useTheme";
 
 export type SkeletonProps = {
@@ -210,7 +210,7 @@ export const ProgressFill = memo(function ProgressFill({
   );
 });
 
-export default memo(function Skeleton({
+const Skeleton = memo(function Skeleton({
   width = "100%",
   height = 16,
   borderRadius = Radius.md,
@@ -236,9 +236,25 @@ export default memo(function Skeleton({
   );
 });
 
+export default Skeleton;
+
+export const DescriptionSkeleton = memo(function DescriptionSkeleton() {
+  return (
+    <View style={styles.description}>
+      <Skeleton height={14} borderRadius={Radius.sm} />
+      <Skeleton width="90%" height={14} borderRadius={Radius.sm} />
+      <Skeleton width="65%" height={14} borderRadius={Radius.sm} />
+    </View>
+  );
+});
+
 const styles = StyleSheet.create({
   base: {
     overflow: "hidden",
+  },
+  description: {
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   fill: {
     position: "absolute",

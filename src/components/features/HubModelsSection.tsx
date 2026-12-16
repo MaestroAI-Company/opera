@@ -34,6 +34,7 @@ import CardGrid, { type GridCard } from "../ui/CardGrid";
 import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
+import { DescriptionSkeleton } from "../ui/Skeleton";
 
 import cancelIcon from "../../../assets/icons/cancel2.svg";
 import cloudIcon from "../../../assets/icons/cloud2.svg";
@@ -517,11 +518,13 @@ function HubInstalledPage({
             <Text style={[styles.settingLabel, styles.detailSection]}>
               {t("settings.litert.description")}
             </Text>
-            <Text style={styles.helpText}>
-              {description?.repo !== repo
-                ? t("settings.litert.loading")
-                : (description.text ?? t("settings.litert.noDescription"))}
-            </Text>
+            {description?.repo !== repo ? (
+              <DescriptionSkeleton />
+            ) : (
+              <Text style={styles.helpText}>
+                {description.text ?? t("settings.litert.noDescription")}
+              </Text>
+            )}
           </>
         )}
       </View>

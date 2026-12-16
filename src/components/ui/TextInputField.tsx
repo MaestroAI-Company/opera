@@ -1,6 +1,6 @@
 import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
-import { Pressable, StyleProp, StyleSheet, TextInput, TextInputProps, ViewStyle } from "react-native";
+import { Platform, Pressable, StyleProp, StyleSheet, TextInput, TextInputProps, ViewStyle } from "react-native";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import AppIcon, { IconSource } from "./AppIcon";
@@ -51,6 +51,7 @@ export default function TextInputField({
   secureTextEntry,
   autoCapitalize,
   autoCorrect,
+  autoFocus,
   ...props
 }: TextInputFieldProps) {
   const Colors = useColors();
@@ -62,6 +63,13 @@ export default function TextInputField({
   const [showTrailing, setShowTrailing] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hideTimer.current), []);
+  //avoid web autofocus scrolling offscreen containers
+  useEffect(() => {
+    if (!autoFocus || Platform.OS !== "web") return;
+    (inputRef.current as unknown as HTMLElement | null)?.focus?.({
+      preventScroll: true,
+    });
+  }, [autoFocus]);
   const isLarge = variant === "large";
   const isPassword = variant === "password" || Boolean(secureTextEntry);
   const isSearch = variant === "search";
@@ -141,6 +149,7 @@ export default function TextInputField({
         secureTextEntry={isPassword && !revealed}
         autoCapitalize={autoCapitalize ?? (isPassword || isSearch ? "none" : undefined)}
         autoCorrect={autoCorrect ?? (isPassword || isSearch ? false : undefined)}
+        autoFocus={Platform.OS === "web" ? false : autoFocus}
         {...props}
       />
       {trailing && showTrailing && (

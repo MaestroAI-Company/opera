@@ -213,13 +213,14 @@ import ProgressBar from "../ui/ProgressBar";
 import Selector, { SelectorOption } from "../ui/Selector";
 import Slider from "../ui/Slider";
 import SliderToggle from "../ui/SliderToggle";
-import Skeleton from "../ui/Skeleton";
+import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import AssistantOverlayAnimation from "./AssistantOverlayAnimation";
 import BugReportSheet from "./BugReportSheet";
 import CloudAnimation from "./CloudAnimation";
 import DrawerSheet, {
+  CLIP_OVERFLOW,
   DESKTOP_SHEET_WIDTH,
   SheetBody,
   SheetKeyboardAwareScrollView,
@@ -641,17 +642,6 @@ const PromptTierSelector = memo(function PromptTierSelector({
     </>
   );
 });
-
-const DescriptionSkeleton = () => {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.descriptionSkeleton}>
-      <Skeleton height={14} borderRadius={Radius.sm} />
-      <Skeleton width="90%" height={14} borderRadius={Radius.sm} />
-      <Skeleton width="65%" height={14} borderRadius={Radius.sm} />
-    </View>
-  );
-};
 
 //override wins over server caps
 const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
@@ -1363,7 +1353,6 @@ export default function SettingsDrawer({
   const shownServerModelKind = useRetainedValue(serverModelKind);
   const [serverModel, setServerModel] = useState<string | null>(null);
   const shownServerModel = useRetainedValue(serverModel);
-  const [serverPageWidth, setServerPageWidth] = useState(320);
   const [serverModelsSearchQuery, setServerModelsSearchQuery] = useState("");
   const [serverModelsSearchHandoff, setServerModelsSearchHandoff] =
     useState(false);
@@ -3235,14 +3224,10 @@ export default function SettingsDrawer({
   );
 
   const openLitertSearch = () => {
-    //a model found by search steps back to its results
-    if (!(litertDetail !== null && litertSearchVisible)) {
-      setHfModelInput("");
-      setLitertSearchResults([]);
-      setLitertSearchLoading(false);
-      setLitertSearchFailed(false);
-    }
-    setLitertDetail(null);
+    setHfModelInput("");
+    setLitertSearchResults([]);
+    setLitertSearchLoading(false);
+    setLitertSearchFailed(false);
     setLitertSearchHandoff(true);
     setLitertSearchVisible(true);
   };
@@ -7721,20 +7706,17 @@ export default function SettingsDrawer({
           : null;
   const shownLitertModelKind = useRetainedValue(litertModelKind);
 
-  type LitertAddModelPage = "browse" | "search" | "model";
+  type LitertAddModelPage = "browse" | "search";
 
-  const litertAddModelPage: LitertAddModelPage =
-    litertDetail !== null ? "model" : litertSearchVisible ? "search" : "browse";
+  const litertAddModelPage: LitertAddModelPage = litertSearchVisible
+    ? "search"
+    : "browse";
 
   const handleLitertAddModelBack = () => {
     if (litertAddModelPage === "browse") return false;
     Keyboard.dismiss();
-    if (litertAddModelPage === "model") {
-      setLitertDetail(null);
-    } else if (litertAddModelPage === "search") {
-      setLitertSearchVisible(false);
-      setLitertSearchHandoff(false);
-    }
+    setLitertSearchVisible(false);
+    setLitertSearchHandoff(false);
     return true;
   };
 
@@ -7821,11 +7803,6 @@ export default function SettingsDrawer({
   );
 
   //add-model browser sheet over on-device sheet
-  const litertAddTitleOf = (p: LitertAddModelPage) =>
-    p === "model"
-      ? (shownLitertDetail?.repoId ?? t("settings.litert.addModel"))
-      : t("settings.litert.addModel");
-
   const litertAddModelSheet = (
     <DrawerSheet
       visible={litertBrowseVisible}
@@ -7836,12 +7813,8 @@ export default function SettingsDrawer({
         setLitertDetail(null);
       }}
       onBack={litertAddModelPage !== "browse" ? handleLitertAddModelBack : undefined}
-      backPulseKey={
-        litertAddModelPage === "model"
-          ? (shownLitertDetail?.repoId ?? litertAddModelPage)
-          : litertAddModelPage
-      }
-      title={litertAddTitleOf(litertAddModelPage)}
+      backPulseKey={litertAddModelPage}
+      title={t("settings.litert.addModel")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -7865,22 +7838,10 @@ export default function SettingsDrawer({
       >
         <PageStack
           page={litertAddModelPage}
-          visible={litertBrowseVisible}
-          width={addModelBodyWidth}
-          parentOf={(p) =>
-            p === "model"
-              ? litertSearchVisible
-                ? "search"
-                : "browse"
-              : p === "search"
-                ? "browse"
-                : null
-          }
+          parentOf={(p) => (p === "search" ? "browse" : null)}
           onBack={handleLitertAddModelBack}
-          titleOf={litertAddTitleOf}
           renderPage={(page) => (
             <SheetScrollView
-              ref={page === "model" ? addModelScrollRef : undefined}
               contentContainerStyle={styles.addModelSheetContent}
               keyboardShouldPersistTaps="handled"
             >
@@ -7898,18 +7859,10 @@ export default function SettingsDrawer({
                   {litertSearchList}
                 </>
               )}
-              {page === "model" && (
-                <>
-                  {renderLitertDetail()}
-                  <View style={styles.floatingSearchSpacer} />
-                </>
-              )}
             </SheetScrollView>
           )}
         />
-        {/* floats above browse and model transitions */}
-        {(litertAddModelPage === "browse" ||
-          litertAddModelPage === "model") && (
+        {litertAddModelPage === "browse" && (
           <FloatingSearchBar
             label={t("settings.litert.addModelPlaceholder")}
             onPress={openLitertSearch}
@@ -7917,6 +7870,34 @@ export default function SettingsDrawer({
           />
         )}
       </SheetBody>
+    </DrawerSheet>
+  );
+
+  //model detail sheet over the add-model browser
+  const litertDetailSheet = (
+    <DrawerSheet
+      visible={litertDetail !== null}
+      onClose={() => setLitertDetail(null)}
+      title={shownLitertDetail?.repoId ?? t("settings.litert.addModel")}
+      mode="overlay"
+      isLargeScreen={isLargeScreen}
+      isDesktop={isDesktop}
+      handleContainerStyle={styles.sheetHandleContainer}
+      sheetStyle={[
+        styles.addModelSheet,
+        {
+          height: sheetMaxHeight,
+        },
+      ]}
+      desktopStyle={styles.searchSheetDesktop}
+    >
+      <SheetScrollView
+        ref={addModelScrollRef}
+        contentContainerStyle={styles.addModelSheetContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {renderLitertDetail()}
+      </SheetScrollView>
     </DrawerSheet>
   );
 
@@ -8570,17 +8551,9 @@ export default function SettingsDrawer({
         ]}
         desktopStyle={styles.searchSheetDesktop}
       >
-        <SheetBody
-          style={styles.litertSheetBody}
-          onLayout={(e) => {
-            const width = e.nativeEvent.layout.width;
-            setServerPageWidth((prev) => (prev !== width ? width : prev));
-          }}
-        >
+        <SheetBody style={styles.litertSheetBody}>
           <PageStack
             page={serverPage}
-            visible={visible}
-            width={serverPageWidth}
             parentOf={(p) =>
               p === "search" ? "list" : p === "list" ? "main" : null
             }
@@ -10195,6 +10168,7 @@ export default function SettingsDrawer({
       {litertSheet}
       {litertModelSheet}
       {litertAddModelSheet}
+      {litertDetailSheet}
       {helpSheet}
       {ollamaServerSheet}
       {hubServerSheet}
@@ -10440,7 +10414,7 @@ const makeStyles = (Colors: ThemeColors) =>
       borderRadius: Radius.window,
       borderWidth: 2,
       borderColor: Colors.border,
-      overflow: "hidden",
+      overflow: CLIP_OVERFLOW,
     },
     //the os window frames it, the title bar strip stays inside each column
     windowedWrapper: {
@@ -10473,7 +10447,7 @@ const makeStyles = (Colors: ThemeColors) =>
     desktopPage: {
       flex: 1,
       paddingHorizontal: Spacing.lg2,
-      overflow: "hidden",
+      overflow: CLIP_OVERFLOW,
     },
     desktopPageContent: {
       width: "100%",
@@ -10708,10 +10682,6 @@ const makeStyles = (Colors: ThemeColors) =>
       flexDirection: "row",
       gap: Spacing.lg2,
       overflow: "hidden",
-    },
-    descriptionSkeleton: {
-      gap: Spacing.sm,
-      marginTop: Spacing.xs,
     },
     litertCarouselColumn: {
       gap: Spacing.lg2,

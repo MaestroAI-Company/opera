@@ -349,7 +349,6 @@ export default function HubProfileSheet({
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState<Page>("pick");
-  const [bodyWidth, setBodyWidth] = useState(0);
   //desktop card hugs the page it shows
   const [pageHeight, setPageHeight] = useState(400);
   const [selfProfile, setSelfProfile] = useState<HubProfile | null>(null);
@@ -925,15 +924,9 @@ export default function HubProfileSheet({
               height: pageHeight,
             },
           ]}
-          onLayout={(e) => {
-            const width = e.nativeEvent.layout.width;
-            setBodyWidth((prev) => (prev !== width ? width : prev));
-          }}
         >
           <PageStack
             page={page}
-            visible={visible}
-            width={bodyWidth}
             parentOf={parentOf}
             onBack={handleBack}
             titleOf={titleOf}

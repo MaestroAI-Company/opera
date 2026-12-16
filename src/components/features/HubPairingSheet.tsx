@@ -114,7 +114,6 @@ export default function HubPairingSheet({
   //hub shown before its profiles
   const [picked, setPicked] = useState<NearbyHub | null>(null);
   const [noWifi, setNoWifi] = useState(false);
-  const [bodyWidth, setBodyWidth] = useState(0);
 
   //a reopened sheet starts clean
   const [prevVisible, setPrevVisible] = useState(visible);
@@ -636,17 +635,9 @@ export default function HubPairingSheet({
         desktopStyle={[styles.desktopCard, paged && { height: "100%" }]}
       >
         {paged ? (
-          <SheetBody
-            style={styles.body}
-            onLayout={(e) => {
-              const width = e.nativeEvent.layout.width;
-              setBodyWidth((prev) => (prev !== width ? width : prev));
-            }}
-          >
+          <SheetBody style={styles.body}>
             <PageStack
               page={shownPage}
-              visible={visible}
-              width={bodyWidth}
               parentOf={(p) => (p === "orbit" ? null : "orbit")}
               onBack={handleBack}
               titleOf={titleOf}

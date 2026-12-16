@@ -1,6 +1,7 @@
 import {
     memo,
     ReactNode,
+    useCallback,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -10,13 +11,18 @@ import {
 import {
     Animated,
     Keyboard,
+    LayoutChangeEvent,
     PanResponder,
     Platform,
     StyleSheet,
     View,
 } from "react-native";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
-import { SheetPageTitle } from "./DrawerSheet";
+import {
+    CLIP_OVERFLOW,
+    SheetPageTitle,
+    useSheetContext,
+} from "./DrawerSheet";
 import {
     DRAWER_NATIVE_DRIVER,
     gestureVelocity,
@@ -126,8 +132,9 @@ function createEdgeResponder<K extends string>() {
 
 type PageStackProps<K extends string> = {
   page: K;
-  visible: boolean;
-  width: number;
+  visible?: boolean;
+  width?: number;
+  clip?: boolean;
   parentOf: (page: K) => K | null;
   gestureEnabled?: boolean;
   edgeSwipeEnabled?: boolean;
@@ -153,6 +160,7 @@ export default function PageStack<K extends string>({
   page,
   visible,
   width,
+  clip,
   parentOf,
   gestureEnabled = true,
   edgeSwipeEnabled = Platform.OS === "ios",
@@ -160,8 +168,20 @@ export default function PageStack<K extends string>({
   titleOf,
   renderPage,
 }: PageStackProps<K>) {
+  const sheet = useSheetContext();
+  const inSheet = sheet !== null;
+  const effectiveVisible = visible ?? sheet?.visible ?? true;
+  const effectiveClip = clip ?? inSheet;
+  const effectiveGestureEnabled = gestureEnabled && !(sheet?.covered ?? false);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const resolvedWidth = width ?? (measuredWidth || sheet?.width || 0);
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = Math.round(e.nativeEvent.layout.width);
+    setMeasuredWidth((prev) => (prev === next ? prev : next));
+  }, []);
+
   const [shown, setShown] = useState(page);
-  const [wasVisible, setWasVisible] = useState(visible);
+  const [wasVisible, setWasVisible] = useState(effectiveVisible);
   const [transition, setTransition] = useState<Transition<K> | null>(null);
   const gestureRef = useRef<Transition<K> | null>(null);
   const releaseVelocityRef = useRef(0);
@@ -169,20 +189,22 @@ export default function PageStack<K extends string>({
   const [edgeResponder] = useState(() => createEdgeResponder<K>());
 
   //opening jumps to the entry page, a page already in flight keeps its push
-  if (page !== shown || visible !== wasVisible) {
+  if (page !== shown || effectiveVisible !== wasVisible) {
     setShown(page);
-    setWasVisible(visible);
+    setWasVisible(effectiveVisible);
     if (page !== shown) {
       const inFlight =
         transition && (transition.from === page || transition.to === page);
-      if (!visible || !wasVisible) {
+      if (!effectiveVisible || !wasVisible || resolvedWidth <= 0) {
         setTransition(null);
       } else if (!inFlight) {
         setTransition({
           from: shown,
           to: page,
           back: isAncestor(parentOf, page, shown),
-          progress: new Animated.Value(0),
+          progress: new Animated.Value(0, {
+            useNativeDriver: DRAWER_NATIVE_DRIVER,
+          }),
         });
       }
     }
@@ -204,8 +226,8 @@ export default function PageStack<K extends string>({
   const parent = parentOf(page);
   useLayoutEffect(() => {
     edgeResponder.setHandlers({
-      enabled: edgeSwipeEnabled && visible && gestureEnabled,
-      width,
+      enabled: edgeSwipeEnabled && effectiveVisible && effectiveGestureEnabled,
+      width: resolvedWidth,
       page,
       parent,
       measureLeft: (onMeasured) =>
@@ -233,43 +255,49 @@ export default function PageStack<K extends string>({
     });
   });
 
-  usePredictiveBack(visible && gestureEnabled && parent !== null, {
-    onStart: () => {
-      if (parent === null) return;
-      //a push still landing is cut short so the gesture always takes over
-      transition?.progress.stopAnimation();
-      const t = {
-        from: page,
-        to: parent,
-        back: true,
-        //native from the start, finger updates skip react entirely
-        progress: new Animated.Value(0, {
-          useNativeDriver: DRAWER_NATIVE_DRIVER,
-        }),
-      };
-      gestureRef.current = t;
-      setTransition(t);
+  usePredictiveBack(
+    effectiveVisible &&
+      effectiveGestureEnabled &&
+      parent !== null &&
+      resolvedWidth > 0,
+    {
+      onStart: () => {
+        if (parent === null) return;
+        //a push still landing is cut short so the gesture always takes over
+        transition?.progress.stopAnimation();
+        const t = {
+          from: page,
+          to: parent,
+          back: true,
+          //native from the start, finger updates skip react entirely
+          progress: new Animated.Value(0, {
+            useNativeDriver: DRAWER_NATIVE_DRIVER,
+          }),
+        };
+        gestureRef.current = t;
+        setTransition(t);
+      },
+      onProgress: (progress) => gestureRef.current?.progress.setValue(progress),
+      onCancel: () => {
+        const t = gestureRef.current;
+        gestureRef.current = null;
+        if (t) {
+          settlePage(t.progress, 0, () =>
+            setTransition((cur) => (cur === t ? null : cur)),
+          );
+        }
+      },
+      onBack: () => {
+        gestureRef.current = null;
+        onBack();
+      },
     },
-    onProgress: (progress) => gestureRef.current?.progress.setValue(progress),
-    onCancel: () => {
-      const t = gestureRef.current;
-      gestureRef.current = null;
-      if (t) {
-        settlePage(t.progress, 0, () =>
-          setTransition((cur) => (cur === t ? null : cur)),
-        );
-      }
-    },
-    onBack: () => {
-      gestureRef.current = null;
-      onBack();
-    },
-  });
+  );
 
   //built once per push, new nodes on each render would churn the native graph
   const shifts = useMemo(() => {
     if (!transition) return null;
-    const shift = transition.back ? width : -width;
+    const shift = transition.back ? resolvedWidth : -resolvedWidth;
     return {
       from: transition.progress.interpolate({
         inputRange: [0, 1],
@@ -280,13 +308,14 @@ export default function PageStack<K extends string>({
         outputRange: [-shift, 0],
       }),
     };
-  }, [transition, width]);
+  }, [transition, resolvedWidth]);
 
   return (
     <View
       ref={stackRef}
       collapsable={false}
-      style={styles.stack}
+      onLayout={handleLayout}
+      style={[styles.stack, effectiveClip && styles.stackClipped]}
       {...edgeResponder.panHandlers}
     >
       {(transition ? [transition.from, transition.to] : [page]).map((p) => (
@@ -337,5 +366,9 @@ const PageLayer = memo(
 const styles = StyleSheet.create({
   stack: {
     flex: 1,
+    position: "relative",
+  },
+  stackClipped: {
+    overflow: CLIP_OVERFLOW,
   },
 });

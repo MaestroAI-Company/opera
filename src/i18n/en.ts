@@ -86,6 +86,7 @@ export const en = {
   "topbar.discussions": "Discussions",
   "topbar.new": "New",
 
+  "attachment.title": "Attach",
   "attachment.camera": "Camera",
   "attachment.file": "File",
   "attachment.photos": "Photos",
@@ -123,6 +124,7 @@ export const en = {
   "settings.cloud.selectBackupAccount": "Select a backup account",
   "cloudSync.backupSize": "Backup size",
 
+  "modelSelector.title": "Model Selector",
   "modelSelector.loading": "Loading...",
   "modelSelector.noModels": "No models found",
   "modelSelector.unreachable": "Unable to fetch models / server unreachable",
@@ -931,7 +933,6 @@ export const en = {
   "settings.quickFlow.help":
     "Generates conversation titles and reply suggestions in the background. Some tools use its model too. A small, fast model is recommended.",
   "settings.quickFlow.select": "Select Smart flow model",
-  "settings.quickFlow.none": "None",
   "settings.quickFlow.sameAsMain": "Same as main model",
 
   "settings.transcribeLocally.label": "Always Transcribe Locally",

@@ -979,7 +979,16 @@ export default function OnboardingPage() {
       <DrawerSheet
         visible={saveSheetVisible}
         onClose={closeSaveSheet}
-        onBackPress={handleSaveSheetBack}
+        onBack={saveSheetStep !== "root" ? () => handleSaveSheetBack() : undefined}
+        backPulseKey={saveSheetStep}
+        title={
+          saveSheetStep === "cloud"
+            ? t("settings.cloud.selectStorage")
+            : saveSheetStep === "setup"
+              ? (getCloudProviderDefinition(cloudSetupId)?.label ??
+                t("settings.cloud.selectStorage"))
+              : t("onboarding.restore.cta")
+        }
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -996,50 +1005,40 @@ export default function OnboardingPage() {
         <SheetScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
           <View style={styles.contentCard}>
             {saveSheetStep === "root" && (
-              <>
-                <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-                  {t("onboarding.restore.cta")}
-                </Text>
-                <Group>
+              <Group>
+                <ActionButton
+                  icon={cloudIcon}
+                  label={t("onboarding.restore.fromCloud")}
+                  onPress={() => setSaveSheetStep("cloud")}
+                />
+                <ActionButton
+                  icon={fileIcon}
+                  label={t("onboarding.restore.fromFiles")}
+                  onPress={handleRestoreFromFile}
+                />
+                {SamplerHub.isSupported() && (
                   <ActionButton
-                    icon={cloudIcon}
-                    label={t("onboarding.restore.fromCloud")}
-                    onPress={() => setSaveSheetStep("cloud")}
+                    icon={hubIcon}
+                    label={t("onboarding.restore.fromHub")}
+                    onPress={() => {
+                      closeSaveSheet();
+                      setHubPairingVisible(true);
+                    }}
                   />
-                  <ActionButton
-                    icon={fileIcon}
-                    label={t("onboarding.restore.fromFiles")}
-                    onPress={handleRestoreFromFile}
-                  />
-                  {SamplerHub.isSupported() && (
-                    <ActionButton
-                      icon={hubIcon}
-                      label={t("onboarding.restore.fromHub")}
-                      onPress={() => {
-                        closeSaveSheet();
-                        setHubPairingVisible(true);
-                      }}
-                    />
-                  )}
-                </Group>
-              </>
+                )}
+              </Group>
             )}
             {saveSheetStep === "cloud" && (
-              <>
-                <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-                  {t("settings.cloud.selectStorage")}
-                </Text>
-                <Group>
-                  {CLOUD_PROVIDERS.map((def) => (
-                    <ActionButton
-                      key={def.id}
-                      icon={def.icon}
-                      label={def.label}
-                      onPress={() => handleSelectCloudProvider(def.id)}
-                    />
-                  ))}
-                </Group>
-              </>
+              <Group>
+                {CLOUD_PROVIDERS.map((def) => (
+                  <ActionButton
+                    key={def.id}
+                    icon={def.icon}
+                    label={def.label}
+                    onPress={() => handleSelectCloudProvider(def.id)}
+                  />
+                ))}
+              </Group>
             )}
             {saveSheetStep === "setup" && CloudSetup && (
               <CloudSetup onDone={() => connectCloudProvider(cloudSetupId)} />

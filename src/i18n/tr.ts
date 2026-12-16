@@ -87,6 +87,7 @@ export const tr = {
   "topbar.discussions": "Sohbetler",
   "topbar.new": "Yeni",
 
+  "attachment.title": "Ekle",
   "attachment.camera": "Kamera",
   "attachment.file": "Dosya",
   "attachment.photos": "Fotoğraflar",
@@ -124,6 +125,7 @@ export const tr = {
   "settings.cloud.selectBackupAccount": "Bir yedekleme hesabı seçin",
   "cloudSync.backupSize": "Yedek boyutu",
 
+  "modelSelector.title": "Model Seçici",
   "modelSelector.loading": "Yükleniyor...",
   "modelSelector.noModels": "Model bulunamadı",
   "modelSelector.unreachable": "Modeller alınamadı / sunucuya ulaşılamıyor",
@@ -932,7 +934,6 @@ export const tr = {
   "settings.quickFlow.help":
     "Sohbet başlıklarını ve yanıt önerilerini arka planda oluşturur. Bazı araçlar da modelini kullanır. Küçük ve hızlı bir model önerilir.",
   "settings.quickFlow.select": "Smart flow modelini seçin",
-  "settings.quickFlow.none": "Yok",
   "settings.quickFlow.sameAsMain": "Ana modelle aynı",
 
   "settings.transcribeLocally.label": "Her Zaman Yerel Olarak Yazıya Dök",

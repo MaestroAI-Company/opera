@@ -1032,6 +1032,9 @@ export default function HubModelsSheet({
     </SheetScrollView>
   );
 
+  const titleOf = (p: Page) =>
+    p === "search" ? t("settings.nav.search.title") : t("sampler.home.models");
+
   return (
     <>
       <DrawerSheet
@@ -1039,7 +1042,7 @@ export default function HubModelsSheet({
         onClose={onClose}
         onBack={page !== "browse" ? handleBack : undefined}
         backPulseKey={page}
-        title={t("sampler.home.models")}
+        title={titleOf(page)}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -1066,6 +1069,7 @@ export default function HubModelsSheet({
             page={page}
             parentOf={parentOf}
             onBack={handleBack}
+            titleOf={titleOf}
             renderPage={renderPage}
           />
           {page === "browse" && (

@@ -915,6 +915,20 @@ export default function HubMcpSheet({
     </SheetScrollView>
   );
 
+  const titleOf = (p: MainPage) =>
+    p === "search"
+      ? t("settings.nav.search.title")
+      : p === "manual"
+        ? t("hubMcp.manual")
+        : t("sampler.home.mcp");
+
+  const serverTitleOf = (p: ServerPage) =>
+    p === "configure"
+      ? t("settings.server.settings")
+      : p === "folders"
+        ? t("hubMcp.chooseFolder")
+        : (listing?.title ?? t("sampler.home.mcp"));
+
   return (
     <>
       <DrawerSheet
@@ -922,7 +936,7 @@ export default function HubMcpSheet({
         onClose={onClose}
         onBack={page !== "browse" ? handleBack : undefined}
         backPulseKey={page}
-        title={t("sampler.home.mcp")}
+        title={titleOf(page)}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -949,6 +963,7 @@ export default function HubMcpSheet({
             page={page}
             parentOf={parentOf}
             onBack={handleBack}
+            titleOf={titleOf}
             renderPage={renderPage}
           />
           {page === "browse" && (
@@ -966,7 +981,7 @@ export default function HubMcpSheet({
         onClose={() => setServerVisible(false)}
         onBack={serverPage !== "server" ? handleServerBack : undefined}
         backPulseKey={serverPage}
-        title={listing?.title ?? t("sampler.home.mcp")}
+        title={serverTitleOf(serverPage)}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
@@ -985,6 +1000,7 @@ export default function HubMcpSheet({
             page={serverPage}
             parentOf={serverParentOf}
             onBack={handleServerBack}
+            titleOf={serverTitleOf}
             renderPage={renderServerPage}
           />
         </SheetBody>
@@ -1065,7 +1081,7 @@ export function HubFolderSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
-      title={t("sampler.home.mcp")}
+      title={t("hubMcp.chooseFolder")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, ImageSourcePropType, StyleSheet, Text, View } from "react-native";
 import {
     Fonts,
     FontSizes,
@@ -183,13 +183,20 @@ export function HubModelPage({
 }
 
 //blurred model artwork fading from 35% surface tint to solid surface over the top band
-export function ModelHeaderBackdrop({ uri }: { uri?: string | null }) {
+export function ModelHeaderBackdrop({
+  uri,
+  source,
+}: {
+  uri?: string | null;
+  source?: ImageSourcePropType | null;
+}) {
   const Colors = useColors();
-  if (!uri) return null;
+  const imageSource = source ?? (uri ? { uri } : null);
+  if (!imageSource) return null;
   return (
     <View pointerEvents="none" style={headerStyles.backdropWrap}>
       <Image
-        source={{ uri }}
+        source={imageSource}
         blurRadius={100}
         style={headerStyles.backdropFill}
         resizeMode="cover"
@@ -205,17 +212,20 @@ export function ModelHeaderBackdrop({ uri }: { uri?: string | null }) {
 //borderless rounded model logo without forced tile background
 export function ModelHeaderLogo({
   uri,
+  source,
   fallbackIcon,
 }: {
   uri?: string | null;
+  source?: ImageSourcePropType | null;
   fallbackIcon?: IconSource;
 }) {
   const Colors = useColors();
+  const imageSource = source ?? (uri ? { uri } : null);
   return (
     <View style={headerStyles.logoBox}>
-      {uri ? (
+      {imageSource ? (
         <Image
-          source={{ uri }}
+          source={imageSource}
           style={headerStyles.logoImage}
           resizeMode="cover"
         />

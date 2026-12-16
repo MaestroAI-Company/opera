@@ -217,9 +217,9 @@ import NotificationBanner from "../ui/NotificationBanner";
 import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
 import Selector, { SelectorOption } from "../ui/Selector";
+import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import Slider from "../ui/Slider";
 import SliderToggle from "../ui/SliderToggle";
-import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import Toggle from "../ui/Toggle";
 import AssistantOverlayAnimation from "./AssistantOverlayAnimation";
@@ -313,8 +313,9 @@ import PageStack from "./PageStack";
 
 import addIcon from "../../../assets/icons/add.svg";
 import add2Icon from "../../../assets/icons/add2.svg";
-const aicoreIcon = require("../../../assets/icons/aicore.png");
-const appleFmIcon = require("../../../assets/icons/apple-fm.png");
+const aicoreIcon = require("../../../assets/icons/model/aicore.png");
+const appleFmIcon = require("../../../assets/icons/model/foundationmodel.png");
+const promptApiIcon = require("../../../assets/icons/model/promptapi.png");
 import arrowIcon from "../../../assets/icons/arrow2.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import reportsIcon from "../../../assets/icons/bug.svg";
@@ -337,7 +338,6 @@ import download2Icon from "../../../assets/icons/import2.svg";
 import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
-import laptopIcon from "../../../assets/icons/laptop2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import live2Icon from "../../../assets/icons/live2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
@@ -366,6 +366,8 @@ import videocamIcon from "../../../assets/icons/video2.svg";
 import visionIcon from "../../../assets/icons/visibility2.svg";
 import websiteIcon from "../../../assets/icons/world2.svg";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
+const aicoreIcon = require("../../../assets/icons/model/aicoreModel 1.png");
+const appleFmIcon = require("../../../assets/icons/model/afModel 1.png");
 
 const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
 
@@ -851,6 +853,60 @@ const ServerSheetHeader = memo(function ServerSheetHeader({
   );
 });
 
+//model header card with backdrop artwork and toggle
+const ModelToggleHeaderCard = memo(function ModelToggleHeaderCard({
+  title,
+  meta,
+  enabled,
+  onToggle,
+  avatarUri,
+  avatarSource,
+  fallbackIcon,
+  showLogo = true,
+  children,
+}: {
+  title: string;
+  meta: (string | false | null | undefined)[];
+  enabled: boolean;
+  onToggle: (enabled: boolean) => void;
+  avatarUri?: string | null;
+  avatarSource?: ImageSourcePropType | null;
+  fallbackIcon?: IconSource;
+  showLogo?: boolean;
+  children?: ReactNode;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.sheetCard}>
+      {enabled && (
+        <ModelHeaderBackdrop uri={avatarUri} source={avatarSource} />
+      )}
+      <View style={styles.litertDetailHeader}>
+        {showLogo && (
+          <ModelHeaderLogo
+            uri={avatarUri}
+            source={avatarSource}
+            fallbackIcon={fallbackIcon}
+          />
+        )}
+        <View style={styles.litertDetailInfo}>
+          <Text style={styles.litertDetailName}>{title}</Text>
+          {meta.map(
+            (line, i) =>
+              !!line && (
+                <Text key={i} style={styles.litertDetailMeta}>
+                  {line}
+                </Text>
+              ),
+          )}
+        </View>
+        <Toggle checked={enabled} onToggle={onToggle} />
+      </View>
+      {children}
+    </View>
+  );
+});
+
 //shared detail card for server models
 const ProviderModelDetail = memo(function ProviderModelDetail({
   model,
@@ -858,6 +914,9 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   service,
   url,
   enabled,
+  headerCard,
+  avatarUri,
+  fallbackIcon,
   onToggle,
   onCapabilitiesChange,
   onOpenCapability,
@@ -868,6 +927,9 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
   service: string;
   url: string;
   enabled: boolean;
+  headerCard?: boolean;
+  avatarUri?: string | null;
+  fallbackIcon?: IconSource;
   onToggle: (enabled: boolean) => void;
   onCapabilitiesChange: (model: string, capabilities: string[]) => void;
   onOpenCapability?: (
@@ -881,31 +943,38 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
 
   return (
     <>
-      {/* lit while the model is enabled */}
-      <View
-        style={[
-          styles.sheetCard,
-          enabled && styles.contentCardLit,
-        ]}
-      >
-        <View style={styles.toggleGroupRow}>
-          <View style={styles.toggleGroupContent}>
-            <Text style={[styles.settingLabel, enabled && styles.litText]}>
-              {model}
-            </Text>
-            <Text
-              style={[
-                styles.litertDetailMeta,
-                styles.modelServerLine,
-                enabled && styles.litText,
-              ]}
-            >
-              {serverLabel}
-            </Text>
+      {headerCard ? (
+        <ModelToggleHeaderCard
+          title={model}
+          meta={[serverLabel]}
+          enabled={enabled}
+          onToggle={onToggle}
+          avatarUri={avatarUri}
+          fallbackIcon={fallbackIcon}
+          showLogo={!!avatarUri || !!fallbackIcon}
+        />
+      ) : (
+        /* lit while the model is enabled */
+        <View style={[styles.sheetCard, enabled && styles.contentCardLit]}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
+              <Text style={[styles.settingLabel, enabled && styles.litText]}>
+                {model}
+              </Text>
+              <Text
+                style={[
+                  styles.litertDetailMeta,
+                  styles.modelServerLine,
+                  enabled && styles.litText,
+                ]}
+              >
+                {serverLabel}
+              </Text>
+            </View>
+            <Toggle checked={enabled} onToggle={onToggle} />
           </View>
-          <Toggle checked={enabled} onToggle={onToggle} />
         </View>
-      </View>
+      )}
       <ModelCapabilityToggles
         key={`${url}|${model}`}
         model={model}
@@ -970,14 +1039,12 @@ const ModelToggleList = memo(function ModelToggleList({
   style,
   labelOf,
   iconOf,
-  avatarOf,
 }: {
   models: string[];
   cacheKey?: string;
   //models are keys here, these show them
   labelOf?: (model: string) => string;
   iconOf?: (model: string) => IconSource | undefined;
-  avatarOf?: (model: string) => string | undefined;
   loading: boolean;
   disabled?: string[];
   onChange: (next: string[]) => void;
@@ -1058,7 +1125,6 @@ const ModelToggleList = memo(function ModelToggleList({
       key: model,
       //path prefixes stay in the detail sheet
       title: label.slice(label.lastIndexOf("/") + 1),
-      avatarUri: avatarOf?.(model),
       icon: on ? plugInIcon : plugOutIcon,
       status: stateOf(on),
       active: on,
@@ -1647,8 +1713,9 @@ export default function SettingsDrawer({
     setAlertConfig({ title, message, buttons, ...extraProps });
     setAlertModalVisible(true);
   };
-  //empty id means chores follow the main model, "none" disables smart flow
+  //empty id means chores follow the main model
   const [quickFlowId, setQuickFlowIdState] = useState("");
+  const [quickFlowEnabled, setQuickFlowEnabledState] = useState(true);
   const voice = useVoice();
   const [ttsSpeed, setTtsSpeedState] = useState(
     () => Settings.getCached().ttsSpeed,
@@ -2122,16 +2189,15 @@ export default function SettingsDrawer({
       setOllamaServersState(getOllamaServers());
       setOpenAIServersState(getOpenAIServers());
       setEnabledProvidersState(getEnabledProviders());
+      setQuickFlowEnabledState(s.quickFlowEnabled);
       setQuickFlowIdState(
-        !s.quickFlowEnabled
-          ? "none"
-          : s.quickFlowModel
-            ? quickFlowOptionId(
-                s.quickFlowService,
-                s.quickFlowUrl,
-                s.quickFlowModel,
-              )
-            : "",
+        s.quickFlowModel
+          ? quickFlowOptionId(
+              s.quickFlowService,
+              s.quickFlowUrl,
+              s.quickFlowModel,
+            )
+          : "",
       );
       setWhisperModelState(s.whisperModel);
       setWhisperLanguageState(s.whisperLanguage);
@@ -2232,14 +2298,13 @@ export default function SettingsDrawer({
     const onGeneral =
       activeSubPage === "general" ||
       (isSplitLayout && activeSubPage === "main");
-    if (!visible || (!onGeneral && !searchSheetVisible)) {
+    if (!visible || !quickFlowEnabled || (!onGeneral && !searchSheetVisible)) {
       return;
     }
     let cancelled = false;
     (async () => {
       const sources = buildSources(localAvailable);
       const rows: SelectorOption[] = [
-        { id: "none", label: t("settings.quickFlow.none") },
         { id: "", label: t("settings.quickFlow.sameAsMain") },
       ];
       //query all sources in parallel
@@ -2266,6 +2331,7 @@ export default function SettingsDrawer({
     };
   }, [
     visible,
+    quickFlowEnabled,
     activeSubPage,
     isSplitLayout,
     searchSheetVisible,
@@ -2319,15 +2385,15 @@ export default function SettingsDrawer({
     }
   };
 
+  const setQuickFlowEnabled = (v: boolean) => {
+    setQuickFlowEnabledState(v);
+    Settings.set("quickFlowEnabled", v);
+  };
+
   const handleSelectQuickFlow = (id: string) => {
     setQuickFlowIdState(id);
-    if (id === "none") {
-      Settings.set("quickFlowEnabled", false);
-      return;
-    }
     const { service, url, model } = parseQuickFlowOptionId(id);
     Settings.setMany({
-      quickFlowEnabled: true,
       quickFlowService: service,
       quickFlowUrl: url,
       quickFlowModel: model,
@@ -4793,21 +4859,19 @@ export default function SettingsDrawer({
       {/* smart flow card */}
       <View style={styles.contentCard}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <View style={isWide && styles.toggleGroupRow}>
-            <View style={isWide && styles.toggleGroupContent}>
+          <View style={styles.toggleGroupRow}>
+            <View style={styles.toggleGroupContent}>
               <Text style={styles.settingLabel}>
                 {t("settings.quickFlow.label")}
               </Text>
-              <Text
-                style={[
-                  styles.helpText,
-                  !isWide && { marginBottom: Spacing.md },
-                ]}
-              >
+              <Text style={styles.helpText}>
                 {t("settings.quickFlow.help")}
               </Text>
             </View>
-            <Group style={isWide && styles.sliderGroup}>
+            <Toggle checked={quickFlowEnabled} onToggle={setQuickFlowEnabled} />
+          </View>
+          {quickFlowEnabled && (
+            <Group style={{ marginTop: Spacing.md }}>
               <Selector
                 options={quickFlowOptions}
                 selectedValue={quickFlowId}
@@ -4816,7 +4880,7 @@ export default function SettingsDrawer({
                 fullWidth
               />
             </Group>
-          </View>
+          )}
         </View>
       </View>
 
@@ -5943,7 +6007,7 @@ export default function SettingsDrawer({
                 ? [
                     {
                       key: "ondevice",
-                      icon: isDesktop ? laptopIcon : phoneIcon,
+                      icon: phoneIcon,
                       title: t("settings.service.litert"),
                       active: onDeviceProviders.some((id) =>
                         enabledProviders.includes(id),
@@ -6102,7 +6166,6 @@ export default function SettingsDrawer({
           disabled={disabledKeys}
           labelOf={hubModelLabel}
           iconOf={hubModelIcon}
-          avatarOf={hubModelAvatarOf}
           onChange={setHubDisabledKeys}
           onShowAll={openServerModelsList}
           onOpenModel={openServerModel}
@@ -7397,63 +7460,16 @@ export default function SettingsDrawer({
     if (!entry) return null;
     const publisher = familyPublisher(entry.family);
     const enabled = !onDeviceDisabledModels.includes(entry.repoId);
-    const subtitle = publisher
-      ? `${publisher} · ${formatBytes(entry.sizeBytes)}`
-      : formatBytes(entry.sizeBytes);
 
     return (
       <>
-        {/* lit while the model is enabled */}
-        <View
-          style={[
-            styles.sheetCard,
-            enabled && styles.contentCardLit,
-          ]}
+        <ModelToggleHeaderCard
+          title={entry.label}
+          meta={[publisher, formatBytes(entry.sizeBytes)]}
+          enabled={enabled}
+          onToggle={(on) => toggleOnDeviceModel(entry.repoId, on)}
+          avatarUri={modelAvatarUrl(entry, entry.repoId)}
         >
-          <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
-              <Text style={[styles.settingLabel, enabled && styles.litText]}>
-                {entry.label}
-              </Text>
-              <Text
-                style={[
-                  styles.litertDetailMeta,
-                  styles.modelServerLine,
-                  enabled && styles.litText,
-                ]}
-              >
-                {subtitle}
-              </Text>
-            </View>
-            <Toggle
-              checked={enabled}
-              onToggle={(on) => toggleOnDeviceModel(entry.repoId, on)}
-            />
-          </View>
-        </View>
-
-        <View style={styles.sheetCard}>
-          <ModelHeaderBackdrop uri={modelAvatarUrl(entry, entry.repoId)} />
-          <View style={styles.litertDetailHeader}>
-            <ModelHeaderLogo uri={modelAvatarUrl(entry, entry.repoId)} />
-            <View style={styles.litertDetailInfo}>
-              <Text style={styles.litertDetailName}>{entry.label}</Text>
-              {!!publisher && (
-                <Text style={styles.litertDetailMeta}>{publisher}</Text>
-              )}
-              <Text style={styles.litertDetailMeta}>
-                {formatBytes(entry.sizeBytes)}
-              </Text>
-              {entry.contextLength != null && (
-                <Text style={styles.litertDetailMeta}>
-                  {t("settings.local.sheet.tokens", {
-                    count: entry.contextLength.toLocaleString(),
-                  })}
-                </Text>
-              )}
-            </View>
-          </View>
-
           <Text style={[styles.settingLabel, styles.litertDetailSection]}>
             {t("settings.litert.description")}
           </Text>
@@ -7465,7 +7481,7 @@ export default function SettingsDrawer({
                 t("settings.litert.noDescription")}
             </Text>
           )}
-        </View>
+        </ModelToggleHeaderCard>
 
         <ModelCapabilityToggles
           key={entry.repoId}
@@ -7514,13 +7530,7 @@ export default function SettingsDrawer({
   const renderLocalModelDetail = () => {
     if (!shownLocalModel) return null;
     const enabled = !onDeviceDisabledModels.includes(shownLocalModel.id);
-    const statusText = shownLocalModel.status
-      ? t(`settings.local.status.${shownLocalModel.status}`)
-      : "";
-    const runtimeLabel = localSheet?.runtime || t("settings.service.local");
-    const subtitle = statusText
-      ? `${runtimeLabel} · ${statusText}`
-      : runtimeLabel;
+    const avatar = localModelAvatar(shownLocalModel.id);
     const facts = (
       [
         ["family", localSheet?.family],
@@ -7554,34 +7564,17 @@ export default function SettingsDrawer({
 
     return (
       <>
-        {/* lit while the model is enabled */}
-        <View
-          style={[
-            styles.sheetCard,
-            enabled && styles.contentCardLit,
+        <ModelToggleHeaderCard
+          title={shownLocalModel.label}
+          meta={[
+            localSheet?.family !== shownLocalModel.label && localSheet?.family,
+            localSheet?.runtime,
           ]}
-        >
-          <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
-              <Text style={[styles.settingLabel, enabled && styles.litText]}>
-                {shownLocalModel.label}
-              </Text>
-              <Text
-                style={[
-                  styles.litertDetailMeta,
-                  styles.modelServerLine,
-                  enabled && styles.litText,
-                ]}
-              >
-                {subtitle}
-              </Text>
-            </View>
-            <Toggle
-              checked={enabled}
-              onToggle={(on) => toggleOnDeviceModel(shownLocalModel.id, on)}
-            />
-          </View>
-        </View>
+          enabled={enabled}
+          onToggle={(on) => toggleOnDeviceModel(shownLocalModel.id, on)}
+          avatarSource={avatar}
+          showLogo={!!avatar}
+        />
 
         {(facts.length > 0 || canDownloadLocal || !!localDownload) && (
           <View style={styles.sheetCard}>
@@ -7860,7 +7853,9 @@ export default function SettingsDrawer({
         setLitertSearchHandoff(false);
         setLitertDetail(null);
       }}
-      onBack={litertAddModelPage !== "browse" ? handleLitertAddModelBack : undefined}
+      onBack={
+        litertAddModelPage !== "browse" ? handleLitertAddModelBack : undefined
+      }
       backPulseKey={litertAddModelPage}
       title={t("settings.litert.addModel")}
       mode="overlay"
@@ -8301,6 +8296,7 @@ export default function SettingsDrawer({
     model: string,
   ) => {
     const disabled = server.disabledModels ?? NO_DISABLED_MODELS;
+    const key = hubModelKeyOf(server.url, model);
     return (
       <ProviderModelDetail
         model={model}
@@ -8308,6 +8304,9 @@ export default function SettingsDrawer({
         service={HUB_PROVIDER_ID}
         url={server.url}
         enabled={!disabled.includes(model)}
+        headerCard
+        avatarUri={hubModelAvatarOf(key)}
+        fallbackIcon={hubModelIcon(key)}
         onToggle={(on) =>
           patchHubServerPrefs(server.url, {
             disabledModels: on
@@ -8522,7 +8521,6 @@ export default function SettingsDrawer({
     disabled?: string[];
     labelOf?: (model: string) => string;
     iconOf?: (model: string) => IconSource | undefined;
-    avatarOf?: (model: string) => string | undefined;
     onChange: (next: string[]) => void;
   };
 
@@ -8561,7 +8559,6 @@ export default function SettingsDrawer({
         disabled: disabledKeys,
         labelOf: hubModelLabel,
         iconOf: hubModelIcon,
-        avatarOf: hubModelAvatarOf,
         onChange: setHubDisabledKeys,
       };
     }
@@ -8628,7 +8625,6 @@ export default function SettingsDrawer({
                       disabled={listConfig.disabled}
                       labelOf={listConfig.labelOf}
                       iconOf={listConfig.iconOf}
-                      avatarOf={listConfig.avatarOf}
                       onChange={listConfig.onChange}
                       onOpenModel={openServerModel}
                       showAll
@@ -8663,7 +8659,6 @@ export default function SettingsDrawer({
                           disabled={listConfig.disabled}
                           labelOf={listConfig.labelOf}
                           iconOf={listConfig.iconOf}
-                          avatarOf={listConfig.avatarOf}
                           onChange={listConfig.onChange}
                           onOpenModel={openServerModel}
                           showAll
@@ -9883,17 +9878,28 @@ export default function SettingsDrawer({
         advancedMode,
         setAdvancedMode,
       ),
-      control(
-        "quickFlow",
+      toggle(
+        "quickFlowEnabled",
         t("settings.quickFlow.label"),
-        <Selector
-          options={quickFlowOptions}
-          selectedValue={quickFlowId}
-          onSelect={handleSelectQuickFlow}
-          title={t("settings.quickFlow.select")}
-          fullWidth
-        />,
+        t("settings.quickFlow.help"),
+        quickFlowEnabled,
+        setQuickFlowEnabled,
       ),
+      ...(quickFlowEnabled
+        ? [
+            control(
+              "quickFlow",
+              t("settings.quickFlow.select"),
+              <Selector
+                options={quickFlowOptions}
+                selectedValue={quickFlowId}
+                onSelect={handleSelectQuickFlow}
+                title={t("settings.quickFlow.select")}
+                fullWidth
+              />,
+            ),
+          ]
+        : []),
       ...(isTauri
         ? [
             toggle(

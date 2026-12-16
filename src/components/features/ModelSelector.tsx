@@ -1379,12 +1379,12 @@ export function ModelSelectorDrawer({
       <DrawerSheet
         visible={visible}
         onClose={onClose}
+        title={t("modelSelector.title")}
         mode="overlay"
         progress={progress}
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
         anchored={anchored}
-        hideHeader
         hideScrim={hideScrim}
         sheetStyle={[styles.mobileSheet]}
         desktopStyle={

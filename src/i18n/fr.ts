@@ -87,6 +87,7 @@ export const fr: Translations = {
   "topbar.discussions": "Discussions",
   "topbar.new": "Nouveau",
 
+  "attachment.title": "Joindre",
   "attachment.camera": "Caméra",
   "attachment.file": "Fichier",
   "attachment.photos": "Photos",
@@ -124,6 +125,7 @@ export const fr: Translations = {
   "settings.cloud.selectBackupAccount": "Choisir le compte de sauvegarde",
   "cloudSync.backupSize": "Taille de sauvegarde",
 
+  "modelSelector.title": "Sélecteur de modèle",
   "modelSelector.loading": "Chargement...",
   "modelSelector.noModels": "Aucun modèle trouvé",
   "modelSelector.unreachable":
@@ -936,7 +938,6 @@ export const fr: Translations = {
   "settings.quickFlow.help":
     "Génère les titres de conversation et les suggestions de réponse en arrière-plan. Certains outils utilisent aussi son modèle. Un modèle petit et rapide est recommandé.",
   "settings.quickFlow.select": "Choisir le modèle Smart flow",
-  "settings.quickFlow.none": "Aucun",
   "settings.quickFlow.sameAsMain": "Identique au modèle principal",
 
   "settings.transcribeLocally.label": "Toujours transcrire localement",

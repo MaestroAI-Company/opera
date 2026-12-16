@@ -3072,6 +3072,13 @@ export default function SamplerScreen({
     <DrawerSheet
       visible={detail !== null}
       onClose={() => setDetail(null)}
+      title={
+        shownDetail
+          ? shownDetail.kind === "llama"
+            ? shownDetail.name
+            : shownDetail.model
+          : undefined
+      }
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3103,6 +3110,7 @@ export default function SamplerScreen({
     <DrawerSheet
       visible={selectedMcpServerId !== null && selectedMcpServer !== null}
       onClose={() => setSelectedMcpServerId(null)}
+      title={shownMcpServer?.title}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3132,6 +3140,7 @@ export default function SamplerScreen({
         setMcpLogsServerId(null);
         setMyMcpDetail(null);
       }}
+      title={shownMyMcpDetail?.title}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3178,6 +3187,7 @@ export default function SamplerScreen({
     <DrawerSheet
       visible={registrySheet}
       onClose={closeRegistrySheet}
+      title={t("sampler.addRegistry")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

@@ -87,6 +87,7 @@ export const de: Translations = {
   "topbar.discussions": "Unterhaltungen",
   "topbar.new": "Neu",
 
+  "attachment.title": "Anhängen",
   "attachment.camera": "Kamera",
   "attachment.file": "Datei",
   "attachment.photos": "Fotos",
@@ -124,6 +125,7 @@ export const de: Translations = {
   "settings.cloud.selectBackupAccount": "Sicherungskonto auswählen",
   "cloudSync.backupSize": "Größe der Sicherung",
 
+  "modelSelector.title": "Modellauswahl",
   "modelSelector.loading": "Lädt...",
   "modelSelector.noModels": "Keine Modelle gefunden",
   "modelSelector.unreachable": "Modelle konnten nicht abgerufen werden / Server nicht erreichbar",
@@ -907,7 +909,6 @@ export const de: Translations = {
   "settings.quickFlow.help":
     "Erstellt Titel von Unterhaltungen und Antwortvorschläge im Hintergrund. Einige Werkzeuge nutzen auch sein Modell. Ein kleines, schnelles Modell wird empfohlen.",
   "settings.quickFlow.select": "Smart-flow-Modell auswählen",
-  "settings.quickFlow.none": "Keins",
   "settings.quickFlow.sameAsMain": "Wie das Hauptmodell",
 
   "settings.transcribeLocally.label": "Immer lokal transkribieren",

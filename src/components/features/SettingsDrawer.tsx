@@ -366,8 +366,6 @@ import videocamIcon from "../../../assets/icons/video2.svg";
 import visionIcon from "../../../assets/icons/visibility2.svg";
 import websiteIcon from "../../../assets/icons/world2.svg";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
-const aicoreIcon = require("../../../assets/icons/model/aicoreModel 1.png");
-const appleFmIcon = require("../../../assets/icons/model/afModel 1.png");
 
 const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
 
@@ -1039,12 +1037,14 @@ const ModelToggleList = memo(function ModelToggleList({
   style,
   labelOf,
   iconOf,
+  avatarOf,
 }: {
   models: string[];
   cacheKey?: string;
   //models are keys here, these show them
   labelOf?: (model: string) => string;
   iconOf?: (model: string) => IconSource | undefined;
+  avatarOf?: (model: string) => string | undefined;
   loading: boolean;
   disabled?: string[];
   onChange: (next: string[]) => void;
@@ -1126,6 +1126,7 @@ const ModelToggleList = memo(function ModelToggleList({
       //path prefixes stay in the detail sheet
       title: label.slice(label.lastIndexOf("/") + 1),
       icon: on ? plugInIcon : plugOutIcon,
+      avatarUri: avatarOf?.(model),
       status: stateOf(on),
       active: on,
       badge: iconOf?.(model),
@@ -6166,6 +6167,7 @@ export default function SettingsDrawer({
           disabled={disabledKeys}
           labelOf={hubModelLabel}
           iconOf={hubModelIcon}
+          avatarOf={hubModelAvatarOf}
           onChange={setHubDisabledKeys}
           onShowAll={openServerModelsList}
           onOpenModel={openServerModel}
@@ -8521,6 +8523,7 @@ export default function SettingsDrawer({
     disabled?: string[];
     labelOf?: (model: string) => string;
     iconOf?: (model: string) => IconSource | undefined;
+    avatarOf?: (model: string) => string | undefined;
     onChange: (next: string[]) => void;
   };
 
@@ -8559,6 +8562,7 @@ export default function SettingsDrawer({
         disabled: disabledKeys,
         labelOf: hubModelLabel,
         iconOf: hubModelIcon,
+        avatarOf: hubModelAvatarOf,
         onChange: setHubDisabledKeys,
       };
     }
@@ -8625,6 +8629,7 @@ export default function SettingsDrawer({
                       disabled={listConfig.disabled}
                       labelOf={listConfig.labelOf}
                       iconOf={listConfig.iconOf}
+                      avatarOf={listConfig.avatarOf}
                       onChange={listConfig.onChange}
                       onOpenModel={openServerModel}
                       showAll
@@ -8659,6 +8664,7 @@ export default function SettingsDrawer({
                           disabled={listConfig.disabled}
                           labelOf={listConfig.labelOf}
                           iconOf={listConfig.iconOf}
+                          avatarOf={listConfig.avatarOf}
                           onChange={listConfig.onChange}
                           onOpenModel={openServerModel}
                           showAll

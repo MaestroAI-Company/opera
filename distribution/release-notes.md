@@ -1,14 +1,20 @@
-![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.1.1-beta.3/distribution/updatebanner.png)
+![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.1/distribution/updatebanner.png)
 
-Everything from the previous betas still applies, see [v1.1.1-beta.2](https://github.com/MaestroAI-Company/opera/releases/tag/v1.1.1-beta.2).
+## Assistant & Lock Screen
 
-## Tablet
+- New **assistant halo** with wave animation, finger glow trail, and smoother entry, powered by a native shader on Android.
+- Detected QR codes now highlight with the selection look.
+- **Lock screen protection** asks you to unlock before opening conversations, running confidential tools, or capturing the screen on a locked phone.
 
-- Settings open in two panes and the sidebar swipes open.
+## Models & Local Engine
 
-## Models from Hugging Face
+- Upgraded the mobile AI engine to **ExecuTorch 1.0**, now also powering Supertonic voices and the wake word detector.
+- Model cards now show **avatars**, capability cards, and a sliding version picker for Sampler Hub models.
+- **Smart Flow** moved to General settings with a toggle for titles and suggestions.
+- Reply details now include **Time to first token**.
 
-- Opera now asks before opening the model catalog, on your device and on the Sampler, because the catalog and the searches reach Hugging Face.
-- The Sampler catalog grows with popular models once you agree. It refreshes on its own when update checks are on, otherwise when you open the models page. Update your Sampler Hub to 0.17.0 to get it.
-- The Sampler refuses a download when its disk lacks room, and warns when a model is bigger than half of its memory.
-- Models split in several files show up as one model on the Sampler.
+## Interface & Languages
+
+- Added a floating **chat actions** pill with **TTS pause and resume**, plus a new conversation options sheet.
+- Added pixel skeleton loaders, pixel wave progress fills, inline Hub and device renaming, and split Sampler usage charts.
+- Added **Turkish** localization and TTS support.

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { PanResponder, StyleSheet } from "react-native";
+import { PanResponder, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
-import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
+import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "./holdLift";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
 
@@ -20,7 +20,7 @@ const TAP_TOLERANCE = 3;
 export default function Toggle({ checked, onToggle, disabled = false }: ToggleProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
-  const { unclipped, lift, drop } = useHoldLift({ unclipFrame: true });
+  const { anchorRef, lifted, lift, drop, portal } = useHoldLift();
   const translateX = useSharedValue(checked ? TRAVEL : 0);
   const scale = useSharedValue(1);
   const pressed = useSharedValue(0);
@@ -88,15 +88,21 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
 
   return (
     <Animated.View
+      ref={anchorRef}
+      collapsable={false}
       style={[
         styles.track,
         checked ? styles.trackChecked : styles.trackUnchecked,
-        unclipped && styles.trackElevated,
         trackStyle,
       ]}
       {...panResponder.panHandlers}
     >
-      <Animated.View style={[styles.thumb, thumbStyle]} />
+      {!lifted && <Animated.View style={[styles.thumb, thumbStyle]} />}
+      <LiftPortal lift={portal}>
+        <View style={styles.thumbSlot}>
+          <Animated.View style={[styles.thumb, thumbStyle]} />
+        </View>
+      </LiftPortal>
     </Animated.View>
   );
 }
@@ -111,8 +117,10 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     borderWidth: 2,
     overflow: "visible",
   },
-  trackElevated: {
-    zIndex: 10,
+  thumbSlot: {
+    flex: 1,
+    padding: 4,
+    justifyContent: "center",
   },
   trackChecked: {
     backgroundColor: Colors.primary,

@@ -2990,10 +2990,7 @@ export default function SamplerScreen({
             }
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
-            //edge to edge so held controls overflow unclipped
-            style={{ marginHorizontal: -Spacing.lg2 }}
             contentContainerStyle={{
-              paddingHorizontal: Spacing.lg2,
               paddingTop: 60,
               paddingBottom: 40,
             }}

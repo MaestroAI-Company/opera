@@ -313,9 +313,6 @@ import PageStack from "./PageStack";
 
 import addIcon from "../../../assets/icons/add.svg";
 import add2Icon from "../../../assets/icons/add2.svg";
-const aicoreIcon = require("../../../assets/icons/model/aicore.png");
-const appleFmIcon = require("../../../assets/icons/model/foundationmodel.png");
-const promptApiIcon = require("../../../assets/icons/model/promptapi.png");
 import arrowIcon from "../../../assets/icons/arrow2.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import reportsIcon from "../../../assets/icons/bug.svg";
@@ -366,6 +363,9 @@ import videocamIcon from "../../../assets/icons/video2.svg";
 import visionIcon from "../../../assets/icons/visibility2.svg";
 import websiteIcon from "../../../assets/icons/world2.svg";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
+const aicoreIcon = require("../../../assets/icons/model/aicore.png");
+const appleFmIcon = require("../../../assets/icons/model/foundationmodel.png");
+const promptApiIcon = require("../../../assets/icons/model/promptapi.png");
 
 const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
 
@@ -717,12 +717,12 @@ const ModelCapabilityToggles = memo(function ModelCapabilityToggles({
               title: t(MODEL_CAPABILITY_KEYS[c]),
               icon: MODEL_CAPABILITY_ICONS[c],
               active,
-              status: t(active ? "settings.service.on" : "settings.service.off"),
+              status: t(
+                active ? "settings.service.on" : "settings.service.off",
+              ),
               onPress: () =>
                 onOpenCapability
-                  ? onOpenCapability(c, active, (on) =>
-                      toggleCapability(c, on),
-                    )
+                  ? onOpenCapability(c, active, (on) => toggleCapability(c, on))
                   : toggleCapability(c, !active),
               onLongPress: () => toggleCapability(c, !active),
             };
@@ -876,9 +876,7 @@ const ModelToggleHeaderCard = memo(function ModelToggleHeaderCard({
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.sheetCard}>
-      {enabled && (
-        <ModelHeaderBackdrop uri={avatarUri} source={avatarSource} />
-      )}
+      {enabled && <ModelHeaderBackdrop uri={avatarUri} source={avatarSource} />}
       <View style={styles.litertDetailHeader}>
         {showLogo && (
           <ModelHeaderLogo
@@ -7345,15 +7343,17 @@ export default function SettingsDrawer({
             />
           </Group>
 
-          <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-            {t("settings.litert.description")}
-          </Text>
-          {description === undefined ? (
-            <DescriptionSkeleton />
-          ) : (
-            <Text style={styles.helpText}>
-              {description ?? t("settings.litert.noDescription")}
-            </Text>
+          {description !== null && description !== "" && (
+            <>
+              <Text style={[styles.settingLabel, styles.litertDetailSection]}>
+                {t("settings.litert.description")}
+              </Text>
+              {description === undefined ? (
+                <DescriptionSkeleton />
+              ) : (
+                <Text style={styles.helpText}>{description}</Text>
+              )}
+            </>
           )}
         </View>
 
@@ -7387,7 +7387,10 @@ export default function SettingsDrawer({
             {[0, 1].map((colIndex) => (
               <View
                 key={colIndex}
-                style={[styles.litertCarouselColumn, { width: litertCardWidth }]}
+                style={[
+                  styles.litertCarouselColumn,
+                  { width: litertCardWidth },
+                ]}
               >
                 <Skeleton height={88} borderRadius={Radius.huge} />
                 <Skeleton height={88} borderRadius={Radius.huge} />
@@ -7472,17 +7475,21 @@ export default function SettingsDrawer({
           onToggle={(on) => toggleOnDeviceModel(entry.repoId, on)}
           avatarUri={modelAvatarUrl(entry, entry.repoId)}
         >
-          <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-            {t("settings.litert.description")}
-          </Text>
-          {shownInstalledModel.description === undefined ? (
-            <DescriptionSkeleton />
-          ) : (
-            <Text style={styles.helpText}>
-              {shownInstalledModel.description ??
-                t("settings.litert.noDescription")}
-            </Text>
-          )}
+          {shownInstalledModel.description !== null &&
+            shownInstalledModel.description !== "" && (
+              <>
+                <Text style={[styles.settingLabel, styles.litertDetailSection]}>
+                  {t("settings.litert.description")}
+                </Text>
+                {shownInstalledModel.description === undefined ? (
+                  <DescriptionSkeleton />
+                ) : (
+                  <Text style={styles.helpText}>
+                    {shownInstalledModel.description}
+                  </Text>
+                )}
+              </>
+            )}
         </ModelToggleHeaderCard>
 
         <ModelCapabilityToggles
@@ -8527,7 +8534,9 @@ export default function SettingsDrawer({
     onChange: (next: string[]) => void;
   };
 
-  const serverListConfigFor = (kind: ServerSheetKind): ServerModelsConfig | null => {
+  const serverListConfigFor = (
+    kind: ServerSheetKind,
+  ): ServerModelsConfig | null => {
     if (kind === "ollama" && ollamaDetailServer && shownOllamaIndex !== null) {
       return {
         key: `ollama:${ollamaDetailUrl}`,

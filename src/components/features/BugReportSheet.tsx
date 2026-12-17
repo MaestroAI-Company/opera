@@ -157,7 +157,6 @@ export default function BugReportSheet({
               onSelect={(v) => report.setArea(v as typeof report.area)}
               title={t("bugReport.area")}
               fullWidth
-              scrollable={false}
             />
           </Group>
         </View>

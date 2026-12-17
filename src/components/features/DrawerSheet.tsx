@@ -52,7 +52,6 @@ import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useKeyboardLift } from "../../hooks/useKeyboardLift";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
-import { LiftScrollContext } from "../ui/holdLift";
 import { useSliderDragging } from "../ui/lockTextSelection";
 import DrawerBackButton from "./DrawerBackButton";
 import {
@@ -101,15 +100,12 @@ type SheetInsets = {
   fade: number;
   bled: boolean;
   roundedBottom: boolean;
-  //sheet padding a held control may overflow into
-  side: number;
 };
 const SheetInsetsContext = createContext<SheetInsets>({
   bottom: 0,
   fade: 0,
   bled: false,
   roundedBottom: false,
-  side: 0,
 });
 //desktop cards clip both ends
 const DESKTOP_INSETS: SheetInsets = {
@@ -117,7 +113,6 @@ const DESKTOP_INSETS: SheetInsets = {
   fade: 0,
   bled: false,
   roundedBottom: true,
-  side: 0,
 };
 
 //clip avoids web autofocus scroll bug
@@ -263,32 +258,23 @@ function useSheetScroll(
   style: StyleProp<ViewStyle>,
   contentContainerStyle: StyleProp<ViewStyle>,
 ) {
-  const {
-    bottom,
-    fade,
-    bled,
-    roundedBottom,
-    side: sheetSide,
-  } = useContext(SheetInsetsContext);
-  //widened to the sheet edge while a control is held
-  const [wide, setWide] = useState(false);
+  const { bottom, fade, bled, roundedBottom } = useContext(SheetInsetsContext);
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
   //margin so the clip matches the cards
   const side = Number(content.paddingHorizontal ?? 0);
   return {
-    setWide,
     scrollGap: Number(content.gap ?? 0),
     wrapStyle: [
       style,
       scrollWrap,
       roundedBottom && scrollWrapBottom,
-      { marginHorizontal: wide ? -sheetSide : side },
+      { marginHorizontal: side },
       !bled && { marginBottom: -bottom },
     ],
     contentContainerStyle: [
       content,
       {
-        paddingHorizontal: wide ? side + sheetSide : 0,
+        paddingHorizontal: 0,
         paddingBottom: Number(content.paddingBottom ?? 0) + bottom + fade,
       },
     ],
@@ -311,10 +297,10 @@ const scrollWrapBottom = {
 
 //clipping viewport for paged sheet bodies
 export function SheetBody({ style, ...props }: ViewProps) {
-  const { bottom, fade, roundedBottom, side } = useContext(SheetInsetsContext);
+  const { bottom, fade, roundedBottom } = useContext(SheetInsetsContext);
   const inner = useMemo(
-    () => ({ bottom, fade, bled: true, roundedBottom, side }),
-    [bottom, fade, roundedBottom, side],
+    () => ({ bottom, fade, bled: true, roundedBottom }),
+    [bottom, fade, roundedBottom],
   );
   return (
     <>
@@ -350,7 +336,6 @@ function useSheetScrollView({
   | "children"
 >) {
   const {
-    setWide,
     scrollGap,
     wrapStyle,
     contentContainerStyle: mergedContent,
@@ -368,7 +353,6 @@ function useSheetScrollView({
     [onScrolledChange, onScroll],
   );
   return {
-    setWide,
     bled,
     wrapStyle,
     scrollProps: {
@@ -394,17 +378,16 @@ function useSheetScrollView({
 //drop-in ScrollView for a sheet body
 export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
   function SheetScrollView(props, ref) {
-    const { setWide, bled, wrapStyle, scrollProps, content } =
-      useSheetScrollView(props);
+    const { bled, wrapStyle, scrollProps, content } = useSheetScrollView(props);
     return (
-      <LiftScrollContext.Provider value={setWide}>
+      <>
         <View style={wrapStyle}>
           <ScrollView {...props} {...scrollProps} ref={ref}>
             {content}
           </ScrollView>
         </View>
         {!bled && <SheetFade />}
-      </LiftScrollContext.Provider>
+      </>
     );
   },
 );
@@ -413,17 +396,16 @@ export const SheetKeyboardAwareScrollView = forwardRef<
   KeyboardAwareScrollViewRef,
   KeyboardAwareScrollViewProps
 >(function SheetKeyboardAwareScrollView(props, ref) {
-  const { setWide, bled, wrapStyle, scrollProps, content } =
-    useSheetScrollView(props);
+  const { bled, wrapStyle, scrollProps, content } = useSheetScrollView(props);
   return (
-    <LiftScrollContext.Provider value={setWide}>
+    <>
       <View style={wrapStyle}>
         <KeyboardAwareScrollView {...props} {...scrollProps} ref={ref}>
           {content}
         </KeyboardAwareScrollView>
       </View>
       {!bled && <SheetFade />}
-    </LiftScrollContext.Provider>
+    </>
   );
 });
 
@@ -633,7 +615,6 @@ export default function DrawerSheet({
   const flatDesktopStyle = isDesktop
     ? StyleSheet.flatten(desktopStyle)
     : undefined;
-  const sheetSide = Number(flatSheetStyle?.paddingHorizontal ?? 0);
   const ownedProgress = useAnimatedValue(0);
   const progress = isLift ? ownedProgress : (externalProgress ?? ownedProgress);
   const nativeDriver = !isLift;
@@ -717,9 +698,8 @@ export default function DrawerSheet({
       fade: FADE_EXTRA,
       bled: false,
       roundedBottom: false,
-      side: sheetSide,
     }),
-    [bottom, sheetSide],
+    [bottom],
   );
 
   //cap stack offset so deeper sheets cover earlier ones

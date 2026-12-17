@@ -66,7 +66,7 @@ import FloatingSearchBar, {
   FLOATING_SEARCH_SPACER_HEIGHT,
 } from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
-import { LIFT_IN, LIFT_OUT, useHoldLift } from "../ui/holdLift";
+import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "../ui/holdLift";
 import { lockTextSelection } from "../ui/lockTextSelection";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
@@ -212,7 +212,7 @@ function VersionSelector({
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const { lift, drop } = useHoldLift({ unclipFrame: true });
+  const { anchorRef, lifted, lift, drop, portal } = useHoldLift();
 
   const pillY = useSharedValue(0);
   const pillHeight = useSharedValue(0);
@@ -413,15 +413,38 @@ function VersionSelector({
     ),
   }));
 
+  //separate handle so gesture detector keeps its layout and animated style intact
+  const overlayPillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
+    height: pillHeight.value,
+    backgroundColor: interpolateColor(
+      pillLit.value,
+      [0, 1],
+      [Colors.primary, Colors.primaryBright],
+    ),
+  }));
+
   const labelPulseStyle = useAnimatedStyle(() => ({
     opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
     transform: [{ scale: interpolate(labelPulse.value, [0, 1], [1, 1.1]) }],
   }));
 
   const activeFile = pillShown ? files[activeIndex] : undefined;
+  const pillInner = activeFile ? (
+    <Reanimated.View style={[styles.pillContent, labelPulseStyle]}>
+      <VersionRowContent
+        file={activeFile}
+        meta={fileMeta(activeFile.file, activeFile.size)}
+        isInstalled={false}
+        isLocked={false}
+        isRecommended={isRecommendedFile(activeFile.file)}
+        onPrimary
+      />
+    </Reanimated.View>
+  ) : null;
 
   return (
-    <View style={styles.versionsList}>
+    <View ref={anchorRef} collapsable={false} style={styles.versionsList}>
       {files.map((f, index) => {
         const isInstalled = installed.has(f.file);
         const locked = isLocked(f.file);
@@ -467,20 +490,24 @@ function VersionSelector({
       })}
 
       {pillShown && activeFile && (
-        <GestureDetector gesture={pillPan}>
-          <Reanimated.View style={[styles.versionPill, pillAnimatedStyle]}>
-            <Reanimated.View style={[styles.pillContent, labelPulseStyle]}>
-              <VersionRowContent
-                file={activeFile}
-                meta={fileMeta(activeFile.file, activeFile.size)}
-                isInstalled={false}
-                isLocked={false}
-                isRecommended={isRecommendedFile(activeFile.file)}
-                onPrimary
-              />
+        <>
+          <GestureDetector gesture={pillPan}>
+            <Reanimated.View
+              style={[
+                styles.versionPill,
+                pillAnimatedStyle,
+                lifted && styles.pillHidden,
+              ]}
+            >
+              {!lifted && pillInner}
             </Reanimated.View>
-          </Reanimated.View>
-        </GestureDetector>
+          </GestureDetector>
+          <LiftPortal lift={portal}>
+            <Reanimated.View style={[styles.versionPill, overlayPillStyle]}>
+              {pillInner}
+            </Reanimated.View>
+          </LiftPortal>
+        </>
       )}
     </View>
   );
@@ -1347,6 +1374,9 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     versionLockedText: {
       color: Colors.textMuted,
+    },
+    pillHidden: {
+      opacity: 0,
     },
     versionPill: {
       position: "absolute",

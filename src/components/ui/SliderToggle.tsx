@@ -5,7 +5,7 @@ import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme"
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import AppIcon, { IconSource } from "./AppIcon";
-import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
+import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "./holdLift";
 import { pressStyle } from "./pressStyle";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
@@ -88,7 +88,7 @@ export default function SliderToggle({
 
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [buttonWidth, setButtonWidth] = useState(0);
-  const { unclipped, lift, drop } = useHoldLift({ unclipFrame: true });
+  const { anchorRef, lifted, lift, drop, portal } = useHoldLift();
 
   const pillX = useSharedValue(0);
   const scale = useSharedValue(1);
@@ -233,10 +233,21 @@ export default function SliderToggle({
     ));
   }, [activeIndex, labelPulse]);
 
+  const pillContent = activeOption ? (
+    iconOnly && activeOption.icon ? (
+      <Animated.View style={[styles.iconLabel, labelPulseStyle]}>
+        <AppIcon source={activeOption.icon} style={styles.optionIcon} resizeMode="contain" tintColor={Colors.textOnPrimary} />
+        {withLabel && <Text style={styles.pillText}>{activeOption.label}</Text>}
+      </Animated.View>
+    ) : (
+      <Animated.Text style={[styles.pillText, labelPulseStyle]}>{activeOption.label}</Animated.Text>
+    )
+  ) : null;
+
   return (
     <View style={[styles.container, !iconSource && styles.containerNoIcon]}>
       {iconSource && <AppIcon source={iconSource} style={styles.icon} />}
-      <View style={styles.optionsContainer} onLayout={handleLayout}>
+      <View ref={anchorRef} collapsable={false} style={styles.optionsContainer} onLayout={handleLayout}>
         {options.map((option) => (
           <Pressable
             key={option.id}
@@ -257,16 +268,16 @@ export default function SliderToggle({
           </Pressable>
         ))}
         {buttonWidth > 0 && activeOption && (
-          <Animated.View style={[styles.pill, unclipped && styles.pillLifted, { width: buttonWidth }, radius !== undefined && { borderRadius: radius }, pillAnimatedStyle]} {...panResponder.panHandlers}>
-            {iconOnly && activeOption.icon ? (
-              <Animated.View style={[styles.iconLabel, labelPulseStyle]}>
-                <AppIcon source={activeOption.icon} style={styles.optionIcon} resizeMode="contain" tintColor={Colors.textOnPrimary} />
-                {withLabel && <Text style={styles.pillText}>{activeOption.label}</Text>}
+          <>
+            <Animated.View style={[styles.pill, { width: buttonWidth }, radius !== undefined && { borderRadius: radius }, lifted ? styles.pillHidden : pillAnimatedStyle]} {...panResponder.panHandlers}>
+              {!lifted && pillContent}
+            </Animated.View>
+            <LiftPortal lift={portal}>
+              <Animated.View style={[styles.pill, { width: buttonWidth }, radius !== undefined && { borderRadius: radius }, pillAnimatedStyle]}>
+                {pillContent}
               </Animated.View>
-            ) : (
-            <Animated.Text style={[styles.pillText, labelPulseStyle]}>{activeOption.label}</Animated.Text>
-            )}
-          </Animated.View>
+            </LiftPortal>
+          </>
         )}
       </View>
     </View>
@@ -320,8 +331,8 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     borderColor: Colors.borderOnPrimary,
     paddingHorizontal: 6,
   },
-  pillLifted: {
-    zIndex: 2,
+  pillHidden: {
+    opacity: 0,
   },
   iconLabel: {
     flexDirection: "row",

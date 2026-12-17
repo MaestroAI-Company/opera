@@ -4,7 +4,7 @@ import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useS
 import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
-import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
+import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "./holdLift";
 import { pressStyle } from "./pressStyle";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
@@ -70,7 +70,7 @@ export default function Slider({
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [buttonWidth, setButtonWidth] = useState(0);
   const [pillWidth, setPillWidth] = useState(0);
-  const { lift, drop } = useHoldLift({ unclipFrame: true });
+  const { anchorRef, lifted, lift, drop, portal } = useHoldLift();
 
   const pillX = useSharedValue(0);
   const press = useSharedValue(0);
@@ -237,10 +237,14 @@ export default function Slider({
     ));
   }, [activeIndex, labelPulse]);
 
+  const pillContent = activeOption ? (
+    <Animated.Text style={[styles.pillText, { width: pillWidth - PILL_INSET }, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>{activeOption.label}</Animated.Text>
+  ) : null;
+
   return (
     <View style={[styles.container, !iconSource && styles.containerNoIcon]}>
       {iconSource && <AppIcon source={iconSource} style={styles.icon} />}
-      <View style={styles.optionsContainer} onLayout={handleLayout}>
+      <View ref={anchorRef} collapsable={false} style={styles.optionsContainer} onLayout={handleLayout}>
         {options.map((option, index) => (
           <Pressable
             key={option.id}
@@ -254,9 +258,16 @@ export default function Slider({
           </Pressable>
         ))}
         {pillWidth > 0 && activeOption && (
-          <Animated.View style={[styles.pill, pillAnimatedStyle]} {...panResponder.panHandlers}>
-            <Animated.Text style={[styles.pillText, { width: pillWidth - PILL_INSET }, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>{activeOption.label}</Animated.Text>
-          </Animated.View>
+          <>
+            <Animated.View style={[styles.pill, lifted ? styles.pillHidden : pillAnimatedStyle]} {...panResponder.panHandlers}>
+              {!lifted && pillContent}
+            </Animated.View>
+            <LiftPortal lift={portal}>
+              <Animated.View style={[styles.pill, pillAnimatedStyle]}>
+                {pillContent}
+              </Animated.View>
+            </LiftPortal>
+          </>
         )}
       </View>
     </View>
@@ -319,6 +330,9 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     borderWidth: 2,
     borderColor: Colors.borderOnPrimary,
     paddingHorizontal: 6,
+  },
+  pillHidden: {
+    opacity: 0,
   },
   pillText: {
     fontFamily: Fonts.mono,

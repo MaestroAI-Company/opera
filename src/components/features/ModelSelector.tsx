@@ -29,6 +29,7 @@ import Reanimated, {
     interpolate,
     interpolateColor,
     runOnJS,
+    type SharedValue,
     useAnimatedStyle,
     useSharedValue,
     withSequence,
@@ -998,15 +999,20 @@ export function ModelSelectorDrawer({
     if (model) handleSelectModel(model);
   };
 
+  const startPillLift = useCallback(() => {
+    liftPill(() => {
+      pillScale.value = withTiming(1.12, LIFT_IN);
+      pillLit.value = withTiming(1, { duration: 120 });
+    });
+  }, [liftPill, pillScale, pillLit]);
+
   //long press arms the drag, so the list still scrolls under a plain swipe
   const pillPan = Gesture.Pan()
     .activateAfterLongPress(LONG_PRESS_DELAY)
     .onStart(() => {
       dragStartY.value = pillY.value;
       dragIndex.value = selectedIndex;
-      pillScale.value = withTiming(1.12, LIFT_IN);
-      pillLit.value = withTiming(1, { duration: 120 });
-      runOnJS(liftPill)();
+      runOnJS(startPillLift)();
     })
     .onUpdate((e) => {
       let anchor = dragIndex.value;
@@ -1058,17 +1064,6 @@ export function ModelSelectorDrawer({
     });
 
   const pillAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
-    height: pillHeight.value,
-    backgroundColor: interpolateColor(
-      pillLit.value,
-      [0, 1],
-      [Colors.primary, Colors.primaryBright],
-    ),
-  }));
-
-  //separate handle so gesture detector keeps its layout and animated style intact
-  const overlayPillStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
     height: pillHeight.value,
     backgroundColor: interpolateColor(
@@ -1262,13 +1257,32 @@ export function ModelSelectorDrawer({
                           pillLifted && styles.pillHidden,
                         ]}
                       >
-                        {!pillLifted && pillLabel}
+                        {pillLabel}
                       </Reanimated.View>
                     </GestureDetector>
                     <LiftPortal lift={pillPortal}>
-                      <Reanimated.View style={[styles.pill, overlayPillStyle]}>
-                        {pillLabel}
-                      </Reanimated.View>
+                      <ModelOverlayPill
+                        pillY={pillY}
+                        pillHeight={pillHeight}
+                        pillScale={pillScale}
+                        pillLit={pillLit}
+                        labelPulse={labelPulse}
+                        primary={Colors.primary}
+                        primaryBright={Colors.primaryBright}
+                        pillStyle={styles.pill}
+                        contentStyle={styles.pillContent}
+                      >
+                        <Text
+                          style={[styles.optionText, styles.optionTextSelected]}
+                          numberOfLines={1}
+                        >
+                          {displayName(displayModels[activeIndex])}
+                        </Text>
+                        <Capabilities
+                          caps={capsOf(displayModels[activeIndex])}
+                          onPrimary
+                        />
+                      </ModelOverlayPill>
                     </LiftPortal>
                   </>
                 )}
@@ -1396,6 +1410,50 @@ export function ModelSelectorDrawer({
         ]}
       />
     </>
+  );
+}
+
+//fresh animated styles per lift avoid native view descriptor reuse
+function ModelOverlayPill({
+  pillY,
+  pillHeight,
+  pillScale,
+  pillLit,
+  labelPulse,
+  primary,
+  primaryBright,
+  pillStyle,
+  contentStyle,
+  children,
+}: {
+  pillY: SharedValue<number>;
+  pillHeight: SharedValue<number>;
+  pillScale: SharedValue<number>;
+  pillLit: SharedValue<number>;
+  labelPulse: SharedValue<number>;
+  primary: string;
+  primaryBright: string;
+  pillStyle: object;
+  contentStyle: object;
+  children: React.ReactNode;
+}) {
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
+    height: pillHeight.value,
+    backgroundColor: interpolateColor(pillLit.value, [0, 1], [primary, primaryBright]),
+  }));
+
+  const labelPulseStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
+    transform: [{ scale: interpolate(labelPulse.value, [0, 1], [1, 1.1]) }],
+  }));
+
+  return (
+    <Reanimated.View style={[pillStyle, pillAnimatedStyle]}>
+      <Reanimated.View style={[contentStyle, labelPulseStyle]}>
+        {children}
+      </Reanimated.View>
+    </Reanimated.View>
   );
 }
 

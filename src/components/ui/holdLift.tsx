@@ -273,21 +273,38 @@ export function useHoldLift() {
   const anchorRef = useRef<any>(null);
   const [active, setActive] = useState(false);
   const [lifted, setLifted] = useState(false);
+  const liftedRef = useRef(false);
+  const onReadyRef = useRef<(() => void) | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  //run lift animation right after overlay mounts so handoff is seamless
+  useLayoutEffect(() => {
+    liftedRef.current = lifted;
+    if (!lifted || !onReadyRef.current) return;
+    const cb = onReadyRef.current;
+    onReadyRef.current = undefined;
+    cb();
+  }, [lifted]);
+
   //stable so panresponders created once keep working
-  const lift = useCallback(() => {
+  const lift = useCallback((onReady?: () => void) => {
     clearTimeout(timerRef.current);
+    if (liftedRef.current) {
+      onReady?.();
+      return;
+    }
+    onReadyRef.current = onReady;
     setActive(true);
   }, []);
 
   const drop = useCallback(() => {
     clearTimeout(timerRef.current);
-    //keep overlay alive until shrink completes
+    onReadyRef.current = undefined;
+    //two-frame margin so ui-thread shrink finishes before swap back
     timerRef.current = setTimeout(() => {
       setActive(false);
       setLifted(false);
-    }, LIFT_OUT.duration + 10);
+    }, LIFT_OUT.duration + 35);
   }, []);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);

@@ -17,6 +17,7 @@ import Animated, {
   interpolate,
   interpolateColor,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -191,9 +192,10 @@ export default function Selector({
         clearLongPressTimer();
         longPressTimerRef.current = setTimeout(() => {
           armedRef.current = true;
-          lift();
-          pillScale.value = withTiming(1.12, LIFT_IN);
-          pillLit.value = withTiming(1, { duration: 120 });
+          lift(() => {
+            pillScale.value = withTiming(1.12, LIFT_IN);
+            pillLit.value = withTiming(1, { duration: 120 });
+          });
         }, LONG_PRESS_DELAY);
       },
       onPanResponderMove: (_e, gestureState) => {
@@ -476,16 +478,26 @@ export default function Selector({
             <Animated.View
               style={[
                 styles.pill,
-                lifted ? styles.pillHidden : pillAnimatedStyle,
+                pillAnimatedStyle,
+                lifted && styles.pillHidden,
               ]}
               {...pillPanResponder.panHandlers}
             >
-              {!lifted && pillLabel}
+              {pillLabel}
             </Animated.View>
             <LiftPortal lift={portal}>
-              <Animated.View style={[styles.pill, pillAnimatedStyle]}>
-                {pillLabel}
-              </Animated.View>
+              <SelectorOverlayPill
+                pillY={pillY}
+                pillHeight={pillHeight}
+                pillScale={pillScale}
+                pillLit={pillLit}
+                labelPulse={labelPulse}
+                label={options[activeIndex]?.label ?? ""}
+                primary={Colors.primary}
+                primaryBright={Colors.primaryBright}
+                pillStyle={styles.pill}
+                textStyle={[styles.optionText, styles.optionTextSelected]}
+              />
             </LiftPortal>
           </>
         )}
@@ -560,6 +572,50 @@ export default function Selector({
         </LiftOverlayHost>
       </Modal>
     </View>
+  );
+}
+
+//fresh animated styles per lift avoid native view descriptor reuse
+function SelectorOverlayPill({
+  pillY,
+  pillHeight,
+  pillScale,
+  pillLit,
+  labelPulse,
+  label,
+  primary,
+  primaryBright,
+  pillStyle,
+  textStyle,
+}: {
+  pillY: SharedValue<number>;
+  pillHeight: SharedValue<number>;
+  pillScale: SharedValue<number>;
+  pillLit: SharedValue<number>;
+  labelPulse: SharedValue<number>;
+  label: string;
+  primary: string;
+  primaryBright: string;
+  pillStyle: object;
+  textStyle: object;
+}) {
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
+    height: pillHeight.value,
+    backgroundColor: interpolateColor(pillLit.value, [0, 1], [primary, primaryBright]),
+  }));
+
+  const labelPulseStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
+    transform: [{ scale: interpolate(labelPulse.value, [0, 1], [1, 1.1]) }],
+  }));
+
+  return (
+    <Animated.View style={[pillStyle, pillAnimatedStyle]}>
+      <Animated.Text style={[textStyle, labelPulseStyle]} numberOfLines={1}>
+        {label}
+      </Animated.Text>
+    </Animated.View>
   );
 }
 

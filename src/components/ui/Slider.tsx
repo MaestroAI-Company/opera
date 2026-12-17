@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from "react-native";
-import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, interpolate, interpolateColor, type SharedValue, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { FontSizes, Fonts, Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
@@ -129,9 +129,10 @@ export default function Slider({
         //require hold before drag
         longPressTimerRef.current = setTimeout(() => {
           armedRef.current = true;
-          lift();
-          press.value = withTiming(1, LIFT_IN);
-          pillLit.value = withTiming(1, { duration: 120 });
+          lift(() => {
+            press.value = withTiming(1, LIFT_IN);
+            pillLit.value = withTiming(1, { duration: 120 });
+          });
         }, LONG_PRESS_DELAY);
       },
       onPanResponderMove: (_e, gestureState) => {
@@ -237,10 +238,6 @@ export default function Slider({
     ));
   }, [activeIndex, labelPulse]);
 
-  const pillContent = activeOption ? (
-    <Animated.Text style={[styles.pillText, { width: pillWidth - PILL_INSET }, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>{activeOption.label}</Animated.Text>
-  ) : null;
-
   return (
     <View style={[styles.container, !iconSource && styles.containerNoIcon]}>
       {iconSource && <AppIcon source={iconSource} style={styles.icon} />}
@@ -259,18 +256,78 @@ export default function Slider({
         ))}
         {pillWidth > 0 && activeOption && (
           <>
-            <Animated.View style={[styles.pill, lifted ? styles.pillHidden : pillAnimatedStyle]} {...panResponder.panHandlers}>
-              {!lifted && pillContent}
+            <Animated.View style={[styles.pill, pillAnimatedStyle, lifted && styles.pillHidden]} {...panResponder.panHandlers}>
+              <Animated.Text style={[styles.pillText, { width: pillWidth - PILL_INSET }, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>{activeOption.label}</Animated.Text>
             </Animated.View>
             <LiftPortal lift={portal}>
-              <Animated.View style={[styles.pill, pillAnimatedStyle]}>
-                {pillContent}
-              </Animated.View>
+              <SliderOverlayPill
+                pillX={pillX}
+                press={press}
+                pillLit={pillLit}
+                labelPulse={labelPulse}
+                pillWidth={pillWidth}
+                label={activeOption.label}
+                primary={Colors.primary}
+                primaryBright={Colors.primaryBright}
+                pillStyle={styles.pill}
+                textStyle={styles.pillText}
+              />
             </LiftPortal>
           </>
         )}
       </View>
     </View>
+  );
+}
+
+//fresh animated styles per lift avoid native view descriptor reuse
+function SliderOverlayPill({
+  pillX,
+  press,
+  pillLit,
+  labelPulse,
+  pillWidth,
+  label,
+  primary,
+  primaryBright,
+  pillStyle,
+  textStyle,
+}: {
+  pillX: SharedValue<number>;
+  press: SharedValue<number>;
+  pillLit: SharedValue<number>;
+  labelPulse: SharedValue<number>;
+  pillWidth: number;
+  label: string;
+  primary: string;
+  primaryBright: string;
+  pillStyle: object;
+  textStyle: object;
+}) {
+  const pillAnimatedStyle = useAnimatedStyle(() => {
+    const fill = Math.max(0, pillX.value);
+    const growX = PRESS_GROW_X * press.value;
+    const growY = PRESS_GROW_Y * press.value;
+    return {
+      width: pillWidth + fill + growX,
+      height: PILL_HEIGHT + growY,
+      marginTop: -(PILL_HEIGHT + growY) / 2,
+      transform: [{ translateX: pillX.value - fill - growX }],
+      backgroundColor: interpolateColor(pillLit.value, [0, 1], [primary, primaryBright]),
+    };
+  });
+
+  const labelPulseStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
+    transform: [{ scale: interpolate(labelPulse.value, [0, 1], [1, 1.2]) }],
+  }));
+
+  return (
+    <Animated.View style={[pillStyle, pillAnimatedStyle]}>
+      <Animated.Text style={[textStyle, { width: pillWidth - PILL_INSET }, labelPulseStyle]} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Animated.Text>
+    </Animated.View>
   );
 }
 

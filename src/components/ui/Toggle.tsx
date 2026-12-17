@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "./holdLift";
@@ -45,9 +45,10 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
       onPanResponderGrant: () => {
         lockTextSelection(true);
         startXRef.current = translateX.value;
-        lift();
-        scale.value = withTiming(1.75, LIFT_IN);
-        pressed.value = withTiming(1, { duration: 120 });
+        lift(() => {
+          scale.value = withTiming(1.75, LIFT_IN);
+          pressed.value = withTiming(1, { duration: 120 });
+        });
       },
       onPanResponderMove: (_e, g) => {
         translateX.value = Math.min(TRAVEL, Math.max(0, startXRef.current + g.dx));
@@ -97,13 +98,42 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
       ]}
       {...panResponder.panHandlers}
     >
-      {!lifted && <Animated.View style={[styles.thumb, thumbStyle]} />}
+      <Animated.View style={[styles.thumb, thumbStyle, lifted && styles.thumbHidden]} />
       <LiftPortal lift={portal}>
-        <View style={styles.thumbSlot}>
-          <Animated.View style={[styles.thumb, thumbStyle]} />
-        </View>
+        <ToggleOverlayThumb
+          translateX={translateX}
+          scale={scale}
+          color={checked ? Colors.surface : Colors.primary}
+          slotStyle={styles.thumbSlot}
+          thumbStyle={styles.thumb}
+        />
       </LiftPortal>
     </Animated.View>
+  );
+}
+
+//fresh animated style per lift avoids native view descriptor reuse
+function ToggleOverlayThumb({
+  translateX,
+  scale,
+  color,
+  slotStyle,
+  thumbStyle,
+}: {
+  translateX: SharedValue<number>;
+  scale: SharedValue<number>;
+  color: string;
+  slotStyle: object;
+  thumbStyle: object;
+}) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }, { scale: scale.value }],
+    backgroundColor: color,
+  }));
+  return (
+    <View style={slotStyle}>
+      <Animated.View style={[thumbStyle, animatedStyle]} />
+    </View>
   );
 }
 
@@ -121,6 +151,9 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     padding: 4,
     justifyContent: "center",
+  },
+  thumbHidden: {
+    opacity: 0,
   },
   trackChecked: {
     backgroundColor: Colors.primary,

@@ -22,7 +22,7 @@ jobs:
         include:
           - { os: windows-latest, platform: windows-x86_64, bundles: nsis }
           - { os: windows-11-arm, platform: windows-aarch64, bundles: nsis }
-          - { os: macos-latest, platform: macos-aarch64, bundles: 'dmg,app' }
+          - { os: xcode-27, platform: macos-aarch64, bundles: 'dmg,app' }
           # oldest glibc the appimage still runs on
           - { os: ubuntu-24.04, platform: linux-x86_64, bundles: 'appimage,deb' }
           - { os: ubuntu-24.04-arm, platform: linux-aarch64, bundles: 'appimage,deb' }

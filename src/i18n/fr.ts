@@ -721,6 +721,8 @@ export const fr: Translations = {
   "hubModels.deleteMessage": "Le modèle est effacé de {hub} et n'est plus disponible sur vos appareils.",
   "hubModels.failed": "L'action a échoué : {error}",
   "hubModels.current": "Modèles actuels",
+  "hubModels.downloaded.one": "Modèle téléchargé",
+  "hubModels.downloaded.other": "Modèles téléchargés",
   "hubMcp.pageTitle": "Serveurs MCP",
   "hubMcp.navHelp": "Installez des outils pour Maestro, hébergés et isolés sur Sampler Hub.",
   "hubMcp.title": "Serveurs MCP de Sampler Hub",
@@ -938,6 +940,7 @@ export const fr: Translations = {
   "settings.quickFlow.help":
     "Génère les titres de conversation et les suggestions de réponse en arrière-plan. Certains outils utilisent aussi son modèle. Un modèle petit et rapide est recommandé.",
   "settings.quickFlow.select": "Choisir le modèle Smart flow",
+  "settings.quickFlow.none": "Aucun",
   "settings.quickFlow.sameAsMain": "Identique au modèle principal",
 
   "settings.transcribeLocally.label": "Toujours transcrire localement",
@@ -989,9 +992,9 @@ export const fr: Translations = {
   "settings.startup.launch": "Lancer au démarrage",
   "settings.startup.launchHelp":
     "Opera démarre avec l'ordinateur et attend dans la zone de notification.",
-  "settings.update.checks": "Rechercher les mises à jour",
+  "settings.update.checks": "Recherche automatique des mises à jour",
   "settings.update.checksHelp":
-    "Demande à GitHub les nouvelles versions d'Opera. Désactive pour couper toutes les requêtes de mise à jour.",
+    "Vérifie automatiquement sur GitHub les nouvelles versions et les notes de version.",
   "settings.update.beta": "Versions bêta",
   "settings.update.betaHelp":
     "Reçois les nouvelles versions d'Opera avant tout le monde.",
@@ -1055,7 +1058,7 @@ export const fr: Translations = {
   "settings.service.addProvider": "Ajouter un provider",
   "settings.service.cloudapiHelp":
     "Connecte Mistral, LM Studio ou tout serveur qui parle l'API OpenAI.",
-  "settings.service.local": "Intégré",
+  "settings.service.local": "Sur l'appareil",
   "settings.service.localHelp":
     "Utilise le modèle d'IA fourni avec ton appareil. Rien à télécharger.",
   "settings.local.help":

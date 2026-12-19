@@ -142,6 +142,13 @@ export default function HubModelsSection({
       {/* models on the hub */}
       {cards.length > 0 && (
         <View style={styles.contentCard}>
+          <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
+            {t(
+              cards.length === 1
+                ? "hubModels.downloaded.one"
+                : "hubModels.downloaded.other",
+            )}
+          </Text>
           <CardGrid cards={cards} />
         </View>
       )}

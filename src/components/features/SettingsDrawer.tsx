@@ -1712,9 +1712,8 @@ export default function SettingsDrawer({
     setAlertConfig({ title, message, buttons, ...extraProps });
     setAlertModalVisible(true);
   };
-  //empty id means chores follow the main model
+  //empty id means chores follow the main model, none disables smart flow
   const [quickFlowId, setQuickFlowIdState] = useState("");
-  const [quickFlowEnabled, setQuickFlowEnabledState] = useState(true);
   const voice = useVoice();
   const [ttsSpeed, setTtsSpeedState] = useState(
     () => Settings.getCached().ttsSpeed,
@@ -2188,15 +2187,16 @@ export default function SettingsDrawer({
       setOllamaServersState(getOllamaServers());
       setOpenAIServersState(getOpenAIServers());
       setEnabledProvidersState(getEnabledProviders());
-      setQuickFlowEnabledState(s.quickFlowEnabled);
       setQuickFlowIdState(
-        s.quickFlowModel
-          ? quickFlowOptionId(
-              s.quickFlowService,
-              s.quickFlowUrl,
-              s.quickFlowModel,
-            )
-          : "",
+        !s.quickFlowEnabled
+          ? "none"
+          : s.quickFlowModel
+            ? quickFlowOptionId(
+                s.quickFlowService,
+                s.quickFlowUrl,
+                s.quickFlowModel,
+              )
+            : "",
       );
       setWhisperModelState(s.whisperModel);
       setWhisperLanguageState(s.whisperLanguage);
@@ -2297,13 +2297,14 @@ export default function SettingsDrawer({
     const onGeneral =
       activeSubPage === "general" ||
       (isSplitLayout && activeSubPage === "main");
-    if (!visible || !quickFlowEnabled || (!onGeneral && !searchSheetVisible)) {
+    if (!visible || (!onGeneral && !searchSheetVisible)) {
       return;
     }
     let cancelled = false;
     (async () => {
       const sources = buildSources(localAvailable);
       const rows: SelectorOption[] = [
+        { id: "none", label: t("settings.quickFlow.none") },
         { id: "", label: t("settings.quickFlow.sameAsMain") },
       ];
       //query all sources in parallel
@@ -2330,7 +2331,6 @@ export default function SettingsDrawer({
     };
   }, [
     visible,
-    quickFlowEnabled,
     activeSubPage,
     isSplitLayout,
     searchSheetVisible,
@@ -2384,15 +2384,15 @@ export default function SettingsDrawer({
     }
   };
 
-  const setQuickFlowEnabled = (v: boolean) => {
-    setQuickFlowEnabledState(v);
-    Settings.set("quickFlowEnabled", v);
-  };
-
   const handleSelectQuickFlow = (id: string) => {
     setQuickFlowIdState(id);
+    if (id === "none") {
+      Settings.set("quickFlowEnabled", false);
+      return;
+    }
     const { service, url, model } = parseQuickFlowOptionId(id);
     Settings.setMany({
+      quickFlowEnabled: true,
       quickFlowService: service,
       quickFlowUrl: url,
       quickFlowModel: model,
@@ -4857,29 +4857,32 @@ export default function SettingsDrawer({
 
       {/* smart flow card */}
       <View style={styles.contentCard}>
-        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-          <View style={styles.toggleGroupRow}>
-            <View style={styles.toggleGroupContent}>
-              <Text style={styles.settingLabel}>
-                {t("settings.quickFlow.label")}
-              </Text>
-              <Text style={styles.helpText}>
-                {t("settings.quickFlow.help")}
-              </Text>
-            </View>
-            <Toggle checked={quickFlowEnabled} onToggle={setQuickFlowEnabled} />
+        <View
+          style={[
+            styles.settingRowVertical,
+            { marginBottom: 0 },
+            isWide && styles.toggleGroupRow,
+          ]}
+        >
+          <View
+            style={
+              isWide ? styles.toggleGroupContent : { marginBottom: Spacing.md }
+            }
+          >
+            <Text style={styles.settingLabel}>
+              {t("settings.quickFlow.label")}
+            </Text>
+            <Text style={styles.helpText}>{t("settings.quickFlow.help")}</Text>
           </View>
-          {quickFlowEnabled && (
-            <Group style={{ marginTop: Spacing.md }}>
-              <Selector
-                options={quickFlowOptions}
-                selectedValue={quickFlowId}
-                onSelect={handleSelectQuickFlow}
-                title={t("settings.quickFlow.select")}
-                fullWidth
-              />
-            </Group>
-          )}
+          <Group style={isWide && styles.sliderGroup}>
+            <Selector
+              options={quickFlowOptions}
+              selectedValue={quickFlowId}
+              onSelect={handleSelectQuickFlow}
+              title={t("settings.quickFlow.select")}
+              fullWidth
+            />
+          </Group>
         </View>
       </View>
 
@@ -9420,9 +9423,6 @@ export default function SettingsDrawer({
         <View style={styles.sheetCard}>
           {cloudBackupPicking && !cloudSetupVisible ? (
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              <Text style={styles.settingLabel}>
-                {t("settings.cloud.backupAccount")}
-              </Text>
               <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
                 {t("settings.cloud.backupHelp")}
               </Text>
@@ -9555,9 +9555,6 @@ export default function SettingsDrawer({
       >
         <View style={styles.sheetCard}>
           <View style={styles.settingRowVertical}>
-            <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-              {t("settings.profile.instructions")}
-            </Text>
             <Group>
               <TextInputField
                 icon={edit2Icon}
@@ -9893,28 +9890,17 @@ export default function SettingsDrawer({
         advancedMode,
         setAdvancedMode,
       ),
-      toggle(
-        "quickFlowEnabled",
+      control(
+        "quickFlow",
         t("settings.quickFlow.label"),
-        t("settings.quickFlow.help"),
-        quickFlowEnabled,
-        setQuickFlowEnabled,
+        <Selector
+          options={quickFlowOptions}
+          selectedValue={quickFlowId}
+          onSelect={handleSelectQuickFlow}
+          title={t("settings.quickFlow.select")}
+          fullWidth
+        />,
       ),
-      ...(quickFlowEnabled
-        ? [
-            control(
-              "quickFlow",
-              t("settings.quickFlow.select"),
-              <Selector
-                options={quickFlowOptions}
-                selectedValue={quickFlowId}
-                onSelect={handleSelectQuickFlow}
-                title={t("settings.quickFlow.select")}
-                fullWidth
-              />,
-            ),
-          ]
-        : []),
       ...(isTauri
         ? [
             toggle(

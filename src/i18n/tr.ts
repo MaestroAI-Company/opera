@@ -719,6 +719,8 @@ export const tr = {
   "hubModels.deleteMessage": "Model {hub} üzerinden kaldırılır ve artık cihazlarınızda kullanılamaz.",
   "hubModels.failed": "İşlem başarısız oldu: {error}",
   "hubModels.current": "Mevcut modeller",
+  "hubModels.downloaded.one": "İndirilen model",
+  "hubModels.downloaded.other": "İndirilen modeller",
   "hubMcp.pageTitle": "MCP sunucuları",
   "hubMcp.navHelp": "Maestro için Sampler Hub üzerinde barındırılan ve yalıtılmış araçlar yükleyin.",
   "hubMcp.title": "Sampler Hub MCP sunucuları",
@@ -934,6 +936,7 @@ export const tr = {
   "settings.quickFlow.help":
     "Sohbet başlıklarını ve yanıt önerilerini arka planda oluşturur. Bazı araçlar da modelini kullanır. Küçük ve hızlı bir model önerilir.",
   "settings.quickFlow.select": "Smart flow modelini seçin",
+  "settings.quickFlow.none": "Yok",
   "settings.quickFlow.sameAsMain": "Ana modelle aynı",
 
   "settings.transcribeLocally.label": "Her Zaman Yerel Olarak Yazıya Dök",
@@ -984,9 +987,9 @@ export const tr = {
   "settings.startup.launch": "Başlangıçta başlat",
   "settings.startup.launchHelp":
     "Opera bilgisayarınızla birlikte başlar ve sistem tepsisinde bekler.",
-  "settings.update.checks": "Güncellemeleri denetle",
+  "settings.update.checks": "Otomatik güncelleme denetimleri",
   "settings.update.checksHelp":
-    "Opera'nın yeni sürümleri için GitHub'ı denetler. Tüm güncelleme isteklerini durdurmak için kapatın.",
+    "Yeni sürümler ve sürüm notları için GitHub'ı otomatik olarak denetler.",
   "settings.update.beta": "Beta sürümleri",
   "settings.update.betaHelp":
     "Opera'nın yeni sürümlerini herkese ulaşmadan önce alın.",
@@ -1047,7 +1050,7 @@ export const tr = {
   "settings.service.addProvider": "Sağlayıcı ekle",
   "settings.service.cloudapiHelp":
     "Mistral, LM Studio veya OpenAI API ile konuşan herhangi bir sunucuyu bağlayın.",
-  "settings.service.local": "Yerleşik",
+  "settings.service.local": "Cihaz İçi",
   "settings.service.localHelp":
     "Cihazınızla birlikte gelen yapay zeka modelini kullanın. İndirme gerekmez.",
   "settings.local.help":

@@ -7,9 +7,12 @@ import { ToolCall, ToolDefinition } from "../tools/ITool";
 import { buildToolResultsPrompt, normalizeName } from "../tools/toolCallParser";
 
 const MODEL_ID = "apple-fm-system";
+//populated once native info resolves
+let cachedVariant = "";
 
 export function getAppleFMModelLabel(modelName: string, short = false): string {
-  return short ? "On-device" : "Apple Foundation Model";
+  if (short) return cachedVariant || "Apple Foundation Model";
+  return "Apple Foundation Model";
 }
 
 type AppleFMInfo = { status: number; variant?: string; contextSize?: number; vision?: boolean; tools?: boolean };
@@ -86,7 +89,9 @@ export class AppleFMProvider implements LocalBackend {
   private async info(): Promise<AppleFMInfo> {
     if (!native) return { status: 0 };
     try {
-      return await native.info();
+      const result = await native.info();
+      if (result.variant) cachedVariant = result.variant;
+      return result;
     } catch (e) {
       console.warn("AppleFM info error:", e);
       return { status: 0 };

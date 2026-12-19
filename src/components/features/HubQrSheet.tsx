@@ -62,7 +62,7 @@ export default function HubQrSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
-      title={shownMode === "link" ? t("hubQr.linkTitle") : t("hubQr.title")}
+      title="QR-Code"
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

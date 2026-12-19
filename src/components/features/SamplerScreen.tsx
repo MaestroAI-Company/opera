@@ -3204,7 +3204,6 @@ export default function SamplerScreen({
       >
         <View style={styles.sheetCard}>
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Text style={styles.settingLabel}>{t("sampler.addRegistry")}</Text>
             <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
               {registryError ?? t("sampler.registriesHelp", { hub: hubName })}
             </Text>

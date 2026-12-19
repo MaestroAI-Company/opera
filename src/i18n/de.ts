@@ -467,8 +467,8 @@ export const de: Translations = {
   "sampler.model.updateAvailable": "llama.cpp {latest} ist auf {hub} verfügbar, dort läuft {build}. Die Installation startet llama.cpp neu und stoppt laufende Antworten.",
   "sampler.model.appStoreTitle": "llama.cpp ist in Opera enthalten",
   "sampler.model.appStoreMessage": "Im App Store ist llama.cpp Teil von Opera. Neue llama.cpp-Versionen kommen mit den Opera-Updates aus dem App Store.",
-  "settings.update.checks": "Nach Updates suchen",
-  "settings.update.checksHelp": "Frag GitHub nach neuen Opera-Versionen. Schalte es aus, um alle Update-Anfragen zu stoppen.",
+  "settings.update.checks": "Automatische Update-Suche",
+  "settings.update.checksHelp": "Prüft GitHub automatisch auf neue Versionen und Versionshinweise.",
   "settings.hub.lanDiscoveryHelp": "Geräte im selben Netzwerk finden {hub} und verbinden sich auch ohne Internet damit. Sie melden sich mit dem Passwort an einem bestehenden Profil an, ein neues Profil braucht einen Code.",
   "settings.hub.shareProviders": "Anbieter von {hub} teilen",
   "settings.hub.shareProvidersHelp": "Gekoppelte Geräte nutzen Ollama und LM Studio auf {hub}.",
@@ -700,6 +700,8 @@ export const de: Translations = {
   "hubModels.deleteMessage": "Das Modell wird von {hub} entfernt und steht auf deinen Geräten nicht mehr zur Verfügung.",
   "hubModels.failed": "Die Aktion ist fehlgeschlagen: {error}",
   "hubModels.current": "Aktuelle Modelle",
+  "hubModels.downloaded.one": "Heruntergeladenes Modell",
+  "hubModels.downloaded.other": "Heruntergeladene Modelle",
   "hubMcp.pageTitle": "MCP-Server",
   "hubMcp.navHelp": "Installiere Werkzeuge für Maestro, gehostet und isoliert auf Sampler Hub.",
   "hubMcp.title": "MCP-Server von Sampler Hub",
@@ -909,6 +911,7 @@ export const de: Translations = {
   "settings.quickFlow.help":
     "Erstellt Titel von Unterhaltungen und Antwortvorschläge im Hintergrund. Einige Werkzeuge nutzen auch sein Modell. Ein kleines, schnelles Modell wird empfohlen.",
   "settings.quickFlow.select": "Smart-flow-Modell auswählen",
+  "settings.quickFlow.none": "Keins",
   "settings.quickFlow.sameAsMain": "Wie das Hauptmodell",
 
   "settings.transcribeLocally.label": "Immer lokal transkribieren",
@@ -1019,7 +1022,7 @@ export const de: Translations = {
   "settings.service.addProvider": "Anbieter hinzufügen",
   "settings.service.cloudapiHelp":
     "Verbinde Mistral, LM Studio oder jeden Server, der die OpenAI-API spricht.",
-  "settings.service.local": "Integriert",
+  "settings.service.local": "Auf dem Gerät",
   "settings.service.localHelp":
     "Nutze das KI-Modell, das mit deinem Gerät kommt. Nichts herunterzuladen.",
   "settings.local.help":

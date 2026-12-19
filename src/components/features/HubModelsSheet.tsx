@@ -1116,7 +1116,7 @@ export default function HubModelsSheet({
   );
 
   const titleOf = (p: Page) =>
-    p === "search" ? t("settings.nav.search.title") : t("sampler.home.models");
+    p === "search" ? t("settings.nav.search.title") : "Hugging Face";
 
   return (
     <>
@@ -1171,7 +1171,7 @@ export default function HubModelsSheet({
           setVersionsVisible(false);
           setDetailVisible(false);
         }}
-        title={detail?.repo ?? t("sampler.home.models")}
+        title={detail?.repo ?? "Hugging Face"}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}

@@ -718,6 +718,8 @@ export const en = {
   "hubModels.deleteMessage": "The model is removed from {hub} and no longer available on your devices.",
   "hubModels.failed": "The action failed: {error}",
   "hubModels.current": "Current models",
+  "hubModels.downloaded.one": "Downloaded model",
+  "hubModels.downloaded.other": "Downloaded models",
   "hubMcp.pageTitle": "MCP servers",
   "hubMcp.navHelp": "Install tools for Maestro, hosted and isolated on Sampler Hub.",
   "hubMcp.title": "Sampler Hub MCP servers",
@@ -933,6 +935,7 @@ export const en = {
   "settings.quickFlow.help":
     "Generates conversation titles and reply suggestions in the background. Some tools use its model too. A small, fast model is recommended.",
   "settings.quickFlow.select": "Select Smart flow model",
+  "settings.quickFlow.none": "None",
   "settings.quickFlow.sameAsMain": "Same as main model",
 
   "settings.transcribeLocally.label": "Always Transcribe Locally",
@@ -983,9 +986,9 @@ export const en = {
   "settings.startup.launch": "Launch at startup",
   "settings.startup.launchHelp":
     "Opera starts with your computer and waits in the tray.",
-  "settings.update.checks": "Check for updates",
+  "settings.update.checks": "Automatic update checks",
   "settings.update.checksHelp":
-    "Ask GitHub for new versions of Opera. Turn off to stop all update requests.",
+    "Check GitHub automatically for new versions and release notes.",
   "settings.update.beta": "Beta versions",
   "settings.update.betaHelp":
     "Get new versions of Opera before they reach everyone.",
@@ -1046,7 +1049,7 @@ export const en = {
   "settings.service.addProvider": "Add provider",
   "settings.service.cloudapiHelp":
     "Connect Mistral, LM Studio or any server that speaks the OpenAI API.",
-  "settings.service.local": "Built-in",
+  "settings.service.local": "On-Device",
   "settings.service.localHelp":
     "Use the AI model that ships with your device. Nothing to download.",
   "settings.local.help":

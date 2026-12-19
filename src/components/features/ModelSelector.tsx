@@ -1685,15 +1685,13 @@ const makeStyles = (Colors: ThemeColors) =>
       marginTop: Spacing.md,
     },
     downloadProgressRow: {
-      padding: 0,
-      paddingVertical: Spacing.xs,
+      gap: Spacing.sm,
     },
     tokenMaxLabel: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.label,
       color: Colors.textSecondary,
-      paddingHorizontal: Spacing.lg2,
-      paddingBottom: Spacing.sm,
+      paddingHorizontal: Spacing.xs,
     },
     downloadOption: {
       flexDirection: "row",

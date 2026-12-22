@@ -1167,8 +1167,6 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.groupedBackground,
       //matches mobile sheet top radius
       borderRadius: Radius.huge2,
-      boxShadow: `-6px 6px 0px ${Colors.shadowInk}`,
-      elevation: 5,
       overflow: CLIP_OVERFLOW,
       ...(Platform.OS === "web"
         ? ({ isolation: "isolate" } as ViewStyle)

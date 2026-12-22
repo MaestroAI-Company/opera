@@ -1,70 +1,70 @@
 import { vibrate } from "@/services/haptics";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
 } from "react";
 import {
-  Image,
-  Keyboard,
-  LayoutChangeEvent,
-  Pressable,
-  PressableStateCallbackType,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
+    Image,
+    Keyboard,
+    LayoutChangeEvent,
+    Pressable,
+    PressableStateCallbackType,
+    ScrollView,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, {
-  Easing,
-  interpolate,
-  interpolateColor,
-  runOnJS,
-  type SharedValue,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
+    Easing,
+    interpolate,
+    interpolateColor,
+    runOnJS,
+    type SharedValue,
+    useAnimatedStyle,
+    useSharedValue,
+    withSequence,
+    withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  Fonts,
-  FontSizes,
-  Radius,
-  Spacing,
-  ThemeColors,
+    Fonts,
+    FontSizes,
+    Radius,
+    Spacing,
+    ThemeColors,
 } from "../../../constants/theme";
 import {
-  fileStem,
-  hubModelAvatar,
-  hubModelPublisher,
-  refreshHubCatalog,
-  repoLabel,
-  runHubModels,
-  useHubModels,
+    fileStem,
+    hubModelAvatar,
+    hubModelPublisher,
+    refreshHubCatalog,
+    repoLabel,
+    runHubModels,
+    useHubModels,
 } from "../../hooks/useHubModels";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import {
-  fetchModelDescription,
-  formatBytes,
-  MIN_SEARCH_LENGTH,
+    fetchModelDescription,
+    formatBytes,
+    MIN_SEARCH_LENGTH,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import {
-  CatalogModel,
-  ModelFile,
-  ModelRepo,
+    CatalogModel,
+    ModelFile,
+    ModelRepo,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
 import FloatingSearchBar, {
-  FLOATING_SEARCH_SPACER_HEIGHT,
+    FLOATING_SEARCH_SPACER_HEIGHT,
 } from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
 import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "../ui/holdLift";
@@ -552,7 +552,11 @@ function VersionOverlayPill({
   const pillAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
     height: pillHeight.value,
-    backgroundColor: interpolateColor(pillLit.value, [0, 1], [primary, primaryBright]),
+    backgroundColor: interpolateColor(
+      pillLit.value,
+      [0, 1],
+      [primary, primaryBright],
+    ),
   }));
 
   const labelPulseStyle = useAnimatedStyle(() => ({
@@ -1214,9 +1218,6 @@ export default function HubModelsSheet({
             <>
               <View style={styles.contentCard}>
                 <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-                  <Text style={styles.settingLabel}>
-                    {t("hubModels.versions")}
-                  </Text>
                   <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
                     {t("hubModels.versionsHelp")}
                   </Text>

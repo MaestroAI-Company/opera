@@ -1,57 +1,63 @@
 import { vibrate } from "@/services/haptics";
 import {
-    memo,
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 import {
-    Animated,
-    DeviceEventEmitter,
-    LayoutChangeEvent,
-    NativeScrollEvent,
-    NativeSyntheticEvent,
-    Pressable,
-    ScrollView,
-    StyleProp,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
-    ViewStyle,
+  Animated,
+  DeviceEventEmitter,
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  ViewStyle,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, {
-    Easing,
-    interpolate,
-    interpolateColor,
-    runOnJS,
-    type SharedValue,
-    useAnimatedStyle,
-    useSharedValue,
-    withSequence,
-    withTiming,
+  Easing,
+  interpolate,
+  interpolateColor,
+  runOnJS,
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
 } from "react-native-reanimated";
 import addIcon from "../../../assets/icons/add2.svg";
 import botIcon from "../../../assets/icons/bot.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import videoIcon from "../../../assets/icons/camera2.svg";
+import cloudIcon from "../../../assets/icons/cloud2.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
+import laptopIcon from "../../../assets/icons/laptop2.svg";
 import micIcon from "../../../assets/icons/microphone2.svg";
+import ollamaIcon from "../../../assets/icons/ollama.svg";
+import phoneIcon from "../../../assets/icons/phone2.svg";
 import quickIcon from "../../../assets/icons/quick2.svg";
+import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import toolIcon from "../../../assets/icons/tool2.svg";
 import visionIcon from "../../../assets/icons/visibility2.svg";
 import lowIcon from "../../../assets/icons/weak2.svg";
 import { type ModelCapabilityId } from "../../../constants/modelCapabilities";
 import {
-    Fonts,
-    FontSizes,
-    Radius,
-    Spacing,
-    ThemeColors,
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
@@ -59,34 +65,36 @@ import { AIModule } from "../../services/ai/AIModule";
 import { estimateContextTokens } from "../../services/ai/generation/chatGeneration";
 import { modelContextCap } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-    getLiteRTModelLabel,
-    isLiteRTModel,
-    subscribeLiteRTDownload,
+  getLiteRTModelLabel,
+  isLiteRTModel,
+  subscribeLiteRTDownload,
 } from "../../services/ai/providers/LiteRTProvider";
 import {
-    getLocalModelLabel,
-    isLocalModel,
+  getLocalModelLabel,
+  isLocalModel,
 } from "../../services/ai/providers/LocalProvider";
 import {
-    getCachedModels,
-    getLastModel,
-    hydrateModelCache,
-    setCachedModels,
-    setLastModel,
+  getCachedModels,
+  getLastModel,
+  hydrateModelCache,
+  setCachedModels,
+  setLastModel,
 } from "../../services/ai/providers/modelCache";
 import {
-    buildSources,
-    getOllamaTuning,
-    getSamplerLabel,
-    HUB_PROVIDER_ID,
-    hubModelKeyOf,
-    ModelSource,
-    splitHubModelKey,
+  buildSources,
+  getOllamaTuning,
+  getSamplerLabel,
+  HUB_PROVIDER_ID,
+  hubModelKeyOf,
+  ModelSource,
+  OPENAI_PROVIDER_ID,
+  splitHubModelKey,
 } from "../../services/ai/providers/sources";
 import { MessageMetrics } from "../../services/db/DatabaseService";
 import { AppEvents } from "../../services/events";
 import { Settings } from "../../services/settings/SettingsService";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
+import { buzzPress } from "../ui/buzzPress";
 import Group from "../ui/Group";
 import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "../ui/holdLift";
 import IconButton from "../ui/IconButton";
@@ -96,12 +104,24 @@ import ProgressBar from "../ui/ProgressBar";
 import Skeleton from "../ui/Skeleton";
 import SliderToggle, { SliderToggleOption } from "../ui/SliderToggle";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
-import { buzzPress } from "../ui/buzzPress";
 
-export const REFLECTION_ICONS = { none: quickIcon, low: lowIcon, high: brainIcon };
+export const REFLECTION_ICONS = {
+  none: quickIcon,
+  low: lowIcon,
+  high: brainIcon,
+};
 //built-in and litert models in one tab
 const DEVICE_TAB = "device";
 const DEVICE_SERVICES = ["local", "litert"];
+const deviceIcon =
+  Platform.OS === "android" || Platform.OS === "ios" ? phoneIcon : laptopIcon;
+
+const sourceIcon = (service: string): IconSource => {
+  if (service === "ollama") return ollamaIcon;
+  if (service === OPENAI_PROVIDER_ID) return cloudIcon;
+  if (service === HUB_PROVIDER_ID) return sampler2Icon;
+  return deviceIcon;
+};
 //first entry sits far right
 //sheet draws its own icons
 const CAPABILITY_ICONS = [
@@ -433,7 +453,11 @@ export function ModelSelectorDrawer({
     if (litert && all.some((s) => s.service === "local")) {
       all = all
         .filter((s) => s.service !== "local")
-        .map((s) => (s === litert ? { ...litert, key: DEVICE_TAB, service: DEVICE_TAB } : s));
+        .map((s) =>
+          s === litert
+            ? { ...litert, key: DEVICE_TAB, service: DEVICE_TAB }
+            : s,
+        );
     }
     const hub = all.filter((s) => s.service === HUB_PROVIDER_ID);
     if (hub.length === 0) return { sources: all, hubUrls: [] };
@@ -453,7 +477,11 @@ export function ModelSelectorDrawer({
   const isDevice = (source?: ModelSource) => source?.service === DEVICE_TAB;
   //real service behind a row of the merged tab
   const serviceOf = (source: ModelSource, model: string) =>
-    isDevice(source) ? (isLocalModel(model) ? "local" : "litert") : source.service;
+    isDevice(source)
+      ? isLocalModel(model)
+        ? "local"
+        : "litert"
+      : source.service;
   //fetch callback stays stable
   const hubUrlsRef = useRef(hubUrls);
   useEffect(() => {
@@ -683,7 +711,9 @@ export function ModelSelectorDrawer({
   const openSourceSettings = (source: ModelSource) => {
     if (!onOpenProviderSettings) return;
     //settings open the same page for both
-    onOpenProviderSettings(isDevice(source) ? { ...source, service: "litert" } : source);
+    onOpenProviderSettings(
+      isDevice(source) ? { ...source, service: "litert" } : source,
+    );
   };
 
   //tab switch restores its last model
@@ -1092,6 +1122,11 @@ export function ModelSelectorDrawer({
         onLongPress={() => openSourceSettings(source)}
         style={pressStyle(styles.tab, "subtle")}
       >
+        <AppIcon
+          source={sourceIcon(source.service)}
+          size={18}
+          tintColor={active ? Colors.primary : Colors.textPrimary}
+        />
         <Text
           style={[styles.tabText, active && styles.tabTextActive]}
           numberOfLines={1}
@@ -1153,9 +1188,7 @@ export function ModelSelectorDrawer({
       (isDesktop ? DESKTOP_MODELS_HEIGHT : MAX_MODELS_HEIGHT) /
         ((rowHeight || DEFAULT_SKELETON_HEIGHT) + ROW_GAP),
     );
-    return cached > 0
-      ? Math.min(cached, maxVisible)
-      : DEFAULT_SKELETON_COUNT;
+    return cached > 0 ? Math.min(cached, maxVisible) : DEFAULT_SKELETON_COUNT;
   };
 
   const modelsContent = (
@@ -1440,7 +1473,11 @@ function ModelOverlayPill({
   const pillAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
     height: pillHeight.value,
-    backgroundColor: interpolateColor(pillLit.value, [0, 1], [primary, primaryBright]),
+    backgroundColor: interpolateColor(
+      pillLit.value,
+      [0, 1],
+      [primary, primaryBright],
+    ),
   }));
 
   const labelPulseStyle = useAnimatedStyle(() => ({
@@ -1569,6 +1606,9 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingHorizontal: Spacing.xs,
     },
     tab: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
       paddingHorizontal: Spacing.lg,
       paddingVertical: Spacing.xs,
       borderRadius: Radius.md,
@@ -1578,6 +1618,7 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.body,
       color: Colors.textPrimary,
       fontFamily: Fonts.mono,
+      flexShrink: 1,
     },
     tabTextActive: {
       color: Colors.primary,

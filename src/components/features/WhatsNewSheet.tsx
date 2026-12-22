@@ -1,10 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { Image, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import {
+    Image,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import {
+    Fonts,
+    FontSizes,
+    Radius,
+    Spacing,
+    ThemeColors,
+} from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
-import type { ReleaseNotes } from "../../services/updates/UpdateService";
+import {
+    BANNER_SIZE,
+    splitBanner,
+    type ReleaseNotes,
+} from "../../services/updates/UpdateService";
 import ActionButton from "../ui/ActionButton";
 import Group from "../ui/Group";
 import ImageCard from "../ui/ImageCard";
@@ -12,23 +28,10 @@ import { renderMarkdown } from "../ui/MarkdownText";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
 import arrowIcon from "../../../assets/icons/arrow2.svg";
-import downloadIcon from "../../../assets/icons/import2.svg";
 import githubIcon from "../../../assets/icons/github.svg";
+import downloadIcon from "../../../assets/icons/import2.svg";
 
-const DESKTOP_CARD_WIDTH = 420;
-const BANNER_SIZE = { width: 1561, height: 800 };
-const BANNER_BASE = "https://raw.githubusercontent.com/MaestroAI-Company/opera";
-
-//first line ![](updatebanner.png) becomes the banner, resolved at the release tag
-function splitBanner(release: ReleaseNotes | null): { banner: string | null; notes: string } {
-  if (!release) return { banner: null, notes: "" };
-  const match = release.notes.match(/^!\[[^\]]*\]\(([^)\s]+)\)\s*/);
-  if (!match) return { banner: null, notes: release.notes };
-  const path = match[1];
-  const tag = release.tag ?? `v${release.version}`;
-  const banner = /^https?:\/\//.test(path) ? path : `${BANNER_BASE}/${tag}/distribution/${path}`;
-  return { banner, notes: release.notes.slice(match[0].length) };
-}
+const DESKTOP_CARD_WIDTH = 560;
 
 type WhatsNewSheetProps = {
   release: ReleaseNotes | null;
@@ -42,7 +45,14 @@ type WhatsNewSheetProps = {
 };
 
 //release notes after an update
-export default function WhatsNewSheet({ release, onClose, onOpenGithub, onInstall, isLargeScreen = false, isDesktop = false }: WhatsNewSheetProps) {
+export default function WhatsNewSheet({
+  release,
+  onClose,
+  onOpenGithub,
+  onInstall,
+  isLargeScreen = false,
+  isDesktop = false,
+}: WhatsNewSheetProps) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const { height: windowHeight } = useWindowDimensions();
@@ -52,47 +62,86 @@ export default function WhatsNewSheet({ release, onClose, onOpenGithub, onInstal
   if (release && release !== shown) setShown(release);
 
   const { banner, notes: body } = useMemo(() => splitBanner(shown), [shown]);
-  const notes = useMemo(() => (shown ? renderMarkdown(body) : null), [shown, body]);
+  const notes = useMemo(
+    () => (shown ? renderMarkdown(body) : null),
+    [shown, body],
+  );
   //show the banner only once loaded, no empty box when offline
   const [loadedBanner, setLoadedBanner] = useState<string | null>(null);
   useEffect(() => {
     if (!banner) return;
-    Image.prefetch(banner).then(() => setLoadedBanner(banner)).catch(() => {});
+    Image.prefetch(banner)
+      .then(() => setLoadedBanner(banner))
+      .catch(() => {});
   }, [banner]);
 
   return (
     <DrawerSheet
       visible={!!release}
       onClose={onClose}
-      title={shown ? t("whatsNew.title", { version: shown.version }) : undefined}
+      title={
+        shown
+          ? t(
+              shown.product === "sampler"
+                ? "whatsNew.samplerTitle"
+                : "whatsNew.title",
+              { version: shown.version },
+            )
+          : undefined
+      }
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
       handleContainerStyle={styles.sheetHandleContainer}
       //sheet may grow up to just under the status bar
-      sheetStyle={[styles.sheet, { maxHeight: windowHeight - insets.top - Spacing.xl2 }]}
+      sheetStyle={[
+        styles.sheet,
+        { maxHeight: windowHeight - insets.top - Spacing.xl2 },
+      ]}
       desktopStyle={styles.desktopCard}
     >
       <SheetScrollView contentContainerStyle={styles.content}>
         {shown && (
           <View style={styles.contentCard}>
             {banner && banner === loadedBanner && (
-              <ImageCard source={{ uri: banner, ...BANNER_SIZE }} width="100%" style={styles.banner} />
+              <ImageCard
+                source={{ uri: banner, ...BANNER_SIZE }}
+                width="100%"
+                style={styles.banner}
+              />
             )}
             <View style={styles.notes}>{notes}</View>
             {onOpenGithub && (
               <>
-                {!onInstall && <Text style={styles.storeNote}>{t("whatsNew.storeDelay")}</Text>}
+                {!onInstall && (
+                  <Text style={styles.storeNote}>
+                    {t("whatsNew.storeDelay")}
+                  </Text>
+                )}
                 <Group style={styles.githubGroup}>
-                  <ActionButton icon={githubIcon} label={t("whatsNew.openGithub")} onPress={onOpenGithub} />
+                  <ActionButton
+                    icon={githubIcon}
+                    label={t("whatsNew.openGithub")}
+                    onPress={onOpenGithub}
+                  />
                 </Group>
               </>
             )}
             <Group style={styles.highlightGroup}>
               {onInstall ? (
-                <ActionButton icon={downloadIcon} label={t("update.install")} onPress={onInstall} variant="highlight" />
+                <ActionButton
+                  icon={downloadIcon}
+                  label={t("update.install")}
+                  onPress={onInstall}
+                  variant="highlight"
+                />
               ) : (
-                <ActionButton icon={arrowIcon} label={t("whatsNew.close")} onPress={onClose} variant="highlight" />
+                <ActionButton
+                  icon={arrowIcon}
+                  label={t("whatsNew.close")}
+                  onPress={onClose}
+                  variant="highlight"
+                />
               )}
             </Group>
           </View>
@@ -102,58 +151,59 @@ export default function WhatsNewSheet({ release, onClose, onOpenGithub, onInstal
   );
 }
 
-const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
-  sheet: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: Colors.groupedBackground,
-    borderTopLeftRadius: Radius.huge2,
-    borderTopRightRadius: Radius.huge2,
-    paddingTop: Spacing.lg2,
-  },
-  desktopCard: {
-    width: DESKTOP_CARD_WIDTH,
-  },
-  sheetHandleContainer: {
-    //floats so top edge matches sides
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: Spacing.lg2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  content: {
-    paddingHorizontal: Spacing.lg2,
-  },
-  contentCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xxl + Spacing.md,
-    borderWidth: 0,
-    padding: Spacing.md,
-  },
-  banner: {
-    marginBottom: Spacing.md,
-  },
-  notes: {
-    paddingHorizontal: Spacing.md,
-    marginBottom: Spacing.lg2,
-  },
-  storeNote: {
-    fontSize: FontSizes.caption,
-    color: Colors.textSecondary,
-    fontFamily: Fonts.mono,
-    paddingHorizontal: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  githubGroup: {
-    marginBottom: Spacing.md,
-  },
-  highlightGroup: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.borderOnPrimary,
-  },
-});
+const makeStyles = (Colors: ThemeColors) =>
+  StyleSheet.create({
+    sheet: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: Colors.groupedBackground,
+      borderTopLeftRadius: Radius.huge2,
+      borderTopRightRadius: Radius.huge2,
+      paddingTop: Spacing.lg2,
+    },
+    desktopCard: {
+      width: DESKTOP_CARD_WIDTH,
+    },
+    sheetHandleContainer: {
+      //floats so top edge matches sides
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: Spacing.lg2,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    content: {
+      paddingHorizontal: Spacing.lg2,
+    },
+    contentCard: {
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.xxl + Spacing.md,
+      borderWidth: 0,
+      padding: Spacing.md,
+    },
+    banner: {
+      marginBottom: Spacing.md,
+    },
+    notes: {
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.lg2,
+    },
+    storeNote: {
+      fontSize: FontSizes.caption,
+      color: Colors.textSecondary,
+      fontFamily: Fonts.mono,
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.md,
+    },
+    githubGroup: {
+      marginBottom: Spacing.md,
+    },
+    highlightGroup: {
+      backgroundColor: Colors.primary,
+      borderColor: Colors.borderOnPrimary,
+    },
+  });

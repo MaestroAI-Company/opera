@@ -575,14 +575,6 @@ export default function HubProfileSheet({
           ]}
         >
           <View>
-            <Text
-              style={[
-                styles.settingLabel,
-                loadingProfiles && { marginBottom: Spacing.md },
-              ]}
-            >
-              {t("hubProfile.pickTitle")}
-            </Text>
             {!loadingProfiles && (
               <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
                 {error ??
@@ -1091,10 +1083,10 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.md,
       marginBottom: Spacing.md,
     },
-    //two per row, three on desktop, a lone last card fills it
+    //one per row, three on desktop
     gridCard: {
       flexGrow: 1,
-      flexBasis: "40%",
+      flexBasis: "100%",
       borderRadius: Radius.xl,
     },
     gridCardDesktop: {

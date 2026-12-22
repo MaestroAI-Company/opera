@@ -275,6 +275,40 @@ const headerStyles = StyleSheet.create({
   },
 });
 
+//key-value metadata section matching local model sheet
+function ModelInfoCard({
+  rows,
+}: {
+  rows: { label: string; value?: string | null }[];
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const shown = rows.filter(
+    (row): row is { label: string; value: string } => !!row.value,
+  );
+  if (shown.length === 0) return null;
+  return (
+    <View style={styles.sheetCard}>
+      <Group style={styles.infoGroup}>
+        {shown.map((row) => (
+          <ActionButton
+            key={row.label}
+            label={row.label}
+            rightElement={
+              <Text
+                style={styles.infoValue}
+                numberOfLines={1}
+                ellipsizeMode="middle"
+              >
+                {row.value}
+              </Text>
+            }
+          />
+        ))}
+      </Group>
+    </View>
+  );
+}
+
 //detail sheet for a relayed model
 function HubProviderModelPage({
   provider,
@@ -286,26 +320,35 @@ function HubProviderModelPage({
   model: string;
 }) {
   const styles = useThemedStyles(makeStyles);
+  const t = useT();
   const publisher = hubModelPublisher(model);
   const uri = publisher ? hubModelAvatar(model) : null;
 
   return (
-    <View style={styles.sheetCard}>
-      <ModelHeaderBackdrop uri={uri} />
-      <View style={styles.detailHeader}>
-        <ModelHeaderLogo
-          uri={uri}
-          fallbackIcon={providerKind === "openai" ? cloudIcon : ollamaIcon}
-        />
-        <View style={styles.detailInfo}>
-          <Text style={styles.detailName}>{model}</Text>
-          <Text style={styles.detailMeta}>{provider}</Text>
-          {!!publisher && (
-            <Text style={styles.detailMeta}>{publisher.publisher}</Text>
-          )}
+    <>
+      <View style={styles.sheetCard}>
+        <ModelHeaderBackdrop uri={uri} />
+        <View style={styles.detailHeader}>
+          <ModelHeaderLogo
+            uri={uri}
+            fallbackIcon={providerKind === "openai" ? cloudIcon : ollamaIcon}
+          />
+          <View style={styles.detailInfo}>
+            <Text style={styles.detailName}>{model}</Text>
+            {!!publisher && (
+              <Text style={styles.detailMeta}>{publisher.publisher}</Text>
+            )}
+          </View>
         </View>
       </View>
-    </View>
+
+      <ModelInfoCard
+        rows={[
+          { label: t("settings.local.sheet.family"), value: publisher?.family },
+          { label: t("settings.local.sheet.runtime"), value: provider },
+        ]}
+      />
+    </>
   );
 }
 
@@ -323,7 +366,7 @@ function HubDownloadPage({
 }) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
-  const { catalog } = useHubModels();
+  const { status, catalog } = useHubModels();
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   //speed from the gap between two polls, smoothed
@@ -358,8 +401,12 @@ function HubDownloadPage({
   const starting = t("download.starting");
   const eta = speed > 0 && total ? Math.round((total - received) / speed) : 0;
   const name = hubModelName(file, catalog);
+  const publisher = hubModelPublisher(name);
   const repo = catalog.find((m) => m.file === file)?.repo;
   const avatarUri = hubModelAvatar(name, repo);
+  const runtime = status?.backend
+    ? `llama.cpp · ${status.backend}`
+    : "llama.cpp";
   return (
     <>
       {/* model header section */}
@@ -369,18 +416,24 @@ function HubDownloadPage({
           <ModelHeaderLogo uri={avatarUri} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
-            {!!hubModelPublisher(name) && (
-              <Text style={styles.detailMeta}>
-                {hubModelPublisher(name)!.publisher}
-              </Text>
+            {!!publisher && (
+              <Text style={styles.detailMeta}>{publisher.publisher}</Text>
             )}
-            {!!total && (
-              <Text style={styles.detailMeta}>{formatBytes(total)}</Text>
-            )}
-            <Text style={styles.detailMeta}>{file}</Text>
           </View>
         </View>
       </View>
+
+      <ModelInfoCard
+        rows={[
+          { label: t("settings.local.sheet.family"), value: publisher?.family },
+          { label: t("settings.local.sheet.runtime"), value: runtime },
+          {
+            label: t("imagePreview.size"),
+            value: total ? formatBytes(total) : undefined,
+          },
+          { label: t("attachment.file"), value: file },
+        ]}
+      />
 
       <View style={styles.sheetCard}>
         <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
@@ -510,6 +563,10 @@ function HubInstalledPage({
   };
 
   const avatarUri = hubModelAvatar(name, repo);
+  const publisher = hubModelPublisher(name);
+  const runtime = status?.backend
+    ? `llama.cpp · ${status.backend}`
+    : "llama.cpp";
   return (
     <>
       <View style={styles.sheetCard}>
@@ -518,15 +575,9 @@ function HubInstalledPage({
           <ModelHeaderLogo uri={avatarUri} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
-            {!!hubModelPublisher(name) && (
-              <Text style={styles.detailMeta}>
-                {hubModelPublisher(name)!.publisher}
-              </Text>
+            {!!publisher && (
+              <Text style={styles.detailMeta}>{publisher.publisher}</Text>
             )}
-            {!!model && (
-              <Text style={styles.detailMeta}>{formatBytes(model.size)}</Text>
-            )}
-            <Text style={styles.detailMeta}>{file}</Text>
           </View>
         </View>
 
@@ -545,6 +596,18 @@ function HubInstalledPage({
           </>
         )}
       </View>
+
+      <ModelInfoCard
+        rows={[
+          { label: t("settings.local.sheet.family"), value: publisher?.family },
+          { label: t("settings.local.sheet.runtime"), value: runtime },
+          {
+            label: t("imagePreview.size"),
+            value: model ? formatBytes(model.size) : undefined,
+          },
+          { label: t("attachment.file"), value: file },
+        ]}
+      />
 
       {/* actions section */}
       <View style={styles.sheetCard}>
@@ -630,6 +693,14 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     infoGroup: {
       borderWidth: 0,
+    },
+    infoValue: {
+      flexShrink: 1,
+      maxWidth: "60%",
+      textAlign: "right",
+      color: Colors.textMuted,
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.label,
     },
     highlightGroupDisabled: {
       opacity: 0.5,

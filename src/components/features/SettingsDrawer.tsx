@@ -1,3 +1,4 @@
+import samplerHubClient from "../../../sampler-hub-client.json";
 import { invoke } from "@tauri-apps/api/core";
 import * as Calendar from "expo-calendar";
 import Constants from "expo-constants";
@@ -213,6 +214,7 @@ import IconButton from "../ui/IconButton";
 import IconSelector from "../ui/IconSelector";
 import ImageCard from "../ui/ImageCard";
 import { useSliderDragging } from "../ui/lockTextSelection";
+import { renderMarkdown } from "../ui/MarkdownText";
 import NotificationBanner from "../ui/NotificationBanner";
 import NotificationModal, { ModalButton } from "../ui/NotificationModal";
 import ProgressBar from "../ui/ProgressBar";
@@ -285,12 +287,15 @@ import {
   setLaunchAtStartup,
 } from "../../services/desktop/launchAtStartup";
 import {
+  BANNER_SIZE,
   getAvailableUpdate,
   getBetaChannel,
   getCurrentReleaseNotes,
+  getSamplerReleaseNotes,
   getUpdateChecks,
   setBetaChannel,
   setUpdateChecks,
+  splitBanner,
   type AppRelease,
   type ReleaseNotes,
 } from "../../services/updates/UpdateService";
@@ -335,6 +340,7 @@ import download2Icon from "../../../assets/icons/import2.svg";
 import informationIcon from "../../../assets/icons/info.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
 import keyIcon from "../../../assets/icons/key2.svg";
+import laptopIcon from "../../../assets/icons/laptop2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import live2Icon from "../../../assets/icons/live2.svg";
 import locationIcon from "../../../assets/icons/location2.svg";
@@ -455,6 +461,9 @@ function shortDescription(text: string) {
 }
 
 const appVersion = Constants.expoConfig?.version ?? "1.0.0";
+const samplerVersion = samplerHubClient.version.startsWith("v")
+  ? samplerHubClient.version
+  : `v${samplerHubClient.version}`;
 
 const MOBILE_TOOL_NAMES = new Set([
   "contact",
@@ -505,7 +514,8 @@ export type SubPage =
   | "mcpservers"
   | "mcpserver"
   | "mcpserversettings"
-  | "sociallinks";
+  | "sociallinks"
+  | "updates";
 
 type HelpTopic = "providers" | "cloud" | "syncchoices" | "tools" | "mcp";
 
@@ -529,6 +539,7 @@ const SUB_PAGE_PARENT: Record<SubPage, SubPage> = {
   syncchoices: "cloud",
   datamanagement: "cloud",
   sociallinks: "main",
+  updates: "sociallinks",
   mcpservers: "tools",
   mcpserver: "mcpservers",
   mcpserversettings: "mcpserver",
@@ -1449,6 +1460,8 @@ export default function SettingsDrawer({
   const [serverPage, setServerPage] = useState<"main" | "list" | "search">(
     "main",
   );
+  //desktop card hugs the active page
+  const [serverPageHeight, setServerPageHeight] = useState(400);
   const [serverModelKind, setServerModelKind] =
     useState<ServerSheetKind | null>(null);
   const shownServerModelKind = useRetainedValue(serverModelKind);
@@ -1688,6 +1701,19 @@ export default function SettingsDrawer({
     }
   };
 
+  const openSamplerChangelog = async () => {
+    try {
+      const notes = await getSamplerReleaseNotes(samplerVersion);
+      if (notes) {
+        setChangelogFromUpdate(false);
+        setChangelog(notes);
+      } else
+        showAlert(t("common.error"), t("settings.info.changelogUnavailable"));
+    } catch {
+      showAlert(t("common.error"), t("settings.info.changelogUnavailable"));
+    }
+  };
+
   //true when opened from banner
   const [changelogFromUpdate, setChangelogFromUpdate] = useState(false);
   const openUpdateNotes = async (update: AppRelease) => {
@@ -1744,6 +1770,43 @@ export default function SettingsDrawer({
     }
   });
   const notices = useSettingsNotices(visible);
+  const [updateNotes, setUpdateNotes] = useState<ReleaseNotes | null>(null);
+  const [loadedUpdateBanner, setLoadedUpdateBanner] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!visible || activeSubPage !== "updates" || !notices.update) return;
+    const version = notices.update.version;
+    if (updateNotes?.version === version) return;
+    let cancelled = false;
+    getCurrentReleaseNotes(version)
+      .then((notes) => {
+        if (!cancelled && notes) setUpdateNotes(notes);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, activeSubPage, notices.update, updateNotes?.version]);
+  const { banner: updateBanner, notes: updateBody } = useMemo(
+    () =>
+      splitBanner(
+        updateNotes && updateNotes.version === notices.update?.version
+          ? updateNotes
+          : null,
+      ),
+    [updateNotes, notices.update?.version],
+  );
+  const updateMarkdown = useMemo(
+    () => (updateBody ? renderMarkdown(updateBody) : null),
+    [updateBody, Colors],
+  );
+  useEffect(() => {
+    if (!updateBanner) return;
+    Image.prefetch(updateBanner)
+      .then(() => setLoadedUpdateBanner(updateBanner))
+      .catch(() => {});
+  }, [updateBanner]);
   const { prompt: promptUpdate, modalProps: updateModalProps } =
     useDesktopUpdate();
   const [launchAtStartup, setLaunchAtStartupState] = useState(true);
@@ -4402,7 +4465,7 @@ export default function SettingsDrawer({
           label={t("settings.notice.update", {
             version: notices.update.version,
           })}
-          onPress={() => openUpdateNotes(notices.update!)}
+          onPress={() => setActiveSubPage("updates")}
           style={[styles.groupSpacing, styles.mainPageGroup]}
         />
       )}
@@ -4597,12 +4660,15 @@ export default function SettingsDrawer({
     <View style={styles.subPageContainer}>
       {renderSubPageHeader(t("settings.nav.info.title"))}
 
-      <View style={styles.contentCard}>
-        <Pressable style={styles.settingRowVertical} onPress={openChangelog}>
-          <Text style={styles.settingLabel}>{t("settings.info.version")}</Text>
-          <Text style={styles.helpText}>Opera v{appVersion}</Text>
-        </Pressable>
+      <Group style={styles.groupSpacing}>
+        {renderToolsNavRow(
+          "updates",
+          t("settings.info.version"),
+          `Opera v${appVersion}`,
+        )}
+      </Group>
 
+      <View style={styles.contentCard}>
         <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
           <Text style={styles.settingLabel}>{t("settings.info.links")}</Text>
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
@@ -4628,6 +4694,78 @@ export default function SettingsDrawer({
             />
           </Group>
         </View>
+      </View>
+
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Text style={[styles.helpText, { textAlign: "center" }]}>
+          Maestroai.Company
+        </Text>
+      </View>
+    </View>
+  );
+
+  // version update subpage content
+  const renderUpdatesSubPage = () => (
+    <View style={styles.subPageContainer}>
+      {renderSubPageHeader(t("update.checkTitle"))}
+
+      {!!notices.update && (
+        <View style={styles.contentCard}>
+          {updateBanner && updateBanner === loadedUpdateBanner && (
+            <ImageCard
+              source={{ uri: updateBanner, ...BANNER_SIZE }}
+              width="100%"
+              style={styles.updateBannerImage}
+            />
+          )}
+          <Text style={styles.updateBannerTitle}>
+            {t("settings.notice.update", { version: notices.update.version })}
+          </Text>
+          {updateMarkdown && (
+            <View style={styles.updateBannerNotes}>
+              {updateMarkdown}
+              <LinearGradient
+                colors={[`${Colors.surface}00`, Colors.surface]}
+                style={styles.updateBannerFade}
+                pointerEvents="none"
+              />
+            </View>
+          )}
+          <Group style={styles.updateBannerAction}>
+            <ActionButton
+              icon={infoIcon}
+              label={t("settings.info.changelog")}
+              onPress={() => openUpdateNotes(notices.update!)}
+            />
+          </Group>
+          <Group style={styles.highlightGroup}>
+            <ActionButton
+              icon={download2Icon}
+              label={t("update.install")}
+              onPress={() =>
+                isTauri ? promptUpdate(notices.update!) : notices.openUpdate()
+              }
+              variant="highlight"
+            />
+          </Group>
+        </View>
+      )}
+
+      <View style={styles.versionRow}>
+        <Pressable
+          style={pressStyle(styles.versionCard, styles.versionCardPressed)}
+          onPress={openChangelog}
+        >
+          <Text style={styles.versionTitle}>Opera</Text>
+          <Text style={styles.versionNumber}>v{appVersion}</Text>
+        </Pressable>
+        <Pressable
+          style={pressStyle(styles.versionCard, styles.versionCardPressed)}
+          onPress={openSamplerChangelog}
+        >
+          <Text style={styles.versionTitle}>Sampler</Text>
+          <Text style={styles.versionNumber}>{samplerVersion}</Text>
+        </Pressable>
       </View>
 
       {isTauri && (
@@ -4674,7 +4812,7 @@ export default function SettingsDrawer({
 
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
         <Text style={[styles.helpText, { textAlign: "center" }]}>
-          Maestroai.Company
+          Opera v{appVersion}
         </Text>
       </View>
     </View>
@@ -6009,7 +6147,10 @@ export default function SettingsDrawer({
                 ? [
                     {
                       key: "ondevice",
-                      icon: phoneIcon,
+                      icon:
+                        Platform.OS === "android" || Platform.OS === "ios"
+                          ? phoneIcon
+                          : laptopIcon,
                       title: t("settings.service.litert"),
                       active: onDeviceProviders.some((id) =>
                         enabledProviders.includes(id),
@@ -6898,6 +7039,8 @@ export default function SettingsDrawer({
         return renderMcpServersSubPage();
       case "sociallinks":
         return renderSocialLinksSubPage();
+      case "updates":
+        return renderUpdatesSubPage();
       case "main":
       default:
         return renderMainPage();
@@ -7842,7 +7985,7 @@ export default function SettingsDrawer({
           maxHeight: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.searchSheetDesktop}
+      desktopStyle={styles.serverSheetDesktop}
     >
       <SheetScrollView
         contentContainerStyle={styles.addModelSheetContent}
@@ -8592,7 +8735,11 @@ export default function SettingsDrawer({
   ) => {
     const listConfig = visible ? serverListConfigFor(kind) : null;
     const titleOf = (p: "main" | "list" | "search") =>
-      p === "main" ? sheetTitle : t("settings.ollama.models");
+      p === "main"
+        ? sheetTitle
+        : p === "search"
+          ? t("settings.nav.search.title")
+          : t("settings.ollama.models");
     return (
       <DrawerSheet
         visible={visible}
@@ -8612,9 +8759,20 @@ export default function SettingsDrawer({
             height: sheetMaxHeight,
           },
         ]}
-        desktopStyle={styles.searchSheetDesktop}
+        //desktop card height follows the page
+        desktopStyle={styles.serverSheetDesktop}
       >
-        <SheetBody style={styles.litertSheetBody}>
+        <SheetBody
+          style={[
+            styles.litertSheetBody,
+            isDesktop && {
+              flexGrow: 0,
+              flexShrink: 1,
+              flexBasis: "auto",
+              height: serverPageHeight,
+            },
+          ]}
+        >
           <PageStack
             page={serverPage}
             parentOf={(p) =>
@@ -8623,12 +8781,18 @@ export default function SettingsDrawer({
             gestureEnabled={serverModel === null}
             onBack={handleServerPageBack}
             titleOf={titleOf}
-            renderPage={(page) => (
+            renderPage={(page, active) => (
               <SheetKeyboardAwareScrollView
                 bottomOffset={Spacing.xl2}
                 contentContainerStyle={styles.addModelSheetContent}
                 keyboardShouldPersistTaps="handled"
                 onLayout={page === "main" ? onMainLayout : undefined}
+                onContentSizeChange={
+                  //keep list height when opening search
+                  visible && active && isDesktop && page !== "search"
+                    ? (_, height) => setServerPageHeight(height)
+                    : undefined
+                }
               >
                 {page === "main" && mainContent}
                 {page === "list" && listConfig && (
@@ -10666,6 +10830,9 @@ const makeStyles = (Colors: ThemeColors) =>
       width: DESKTOP_SHEET_WIDTH,
       height: 560,
     },
+    serverSheetDesktop: {
+      width: DESKTOP_SHEET_WIDTH,
+    },
     //rows like the chat details sheet
     infoGroup: {
       borderWidth: 0,
@@ -11085,6 +11252,60 @@ const makeStyles = (Colors: ThemeColors) =>
     highlightGroup: {
       backgroundColor: Colors.primary,
       borderColor: Colors.borderOnPrimary,
+    },
+    updateBannerImage: {
+      marginBottom: Spacing.md,
+    },
+    updateBannerTitle: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.lg,
+      color: Colors.textPrimary,
+      textAlign: "center",
+      marginVertical: Spacing.md,
+    },
+    updateBannerNotes: {
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.lg2,
+      maxHeight: 140,
+      overflow: "hidden",
+      position: "relative",
+    },
+    updateBannerFade: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+    },
+    updateBannerAction: {
+      marginBottom: Spacing.md,
+    },
+    versionRow: {
+      flexDirection: "row",
+      gap: Spacing.xxl,
+      marginBottom: Spacing.xxl2,
+    },
+    versionCard: {
+      flex: 1,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.xxl + Spacing.md,
+      paddingHorizontal: Spacing.xl2,
+      paddingVertical: Spacing.lg2,
+      alignItems: "flex-start",
+      gap: Spacing.xs,
+    },
+    versionCardPressed: {
+      backgroundColor: Colors.surfacePressed,
+    },
+    versionTitle: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.body,
+      color: Colors.textPrimary,
+    },
+    versionNumber: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textMuted,
     },
     highlightGroupDisabled: {
       opacity: 0.5,

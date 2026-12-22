@@ -97,7 +97,7 @@ export function getHubName(): string {
 //product name until the hub is known
 //sampler device label, falls back to the generic name
 export function getSamplerLabel(): string {
-  return hubName ? `Sampler ${hubName}` : 'Sampler Hub';
+  return hubName || 'Sampler Hub';
 }
 
 export function getHubLabel(): string {

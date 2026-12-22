@@ -193,6 +193,7 @@ export const tr = {
   "messageDetails.error": "Hata",
 
   "whatsNew.title": "Opera {version} yenilikleri",
+  "whatsNew.samplerTitle": "Sampler {version} yenilikleri",
   "whatsNew.close": "Anladım",
   "whatsNew.openGithub": "GitHub'da aç",
   "whatsNew.storeDelay": "Mağaza dağıtımı birkaç gün sürebilir, ancak sürüm eşzamanlı yayınlanır.",
@@ -372,7 +373,7 @@ export const tr = {
   "update.later": "Daha sonra",
   "update.upToDate": "Opera güncel (sürüm {version}).",
   "update.checkFailed": "Güncelleme denetimi başarısız oldu. Bağlantınızı kontrol edin.",
-  "update.checkTitle": "Opera güncelleme bilgisi",
+  "update.checkTitle": "Yazılım güncelleme bilgileri",
   "settings.update.checkNow": "Şimdi denetle",
 
   "settings.nav.search.title": "Ara",
@@ -389,7 +390,8 @@ export const tr = {
   "settings.nav.cloud.title": "Senkronizasyon ve yedekleme",
   "settings.nav.cloud.subtitle": "Sampler, bulut depolama, yedekleme",
   "settings.nav.hub.title": "Sampler Hub",
-  "settings.service.hubHelp": "Herhangi bir ağdan, hub'ınızda çalışan modeller",
+  "settings.service.hubHelp":
+    "Herhangi bir ağdan, Sampler Hub'ınızda çalışan modeller",
   "settings.nav.hub.subtitle": "Sampler cihazı",
   "settings.hub.title": "Sampler cihazı",
   "settings.hub.help": "Opera deneyimini geliştirmek için Sampler uyumlu bir cihaz ekleyin.",

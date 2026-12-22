@@ -11,8 +11,7 @@ const MODEL_ID = "apple-fm-system";
 let cachedVariant = "";
 
 export function getAppleFMModelLabel(modelName: string, short = false): string {
-  if (short) return cachedVariant || "Apple Foundation Model";
-  return "Apple Foundation Model";
+  return cachedVariant || "Apple Foundation Model";
 }
 
 type AppleFMInfo = { status: number; variant?: string; contextSize?: number; vision?: boolean; tools?: boolean };

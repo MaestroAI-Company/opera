@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
-    Image,
-    Keyboard,
-    Pressable,
-    PressableStateCallbackType,
-    ScrollView,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  Image,
+  Keyboard,
+  Pressable,
+  PressableStateCallbackType,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import addIcon from "../../../assets/icons/add2.svg";
@@ -21,27 +21,27 @@ import downloadIcon from "../../../assets/icons/import2.svg";
 import linkIcon from "../../../assets/icons/link2.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import {
-    Fonts,
-    FontSizes,
-    Radius,
-    Spacing,
-    ThemeColors,
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
 } from "../../../constants/theme";
 import {
-    mcpAvatar,
-    mcpSourceLabel,
-    runHubMcp,
-    useHubMcp,
+  mcpAvatar,
+  mcpSourceLabel,
+  runHubMcp,
+  useHubMcp,
 } from "../../hooks/useHubMcp";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { MIN_SEARCH_LENGTH } from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import {
-    hubErrorText,
-    McpFolders,
-    McpListing,
-    McpSource,
+  hubErrorText,
+  McpFolders,
+  McpListing,
+  McpSource,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
@@ -52,6 +52,7 @@ import Group from "../ui/Group";
 import NotificationCard from "../ui/NotificationCard";
 import NotificationModal from "../ui/NotificationModal";
 import Selector from "../ui/Selector";
+import { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { McpFieldRows } from "./HubMcpSection";
@@ -63,7 +64,8 @@ const DESKTOP_FOLDER_CARD_WIDTH = 720;
 //leave a peek of the next column on the right edge to hint horizontal scroll
 const CAROUSEL_PEEK = 28;
 
-type Page = "browse" | "search" | "server" | "configure" | "folders" | "manual";
+type MainPage = "browse" | "search" | "manual";
+type ServerPage = "server" | "configure" | "folders";
 type SourceType = McpSource["type"];
 
 const message = hubErrorText;
@@ -146,8 +148,9 @@ export default function HubMcpSheet({
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { api, status, catalog } = useHubMcp(visible);
-  const [page, setPage] = useState<Page>("browse");
-  const [serverFrom, setServerFrom] = useState<Page>("browse");
+  const [page, setPage] = useState<MainPage>("browse");
+  const [serverPage, setServerPage] = useState<ServerPage>("server");
+  const [serverVisible, setServerVisible] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<McpListing[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -166,14 +169,16 @@ export default function HubMcpSheet({
   const [error, setError] = useState<string | null>(null);
   const [confirmPartial, setConfirmPartial] = useState(false);
   const [bodyWidth, setBodyWidth] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const serverScrollRef = useRef<ScrollView>(null);
 
   //each opening starts on the selection
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
+    setServerVisible(false);
     if (visible) {
       setPage("browse");
+      setServerPage("server");
       setQuery("");
       setResults([]);
       setHandoff(false);
@@ -207,15 +212,13 @@ export default function HubMcpSheet({
     };
   }, [query, visible, api]);
 
-  const showPage = (next: Page) => setPage(next);
+  const showPage = (next: MainPage) => setPage(next);
 
-  const parentOf = (p: Page): Page | null => {
+  const parentOf = (p: MainPage): MainPage | null =>
+    p === "search" || p === "manual" ? "browse" : null;
+
+  const serverParentOf = (p: ServerPage): ServerPage | null => {
     switch (p) {
-      case "search":
-      case "manual":
-        return "browse";
-      case "server":
-        return serverFrom;
       case "configure":
         return "server";
       case "folders":
@@ -235,13 +238,19 @@ export default function HubMcpSheet({
     return true;
   };
 
+  const handleServerBack = () => {
+    const parent = serverParentOf(serverPage);
+    if (parent === null) return false;
+    Keyboard.dismiss();
+    setServerPage(parent);
+    return true;
+  };
+
   const openSearch = () => {
-    if (page !== "server" || serverFrom !== "search") {
-      setQuery("");
-      setResults([]);
-      setSearchLoading(false);
-      setSearchFailed(false);
-    }
+    setQuery("");
+    setResults([]);
+    setSearchLoading(false);
+    setSearchFailed(false);
     setHandoff(true);
     showPage("search");
   };
@@ -250,13 +259,13 @@ export default function HubMcpSheet({
   const openServer = async (next: McpListing) => {
     if (!api) return;
     Keyboard.dismiss();
-    if (page === "server") {
+    if (serverVisible && serverPage === "server") {
       //similar server swaps in place
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      serverScrollRef.current?.scrollTo({ y: 0, animated: false });
     } else {
-      setServerFrom(page);
+      setServerPage("server");
+      setServerVisible(true);
     }
-    showPage("server");
     setError(null);
     setDrafts({});
     setListing(next);
@@ -289,6 +298,7 @@ export default function HubMcpSheet({
     setError(null);
     try {
       await runHubMcp((hub) => hub.install(listing, drafts));
+      setServerVisible(false);
       onClose();
     } catch (e) {
       setError(t("hubMcp.failed", { error: message(e) }));
@@ -532,7 +542,7 @@ export default function HubMcpSheet({
       },
     ];
     const next =
-      listing.fields.length > 0 ? () => showPage("configure") : askInstall;
+      listing.fields.length > 0 ? () => setServerPage("configure") : askInstall;
     const avatarUri = mcpAvatar(listing);
     const others = catalog.filter((item) => item.id !== listing.id);
     return (
@@ -585,13 +595,22 @@ export default function HubMcpSheet({
               {error}
             </Text>
           )}
-          {!!listing.description && (
+          {preparing && !listing.description ? (
             <>
               <Text style={[styles.settingLabel, styles.detailSection]}>
                 {t("settings.litert.description")}
               </Text>
-              <Text style={styles.helpText}>{listing.description}</Text>
+              <DescriptionSkeleton />
             </>
+          ) : (
+            !!listing.description && (
+              <>
+                <Text style={[styles.settingLabel, styles.detailSection]}>
+                  {t("settings.litert.description")}
+                </Text>
+                <Text style={styles.helpText}>{listing.description}</Text>
+              </>
+            )
           )}
         </View>
 
@@ -642,7 +661,7 @@ export default function HubMcpSheet({
           onPickFolder={(key) => {
             setFolderKey(key);
             openFolders(drafts[key] || undefined);
-            showPage("folders");
+            setServerPage("folders");
           }}
         />
         <Group
@@ -837,10 +856,9 @@ export default function HubMcpSheet({
     )
   );
 
-  //selection, search and server push like settings pages
-  const renderPage = (p: Page, active: boolean) => (
+  //main pages push like settings pages
+  const renderPage = (p: MainPage) => (
     <SheetScrollView
-      ref={active ? scrollRef : undefined}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
@@ -865,82 +883,128 @@ export default function HubMcpSheet({
             <View style={styles.contentCard}>{renderSearchField()}</View>
           )}
           {p === "search" && searchList}
-          {p === "server" && renderServer()}
-          {p === "configure" && renderConfigure()}
           {p === "manual" && renderManual()}
-          {p === "folders" && (
-            <View style={styles.contentCard}>
-              <McpFolderList
-                folders={folders}
-                onOpen={openFolders}
-                onUse={(path) => {
-                  if (folderKey)
-                    setDrafts((prev) => ({ ...prev, [folderKey]: path }));
-                  showPage("configure");
-                }}
-              />
-            </View>
-          )}
         </>
       )}
-      {(p === "browse" || p === "server") && (
-        <View style={styles.floatingSearchSpacer} />
+      {p === "browse" && <View style={styles.floatingSearchSpacer} />}
+    </SheetScrollView>
+  );
+
+  //server pages push inside detail sheet
+  const renderServerPage = (p: ServerPage, active: boolean) => (
+    <SheetScrollView
+      ref={active ? serverScrollRef : undefined}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      {p === "server" && renderServer()}
+      {p === "configure" && renderConfigure()}
+      {p === "folders" && (
+        <View style={styles.contentCard}>
+          <McpFolderList
+            folders={folders}
+            onOpen={openFolders}
+            onUse={(path) => {
+              if (folderKey)
+                setDrafts((prev) => ({ ...prev, [folderKey]: path }));
+              setServerPage("configure");
+            }}
+          />
+        </View>
       )}
     </SheetScrollView>
   );
 
-  const titleOf = (p: Page) =>
-    p === "server"
-      ? (listing?.title ?? t("sampler.home.mcp"))
-      : t("sampler.home.mcp");
+  const titleOf = (p: MainPage) =>
+    p === "search"
+      ? t("settings.nav.search.title")
+      : p === "manual"
+        ? t("hubMcp.manual")
+        : t("sampler.home.mcp");
+
+  const serverTitleOf = (p: ServerPage) =>
+    p === "configure"
+      ? t("settings.server.settings")
+      : p === "folders"
+        ? t("hubMcp.chooseFolder")
+        : (listing?.title ?? t("sampler.home.mcp"));
 
   return (
-    <DrawerSheet
-      visible={visible}
-      onClose={onClose}
-      onBack={page !== "browse" ? handleBack : undefined}
-      backPulseKey={page === "server" ? listing?.id : page}
-      title={titleOf(page)}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.sheet,
-        {
-          //stacked pages cannot size the sheet
-          height: windowHeight - insets.top - Spacing.xl2,
-        },
-      ]}
-      //fills the settings window, stacked pages cannot size it
-      desktopStyle={[styles.desktopCard, { height: "100%" }]}
-    >
-      <SheetBody
-        style={styles.body}
-        onLayout={(e) => {
-          const width = e.nativeEvent.layout.width;
-          setBodyWidth((prev) => (prev !== width ? width : prev));
-        }}
+    <>
+      <DrawerSheet
+        visible={visible}
+        onClose={onClose}
+        onBack={page !== "browse" ? handleBack : undefined}
+        backPulseKey={page}
+        title={titleOf(page)}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard
+        sheetStyle={[
+          styles.sheet,
+          {
+            //stacked pages cannot size the sheet
+            height: windowHeight - insets.top - Spacing.xl2,
+          },
+        ]}
+        //fills the settings window, stacked pages cannot size it
+        desktopStyle={[styles.desktopCard, { height: "100%" }]}
       >
-        <PageStack
-          page={page}
-          visible={visible}
-          width={bodyWidth}
-          parentOf={parentOf}
-          onBack={handleBack}
-          titleOf={titleOf}
-          renderPage={renderPage}
-        />
-        {/* stays pinned above page transitions */}
-        {(page === "browse" || page === "server") && (
-          <FloatingSearchBar
-            label={t("hubMcp.searchPlaceholder")}
-            onPress={openSearch}
-            bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+        <SheetBody
+          style={styles.body}
+          onLayout={(e) => {
+            const width = e.nativeEvent.layout.width;
+            setBodyWidth((prev) => (prev !== width ? width : prev));
+          }}
+        >
+          <PageStack
+            page={page}
+            parentOf={parentOf}
+            onBack={handleBack}
+            titleOf={titleOf}
+            renderPage={renderPage}
           />
-        )}
-      </SheetBody>
+          {page === "browse" && (
+            <FloatingSearchBar
+              label={t("hubMcp.searchPlaceholder")}
+              onPress={openSearch}
+              bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+            />
+          )}
+        </SheetBody>
+      </DrawerSheet>
+
+      <DrawerSheet
+        visible={serverVisible && !!listing}
+        onClose={() => setServerVisible(false)}
+        onBack={serverPage !== "server" ? handleServerBack : undefined}
+        backPulseKey={serverPage}
+        title={serverTitleOf(serverPage)}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard
+        sheetStyle={[
+          styles.sheet,
+          {
+            height: windowHeight - insets.top - Spacing.xl2,
+          },
+        ]}
+        desktopStyle={[styles.desktopCard, { height: "100%" }]}
+      >
+        <SheetBody style={styles.body}>
+          <PageStack
+            page={serverPage}
+            parentOf={serverParentOf}
+            onBack={handleServerBack}
+            titleOf={serverTitleOf}
+            renderPage={renderServerPage}
+          />
+        </SheetBody>
+      </DrawerSheet>
 
       <NotificationModal
         visible={confirmPartial}
@@ -956,7 +1020,7 @@ export default function HubMcpSheet({
           { text: t("hubMcp.install"), style: "primary", onPress: install },
         ]}
       />
-    </DrawerSheet>
+    </>
   );
 }
 
@@ -1017,7 +1081,7 @@ export function HubFolderSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
-      title={t("sampler.home.mcp")}
+      title={t("hubMcp.chooseFolder")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

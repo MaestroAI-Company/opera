@@ -558,6 +558,7 @@ export function ConversationSearchSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("conversations.search.title")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

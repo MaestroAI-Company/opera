@@ -22,6 +22,7 @@ import SettingsWindow from "../components/features/SettingsWindow";
 import TauriTitleBar from "../components/features/TauriTitleBar";
 import VoicePackHost from "../components/features/VoicePackHost";
 import { IconLabelProvider } from "../components/ui/IconLabel";
+import { LiftOverlayHost } from "../components/ui/holdLift";
 import { initTheme, useColors, useIsDark } from "../hooks/useTheme";
 import { initI18n } from "../i18n";
 import { initAppIcon } from "../services/appIcon";
@@ -182,9 +183,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
   if (isOverlayWindow) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <IconLabelProvider>
-          <DesktopOverlay />
-        </IconLabelProvider>
+        <LiftOverlayHost>
+          <IconLabelProvider>
+            <DesktopOverlay />
+          </IconLabelProvider>
+        </LiftOverlayHost>
       </GestureHandlerRootView>
     );
   }
@@ -198,23 +201,25 @@ input,textarea{-webkit-user-select:text;user-select:text}
             resetOnBackground: false,
           }}
         >
-          <IconLabelProvider>
-            <TauriTitleBar />
-            {isSettingsWindow ? (
-              <SettingsWindow />
-            ) : (
-              <>
-                <Stack
-                  screenOptions={{ headerShown: false }}
-                  screenLayout={screenLayout}
-                />
-                <VoicePackHost />
-                <CodeDownloadHost />
-                {isTauri && <OverlayNoticeHost />}
-              </>
-            )}
-            <StatusBar style={isDark ? "light" : "dark"} />
-          </IconLabelProvider>
+          <LiftOverlayHost>
+            <IconLabelProvider>
+              <TauriTitleBar />
+              {isSettingsWindow ? (
+                <SettingsWindow />
+              ) : (
+                <>
+                  <Stack
+                    screenOptions={{ headerShown: false }}
+                    screenLayout={screenLayout}
+                  />
+                  <VoicePackHost />
+                  <CodeDownloadHost />
+                  {isTauri && <OverlayNoticeHost />}
+                </>
+              )}
+              <StatusBar style={isDark ? "light" : "dark"} />
+            </IconLabelProvider>
+          </LiftOverlayHost>
         </ShareIntentProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

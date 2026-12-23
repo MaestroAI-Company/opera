@@ -95,6 +95,9 @@ export const LightColors = {
   surfaceBlurTint: "rgba(255,255,255,0.35)",
   //screensaver stays pure black for oled
   screensaverBackground: "#000000",
+  //skeleton shimmer base and wave
+  skeletonBase: "#ECECEA",
+  skeletonWave: "rgba(255,255,255,0.92)",
 } as const;
 
 //every palette carries the same keys, values stay free-form color strings
@@ -141,6 +144,8 @@ export const DarkColors: ThemeColors = {
   screensaverBackground: "#000000",
   surfaceBlurTint: "rgba(20,20,20,0.35)",
   overlayShell: "rgba(20,20,20,0.72)",
+  skeletonBase: "#1F1F1F",
+  skeletonWave: "rgba(255,255,255,0.14)",
 };
 
 //light stays the module default so non-react code keeps working

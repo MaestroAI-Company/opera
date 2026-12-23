@@ -1,41 +1,26 @@
 import { StyleSheet, Text, View } from "react-native";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
-import { useColors, useThemedStyles } from "../../hooks/useTheme";
-import AppIcon, { IconSource } from "./AppIcon";
+import { useThemedStyles } from "../../hooks/useTheme";
+import { ProgressFill } from "./Skeleton";
 
 type ProgressBarProps = {
   progress: number;
-  icon?: IconSource;
   fillColor?: string;
+  animated?: boolean;
 };
 
-//continuous progress track, reuses the slider's icon+track layout
+//full-width progress bar matching row height
 export default function ProgressBar({
   progress,
-  icon,
   fillColor,
+  animated = true,
 }: ProgressBarProps) {
-  const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const clamped = Math.max(0, Math.min(1, progress));
 
   return (
-    <View style={[styles.container, !icon && styles.containerNoIcon]}>
-      {icon && <AppIcon source={icon} style={styles.icon} />}
-      <View style={styles.track}>
-        {clamped > 0 && (
-          <View
-            style={[
-              styles.fill,
-              {
-                //full bar also covers the right border
-                right: clamped >= 1 ? -2 : `${(1 - clamped) * 100}%`,
-                backgroundColor: fillColor ?? Colors.primary,
-              },
-            ]}
-          />
-        )}
-      </View>
+    <View style={styles.track}>
+      <ProgressFill progress={clamped} color={fillColor} animated={animated} />
       <Text style={styles.percentText}>{Math.round(clamped * 100)}%</Text>
     </View>
   );
@@ -43,48 +28,23 @@ export default function ProgressBar({
 
 const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
-    container: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingLeft: Spacing.lg2,
-      paddingRight: Spacing.sm,
-      paddingTop: Spacing.sm,
-      paddingBottom: Spacing.sm,
-      width: "100%",
-    },
-    containerNoIcon: {
-      paddingLeft: Spacing.sm,
-    },
-    icon: {
-      width: 18,
-      height: 18,
-      marginRight: 10,
-      tintColor: Colors.textPrimary,
-    },
     track: {
       position: "relative",
-      flex: 1,
-      height: 16,
+      width: "100%",
+      height: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      paddingHorizontal: Spacing.lg2,
       backgroundColor: Colors.surface,
-      borderRadius: Radius.xs,
+      borderRadius: Radius.xxl,
       borderWidth: 2,
       borderColor: Colors.border,
-      justifyContent: "center",
-    },
-    //sits over the track border, never taller
-    fill: {
-      position: "absolute",
-      left: -2,
-      top: -2,
-      bottom: -2,
-      borderRadius: Radius.xs,
-      borderWidth: 2,
-      borderColor: Colors.borderOnPrimary,
+      overflow: "hidden",
     },
     percentText: {
-      marginLeft: 10,
       fontFamily: Fonts.mono,
       fontSize: FontSizes.label,
-      color: Colors.textSecondary,
+      color: Colors.textPrimary,
     },
   });

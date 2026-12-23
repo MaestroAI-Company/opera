@@ -17,6 +17,7 @@ import Animated, {
   interpolate,
   interpolateColor,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -35,7 +36,13 @@ import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import AppIcon, { IconSource } from "./AppIcon";
 import { buzzPress } from "./buzzPress";
-import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
+import {
+  LIFT_IN,
+  LIFT_OUT,
+  LiftOverlayHost,
+  LiftPortal,
+  useHoldLift,
+} from "./holdLift";
 import { lockTextSelection, useSliderDragging } from "./lockTextSelection";
 import { pressStyle } from "./pressStyle";
 
@@ -95,9 +102,7 @@ export default function Selector({
   //floating pill drag-to-select, mirrors SliderToggle but vertical
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [rowLayoutsVersion, setRowLayoutsVersion] = useState(0);
-  const { unclipped, lift, drop } = useHoldLift();
-  //unclipping a scrolled list would leak hidden rows
-  const [menuScrolled, setMenuScrolled] = useState(false);
+  const { anchorRef, lifted, lift, drop, portal } = useHoldLift();
 
   const pillY = useSharedValue(0);
   const pillHeight = useSharedValue(0);
@@ -187,9 +192,10 @@ export default function Selector({
         clearLongPressTimer();
         longPressTimerRef.current = setTimeout(() => {
           armedRef.current = true;
-          lift();
-          pillScale.value = withTiming(1.12, LIFT_IN);
-          pillLit.value = withTiming(1, { duration: 120 });
+          lift(() => {
+            pillScale.value = withTiming(1.12, LIFT_IN);
+            pillLit.value = withTiming(1, { duration: 120 });
+          });
         }, LONG_PRESS_DELAY);
       },
       onPanResponderMove: (_e, gestureState) => {
@@ -380,10 +386,23 @@ export default function Selector({
     };
   });
 
+  const pillLabel = (
+    <Animated.Text
+      style={[
+        styles.optionText,
+        styles.optionTextSelected,
+        labelPulseStyle,
+      ]}
+      numberOfLines={1}
+    >
+      {options[activeIndex]?.label}
+    </Animated.Text>
+  );
+
   const menuContent = (
     <>
       {title && <Text style={styles.sectionTitle}>{title}</Text>}
-      <View style={styles.optionsList}>
+      <View ref={anchorRef} collapsable={false} style={styles.optionsList}>
         {options.map((option, index) => {
           //plain rows are represented by the floating pill instead of their own highlight
           const isSpecialActive =
@@ -455,25 +474,32 @@ export default function Selector({
           );
         })}
         {rowLayoutsRef.current[activeIndex] && isPlainOption(activeIndex) && (
-          <Animated.View
-            style={[
-              styles.pill,
-              unclipped && styles.pillLifted,
-              pillAnimatedStyle,
-            ]}
-            {...pillPanResponder.panHandlers}
-          >
-            <Animated.Text
+          <>
+            <Animated.View
               style={[
-                styles.optionText,
-                styles.optionTextSelected,
-                labelPulseStyle,
+                styles.pill,
+                pillAnimatedStyle,
+                lifted && styles.pillHidden,
               ]}
-              numberOfLines={1}
+              {...pillPanResponder.panHandlers}
             >
-              {options[activeIndex]?.label}
-            </Animated.Text>
-          </Animated.View>
+              {pillLabel}
+            </Animated.View>
+            <LiftPortal lift={portal}>
+              <SelectorOverlayPill
+                pillY={pillY}
+                pillHeight={pillHeight}
+                pillScale={pillScale}
+                pillLit={pillLit}
+                labelPulse={labelPulse}
+                label={options[activeIndex]?.label ?? ""}
+                primary={Colors.primary}
+                primaryBright={Colors.primaryBright}
+                pillStyle={styles.pill}
+                textStyle={[styles.optionText, styles.optionTextSelected]}
+              />
+            </LiftPortal>
+          </>
         )}
       </View>
     </>
@@ -505,51 +531,91 @@ export default function Selector({
         animationType="none"
         onRequestClose={() => handleClose()}
       >
-        <AnimatedPressable
-          style={[styles.overlay, overlayAnimatedStyle]}
-          onPress={() => handleClose()}
-        >
+        <LiftOverlayHost>
           <AnimatedPressable
-            style={[
-              styles.menu,
-              unclipped && styles.menuUnclipped,
-              triggerLayout
-                ? {
-                    top: menuTop,
-                    bottom: menuBottom,
-                    left: menuLeft,
-                    width: menuWidth,
-                  }
-                : {},
-              menuAnimatedStyle,
-            ]}
+            style={[styles.overlay, overlayAnimatedStyle]}
+            onPress={() => handleClose()}
           >
-            {scrollable ? (
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                nestedScrollEnabled={true}
-                scrollEnabled={!sliderDragging}
-                onScroll={(e) =>
-                  setMenuScrolled(e.nativeEvent.contentOffset.y > 0)
-                }
-                scrollEventThrottle={16}
-                style={unclipped && !menuScrolled && styles.scrollUnclipped}
-                contentContainerStyle={{
-                  paddingBottom: 4,
-                  paddingHorizontal: 8,
-                }}
-              >
-                {menuContent}
-              </ScrollView>
-            ) : (
-              <View style={{ paddingBottom: 4, paddingHorizontal: 8 }}>
-                {menuContent}
-              </View>
-            )}
+            <AnimatedPressable
+              style={[
+                styles.menu,
+                triggerLayout
+                  ? {
+                      top: menuTop,
+                      bottom: menuBottom,
+                      left: menuLeft,
+                      width: menuWidth,
+                    }
+                  : {},
+                menuAnimatedStyle,
+              ]}
+            >
+              {scrollable ? (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  nestedScrollEnabled={true}
+                  scrollEnabled={!sliderDragging}
+                  contentContainerStyle={{
+                    paddingBottom: 4,
+                    paddingHorizontal: 8,
+                  }}
+                >
+                  {menuContent}
+                </ScrollView>
+              ) : (
+                <View style={{ paddingBottom: 4, paddingHorizontal: 8 }}>
+                  {menuContent}
+                </View>
+              )}
+            </AnimatedPressable>
           </AnimatedPressable>
-        </AnimatedPressable>
+        </LiftOverlayHost>
       </Modal>
     </View>
+  );
+}
+
+//fresh animated styles per lift avoid native view descriptor reuse
+function SelectorOverlayPill({
+  pillY,
+  pillHeight,
+  pillScale,
+  pillLit,
+  labelPulse,
+  label,
+  primary,
+  primaryBright,
+  pillStyle,
+  textStyle,
+}: {
+  pillY: SharedValue<number>;
+  pillHeight: SharedValue<number>;
+  pillScale: SharedValue<number>;
+  pillLit: SharedValue<number>;
+  labelPulse: SharedValue<number>;
+  label: string;
+  primary: string;
+  primaryBright: string;
+  pillStyle: object;
+  textStyle: object;
+}) {
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pillY.value }, { scale: pillScale.value }],
+    height: pillHeight.value,
+    backgroundColor: interpolateColor(pillLit.value, [0, 1], [primary, primaryBright]),
+  }));
+
+  const labelPulseStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(labelPulse.value, [0, 1], [1, 0.6]),
+    transform: [{ scale: interpolate(labelPulse.value, [0, 1], [1, 1.1]) }],
+  }));
+
+  return (
+    <Animated.View style={[pillStyle, pillAnimatedStyle]}>
+      <Animated.Text style={[textStyle, labelPulseStyle]} numberOfLines={1}>
+        {label}
+      </Animated.Text>
+    </Animated.View>
   );
 }
 
@@ -605,12 +671,6 @@ const makeStyles = (Colors: ThemeColors) =>
       elevation: 8,
       overflow: "hidden",
     },
-    menuUnclipped: {
-      overflow: "visible",
-    },
-    scrollUnclipped: {
-      overflow: "visible",
-    },
     sectionTitle: {
       fontSize: FontSizes.label,
       color: Colors.textMuted,
@@ -635,8 +695,8 @@ const makeStyles = (Colors: ThemeColors) =>
       borderWidth: 2,
       borderColor: Colors.borderOnPrimary,
     },
-    pillLifted: {
-      zIndex: 2,
+    pillHidden: {
+      opacity: 0,
     },
     option: {
       flexDirection: "row",

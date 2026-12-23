@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { PanResponder, StyleSheet } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { PanResponder, StyleSheet, View } from "react-native";
+import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Radius, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
-import { LIFT_IN, LIFT_OUT, useHoldLift } from "./holdLift";
+import { LIFT_IN, LIFT_OUT, LiftPortal, useHoldLift } from "./holdLift";
 import { lockTextSelection } from "./lockTextSelection";
 import { vibrate } from "@/services/haptics";
 
@@ -20,7 +20,7 @@ const TAP_TOLERANCE = 3;
 export default function Toggle({ checked, onToggle, disabled = false }: ToggleProps) {
   const Colors = useColors();
   const styles = useThemedStyles(makeStyles);
-  const { unclipped, lift, drop } = useHoldLift({ unclipFrame: true });
+  const { anchorRef, lifted, lift, drop, portal } = useHoldLift();
   const translateX = useSharedValue(checked ? TRAVEL : 0);
   const scale = useSharedValue(1);
   const pressed = useSharedValue(0);
@@ -45,9 +45,10 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
       onPanResponderGrant: () => {
         lockTextSelection(true);
         startXRef.current = translateX.value;
-        lift();
-        scale.value = withTiming(1.75, LIFT_IN);
-        pressed.value = withTiming(1, { duration: 120 });
+        lift(() => {
+          scale.value = withTiming(1.75, LIFT_IN);
+          pressed.value = withTiming(1, { duration: 120 });
+        });
       },
       onPanResponderMove: (_e, g) => {
         translateX.value = Math.min(TRAVEL, Math.max(0, startXRef.current + g.dx));
@@ -88,16 +89,51 @@ export default function Toggle({ checked, onToggle, disabled = false }: TogglePr
 
   return (
     <Animated.View
+      ref={anchorRef}
+      collapsable={false}
       style={[
         styles.track,
         checked ? styles.trackChecked : styles.trackUnchecked,
-        unclipped && styles.trackElevated,
         trackStyle,
       ]}
       {...panResponder.panHandlers}
     >
-      <Animated.View style={[styles.thumb, thumbStyle]} />
+      <Animated.View style={[styles.thumb, thumbStyle, lifted && styles.thumbHidden]} />
+      <LiftPortal lift={portal}>
+        <ToggleOverlayThumb
+          translateX={translateX}
+          scale={scale}
+          color={checked ? Colors.surface : Colors.primary}
+          slotStyle={styles.thumbSlot}
+          thumbStyle={styles.thumb}
+        />
+      </LiftPortal>
     </Animated.View>
+  );
+}
+
+//fresh animated style per lift avoids native view descriptor reuse
+function ToggleOverlayThumb({
+  translateX,
+  scale,
+  color,
+  slotStyle,
+  thumbStyle,
+}: {
+  translateX: SharedValue<number>;
+  scale: SharedValue<number>;
+  color: string;
+  slotStyle: object;
+  thumbStyle: object;
+}) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }, { scale: scale.value }],
+    backgroundColor: color,
+  }));
+  return (
+    <View style={slotStyle}>
+      <Animated.View style={[thumbStyle, animatedStyle]} />
+    </View>
   );
 }
 
@@ -111,8 +147,13 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     borderWidth: 2,
     overflow: "visible",
   },
-  trackElevated: {
-    zIndex: 10,
+  thumbSlot: {
+    flex: 1,
+    padding: 4,
+    justifyContent: "center",
+  },
+  thumbHidden: {
+    opacity: 0,
   },
   trackChecked: {
     backgroundColor: Colors.primary,

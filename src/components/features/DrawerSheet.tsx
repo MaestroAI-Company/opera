@@ -36,16 +36,22 @@ import {
   KeyboardAwareScrollView,
   KeyboardAwareScrollViewProps,
   KeyboardAwareScrollViewRef,
+  KeyboardController,
   useKeyboardState,
 } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import {
+  Fonts,
+  FontSizes,
+  Radius,
+  Spacing,
+  ThemeColors,
+} from "../../../constants/theme";
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useKeyboardLift } from "../../hooks/useKeyboardLift";
 import { usePredictiveBack } from "../../hooks/usePredictiveBack";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
-import { LiftScrollContext } from "../ui/holdLift";
 import { useSliderDragging } from "../ui/lockTextSelection";
 import DrawerBackButton from "./DrawerBackButton";
 import {
@@ -94,15 +100,12 @@ type SheetInsets = {
   fade: number;
   bled: boolean;
   roundedBottom: boolean;
-  //sheet padding a held control may overflow into
-  side: number;
 };
 const SheetInsetsContext = createContext<SheetInsets>({
   bottom: 0,
   fade: 0,
   bled: false,
   roundedBottom: false,
-  side: 0,
 });
 //desktop cards clip both ends
 const DESKTOP_INSETS: SheetInsets = {
@@ -110,12 +113,34 @@ const DESKTOP_INSETS: SheetInsets = {
   fade: 0,
   bled: false,
   roundedBottom: true,
-  side: 0,
 };
+
+//clip avoids web autofocus scroll bug
+export const CLIP_OVERFLOW = (
+  Platform.OS === "web" ? "clip" : "hidden"
+) as ViewStyle["overflow"];
 
 const fadeBottomStyle = StyleSheet.create({
   fade: { position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 1 },
 });
+
+const sheetBodyStyle = StyleSheet.create({
+  body: {
+    position: "relative",
+    overflow: CLIP_OVERFLOW,
+  },
+});
+
+export type SheetContextValue = {
+  visible: boolean;
+  width: number;
+  covered: boolean;
+};
+const SheetContext = createContext<SheetContextValue | null>(null);
+
+export function useSheetContext(): SheetContextValue | null {
+  return useContext(SheetContext);
+}
 
 type SheetHeaderContextValue = {
   showHeader?: boolean;
@@ -233,32 +258,23 @@ function useSheetScroll(
   style: StyleProp<ViewStyle>,
   contentContainerStyle: StyleProp<ViewStyle>,
 ) {
-  const {
-    bottom,
-    fade,
-    bled,
-    roundedBottom,
-    side: sheetSide,
-  } = useContext(SheetInsetsContext);
-  //widened to the sheet edge while a control is held
-  const [wide, setWide] = useState(false);
+  const { bottom, fade, bled, roundedBottom } = useContext(SheetInsetsContext);
   const content = StyleSheet.flatten(contentContainerStyle) ?? {};
   //margin so the clip matches the cards
   const side = Number(content.paddingHorizontal ?? 0);
   return {
-    setWide,
     scrollGap: Number(content.gap ?? 0),
     wrapStyle: [
       style,
       scrollWrap,
       roundedBottom && scrollWrapBottom,
-      { marginHorizontal: wide ? -sheetSide : side },
+      { marginHorizontal: side },
       !bled && { marginBottom: -bottom },
     ],
     contentContainerStyle: [
       content,
       {
-        paddingHorizontal: wide ? side + sheetSide : 0,
+        paddingHorizontal: 0,
         paddingBottom: Number(content.paddingBottom ?? 0) + bottom + fade,
       },
     ],
@@ -271,7 +287,7 @@ const scrollWrap = {
   flexShrink: 1,
   borderTopLeftRadius: Radius.xxl + Spacing.md,
   borderTopRightRadius: Radius.xxl + Spacing.md,
-  overflow: "hidden",
+  overflow: CLIP_OVERFLOW,
 } as const;
 
 const scrollWrapBottom = {
@@ -279,19 +295,26 @@ const scrollWrapBottom = {
   borderBottomRightRadius: Radius.xxl + Spacing.md,
 } as const;
 
-//pages bleed into the band as one block
+//clipping viewport for paged sheet bodies
 export function SheetBody({ style, ...props }: ViewProps) {
-  const { bottom, fade, roundedBottom, side } = useContext(SheetInsetsContext);
+  const { bottom, fade, roundedBottom } = useContext(SheetInsetsContext);
   const inner = useMemo(
-    () => ({ bottom, fade, bled: true, roundedBottom, side }),
-    [bottom, fade, roundedBottom, side],
+    () => ({ bottom, fade, bled: true, roundedBottom }),
+    [bottom, fade, roundedBottom],
   );
   return (
     <>
       <SheetInsetsContext.Provider value={inner}>
-        <View {...props} style={[style, { marginBottom: -bottom }]} />
+        <View
+          {...props}
+          style={[
+            sheetBodyStyle.body,
+            style,
+            bottom > 0 && { marginBottom: -bottom },
+          ]}
+        />
       </SheetInsetsContext.Provider>
-      <SheetFade />
+      {bottom + fade > 0 && <SheetFade />}
     </>
   );
 }
@@ -313,7 +336,6 @@ function useSheetScrollView({
   | "children"
 >) {
   const {
-    setWide,
     scrollGap,
     wrapStyle,
     contentContainerStyle: mergedContent,
@@ -331,7 +353,6 @@ function useSheetScrollView({
     [onScrolledChange, onScroll],
   );
   return {
-    setWide,
     bled,
     wrapStyle,
     scrollProps: {
@@ -357,17 +378,16 @@ function useSheetScrollView({
 //drop-in ScrollView for a sheet body
 export const SheetScrollView = forwardRef<ScrollView, ScrollViewProps>(
   function SheetScrollView(props, ref) {
-    const { setWide, bled, wrapStyle, scrollProps, content } =
-      useSheetScrollView(props);
+    const { bled, wrapStyle, scrollProps, content } = useSheetScrollView(props);
     return (
-      <LiftScrollContext.Provider value={setWide}>
+      <>
         <View style={wrapStyle}>
           <ScrollView {...props} {...scrollProps} ref={ref}>
             {content}
           </ScrollView>
         </View>
         {!bled && <SheetFade />}
-      </LiftScrollContext.Provider>
+      </>
     );
   },
 );
@@ -376,17 +396,16 @@ export const SheetKeyboardAwareScrollView = forwardRef<
   KeyboardAwareScrollViewRef,
   KeyboardAwareScrollViewProps
 >(function SheetKeyboardAwareScrollView(props, ref) {
-  const { setWide, bled, wrapStyle, scrollProps, content } =
-    useSheetScrollView(props);
+  const { bled, wrapStyle, scrollProps, content } = useSheetScrollView(props);
   return (
-    <LiftScrollContext.Provider value={setWide}>
+    <>
       <View style={wrapStyle}>
         <KeyboardAwareScrollView {...props} {...scrollProps} ref={ref}>
           {content}
         </KeyboardAwareScrollView>
       </View>
       {!bled && <SheetFade />}
-    </LiftScrollContext.Provider>
+    </>
   );
 });
 
@@ -395,14 +414,26 @@ const escapeOwners: React.RefObject<() => void>[] = [];
 
 //open overlay sheets in stack order
 type StackItem = { progress: Animated.Value; height: number; below: number };
-type StackSnapshot = { below: number; above: StackItem[] };
+type StackSnapshot = {
+  below: number;
+  above: StackItem[];
+  //keep progress lists stable across height updates
+  aboveProgresses: Animated.Value[];
+  deepProgresses: Animated.Value[];
+};
 type StackEntry = {
   progress: Animated.Value;
   height: number;
   snapshot: StackSnapshot;
 };
 const EMPTY_ABOVE: StackItem[] = [];
-const EMPTY_SNAPSHOT: StackSnapshot = { below: 0, above: EMPTY_ABOVE };
+const EMPTY_PROGRESSES: Animated.Value[] = [];
+const EMPTY_SNAPSHOT: StackSnapshot = {
+  below: 0,
+  above: EMPTY_ABOVE,
+  aboveProgresses: EMPTY_PROGRESSES,
+  deepProgresses: EMPTY_PROGRESSES,
+};
 const sheetStack: StackEntry[] = [];
 const stackListeners = new Set<() => void>();
 
@@ -416,6 +447,10 @@ function sameAbove(a: StackItem[], b: StackItem[]) {
         item.below === b[i].below,
     )
   );
+}
+
+function sameProgresses(a: Animated.Value[], b: Animated.Value[]) {
+  return a.length === b.length && a.every((p, i) => p === b[i]);
 }
 
 function notifyStack() {
@@ -433,7 +468,30 @@ function notifyStack() {
       entry.snapshot.below !== i ||
       !sameAbove(entry.snapshot.above, nextAbove)
     ) {
-      entry.snapshot = { below: i, above: nextAbove };
+      const rawAboveProgresses =
+        nextAbove.length === 0
+          ? EMPTY_PROGRESSES
+          : nextAbove.map((item) => item.progress);
+      const rawDeepProgresses =
+        nextAbove.length < 2 ? EMPTY_PROGRESSES : rawAboveProgresses.slice(1);
+      const aboveProgresses = sameProgresses(
+        entry.snapshot.aboveProgresses,
+        rawAboveProgresses,
+      )
+        ? entry.snapshot.aboveProgresses
+        : rawAboveProgresses;
+      const deepProgresses = sameProgresses(
+        entry.snapshot.deepProgresses,
+        rawDeepProgresses,
+      )
+        ? entry.snapshot.deepProgresses
+        : rawDeepProgresses;
+      entry.snapshot = {
+        below: i,
+        above: nextAbove,
+        aboveProgresses,
+        deepProgresses,
+      };
     }
   }
   stackListeners.forEach((fn) => fn());
@@ -461,8 +519,9 @@ function removeSheet(entry: StackEntry) {
 }
 
 function setSheetHeight(entry: StackEntry, height: number) {
-  if (entry.height === height) return;
-  entry.height = height;
+  const rounded = Math.round(height);
+  if (entry.height === rounded) return;
+  entry.height = rounded;
   if (sheetStack.includes(entry)) notifyStack();
 }
 
@@ -471,11 +530,10 @@ type AnimatedNumber =
   | Animated.AnimatedAddition<number>
   | Animated.AnimatedInterpolation<number>;
 
-function sumProgress(items: StackItem[], start: number) {
-  let total: Animated.Value | Animated.AnimatedAddition<number> =
-    items[start].progress;
-  for (let i = start + 1; i < items.length; i++) {
-    total = Animated.add(total, items[i].progress);
+function sumProgressValues(items: Animated.Value[]) {
+  let total: Animated.Value | Animated.AnimatedAddition<number> = items[0];
+  for (let i = 1; i < items.length; i++) {
+    total = Animated.add(total, items[i]);
   }
   return total;
 }
@@ -553,21 +611,10 @@ export default function DrawerSheet({
       width: tabletWidth,
       left: (windowWidth - tabletWidth) / 2,
     };
-  //an open keyboard covers the safe area
-  const keyboardOpen = useKeyboardState((state) => state.isVisible);
-  const bottom = BOTTOM_BAND + (keyboardOpen ? 0 : safeArea.bottom);
   const flatSheetStyle = StyleSheet.flatten(sheetStyle);
-  const sheetSide = Number(flatSheetStyle?.paddingHorizontal ?? 0);
-  const insets = useMemo(
-    () => ({
-      bottom,
-      fade: FADE_EXTRA,
-      bled: false,
-      roundedBottom: false,
-      side: sheetSide,
-    }),
-    [bottom, sheetSide],
-  );
+  const flatDesktopStyle = isDesktop
+    ? StyleSheet.flatten(desktopStyle)
+    : undefined;
   const ownedProgress = useAnimatedValue(0);
   const progress = isLift ? ownedProgress : (externalProgress ?? ownedProgress);
   const nativeDriver = !isLift;
@@ -575,11 +622,41 @@ export default function DrawerSheet({
   const keepMounted = !isLift && externalProgress !== undefined;
   const [rendered, setRendered] = useState(visible);
   const [contentHeight, setContentHeight] = useState(0);
+  const spacerHeightRef = useRef(0);
   const measured = contentHeight > 0;
   //sheet slides exactly its own height
   const travel = contentHeight || CLOSED_SLIDE;
   //desktop card only fades, no height needed
   const slides = isLift || !isDesktop;
+  const sheetWidth = isDesktop
+    ? Math.min(
+        typeof flatDesktopStyle?.width === "number"
+          ? flatDesktopStyle.width
+          : DESKTOP_SHEET_WIDTH,
+        Math.max(0, windowWidth - Spacing.xxl2 * 2),
+      )
+    : isLargeScreen
+      ? tabletWidth
+      : windowWidth;
+
+  const handleSpacerLayout = useCallback((e: LayoutChangeEvent) => {
+    spacerHeightRef.current = Math.round(e.nativeEvent.layout.height);
+  }, []);
+
+  const handleSurfaceLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const nextHeight = Math.round(e.nativeEvent.layout.height);
+      //keep resting height during keyboard lift
+      const keyboardLifting =
+        avoidKeyboard &&
+        (spacerHeightRef.current > 0 || KeyboardController.isVisible());
+      setContentHeight((prev) => {
+        if (keyboardLifting && prev > 0) return prev;
+        return prev === nextHeight ? prev : nextHeight;
+      });
+    },
+    [avoidKeyboard],
+  );
 
   //registers while open, lift sheets are inline
   useEffect(() => {
@@ -605,8 +682,24 @@ export default function DrawerSheet({
     return () => removeSheet(stackEntry);
   }, [active, stackEntry]);
 
-  const { below, above } = useSyncExternalStore(subscribeStack, () =>
-    active ? stackEntry.snapshot : EMPTY_SNAPSHOT,
+  const { below, above, aboveProgresses, deepProgresses } =
+    useSyncExternalStore(subscribeStack, () =>
+      active ? stackEntry.snapshot : EMPTY_SNAPSHOT,
+    );
+  const covered = above.length > 0;
+
+  //only topmost visible sheet tracks keyboard
+  const keyboardOpen = useKeyboardState((state) => state.isVisible);
+  const keyboardActive = keyboardOpen && visible && !covered;
+  const bottom = BOTTOM_BAND + (keyboardActive ? 0 : safeArea.bottom);
+  const insets = useMemo(
+    () => ({
+      bottom,
+      fade: FADE_EXTRA,
+      bled: false,
+      roundedBottom: false,
+    }),
+    [bottom],
   );
 
   //cap stack offset so deeper sheets cover earlier ones
@@ -636,25 +729,25 @@ export default function DrawerSheet({
   ];
 
   const shrinkScale = useMemo(() => {
-    if (above.length === 0) return 1;
-    return sumProgress(above, 0).interpolate({
+    if (aboveProgresses.length === 0) return 1;
+    return sumProgressValues(aboveProgresses).interpolate({
       inputRange: [0, 1, 2],
       outputRange: [1, STACK_SCALE, STACK_SCALE_DEEP],
       extrapolate: "clamp",
     });
-  }, [above]);
+  }, [aboveProgresses]);
 
   //hide sheets buried two or more levels deep
   const stackOpacity = useMemo<
     Animated.AnimatedInterpolation<number> | number
   >(() => {
-    if (above.length < 2) return 1;
-    return sumProgress(above, 1).interpolate({
+    if (deepProgresses.length === 0) return 1;
+    return sumProgressValues(deepProgresses).interpolate({
       inputRange: [0, 1],
       outputRange: [1, 0],
       extrapolate: "clamp",
     });
-  }, [above]);
+  }, [deepProgresses]);
 
   const layeredOpacity = useMemo(
     () =>
@@ -662,36 +755,76 @@ export default function DrawerSheet({
     [progress, stackOpacity],
   );
 
-  //lift covered sheet continuously along immediate covering sheet progress
-  const stackLiftY = useMemo<AnimatedNumber | number>(() => {
-    if (contentHeight <= 0 || above.length === 0) return 0;
-    if (isDesktop && anchored) return 0;
-
-    const item = above[0];
-    if (item.height <= 0) return 0;
-
-    let need = 0;
+  //round lift distance before interpolating
+  const topAbove = above[0];
+  const topAboveProgress = topAbove?.progress ?? null;
+  let liftNeed = 0;
+  if (
+    contentHeight > 0 &&
+    topAbove &&
+    topAbove.height > 0 &&
+    !(isDesktop && anchored)
+  ) {
     if (isDesktop) {
       const selfTop =
         (stackSlot * STACK_PEEK) / 2 - (STACK_SCALE * contentHeight) / 2;
       const targetTop =
-        (Math.min(item.below, 1) * STACK_PEEK) / 2 -
-        item.height / 2 -
+        (Math.min(topAbove.below, 1) * STACK_PEEK) / 2 -
+        topAbove.height / 2 -
         STACK_PEEK;
-      need = Math.max(0, selfTop - targetTop);
+      liftNeed = Math.max(0, Math.round(selfTop - targetTop));
     } else {
-      need = Math.max(
+      liftNeed = Math.max(
         0,
-        item.height + STACK_PEEK - STACK_SCALE * contentHeight,
+        Math.round(topAbove.height + STACK_PEEK - STACK_SCALE * contentHeight),
       );
     }
+  }
 
-    if (need <= 0) return 0;
-    return item.progress.interpolate({
+  //lift covered sheet continuously along immediate covering sheet progress
+  const stackLiftY = useMemo<AnimatedNumber | number>(() => {
+    if (!topAboveProgress || liftNeed <= 0) return 0;
+    return topAboveProgress.interpolate({
       inputRange: [0, 1],
-      outputRange: [0, -need],
+      outputRange: [0, -liftNeed],
     });
-  }, [above, stackSlot, contentHeight, isDesktop, anchored]);
+  }, [topAboveProgress, liftNeed]);
+
+  //keep animated nodes stable across rerenders
+  const closedOffset = isDesktop ? 10 : travel + CLOSED_MARGIN;
+  const translateY = useMemo(
+    () =>
+      progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [closedOffset, 0],
+      }),
+    [progress, closedOffset],
+  );
+  const combinedTranslateY = useMemo(
+    () =>
+      stackLiftY === 0 ? translateY : Animated.add(translateY, stackLiftY),
+    [translateY, stackLiftY],
+  );
+  const sheetOpacity = isDesktop
+    ? layeredOpacity
+    : !measured
+      ? 0
+      : stackOpacity;
+  const sheetAnimStyle = useMemo(
+    () => ({
+      opacity: sheetOpacity,
+      transform: [{ translateY: combinedTranslateY }, { scale: shrinkScale }],
+    }),
+    [sheetOpacity, combinedTranslateY, shrinkScale],
+  );
+  const overlayAnimStyle = useMemo(
+    () => ({ opacity: layeredOpacity }),
+    [layeredOpacity],
+  );
+  const sheetCtx = useMemo<SheetContextValue>(
+    () => ({ visible, width: sheetWidth, covered }),
+    [visible, sheetWidth, covered],
+  );
 
   useEffect(() => {
     sheetTravels.set(progress, travel);
@@ -709,16 +842,12 @@ export default function DrawerSheet({
     [progress, nativeDriver, keepMounted],
   );
 
+  if (visible && !rendered) setRendered(true);
+  if (!visible && rendered && slides && !measured) setRendered(false);
+
   useEffect(() => {
-    if (visible) {
-      setRendered(true);
-      //sliding a guessed height pops tall sheets in
-      if (slides && !measured) return;
-    } else if (slides && !measured) {
-      //never shown, nothing to animate out
-      setRendered(false);
-      return;
-    }
+    //sliding a guessed height pops tall sheets in
+    if (slides && !measured) return;
     settle(visible);
   }, [visible, slides, measured, settle]);
 
@@ -824,18 +953,30 @@ export default function DrawerSheet({
   const showHeader = !hideHeader && !anchored;
   const hasBack = Boolean(onBack);
   const scrollResetKey = `${visible}:${backPulseKey ?? ""}:${hasBack}`;
-  const [scrollState, setScrollState] = useState({ key: "", value: false });
+  const [scrollState, setScrollState] = useState({
+    key: scrollResetKey,
+    value: false,
+  });
+  //clear stale scrolled state when key changes
+  if (scrollState.key !== scrollResetKey) {
+    setScrollState({ key: scrollResetKey, value: false });
+  }
   const scrolled = scrollState.key === scrollResetKey && scrollState.value;
   const handleScrolledChange = useCallback(
     (value: boolean) => setScrollState({ key: scrollResetKey, value }),
     [scrollResetKey],
   );
-  const [scrollCount, setScrollCount] = useState(0);
+  //only rerender when scroll presence toggles
+  const scrollCountRef = useRef(0);
+  const [hasScroll, setHasScroll] = useState(false);
   const registerScroll = useCallback(() => {
-    setScrollCount((c) => c + 1);
-    return () => setScrollCount((c) => Math.max(0, c - 1));
+    scrollCountRef.current += 1;
+    if (scrollCountRef.current === 1) setHasScroll(true);
+    return () => {
+      scrollCountRef.current = Math.max(0, scrollCountRef.current - 1);
+      if (scrollCountRef.current === 0) setHasScroll(false);
+    };
   }, []);
-  const hasScroll = scrollCount > 0;
   const headerCtx = useMemo<SheetHeaderContextValue>(
     () => ({
       showHeader,
@@ -866,12 +1007,14 @@ export default function DrawerSheet({
   );
 
   const renderSheetContent = (insetsValue: SheetInsets) => (
-    <SheetHeaderContext.Provider value={headerCtx}>
-      <SheetInsetsContext.Provider value={insetsValue}>
-        {showHeader && !hasScroll && <SheetTitleRow title={title} inset />}
-        {children}
-      </SheetInsetsContext.Provider>
-    </SheetHeaderContext.Provider>
+    <SheetContext.Provider value={sheetCtx}>
+      <SheetHeaderContext.Provider value={headerCtx}>
+        <SheetInsetsContext.Provider value={insetsValue}>
+          {showHeader && !hasScroll && <SheetTitleRow title={title} inset />}
+          {children}
+        </SheetInsetsContext.Provider>
+      </SheetHeaderContext.Provider>
+    </SheetContext.Provider>
   );
 
   if (isLift) {
@@ -879,7 +1022,7 @@ export default function DrawerSheet({
     return (
       <Animated.View
         onLayout={(e: LayoutChangeEvent) =>
-          setContentHeight(e.nativeEvent.layout.height)
+          setContentHeight(Math.round(e.nativeEvent.layout.height))
         }
         pointerEvents={visible ? "auto" : "none"}
         style={
@@ -917,23 +1060,6 @@ export default function DrawerSheet({
 
   if (!rendered && !keepMounted) return null;
 
-  const translateYMobile = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [travel + CLOSED_MARGIN, 0],
-  });
-  const translateYDesktop = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [10, 0],
-  });
-  const combinedTranslateYMobile =
-    stackLiftY === 0
-      ? translateYMobile
-      : Animated.add(translateYMobile, stackLiftY);
-  const combinedTranslateYDesktop =
-    stackLiftY === 0
-      ? translateYDesktop
-      : Animated.add(translateYDesktop, stackLiftY);
-
   return (
     <View
       style={[
@@ -951,7 +1077,7 @@ export default function DrawerSheet({
         style={[
           styles.overlay,
           hideScrim && styles.overlayHidden,
-          { opacity: layeredOpacity },
+          overlayAnimStyle,
         ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
@@ -971,20 +1097,12 @@ export default function DrawerSheet({
           {/* box-none re-enables hit testing on the web, so the closed card has to opt out itself */}
           <Animated.View
             pointerEvents={visible ? "auto" : "none"}
-            onLayout={(e: LayoutChangeEvent) =>
-              setContentHeight(e.nativeEvent.layout.height)
-            }
+            onLayout={handleSurfaceLayout}
             style={[
               styles.desktopCard,
               showHeader && styles.desktopCardWithHeader,
               desktopStyle,
-              {
-                opacity: layeredOpacity,
-                transform: [
-                  { translateY: combinedTranslateYDesktop },
-                  { scale: shrinkScale },
-                ],
-              },
+              sheetAnimStyle,
             ]}
           >
             {showHeader && floatingButton}
@@ -994,27 +1112,18 @@ export default function DrawerSheet({
       ) : (
         <Animated.View
           pointerEvents={visible ? "auto" : "none"}
-          onLayout={(e: LayoutChangeEvent) =>
-            setContentHeight(e.nativeEvent.layout.height)
-          }
-          style={[
-            sheetBox,
-            tabletBox,
-            styles.mobileSheet,
-            {
-              transform: [
-                { translateY: combinedTranslateYMobile },
-                { scale: shrinkScale },
-              ],
-            },
-            stackOpacity !== 1 && { opacity: stackOpacity },
-            !measured && styles.hidden,
-          ]}
+          onLayout={handleSurfaceLayout}
+          style={[sheetBox, tabletBox, styles.mobileSheet, sheetAnimStyle]}
           {...(handleOnly ? undefined : panResponder.panHandlers)}
         >
           {showHeader ? floatingButton : handle}
           {renderSheetContent(insets)}
-          {avoidKeyboard && <KeyboardSpacer />}
+          {avoidKeyboard && (
+            <KeyboardSpacer
+              enabled={visible && !covered}
+              onLayout={handleSpacerLayout}
+            />
+          )}
         </Animated.View>
       )}
     </View>
@@ -1022,10 +1131,16 @@ export default function DrawerSheet({
 }
 
 //grows with the keyboard, maxHeight shrinks the content instead
-function KeyboardSpacer() {
-  const keyboardHeight = useKeyboardLift();
+function KeyboardSpacer({
+  enabled,
+  onLayout,
+}: {
+  enabled: boolean;
+  onLayout: (e: LayoutChangeEvent) => void;
+}) {
+  const keyboardHeight = useKeyboardLift(enabled);
   const style = useAnimatedStyle(() => ({ height: keyboardHeight.value }));
-  return <Reanimated.View style={style} />;
+  return <Reanimated.View style={style} onLayout={onLayout} />;
 }
 
 const makeStyles = (Colors: ThemeColors) =>
@@ -1052,9 +1167,10 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.groupedBackground,
       //matches mobile sheet top radius
       borderRadius: Radius.huge2,
-      boxShadow: `-6px 6px 0px ${Colors.shadowInk}`,
-      elevation: 5,
-      overflow: "hidden",
+      overflow: CLIP_OVERFLOW,
+      ...(Platform.OS === "web"
+        ? ({ isolation: "isolate" } as ViewStyle)
+        : null),
       //content scrolls instead of leaving the screen
       maxWidth: "100%",
       maxHeight: "100%",
@@ -1076,9 +1192,7 @@ const makeStyles = (Colors: ThemeColors) =>
     //anchor mobile shrink to bottom edge
     mobileSheet: {
       transformOrigin: "center bottom",
-    },
-    hidden: {
-      opacity: 0,
+      overflow: CLIP_OVERFLOW,
     },
     measuring: {
       position: "absolute",

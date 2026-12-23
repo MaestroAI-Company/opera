@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleProp, StyleSheet, Text, TextStyle, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import {
   Fonts,
@@ -15,21 +15,100 @@ import { getHubLabel } from "../../services/ai/providers/sources";
 import {
   HubInvite,
   LinkJoining,
-  SamplerHub,
   PairedHub,
+  SamplerHub,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import Group from "../ui/Group";
+import Skeleton from "../ui/Skeleton";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
-import copyIcon from "../../../assets/icons/copy2.svg";
 import cancelIcon from "../../../assets/icons/cancel2.svg";
 import checkIcon from "../../../assets/icons/check2.svg";
+import copyIcon from "../../../assets/icons/copy2.svg";
 import reloadIcon from "../../../assets/icons/reload2.svg";
 
 const DESKTOP_CARD_WIDTH = 720;
 const HORIZONTAL_QR_WIDTH = 300;
 const COPIED_NOTICE_MS = 2000;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const DEFAULT_CODE_MASK = "XXXX-XXXX";
+const CODE_SCRAMBLE_MS = 60;
+const CODE_REVEAL_MS = 120;
+
+function scrambleTemplate(template: string): string {
+  let out = "";
+  for (let i = 0; i < template.length; i++) {
+    const ch = template[i];
+    out +=
+      ch === "-" || ch === " "
+        ? ch
+        : CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
+  return out;
+}
+
+//cycles characters while loading then reveals the code left to right
+function ScramblingCode({
+  code,
+  style,
+  loadingStyle,
+}: {
+  code: string | null;
+  style?: StyleProp<TextStyle>;
+  loadingStyle?: StyleProp<TextStyle>;
+}) {
+  const [revealed, setRevealed] = useState(0);
+  const [prevCode, setPrevCode] = useState(code);
+  const [scramble, setScramble] = useState(() =>
+    scrambleTemplate(code ?? DEFAULT_CODE_MASK),
+  );
+
+  if (code !== prevCode) {
+    setPrevCode(code);
+    setRevealed(0);
+    setScramble(scrambleTemplate(code ?? DEFAULT_CODE_MASK));
+  }
+
+  const done = code !== null && revealed >= code.length;
+
+  useEffect(() => {
+    if (done) return;
+    const template = code ?? DEFAULT_CODE_MASK;
+    const id = setInterval(
+      () => setScramble(scrambleTemplate(template)),
+      CODE_SCRAMBLE_MS,
+    );
+    return () => clearInterval(id);
+  }, [code, done]);
+
+  useEffect(() => {
+    if (code === null || done) return;
+    const ch = code[revealed];
+    const delay = ch === "-" || ch === " " ? 0 : CODE_REVEAL_MS;
+    const id = setTimeout(() => setRevealed((n) => n + 1), delay);
+    return () => clearTimeout(id);
+  }, [code, revealed, done]);
+
+  if (done) {
+    return (
+      <Text style={style} selectable>
+        {code}
+      </Text>
+    );
+  }
+
+  if (code === null) {
+    return <Text style={[style, loadingStyle]}>{scramble}</Text>;
+  }
+
+  return (
+    <Text style={style}>
+      {code.slice(0, revealed)}
+      <Text style={loadingStyle}>{scramble.slice(revealed)}</Text>
+    </Text>
+  );
+}
 
 type HubQrSheetProps = {
   visible: boolean;
@@ -62,14 +141,12 @@ export default function HubQrSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
-      title={shownMode === "link" ? t("hubQr.linkTitle") : t("hubQr.title")}
+      title="QR-Code"
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
       handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.sheet,
-      ]}
+      sheetStyle={[styles.sheet]}
       desktopStyle={styles.desktopCard}
     >
       <SheetScrollView contentContainerStyle={styles.content}>
@@ -224,7 +301,8 @@ export function HubQrContent({
         } catch (e) {
           console.warn("[SamplerHub] invite watch failed:", e);
           const msg = String((e as Error)?.message ?? e).toLowerCase();
-          if (msg.includes("expired") || msg.includes("no invite in progress")) return;
+          if (msg.includes("expired") || msg.includes("no invite in progress"))
+            return;
           await new Promise((r) => setTimeout(r, 2000));
         }
       }
@@ -264,7 +342,9 @@ export function HubQrContent({
         </Text>
       )}
       {(!bare || failed) && (
-        <Text style={[styles.helpText, !horizontal && { marginBottom: Spacing.md }]}>
+        <Text
+          style={[styles.helpText, !horizontal && { marginBottom: Spacing.md }]}
+        >
           {failed
             ? t("hubQr.failed", { hub: hub?.name || getHubLabel() })
             : mode === "link"
@@ -277,18 +357,23 @@ export function HubQrContent({
 
   //no frame beside the text, the qr sits on the card
   const qrBlock = horizontal ? (
-    <View style={[styles.rowQr, styles.qrFlat, loading && styles.qrLoading]}>
+    <View style={[styles.rowQr, styles.qrFlat]}>
       {loading ? (
-        <ActivityIndicator color={colors.textMuted} />
+        <Skeleton width="100%" height="100%" borderRadius={Radius.xxl} />
       ) : (
         invite && svg && <SvgXml xml={svg} width="100%" height="100%" />
       )}
     </View>
   ) : loading ? (
     <View style={styles.groupSpacingTight}>
-      <View style={[styles.qr, styles.qrLoading]}>
-        <ActivityIndicator color={colors.textMuted} />
+      <View style={styles.qr}>
+        <Skeleton width="100%" height="100%" borderRadius={Radius.xxl} />
       </View>
+      <ScramblingCode
+        code={null}
+        style={styles.code}
+        loadingStyle={styles.codeLoading}
+      />
     </View>
   ) : (
     invite &&
@@ -297,9 +382,11 @@ export function HubQrContent({
         <View style={styles.qr}>
           <SvgXml xml={svg} width="100%" height="100%" />
         </View>
-        <Text style={styles.code} selectable>
-          {invite.code}
-        </Text>
+        <ScramblingCode
+          code={invite.code}
+          style={styles.code}
+          loadingStyle={styles.codeLoading}
+        />
       </View>
     )
   );
@@ -330,7 +417,9 @@ export function HubQrContent({
             {t("hubQr.joiningTitle", { device: joining.device })}
           </Text>
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-            {failed ? t("hubQr.failed", { hub: hub?.name || getHubLabel() }) : t("hubQr.joiningHelp")}
+            {failed
+              ? t("hubQr.failed", { hub: hub?.name || getHubLabel() })
+              : t("hubQr.joiningHelp")}
           </Text>
           <Text style={[styles.code, styles.digits, styles.groupSpacingTight]}>
             {joining.digits}
@@ -366,10 +455,12 @@ export function HubQrContent({
               <View style={styles.rowSide}>
                 {heading}
                 <View style={styles.codeSlot}>
-                  {invite && (
-                    <Text style={[styles.code, styles.codeSide]} selectable>
-                      {invite.code}
-                    </Text>
+                  {(loading || invite) && (
+                    <ScramblingCode
+                      code={loading ? null : invite!.code}
+                      style={[styles.code, styles.codeSide]}
+                      loadingStyle={styles.codeLoading}
+                    />
                   )}
                 </View>
                 {buttons}
@@ -461,12 +552,13 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     qrFlat: {
       aspectRatio: 1,
-      padding: Spacing.md,
+      borderRadius: Radius.xxl,
+      overflow: "hidden",
     },
     row: {
       flexDirection: "row",
       alignItems: "stretch",
-      gap: Spacing.lg2,
+      gap: Spacing.md,
     },
     rowQr: {
       flex: 1,
@@ -476,12 +568,6 @@ const makeStyles = (Colors: ThemeColors) =>
     rowSide: {
       flex: 1,
       justifyContent: "space-between",
-      //buttons keep the same gap below as on the side
-      paddingTop: Spacing.md,
-    },
-    qrLoading: {
-      alignItems: "center",
-      justifyContent: "center",
     },
     //code under the text, level with the qr
     codeSlot: {
@@ -499,5 +585,8 @@ const makeStyles = (Colors: ThemeColors) =>
       textAlign: "center",
       letterSpacing: Spacing.xs,
       paddingBottom: Spacing.xl2,
+    },
+    codeLoading: {
+      color: Colors.textMuted,
     },
   });

@@ -34,6 +34,7 @@ import CardGrid, { GridCard } from "../ui/CardGrid";
 import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
+import Skeleton from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import DrawerSheet, {
   DESKTOP_SHEET_WIDTH,
@@ -54,6 +55,8 @@ import laptopIcon from "../../../assets/icons/laptop2.svg";
 import webIcon from "../../../assets/icons/world2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import { buzzPress } from "../ui/buzzPress";
+
+const DEFAULT_PROFILE_SKELETON_COUNT = 2;
 
 const HUB_DEVICE_ICONS: Record<string, IconSource> = {
   phone: phoneIcon,
@@ -346,7 +349,6 @@ export default function HubProfileSheet({
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState<Page>("pick");
-  const [bodyWidth, setBodyWidth] = useState(0);
   //desktop card hugs the page it shows
   const [pageHeight, setPageHeight] = useState(400);
   const [selfProfile, setSelfProfile] = useState<HubProfile | null>(null);
@@ -561,61 +563,88 @@ export default function HubProfileSheet({
     </Group>
   );
 
-  const renderPick = () => (
-    <View style={[styles.contentCard, !isDesktop && styles.contentCardFill]}>
-      <View
-        style={[
-          styles.settingRowVertical,
-          { marginBottom: 0 },
-          !isDesktop && styles.pickFill,
-        ]}
-      >
-        <View>
-          <Text style={styles.settingLabel}>{t("hubProfile.pickTitle")}</Text>
-          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-            {error ??
-              (profiles === null
-                ? t("hubProfile.loading")
-                : profiles.length === 0
-                  ? t("hubProfile.none", { hub: hub?.name || getHubLabel() })
-                  : t("hubProfile.pickHelp"))}
-          </Text>
-          {!!profiles?.length && (
-            <View style={styles.grid}>
-              {profiles.map((profile) => (
-                <Pressable
-                  key={profile.id}
-                  style={pressStyle([styles.gridCard, isDesktop && styles.gridCardDesktop], "fadeLight")}
-                  onPress={buzzPress(() => {
-                    setChosen(profile);
-                    showPage("unlock");
-                  })}
-                >
-                  <ProfileCard
-                    name={profile.name}
-                    butterfly={profile.butterfly}
-                    createdAt={profile.createdAt * 1000}
-                    compact
-                  />
-                </Pressable>
-              ))}
-            </View>
+  const renderPick = () => {
+    const loadingProfiles = profiles === null && !error;
+    return (
+      <View style={[styles.contentCard, !isDesktop && styles.contentCardFill]}>
+        <View
+          style={[
+            styles.settingRowVertical,
+            { marginBottom: 0 },
+            !isDesktop && styles.pickFill,
+          ]}
+        >
+          <View>
+            {!loadingProfiles && (
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {error ??
+                  (profiles?.length === 0
+                    ? t("hubProfile.none", { hub: hub?.name || getHubLabel() })
+                    : t("hubProfile.pickHelp"))}
+              </Text>
+            )}
+            {loadingProfiles ? (
+              <View style={styles.grid}>
+                {Array.from(
+                  { length: DEFAULT_PROFILE_SKELETON_COUNT },
+                  (_, i) => (
+                    <Skeleton
+                      key={i}
+                      width="auto"
+                      height={88}
+                      borderRadius={Radius.xl}
+                      style={[
+                        styles.gridCard,
+                        isDesktop && styles.gridCardDesktop,
+                      ]}
+                    />
+                  ),
+                )}
+              </View>
+            ) : (
+              !!profiles?.length && (
+                <View style={styles.grid}>
+                  {profiles.map((profile) => (
+                    <Pressable
+                      key={profile.id}
+                      style={pressStyle(
+                        [styles.gridCard, isDesktop && styles.gridCardDesktop],
+                        "fadeLight",
+                      )}
+                      onPress={buzzPress(() => {
+                        setChosen(profile);
+                        showPage("unlock");
+                      })}
+                    >
+                      <ProfileCard
+                        name={profile.name}
+                        butterfly={profile.butterfly}
+                        createdAt={profile.createdAt * 1000}
+                        compact
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+              )
+            )}
+          </View>
+          {allowCreate && profiles !== null && (
+            <Group>
+              <ActionButton
+                icon={newIcon}
+                label={t("hubProfile.create")}
+                onPress={() =>
+                  !hub && onCreateWithCode
+                    ? onCreateWithCode()
+                    : showPage("create")
+                }
+              />
+            </Group>
           )}
         </View>
-        {allowCreate && profiles !== null && (
-          <Group>
-            <ActionButton
-              icon={newIcon}
-              label={t("hubProfile.create")}
-              onPress={() =>
-                !hub && onCreateWithCode ? onCreateWithCode() : showPage("create")
-              }
-            />
-          </Group>
-        )}
       </View>
-    </View>
-  );
+    );
+  };
 
   //desktop puts the form left and the card right
   const renderSplit = (card: ReactNode, form: ReactNode) => {
@@ -887,15 +916,9 @@ export default function HubProfileSheet({
               height: pageHeight,
             },
           ]}
-          onLayout={(e) => {
-            const width = e.nativeEvent.layout.width;
-            setBodyWidth((prev) => (prev !== width ? width : prev));
-          }}
         >
           <PageStack
             page={page}
-            visible={visible}
-            width={bodyWidth}
             parentOf={parentOf}
             onBack={handleBack}
             titleOf={titleOf}
@@ -1060,10 +1083,10 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.md,
       marginBottom: Spacing.md,
     },
-    //two per row, three on desktop, a lone last card fills it
+    //one per row, three on desktop
     gridCard: {
       flexGrow: 1,
-      flexBasis: "40%",
+      flexBasis: "100%",
       borderRadius: Radius.xl,
     },
     gridCardDesktop: {

@@ -2990,10 +2990,7 @@ export default function SamplerScreen({
             }
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
-            //edge to edge so held controls overflow unclipped
-            style={{ marginHorizontal: -Spacing.lg2 }}
             contentContainerStyle={{
-              paddingHorizontal: Spacing.lg2,
               paddingTop: 60,
               paddingBottom: 40,
             }}
@@ -3072,6 +3069,13 @@ export default function SamplerScreen({
     <DrawerSheet
       visible={detail !== null}
       onClose={() => setDetail(null)}
+      title={
+        shownDetail
+          ? shownDetail.kind === "llama"
+            ? shownDetail.name
+            : shownDetail.model
+          : undefined
+      }
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3103,6 +3107,7 @@ export default function SamplerScreen({
     <DrawerSheet
       visible={selectedMcpServerId !== null && selectedMcpServer !== null}
       onClose={() => setSelectedMcpServerId(null)}
+      title={shownMcpServer?.title}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3132,6 +3137,7 @@ export default function SamplerScreen({
         setMcpLogsServerId(null);
         setMyMcpDetail(null);
       }}
+      title={shownMyMcpDetail?.title}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3178,6 +3184,7 @@ export default function SamplerScreen({
     <DrawerSheet
       visible={registrySheet}
       onClose={closeRegistrySheet}
+      title={t("sampler.addRegistry")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -3197,7 +3204,6 @@ export default function SamplerScreen({
       >
         <View style={styles.sheetCard}>
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Text style={styles.settingLabel}>{t("sampler.addRegistry")}</Text>
             <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
               {registryError ?? t("sampler.registriesHelp", { hub: hubName })}
             </Text>

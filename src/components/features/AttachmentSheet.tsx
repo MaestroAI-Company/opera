@@ -301,6 +301,15 @@ export default function AttachmentSheet({
   return (
     <DrawerSheet
       visible={visible}
+      title={
+        incognito ? (
+          <Text style={styles.sheetTitleIncognito} numberOfLines={1}>
+            {t("attachment.title")}
+          </Text>
+        ) : (
+          t("attachment.title")
+        )
+      }
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -405,6 +414,12 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   sheetHandleIncognito: {
     backgroundColor: Colors.incognito,
+  },
+  sheetTitleIncognito: {
+    textAlign: "center",
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.md,
+    color: Colors.textOnPrimary,
   },
   sheetButtonsWrapper: {
     paddingHorizontal: Spacing.lg2,

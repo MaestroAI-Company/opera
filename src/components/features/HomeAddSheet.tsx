@@ -2,6 +2,7 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useThemedStyles } from "../../hooks/useTheme";
+import { useT } from "../../i18n";
 import { type IconSource } from "../ui/AppIcon";
 import CardGrid from "../ui/CardGrid";
 import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
@@ -34,6 +35,7 @@ export default function HomeAddSheet({
   isDesktop = false,
 }: HomeAddSheetProps) {
   const styles = useThemedStyles(makeStyles);
+  const t = useT();
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -41,6 +43,7 @@ export default function HomeAddSheet({
     <DrawerSheet
       visible={visible}
       onClose={onClose}
+      title={t("sampler.home.add")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}

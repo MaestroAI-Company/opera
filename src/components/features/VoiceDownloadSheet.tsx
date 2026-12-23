@@ -26,7 +26,6 @@ import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
 import { TTS_ENGINE_KEYS } from "./VoiceEngineCard";
 
 import cancelIcon from "../../../assets/icons/cancel2.svg";
-import downloadIcon from "../../../assets/icons/import2.svg";
 
 const DESKTOP_CARD_WIDTH = 560;
 
@@ -91,10 +90,7 @@ export default function VoiceDownloadSheet({
               {t("settings.litert.downloadingModel", { name: engine })}
             </Text>
             <Group style={[styles.infoGroup, { marginBottom: Spacing.lg2 }]}>
-              <ProgressBar
-                progress={snapshot?.progress ?? 0}
-                icon={downloadIcon}
-              />
+              <ProgressBar progress={snapshot?.progress ?? 0} />
               <ActionButton
                 label={t("settings.litert.downloaded")}
                 rightElement={

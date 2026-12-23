@@ -8,6 +8,7 @@ import { isAppStore, isTauri } from '../platform';
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases/latest';
 const RELEASE_TAG_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases/tags/';
 const RELEASES_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases';
+const SAMPLER_RELEASE_TAG_URL = 'https://api.github.com/repos/MaestroAI-Company/Sampler-Hub/releases/tags/';
 //local so each device shows it once
 const SEEN_VERSION_KEY = 'seenReleaseNotes';
 //beta notes seen, release notes still due
@@ -30,7 +31,22 @@ export type ReleaseNotes = AppRelease & {
   notes: string;
   //release tag, v1.2.3 or v1.2.3-beta.1
   tag?: string;
+  product?: 'opera' | 'sampler';
 };
+
+export const BANNER_SIZE = { width: 1561, height: 800 };
+const BANNER_BASE = 'https://raw.githubusercontent.com/MaestroAI-Company/opera';
+
+//first line ![](updatebanner.png) becomes the banner, resolved at the release tag
+export function splitBanner(release: ReleaseNotes | null): { banner: string | null; notes: string } {
+  if (!release) return { banner: null, notes: '' };
+  const match = release.notes.match(/^!\[[^\]]*\]\(([^)\s]+)\)\s*/);
+  if (!match) return { banner: null, notes: release.notes };
+  const path = match[1];
+  const tag = release.tag ?? `v${release.version}`;
+  const banner = /^https?:\/\//.test(path) ? path : `${BANNER_BASE}/${tag}/distribution/${path}`;
+  return { banner, notes: release.notes.slice(match[0].length) };
+}
 
 let cachedAt = 0;
 let cachedRelease: AppRelease | null = null;
@@ -185,8 +201,8 @@ export async function installDesktopUpdate(
   return invoke<boolean>('app_update_install', { tag: `v${release.version}`, onProgress: channel });
 }
 
-async function fetchRelease(tag: string): Promise<any | null> {
-  const res = await universalFetch(`${RELEASE_TAG_URL}${tag}`, {
+async function fetchRelease(tag: string, baseUrl = RELEASE_TAG_URL): Promise<any | null> {
+  const res = await universalFetch(`${baseUrl}${tag}`, {
     headers: { Accept: 'application/vnd.github+json' },
   });
   if (res.status === 404) return null;
@@ -244,4 +260,13 @@ export async function getCurrentReleaseNotes(version?: string): Promise<ReleaseN
   const notes = typeof data?.body === 'string' ? data.body.trim() : '';
   if (!notes) return null;
   return { version: current, url: data.html_url ?? LATEST_RELEASE_URL, notes, tag: data.tag_name };
+}
+
+//notes for a pinned sampler release tag
+export async function getSamplerReleaseNotes(version: string): Promise<ReleaseNotes | null> {
+  const tag = version.startsWith('v') ? version : `v${version}`;
+  const data = await fetchRelease(tag, SAMPLER_RELEASE_TAG_URL);
+  const notes = typeof data?.body === 'string' ? data.body.trim() : '';
+  if (!notes) return null;
+  return { version: tag.replace(/^v/i, ''), url: data.html_url ?? `${SAMPLER_RELEASE_TAG_URL}${tag}`, notes, tag: data.tag_name, product: 'sampler' };
 }

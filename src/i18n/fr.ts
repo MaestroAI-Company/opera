@@ -87,6 +87,7 @@ export const fr: Translations = {
   "topbar.discussions": "Discussions",
   "topbar.new": "Nouveau",
 
+  "attachment.title": "Joindre",
   "attachment.camera": "Caméra",
   "attachment.file": "Fichier",
   "attachment.photos": "Photos",
@@ -117,13 +118,15 @@ export const fr: Translations = {
   "cloudSync.syncing": "Synchronisation...",
   "cloudSync.syncNow": "Synchroniser",
   "cloudSync.lastBackup": "Dernière sauvegarde",
-  "cloudSync.backupReady": "Une sauvegarde par jour, scellée avec ton profil Sampler. Tes appareils se synchronisent via Sampler.",
+  "cloudSync.backupReady":
+    "Une sauvegarde par jour, scellée avec ton profil Sampler. Tes appareils se synchronisent via Sampler.",
   "cloudSync.backingUp": "Sauvegarde...",
   "cloudSync.backupNow": "Sauvegarder maintenant",
   "settings.cloud.backupAccount": "Compte de sauvegarde",
   "settings.cloud.selectBackupAccount": "Choisir le compte de sauvegarde",
   "cloudSync.backupSize": "Taille de sauvegarde",
 
+  "modelSelector.title": "Sélecteur de modèle",
   "modelSelector.loading": "Chargement...",
   "modelSelector.noModels": "Aucun modèle trouvé",
   "modelSelector.unreachable":
@@ -192,21 +195,26 @@ export const fr: Translations = {
   "messageDetails.error": "Erreur",
 
   "whatsNew.title": "Nouveautés d'Opera {version}",
+  "whatsNew.samplerTitle": "Nouveautés de Sampler {version}",
   "whatsNew.close": "C'est noté",
   "whatsNew.openGithub": "Ouvrir sur GitHub",
-  "whatsNew.storeDelay": "Distribution sur les stores : plusieurs jours possibles, publication simultanée.",
+  "whatsNew.storeDelay":
+    "Distribution sur les stores : plusieurs jours possibles, publication simultanée.",
 
   "crashScreen.title": "Opera a rencontré un problème",
-  "crashScreen.help": "L'erreur a été enregistrée. Recharge Opera pour la signaler ou continuer.",
+  "crashScreen.help":
+    "L'erreur a été enregistrée. Recharge Opera pour la signaler ou continuer.",
   "crashScreen.retry": "Recharger Opera",
   "bugReport.title": "Signaler un bug",
   "bugReport.crashTitle": "Opera s'est fermé de manière inattendue",
-  "bugReport.crashHelp": "L'erreur reste sur cet appareil jusqu'à ce que tu l'envoies ou la supprimes.",
+  "bugReport.crashHelp":
+    "L'erreur reste sur cet appareil jusqu'à ce que tu l'envoies ou la supprimes.",
   "bugReport.crashError": "Erreur",
   "bugReport.crashWhen": "Quand",
   "bugReport.crashVersion": "Version",
   "bugReport.area": "Quelle partie d'Opera ?",
-  "bugReport.areaHelp": "Ajoute seulement les réglages utiles pour cette partie.",
+  "bugReport.areaHelp":
+    "Ajoute seulement les réglages utiles pour cette partie.",
   "bugReport.area.voice": "Voix et dictée",
   "bugReport.area.models": "Modèles",
   "bugReport.area.chat": "Chat",
@@ -216,9 +224,11 @@ export const fr: Translations = {
   "bugReport.area.sync": "Synchro et sauvegarde",
   "bugReport.area.other": "Autre chose",
   "bugReport.goal": "Qu'est-ce que tu essayais de faire ?",
-  "bugReport.goalPlaceholder": "Ex : dicter un message en français avec le micro",
+  "bugReport.goalPlaceholder":
+    "Ex : dicter un message en français avec le micro",
   "bugReport.happened": "Que s'est-il passé à la place ?",
-  "bugReport.happenedPlaceholder": "Ex : le micro se coupe tout de suite et rien ne s'écrit",
+  "bugReport.happenedPlaceholder":
+    "Ex : le micro se coupe tout de suite et rien ne s'écrit",
   "bugReport.shared": "Ce qui est partagé",
   "bugReport.sharedHelp": "Les adresses, emails et clés sont masqués.",
   "bugReport.attachLogs": "{count} lignes de log",
@@ -227,19 +237,24 @@ export const fr: Translations = {
   "logs.export": "Exporter les logs",
   "logs.loading": "Chargement…",
   "logs.empty": "Rien d'écrit pour l'instant.",
-  "logs.sheetHelp": "Les {count} dernières lignes, la plus récente en bas. Les adresses, emails et clés sont masqués.",
+  "logs.sheetHelp":
+    "Les {count} dernières lignes, la plus récente en bas. Les adresses, emails et clés sont masqués.",
   "bugReport.attachContext": "Appareil et réglages",
   "bugReport.attachScreenshot": "Capture d'écran",
-  "bugReport.screenshotHelp": "La capture va dans ton presse-papiers, colle-la dans le ticket.",
+  "bugReport.screenshotHelp":
+    "La capture va dans ton presse-papiers, colle-la dans le ticket.",
   "bugReport.preview": "Voir le report",
   "bugReport.previewTitle": "Contenu exact",
-  "bugReport.previewHelp": "Ce texte s'ouvre tel quel sur GitHub. Les valeurs masquées apparaissent en [email], [masked] ou host-…",
+  "bugReport.previewHelp":
+    "Ce texte s'ouvre tel quel sur GitHub. Les valeurs masquées apparaissent en [email], [masked] ou host-…",
   "bugReport.copy": "Copier le texte",
-  "bugReport.consent": "Tu le publies toi-même sur GitHub, sous ton nom d'utilisateur, et il est public. Rien ne sort d'Opera avant.",
+  "bugReport.consent":
+    "Tu le publies toi-même sur GitHub, sous ton nom d'utilisateur, et il est public. Rien ne sort d'Opera avant.",
   "bugReport.send": "Ouvrir sur GitHub",
   "bugReport.deleteCrash": "Supprimer cette erreur",
   "bugReport.deleteConfirm.title": "Supprimer cette erreur ?",
-  "bugReport.deleteConfirm.message": "Opera ne proposera plus de la signaler. C'est définitif.",
+  "bugReport.deleteConfirm.message":
+    "Opera ne proposera plus de la signaler. C'est définitif.",
   "bugReport.githubFailed.title": "Impossible d'ouvrir GitHub",
   "bugReport.githubFailed.message": "Réessaie.",
 
@@ -263,7 +278,8 @@ export const fr: Translations = {
 
   "dream.model": "Modèle",
   "dream.incognito": "Mode incognito",
-  "dream.noModel": "Choisissez un modèle avec le bouton en bas, puis reposez votre question.",
+  "dream.noModel":
+    "Choisissez un modèle avec le bouton en bas, puis reposez votre question.",
   "dream.voiceMissing.title": "Voix non installée",
   "dream.voiceRequired":
     "Téléchargez la voix de Maestro dans les réglages d'Opera pour lui parler ici.",
@@ -333,11 +349,13 @@ export const fr: Translations = {
   "live.selectCamera": "Choisir une caméra",
   "live.hangUp": "Raccrocher",
   "live.notifPerm.title": "Autoriser les notifications",
-  "live.notifPerm.message": "Opera a besoin des notifications pour afficher ton appel en cours avec Maestro et te laisser raccrocher ou couper le micro depuis la barre d'état.",
+  "live.notifPerm.message":
+    "Opera a besoin des notifications pour afficher ton appel en cours avec Maestro et te laisser raccrocher ou couper le micro depuis la barre d'état.",
   "live.notifPerm.allow": "Autoriser",
   "live.notifPerm.cancel": "Plus tard",
   "live.locked.title": "Appel en cours",
-  "live.locked.message": "Raccroche le mode live avant de changer de conversation.",
+  "live.locked.message":
+    "Raccroche le mode live avant de changer de conversation.",
   "live.voiceMessage": "Message vocal",
   "live.transcribe.title": "Écrire ce que tu dis ?",
   "live.transcribe.message":
@@ -366,13 +384,16 @@ export const fr: Translations = {
   "settings.notice.update": "Opera {version} est disponible",
 
   "update.title": "Mise à jour disponible",
-  "update.message": "Opera {version} est prête à être installée. Opera redémarre pour terminer la mise à jour.",
-  "update.installing": "Téléchargement d'Opera {version}. Opera redémarre à la fin.",
+  "update.message":
+    "Opera {version} est prête à être installée. Opera redémarre pour terminer la mise à jour.",
+  "update.installing":
+    "Téléchargement d'Opera {version}. Opera redémarre à la fin.",
   "update.install": "Mettre à jour",
   "update.later": "Plus tard",
   "update.upToDate": "Opera est à jour (version {version}).",
-  "update.checkFailed": "La recherche de mise à jour a échoué. Vérifie ta connexion.",
-  "update.checkTitle": "Informations sur la mise à jour d'Opera",
+  "update.checkFailed":
+    "La recherche de mise à jour a échoué. Vérifie ta connexion.",
+  "update.checkTitle": "Informations sur la mise à jour des logiciels",
   "settings.update.checkNow": "Vérifier maintenant",
 
   "settings.nav.search.title": "Rechercher",
@@ -389,10 +410,12 @@ export const fr: Translations = {
   "settings.nav.cloud.title": "Sync & sauvegarde",
   "settings.nav.cloud.subtitle": "Sampler, stockage cloud, sauvegarde",
   "settings.nav.hub.title": "Sampler Hub",
-  "settings.service.hubHelp": "Les modèles de votre hub, depuis n'importe quel réseau",
+  "settings.service.hubHelp":
+    "Les modèles de votre Sampler Hub, depuis n'importe quel réseau",
   "settings.nav.hub.subtitle": "Appareil Sampler",
   "settings.hub.title": "Sampler device",
-  "settings.hub.help": "Ajoutez un appareil compatible avec Sampler pour améliorer l'expérience Opera.",
+  "settings.hub.help":
+    "Ajoutez un appareil compatible avec Sampler pour améliorer l'expérience Opera.",
   "settings.hub.pair": "Ajouter un appareil",
   "settings.hub.name": "Nom",
   "settings.hub.connection": "Connexion",
@@ -403,7 +426,8 @@ export const fr: Translations = {
   "settings.hub.offline": "Injoignable",
   "settings.hub.outdated": "Sampler est à mettre à jour sur {hub}",
   "settings.hub.check": "Vérifier la connexion",
-  "settings.hub.revoked": "{hub} ne reconnaît plus cet appareil. Désappairez-le, puis appairez-le à nouveau.",
+  "settings.hub.revoked":
+    "{hub} ne reconnaît plus cet appareil. Désappairez-le, puis appairez-le à nouveau.",
   "settings.hub.devices": "Appareils connectés",
   "settings.hub.unpair": "Désappairer",
   "settings.hub.unpairTitle": "Désappairer cet appareil ?",
@@ -411,28 +435,40 @@ export const fr: Translations = {
   "hubPairing.scan": "Scanner le QR code",
   "hubPairing.pairing": "Appairage...",
   "hubPairing.allowCamera": "Autoriser la caméra",
-  "hubPairing.error.InvalidLink": "Ce QR code n'est pas un code d'appairage Sampler.",
-  "hubPairing.error.PairingRejected": "Ce code a déjà servi ou a été remplacé. Affichez-en un nouveau sur Sampler Hub.",
-  "hubPairing.error.PairingExpired": "Ce code a expiré. Affichez-en un nouveau sur Sampler Hub.",
+  "hubPairing.error.InvalidLink":
+    "Ce QR code n'est pas un code d'appairage Sampler.",
+  "hubPairing.error.PairingRejected":
+    "Ce code a déjà servi ou a été remplacé. Affichez-en un nouveau sur Sampler Hub.",
+  "hubPairing.error.PairingExpired":
+    "Ce code a expiré. Affichez-en un nouveau sur Sampler Hub.",
   "hubPairing.error.Unauthorized": "Sampler Hub a refusé cet appareil.",
-  "hubPairing.error.Unreachable": "Impossible de joindre Sampler Hub. Vérifiez qu'il est lancé.",
-  "hubPairing.error.Outdated": "Ce Sampler Hub est trop ancien pour cette version d'Opera. Mettez-le à jour.",
+  "hubPairing.error.Unreachable":
+    "Impossible de joindre Sampler Hub. Vérifiez qu'il est lancé.",
+  "hubPairing.error.Outdated":
+    "Ce Sampler Hub est trop ancien pour cette version d'Opera. Mettez-le à jour.",
   "hubPairing.error.Internal": "L'appairage a échoué.",
   "hubPairing.code": "Code d'appairage",
-  "hubPairing.codeHelp": "Tapez le code affiché sur votre appareil. Un lien opera://hub/pair fonctionne aussi.",
-  "hubPairing.createNeedsCode": "Créer un nouveau profil nécessite un code d'appairage.",
+  "hubPairing.codeHelp":
+    "Tapez le code affiché sur votre appareil. Un lien opera://hub/pair fonctionne aussi.",
+  "hubPairing.createNeedsCode":
+    "Créer un nouveau profil nécessite un code d'appairage.",
   "hubPairing.nearby": "Sampler Hubs à proximité",
-  "hubPairing.nearbyHelp": "Ces Sampler Hubs sont sur votre réseau. Tapez le code affiché par celui que vous voulez rejoindre.",
+  "hubPairing.nearbyHelp":
+    "Ces Sampler Hubs sont sur votre réseau. Tapez le code affiché par celui que vous voulez rejoindre.",
   "hubPairing.discoverHelp": "Hub détecté à proximité sur le même réseau.",
   "hubPairing.searching": "Recherche en cours",
-  "hubPairing.scanning": "Même réseau requis. Un VPN peut bloquer la détection.",
-  "hubPairing.noWifi": "Pour utiliser la recherche automatique, allume le Wi-Fi.",
+  "hubPairing.scanning":
+    "Même réseau requis. Un VPN peut bloquer la détection.",
+  "hubPairing.noWifi":
+    "Pour utiliser la recherche automatique, allume le Wi-Fi.",
   "hubPairing.wifiOn": "Allumer le Wi-Fi",
   "hubPairing.discover": "Hub à proximité",
-  "hubPairing.noneFound": "Aucun Sampler Hub trouvé. Cet appareil doit être sur le même réseau Wi-Fi que lui.",
+  "hubPairing.noneFound":
+    "Aucun Sampler Hub trouvé. Cet appareil doit être sur le même réseau Wi-Fi que lui.",
   "hubPairing.rescan": "Rechercher à nouveau",
   "hubPairing.wifiOffTitle": "Wi-Fi éteint",
-  "hubPairing.wifiOffMessage": "La recherche automatique trouve les Sampler Hub sur ton réseau Wi-Fi. Allume-le, puis relance la recherche.",
+  "hubPairing.wifiOffMessage":
+    "La recherche automatique trouve les Sampler Hub sur ton réseau Wi-Fi. Allume-le, puis relance la recherche.",
   "hubPairing.wifiSettings": "Ouvrir les réglages Wi-Fi",
   "hubPairing.useCode": "Utiliser le code",
   "hubPairing.manual": "Connexion manuelle",
@@ -442,20 +478,24 @@ export const fr: Translations = {
   "hubPairing.link": "Lier à {name}",
   "hubPairing.pair": "Ajouter l'appareil",
   "hubPairing.confirm": "Appairer ce Sampler Hub ?",
-  "hubPairing.confirmHelp": "Vos conversations, réglages et clés d'API seront synchronisés avec ce Sampler Hub. N'acceptez que si ce lien vient de votre propre Sampler Hub.",
-  "hubPairing.alreadyPaired": "Cet appareil est déjà appairé à {name}. Désappairez-le d'abord pour changer de Sampler Hub.",
+  "hubPairing.confirmHelp":
+    "Vos conversations, réglages et clés d'API seront synchronisés avec ce Sampler Hub. N'acceptez que si ce lien vient de votre propre Sampler Hub.",
+  "hubPairing.alreadyPaired":
+    "Cet appareil est déjà appairé à {name}. Désappairez-le d'abord pour changer de Sampler Hub.",
   "settings.hub.host": "Héberger Sampler Hub ici",
   "settings.hub.useThisComputer": "Utiliser le Sampler Hub de cet ordinateur",
   "settings.hub.hostFailed": "Sampler Hub n'a pas pu démarrer.",
   "settings.hub.pairDevice": "Inviter quelqu'un",
   "settings.hub.stopHosting": "Arrêter d'héberger",
-  "settings.hub.helpDesktop": "Synchronisez cet ordinateur avec un Sampler Hub, ou faites-en le Sampler Hub de vos autres appareils.",
+  "settings.hub.helpDesktop":
+    "Synchronisez cet ordinateur avec un Sampler Hub, ou faites-en le Sampler Hub de vos autres appareils.",
   "settings.hub.thisDevice": "Cet appareil",
   "settings.hub.inactive": "Inactif",
   "settings.hub.deviceConnected": "Connecté",
   "settings.hub.deviceDisconnected": "Déconnecté",
   "hubUpdate.title": "Informations sur la mise à jour de Sampler",
-  "hubUpdate.message": "Sampler {version} est prête à être installée sur {hub}, qui utilise la {current}. Sampler redémarre en quelques secondes et vos appareils se reconnectent tout seuls.",
+  "hubUpdate.message":
+    "Sampler {version} est prête à être installée sur {hub}, qui utilise la {current}. Sampler redémarre en quelques secondes et vos appareils se reconnectent tout seuls.",
   "hubUpdate.install": "Installer maintenant",
   "hubUpdate.later": "Plus tard",
   "hubUpdate.failed": "La mise à jour n'a pas pu être installée : {error}",
@@ -467,22 +507,31 @@ export const fr: Translations = {
   "settings.hub.updateReady": "Mise à jour disponible",
   "settings.hub.installUpdate": "Mettre à jour Sampler Hub",
   "settings.hub.syncData": "Synchroniser les conversations",
-  "settings.hub.syncDataHelp": "Discussions, messages et images de cet appareil.",
+  "settings.hub.syncDataHelp":
+    "Discussions, messages et images de cet appareil.",
   "settings.hub.syncSettings": "Synchroniser les réglages",
-  "settings.hub.syncSettingsHelp": "Modèle actif, réglages des modèles, voix, Maestro, affichage et divers.",
-  "settings.hub.syncSettingsHelpCloud": "Langue, thème, profil, instructions de Maestro et serveurs MCP.",
+  "settings.hub.syncSettingsHelp":
+    "Modèle actif, réglages des modèles, voix, Maestro, affichage et divers.",
+  "settings.hub.syncSettingsHelpCloud":
+    "Langue, thème, profil, instructions de Maestro et serveurs MCP.",
   "settings.hub.syncProviders": "Synchroniser les providers",
-  "settings.hub.syncProvidersHelp": "Serveurs Ollama, OpenAI et MCP. Les clés API et tokens des providers cloud API sont synchronisés avec {hub}.",
-  "settings.hub.syncHubOnly": "Réservé à Sampler Hub. Les clés API et tokens des providers cloud API sont synchronisés avec Sampler Hub.",
+  "settings.hub.syncProvidersHelp":
+    "Serveurs Ollama, OpenAI et MCP. Les clés API et tokens des providers cloud API sont synchronisés avec {hub}.",
+  "settings.hub.syncHubOnly":
+    "Réservé à Sampler Hub. Les clés API et tokens des providers cloud API sont synchronisés avec Sampler Hub.",
   "settings.hub.customRelay": "Relais personnalisé",
-  "settings.hub.customRelayHelp": "Quand une connexion directe n'est pas possible, les appareils joignent {hub} par ce relais iroh au lieu du relais public.",
+  "settings.hub.customRelayHelp":
+    "Quand une connexion directe n'est pas possible, les appareils joignent {hub} par ce relais iroh au lieu du relais public.",
   "settings.hub.lanDiscovery": "Découverte automatique",
   "settings.hub.updateChecks": "Recherche automatique des mises à jour",
-  "settings.hub.lanDiscoveryHelp": "Les appareils du même réseau trouvent {hub} et s'y connectent même sans internet. Ils se connectent à un profil existant avec son mot de passe, un nouveau profil demande un code.",
+  "settings.hub.lanDiscoveryHelp":
+    "Les appareils du même réseau trouvent {hub} et s'y connectent même sans internet. Ils se connectent à un profil existant avec son mot de passe, un nouveau profil demande un code.",
   "settings.hub.shareProviders": "Partager les providers de {hub}",
-  "settings.hub.shareProvidersHelp": "Les appareils appairés utilisent Ollama et LM Studio de {hub}.",
+  "settings.hub.shareProvidersHelp":
+    "Les appareils appairés utilisent Ollama et LM Studio de {hub}.",
   "hubQr.title": "Appairer un appareil",
-  "hubQr.help": "Dans Opera sur l'autre appareil, ouvrez Sampler, puis scannez le QR code ou tapez le code. Il ne sert qu'une fois et expire dans 10 minutes.",
+  "hubQr.help":
+    "Dans Opera sur l'autre appareil, ouvrez Sampler, puis scannez le QR code ou tapez le code. Il ne sert qu'une fois et expire dans 10 minutes.",
   "hubQr.failed": "{hub} n'a pas pu créer de code.",
   "hubQr.copy": "Copier le code",
   "hubQr.copied": "Code copié",
@@ -496,23 +545,27 @@ export const fr: Translations = {
   "hubProfile.password": "Mot de passe",
   "hubProfile.passwordPlaceholder": "Mot de passe",
   "hubProfile.confirmPlaceholder": "Confirmer le mot de passe",
-  "hubProfile.unlockHelp": "Le mot de passe de ce profil. Tes conversations reviennent une fois qu'il est déverrouillé.",
+  "hubProfile.unlockHelp":
+    "Le mot de passe de ce profil. Tes conversations reviennent une fois qu'il est déverrouillé.",
   "hubProfile.unlocking": "Déverrouillage...",
   "hubProfile.unlock": "Déverrouiller",
   "hubProfile.unlockTitle": "Connexion au profil",
   "hubProfile.name": "Nom",
   "hubProfile.namePlaceholder": "Ton nom",
   "hubProfile.setPassword": "Choisir un mot de passe",
-  "hubProfile.setPasswordHelp": "Il protège ton profil des autres connexions. Personne ne peut le réinitialiser : si tu l'oublies et perds tous tes appareils, le profil est perdu.",
+  "hubProfile.setPasswordHelp":
+    "Il protège ton profil des autres connexions. Personne ne peut le réinitialiser : si tu l'oublies et perds tous tes appareils, le profil est perdu.",
   "hubProfile.creating": "Création du profil...",
   "hubProfile.tooShort": "Utilise au moins {count} caractères.",
   "hubProfile.mismatch": "Les deux mots de passe sont différents.",
   "hubProfile.nameNeeded": "Donne un nom au profil.",
   "hubProfile.wrongPassword": "Mot de passe incorrect.",
-  "hubProfile.tooMany": "Trop de mots de passe incorrects. Attends un peu, puis réessaie.",
+  "hubProfile.tooMany":
+    "Trop de mots de passe incorrects. Attends un peu, puis réessaie.",
   "hubProfile.linkTitle": "Confirme sur ton autre appareil",
   "hubProfile.linkWaiting": "En attente de ton autre appareil...",
-  "hubProfile.linkHelp": "Vérifie que ton autre appareil affiche les mêmes chiffres, puis confirme dessus.",
+  "hubProfile.linkHelp":
+    "Vérifie que ton autre appareil affiche les mêmes chiffres, puis confirme dessus.",
   "hubProfile.linkDenied": "Ton autre appareil a refusé cet appareil.",
   "hubProfile.currentPassword": "Mot de passe actuel",
   "hubProfile.newPassword": "Nouveau mot de passe",
@@ -521,67 +574,87 @@ export const fr: Translations = {
   "hubProfile.changeMyPassword": "Changer mon mot de passe",
   "hubProfile.noDevices": "Aucun appareil associé à ce profil.",
   "hubQr.linkTitle": "Ajouter un de mes appareils",
-  "hubQr.linkHelp": "Sur ton autre appareil, ouvre Sampler dans Opera, puis scanne le QR code ou tape le code. Il rejoint ton profil sans ton mot de passe, marche une fois et expire au bout de 10 minutes.",
+  "hubQr.linkHelp":
+    "Sur ton autre appareil, ouvre Sampler dans Opera, puis scanne le QR code ou tape le code. Il rejoint ton profil sans ton mot de passe, marche une fois et expire au bout de 10 minutes.",
   "hubQr.joiningTitle": "{device} veut rejoindre ton profil",
-  "hubQr.joiningHelp": "Vérifie que l'autre appareil affiche les mêmes chiffres avant de confirmer.",
+  "hubQr.joiningHelp":
+    "Vérifie que l'autre appareil affiche les mêmes chiffres avant de confirmer.",
   "hubQr.confirm": "Confirmer",
   "hubQr.deny": "Refuser",
   "settings.hub.renameLabel": "Nom du Sampler Hub",
   "settings.hub.rename": "Renommer",
-  "settings.hub.renameHelp": "Le nom que tes appareils voient. Vide, il reprend le nom de l'ordinateur qui l'héberge.",
+  "settings.hub.renameHelp":
+    "Le nom que tes appareils voient. Vide, il reprend le nom de l'ordinateur qui l'héberge.",
   "settings.hub.renameSave": "Enregistrer le nom",
   "settings.hub.renameFailed": "Nom non enregistré : {error}",
   "hubOnboarding.name.title": "Donne un nom à ton Sampler Hub",
-  "hubOnboarding.name.lead": "Tes appareils le verront sous ce nom. Tu pourras le changer dans les préférences.",
+  "hubOnboarding.name.lead":
+    "Tes appareils le verront sous ce nom. Tu pourras le changer dans les préférences.",
   "hubOnboarding.share.title": "Que doit partager {hub} ?",
-  "hubOnboarding.share.lead": "Tout ce que tu actives ici, tes appareils connectés peuvent l'utiliser.",
+  "hubOnboarding.share.lead":
+    "Tout ce que tu actives ici, tes appareils connectés peuvent l'utiliser.",
   "hubOnboarding.share.models": "llama.cpp",
-  "hubOnboarding.share.modelsHelp": "Fais tourner des IA sur {hub}. Télécharge et gère tes modèles simplement.",
+  "hubOnboarding.share.modelsHelp":
+    "Fais tourner des IA sur {hub}. Télécharge et gère tes modèles simplement.",
   "hubOnboarding.share.mcp": "Serveurs MCP",
-  "hubOnboarding.share.mcpHelp": "Installe et gère facilement des outils pour Maestro, chacun isolé sur {hub}.",
+  "hubOnboarding.share.mcpHelp":
+    "Installe et gère facilement des outils pour Maestro, chacun isolé sur {hub}.",
   "hubOnboarding.share.providers": "Ollama et LM Studio",
-  "hubOnboarding.share.providersHelp": "Si tu les utilises sur {hub}, tes appareils y ont accès aussi.",
+  "hubOnboarding.share.providersHelp":
+    "Si tu les utilises sur {hub}, tes appareils y ont accès aussi.",
   "hubOnboarding.model.title": "Télécharge ton premier modèle",
-  "hubOnboarding.model.lead": "Il s'installe sur {hub}. Celui qu'on te conseille tient dans sa mémoire.",
+  "hubOnboarding.model.lead":
+    "Il s'installe sur {hub}. Celui qu'on te conseille tient dans sa mémoire.",
   "hubOnboarding.model.recommended": "conseillé",
   "hubOnboarding.model.download": "Télécharger {size}",
   "hubOnboarding.model.later": "Je choisirai plus tard",
   "hubOnboarding.reach.title": "Comment tes appareils le rejoignent ?",
   "hubOnboarding.reach.lan": "Partager sur le réseau local",
-  "hubOnboarding.reach.lanHelp": "Rends {hub} découvrable sur le réseau local pour simplifier la connexion à tes autres appareils.",
+  "hubOnboarding.reach.lanHelp":
+    "Rends {hub} découvrable sur le réseau local pour simplifier la connexion à tes autres appareils.",
   "hubOnboarding.reach.outside": "En dehors de ton réseau",
-  "hubOnboarding.reach.outsideHelp": "Tes appareils passent par un relais. Tout est chiffré : le relais ne voit rien de tes échanges.",
+  "hubOnboarding.reach.outsideHelp":
+    "Tes appareils passent par un relais. Tout est chiffré : le relais ne voit rien de tes échanges.",
   "hubOnboarding.reach.publicRelay": "Relais public",
   "hubOnboarding.connect.title": "Connecte tes autres appareils",
-  "hubOnboarding.connect.lead": "Sur ton autre appareil, ouvre Opera, va dans Sampler et scanne ce code.",
+  "hubOnboarding.connect.lead":
+    "Sur ton autre appareil, ouvre Opera, va dans Sampler et scanne ce code.",
   "hubOnboarding.connect.caption": "Valable une fois, pendant 10 minutes.",
   "hubOnboarding.connect.invite": "Inviter une autre personne",
   "hubOnboarding.finish": "Terminer",
   "hubOnboarding.sync.title": "Que veux-tu retrouver partout ?",
-  "hubOnboarding.sync.lead": "Ce que tu coches suit ton profil sur tous tes appareils, chiffré avec ton mot de passe.",
+  "hubOnboarding.sync.lead":
+    "Ce que tu coches suit ton profil sur tous tes appareils, chiffré avec ton mot de passe.",
   "hubOnboarding.sync.data": "Conversations",
   "hubOnboarding.sync.dataHelp": "Tes discussions, messages et images.",
   "hubOnboarding.sync.settings": "Réglages",
-  "hubOnboarding.sync.settingsHelp": "Modèle choisi, voix, personnalité de Maestro, affichage.",
+  "hubOnboarding.sync.settingsHelp":
+    "Modèle choisi, voix, personnalité de Maestro, affichage.",
   "hubOnboarding.sync.providers": "Providers",
-  "hubOnboarding.sync.providersHelp": "Tes serveurs Ollama, OpenAI et MCP, avec leurs clés.",
+  "hubOnboarding.sync.providersHelp":
+    "Tes serveurs Ollama, OpenAI et MCP, avec leurs clés.",
   "hubOnboarding.offers.title": "Ce que {hub} te propose",
-  "hubOnboarding.offers.lead": "Ces modèles et ces outils tournent sur {hub}. Cet appareil s'en sert sans rien installer.",
+  "hubOnboarding.offers.lead":
+    "Ces modèles et ces outils tournent sur {hub}. Cet appareil s'en sert sans rien installer.",
   "hubOnboarding.offers.models": "Modèles llama.cpp",
   "hubOnboarding.offers.mcp": "Serveurs MCP",
   "hubOnboarding.offers.tools": "{count} outils",
-  "hubOnboarding.offers.help": "Tu peux les désactiver ici et les réactiver à tout moment dans les réglages.",
+  "hubOnboarding.offers.help":
+    "Tu peux les désactiver ici et les réactiver à tout moment dans les réglages.",
   "hubOnboarding.ready.title": "C'est fait,\n{name}.",
   "hubOnboarding.ready.titleNoName": "C'est fait.",
-  "hubOnboarding.ready.lead": "Cet appareil est relié à {hub}. Reprends une conversation ici, continue-la ailleurs.",
+  "hubOnboarding.ready.lead":
+    "Cet appareil est relié à {hub}. Reprends une conversation ici, continue-la ailleurs.",
   "hubOnboarding.ready.addDevice": "Ajouter un autre de mes appareils",
   "settings.hub.profile": "Profil",
-  "settings.hub.profileHelp": "Tes conversations sur ce Sampler Hub sont scellées avec la clé de ton profil. Sampler Hub ne peut pas les lire, mais ses modèles et outils voient tes requêtes pendant qu'ils y répondent.",
+  "settings.hub.profileHelp":
+    "Tes conversations sur ce Sampler Hub sont scellées avec la clé de ton profil. Sampler Hub ne peut pas les lire, mais ses modèles et outils voient tes requêtes pendant qu'ils y répondent.",
   "settings.hub.role": "Rôle",
   "settings.hub.roleAdmin": "Admin",
   "settings.hub.roleMember": "Membre",
   "settings.hub.noProfile": "Choisis ton profil",
-  "settings.hub.noProfileHelp": "Cet appareil est appairé mais n'a pas encore de profil. Choisis le tien ou crée-en un pour synchroniser.",
+  "settings.hub.noProfileHelp":
+    "Cet appareil est appairé mais n'a pas encore de profil. Choisis le tien ou crée-en un pour synchroniser.",
   "settings.hub.chooseProfile": "Choisir un profil",
   "settings.hub.changePassword": "Changer le mot de passe",
   "settings.hub.addMyDevice": "Ajouter un de mes appareils",
@@ -590,10 +663,14 @@ export const fr: Translations = {
   "sampler.welcome": "Bienvenue dans Sampler.",
   "sampler.startHosting": "Lancer l'hébergement",
   "sampler.linkHub": "Se lier à un Sampler Hub",
-  "sampler.helpIntro": "Sampler est un protocole qui lie des appareils à un hub. Le hub s'occupe des requêtes entre lui et les appareils.",
-  "sampler.helpHost": "Desktop et serveur uniquement. Lance le hub sur cet appareil.",
-  "sampler.helpLink": "La liaison est automatique en local, ou manuelle avec un QR code ou un code.",
-  "sampler.helpSteps": "1. Sur ordinateur ou serveur, appuie sur Démarrer l'hébergement pour lancer le hub ici.\n2. Sur un autre appareil, appuie sur Lier à un Sampler Hub.\n3. Rejoins-le automatiquement sur le même réseau, ou avec un QR code ou un code.\n4. Une fois lié, ses modèles et ses outils fonctionnent sur cet appareil.",
+  "sampler.helpIntro":
+    "Sampler est un protocole qui lie des appareils à un hub. Le hub s'occupe des requêtes entre lui et les appareils.",
+  "sampler.helpHost":
+    "Desktop et serveur uniquement. Lance le hub sur cet appareil.",
+  "sampler.helpLink":
+    "La liaison est automatique en local, ou manuelle avec un QR code ou un code.",
+  "sampler.helpSteps":
+    "1. Sur ordinateur ou serveur, appuie sur Démarrer l'hébergement pour lancer le hub ici.\n2. Sur un autre appareil, appuie sur Lier à un Sampler Hub.\n3. Rejoins-le automatiquement sur le même réseau, ou avec un QR code ou un code.\n4. Une fois lié, ses modèles et ses outils fonctionnent sur cet appareil.",
   "sampler.nav.home": "Accueil",
   "sampler.nav.homeHelp": "Ton Sampler Hub en un coup d'œil",
   "sampler.home.orbit": "Orbite",
@@ -609,34 +686,40 @@ export const fr: Translations = {
   "sampler.nav.mcpHelp": "Des outils pour Maestro",
   "sampler.nav.preferences": "Préférences",
   "sampler.logs": "Logs de {hub}",
-  "sampler.logsHelp": "Ce que {hub} a écrit depuis son démarrage. Seuls les admins les voient.",
+  "sampler.logsHelp":
+    "Ce que {hub} a écrit depuis son démarrage. Seuls les admins les voient.",
   "sampler.logsOutdated": "Mets à jour {hub} pour lire ses logs.",
   "sampler.nav.preferencesHelp": "Réseau, mises à jour et hébergement",
   "sampler.model.preferencesHelp": "Partage, version nightly, contexte",
   "sampler.profiles": "Profils",
   "sampler.myDevices": "Mes appareils",
   "sampler.devicesOf": "Appareils de {name}",
-  "sampler.profilesHelp": "Chaque personne a son profil, scellé par son mot de passe. {hub} ne peut pas lire ses conversations.",
+  "sampler.profilesHelp":
+    "Chaque personne a son profil, scellé par son mot de passe. {hub} ne peut pas lire ses conversations.",
   "sampler.profile.devices": "{count} appareils",
   "sampler.profile.makeAdmin": "Passer admin",
   "sampler.profile.makeMember": "Passer membre",
   "sampler.profile.remove": "Supprimer le profil",
   "sampler.profile.removeTitle": "Supprimer {name} ?",
-  "sampler.profile.removeMessage": "Ses conversations, ses appareils et ses serveurs MCP quittent {hub}. Ses appareils gardent ce qu'ils ont déjà.",
+  "sampler.profile.removeMessage":
+    "Ses conversations, ses appareils et ses serveurs MCP quittent {hub}. Ses appareils gardent ce qu'ils ont déjà.",
   "sampler.noProfile": "Sans profil",
   "sampler.failed": "Sampler Hub a refusé",
   "sampler.stopped": "Sampler Hub est arrêté",
-  "sampler.stoppedHelp": "Tes appareils ne se synchronisent plus avec Sampler Hub et n'utilisent plus ses modèles ni ses outils. Démarre Sampler Hub pour les retrouver.",
+  "sampler.stoppedHelp":
+    "Tes appareils ne se synchronisent plus avec Sampler Hub et n'utilisent plus ses modèles ni ses outils. Démarre Sampler Hub pour les retrouver.",
   "sampler.stop": "Arrêter Sampler Hub",
   "sampler.stopTitle": "Arrêter Sampler Hub ?",
-  "sampler.stopMessage": "Tes appareils arrêtent de se synchroniser avec Sampler Hub et perdent ses modèles et ses outils jusqu'à ce que tu le redémarres, même après un redémarrage de l'ordinateur.",
+  "sampler.stopMessage":
+    "Tes appareils arrêtent de se synchroniser avec Sampler Hub et perdent ses modèles et ses outils jusqu'à ce que tu le redémarres, même après un redémarrage de l'ordinateur.",
   "sampler.stopping": "Sampler Hub s'arrête...",
   "sampler.start": "Démarrer Sampler Hub",
   "sampler.lastSeen": "Vu pour la dernière fois à {time}",
   "sampler.mcpNone": "Aucun serveur MCP.",
   "sampler.mcpMine": "Mon Hub MCP",
   "sampler.performance": "Performance",
-  "sampler.performanceHelp": "Le processeur et la mémoire qu'utilise Sampler Hub, avec ses modèles et ses serveurs MCP.",
+  "sampler.performanceHelp":
+    "Le processeur et la mémoire qu'utilise Sampler Hub, avec ses modèles et ses serveurs MCP.",
   "sampler.usageHub": "Hub",
   "sampler.usageLlama": "llama.cpp",
   "sampler.usageMcp": "MCP",
@@ -645,90 +728,119 @@ export const fr: Translations = {
   "sampler.usageAverage": "Moyenne",
   "sampler.usagePeak": "Pic",
   "sampler.feature.models": "Modèles IA",
-  "sampler.feature.modelsHelp": "Éteints, {hub} arrête llama.cpp et plus aucun appareil n'utilise ses modèles.",
+  "sampler.feature.modelsHelp":
+    "Éteints, {hub} arrête llama.cpp et plus aucun appareil n'utilise ses modèles.",
   "sampler.feature.mcp": "Serveurs MCP",
-  "sampler.feature.mcpHelp": "Éteints, les serveurs de tous les profils s'arrêtent et aucun ne peut démarrer.",
+  "sampler.feature.mcpHelp":
+    "Éteints, les serveurs de tous les profils s'arrêtent et aucun ne peut démarrer.",
   "sampler.mcpState": "Statut",
   "sampler.mcpStop": "Éteindre",
   "sampler.mcpStart": "Allumer",
   "sampler.mcpRestart": "Redémarrer",
   "sampler.mcpRemoveTitle": "Supprimer {name} ?",
-  "sampler.mcpRemoveMessage": "Ses réglages et ses fichiers sur {hub} sont supprimés. {owner} pourra le réinstaller.",
+  "sampler.mcpRemoveMessage":
+    "Ses réglages et ses fichiers sur {hub} sont supprimés. {owner} pourra le réinstaller.",
   "sampler.model.title": "Réglages des modèles",
-  "sampler.model.help": "Tous les appareils les utilisent. Un changement redémarre llama.cpp.",
+  "sampler.model.help":
+    "Tous les appareils les utilisent. Un changement redémarre llama.cpp.",
   "sampler.model.ctx": "Taille du contexte",
-  "sampler.model.ctxHelp": "Les tokens qu'une conversation peut tenir. Auto prend celle du modèle, plus grand prend plus de mémoire.",
+  "sampler.model.ctxHelp":
+    "Les tokens qu'une conversation peut tenir. Auto prend celle du modèle, plus grand prend plus de mémoire.",
   "sampler.model.keepAlive": "Garder en mémoire",
-  "sampler.model.keepAliveHelp": "Combien de temps un modèle reste chargé une fois inutilisé.",
+  "sampler.model.keepAliveHelp":
+    "Combien de temps un modèle reste chargé une fois inutilisé.",
   "sampler.model.parallel": "Requêtes en parallèle",
-  "sampler.model.parallelHelp": "Les requêtes traitées en même temps, elles partagent le contexte.",
+  "sampler.model.parallelHelp":
+    "Les requêtes traitées en même temps, elles partagent le contexte.",
   "sampler.model.readOnly": "Réglés par l'admin de {hub}.",
   "sampler.model.nightly": "llama.cpp nightly",
-  "sampler.model.nightlyHelp": "Utilise la build llama.cpp la plus récente au lieu de la stable. Un changement redémarre llama.cpp.",
+  "sampler.model.nightlyHelp":
+    "Utilise la build llama.cpp la plus récente au lieu de la stable. Un changement redémarre llama.cpp.",
   "sampler.model.installBuild": "Installer llama.cpp",
   "sampler.model.checkBuild": "Vérifier les mises à jour",
   "sampler.model.checking": "Vérification…",
-  "sampler.model.checkAfterDownloads": "Disponible quand les téléchargements de modèles seront terminés.",
-  "sampler.model.checkAfterInstall": "Disponible quand l'installation de llama.cpp sera terminée.",
+  "sampler.model.checkAfterDownloads":
+    "Disponible quand les téléchargements de modèles seront terminés.",
+  "sampler.model.checkAfterInstall":
+    "Disponible quand l'installation de llama.cpp sera terminée.",
   "sampler.model.updateTitle": "Mise à jour de llama.cpp",
   "sampler.model.upToDate": "llama.cpp est à jour ({build}).",
-  "sampler.model.updateAvailable": "llama.cpp {latest} est disponible sur {hub}, qui utilise la {build}. L'installation redémarre llama.cpp et arrête les réponses en cours.",
+  "sampler.model.updateAvailable":
+    "llama.cpp {latest} est disponible sur {hub}, qui utilise la {build}. L'installation redémarre llama.cpp et arrête les réponses en cours.",
   "sampler.model.appStoreTitle": "llama.cpp est inclus dans Opera",
-  "sampler.model.appStoreMessage": "Sur l'App Store, llama.cpp fait partie d'Opera. Les nouvelles versions de llama.cpp arrivent avec les mises à jour d'Opera sur l'App Store.",
+  "sampler.model.appStoreMessage":
+    "Sur l'App Store, llama.cpp fait partie d'Opera. Les nouvelles versions de llama.cpp arrivent avec les mises à jour d'Opera sur l'App Store.",
   "sampler.model.build": "Version de llama.cpp",
   "sampler.registries": "Registres MCP",
-  "sampler.registriesHelp": "Là où {hub} cherche des serveurs MCP. Vide, il reste la sélection et les installations manuelles.",
+  "sampler.registriesHelp":
+    "Là où {hub} cherche des serveurs MCP. Vide, il reste la sélection et les installations manuelles.",
   "sampler.addRegistry": "Ajouter un registre",
   "sampler.registryRemoveTitle": "Retirer ce registre ?",
   "sampler.registryFailed": "Registres non enregistrés : {error}",
   "onboarding.restore.fromHub": "Depuis un Sampler",
   "onboarding.restore.profileTitle": "Déverrouiller le profil de {name}",
-  "onboarding.restore.profileMessage": "Cette sauvegarde est scellée avec un profil Sampler. Tape le mot de passe du profil pour la restaurer.",
+  "onboarding.restore.profileMessage":
+    "Cette sauvegarde est scellée avec un profil Sampler. Tape le mot de passe du profil pour la restaurer.",
   "hubModels.pageTitle": "AI Model",
-  "hubModels.navHelp": "Faire tourner des modèles llama.cpp sur Sampler Hub et les partager à vos appareils.",
+  "hubModels.navHelp":
+    "Faire tourner des modèles llama.cpp sur Sampler Hub et les partager à vos appareils.",
   "hubModels.title": "AI Model",
   "hubModels.loading": "Chargement…",
-  "hubModels.idle": "Téléchargez un modèle : Sampler Hub installe llama.cpp et le partage à vos appareils.",
+  "hubModels.idle":
+    "Téléchargez un modèle : Sampler Hub installe llama.cpp et le partage à vos appareils.",
   "hubModels.installing": "Installation de llama.cpp sur Sampler Hub…",
   "hubModels.running": "llama.cpp tourne sur Sampler Hub avec {backend}.",
-  "hubModels.runningNightly": "llama.cpp nightly tourne sur Sampler Hub avec {backend}.",
+  "hubModels.runningNightly":
+    "llama.cpp nightly tourne sur Sampler Hub avec {backend}.",
   "hubModels.startFailed": "llama.cpp n'a pas pu démarrer : {error}",
   "hubModels.downloading": "{percent} %",
   "hubModels.downloadFailed": "Échec, touchez pour retirer",
   "hubModels.searchPlaceholder": "Rechercher un modèle IA",
   "hubModels.noFiles": "Aucun fichier GGUF utilisable",
   "hubModels.versions": "Versions",
-  "hubModels.versionsHelp": "Les petites versions sont plus rapides, les grandes plus fidèles au modèle d'origine.",
+  "hubModels.versionsHelp":
+    "Les petites versions sont plus rapides, les grandes plus fidèles au modèle d'origine.",
   "hubModels.recommended": "Recommandé",
   "hubModels.noResults": "Aucun modèle GGUF ne correspond à cette recherche.",
   "hubModels.downloads": "{count} téléchargements",
   "hubModels.download": "Télécharger",
   "hubModels.downloadTitle": "Télécharger {name} ?",
-  "hubModels.downloadMessage": "{hub} télécharge {size} puis le partage à vos appareils dans le service Sampler.",
-  "hubModels.downloadFirst": "Installer le modèle installera aussi llama.cpp depuis GitHub, automatiquement.",
-  "hubModels.noSpace": "{hub} n'a pas assez d'espace disque pour ce modèle : il faut {size}, {free} sont disponibles.",
-  "hubModels.memoryWarning": "Il peut demander plus de mémoire que n'en a {hub}, et être lent ou ne pas se charger.",
+  "hubModels.downloadMessage":
+    "{hub} télécharge {size} puis le partage à vos appareils dans le service Sampler.",
+  "hubModels.downloadFirst":
+    "Installer le modèle installera aussi llama.cpp depuis GitHub, automatiquement.",
+  "hubModels.noSpace":
+    "{hub} n'a pas assez d'espace disque pour ce modèle : il faut {size}, {free} sont disponibles.",
+  "hubModels.memoryWarning":
+    "Il peut demander plus de mémoire que n'en a {hub}, et être lent ou ne pas se charger.",
   "hubModels.huggingFaceTitle": "Chercher les modèles sur Hugging Face ?",
-  "hubModels.huggingFaceMessage": "Le catalogue, les recherches et les téléchargements de {hub} contactent huggingface.co, qui voit l'adresse IP de {hub}. La liste se met aussi à jour seule quand la recherche de mises à jour est activée, sinon seulement quand tu l'ouvres.",
+  "hubModels.huggingFaceMessage":
+    "Le catalogue, les recherches et les téléchargements de {hub} contactent huggingface.co, qui voit l'adresse IP de {hub}. La liste se met aussi à jour seule quand la recherche de mises à jour est activée, sinon seulement quand tu l'ouvres.",
   "hubModels.huggingFaceAllow": "Autoriser",
   "hubModels.cancel": "Arrêter",
   "hubModels.cancelTitle": "Arrêter le téléchargement de {name} ?",
   "hubModels.cancelMessage": "La partie déjà téléchargée est effacée.",
   "hubModels.delete": "Supprimer",
   "hubModels.deleteTitle": "Supprimer {name} ?",
-  "hubModels.deleteMessage": "Le modèle est effacé de {hub} et n'est plus disponible sur vos appareils.",
+  "hubModels.deleteMessage":
+    "Le modèle est effacé de {hub} et n'est plus disponible sur vos appareils.",
   "hubModels.failed": "L'action a échoué : {error}",
   "hubModels.current": "Modèles actuels",
+  "hubModels.downloaded.one": "Modèle téléchargé",
+  "hubModels.downloaded.other": "Modèles téléchargés",
   "hubMcp.pageTitle": "Serveurs MCP",
-  "hubMcp.navHelp": "Installez des outils pour Maestro, hébergés et isolés sur Sampler Hub.",
+  "hubMcp.navHelp":
+    "Installez des outils pour Maestro, hébergés et isolés sur Sampler Hub.",
   "hubMcp.title": "Serveurs MCP de Sampler Hub",
   "hubMcp.loading": "Chargement…",
   "hubMcp.failed": "L'action a échoué : {error}",
   "hubMcp.cpu": "Processeur",
   "hubMcp.cpuValue": "{value} %",
   "hubMcp.memory": "Mémoire",
-  "hubMcp.helpFull": "Chaque serveur tourne isolé sur Sampler Hub : il ne voit que son dossier et ceux que vous lui ouvrez. Ses outils sont disponibles pour Maestro sur tous vos appareils.",
-  "hubMcp.helpPartial": "Ce système ne peut pas isoler complètement les serveurs : ils ont les mêmes droits que votre compte. Installez uniquement des serveurs de confiance.",
+  "hubMcp.helpFull":
+    "Chaque serveur tourne isolé sur Sampler Hub : il ne voit que son dossier et ceux que vous lui ouvrez. Ses outils sont disponibles pour Maestro sur tous vos appareils.",
+  "hubMcp.helpPartial":
+    "Ce système ne peut pas isoler complètement les serveurs : ils ont les mêmes droits que votre compte. Installez uniquement des serveurs de confiance.",
   "hubMcp.add": "Ajouter un serveur",
   "hubMcp.state.running": "Actif · {count} outils",
   "hubMcp.state.update": "Mise à jour {version} disponible",
@@ -737,8 +849,10 @@ export const fr: Translations = {
   "hubMcp.state.failed": "Erreur",
   "hubMcp.state.stopped": "Désactivé",
   "hubMcp.required": "Obligatoire.",
-  "hubMcp.secretSet": "Défini. Laissez vide pour le garder, ou saisissez une nouvelle valeur.",
-  "hubMcp.secretOnHub": "Gardé et utilisé sur {hub}, son propriétaire peut le lire.",
+  "hubMcp.secretSet":
+    "Défini. Laissez vide pour le garder, ou saisissez une nouvelle valeur.",
+  "hubMcp.secretOnHub":
+    "Gardé et utilisé sur {hub}, son propriétaire peut le lire.",
   "hubMcp.chooseFolder": "Choisir un dossier",
   "hubMcp.isolation": "Isolation",
   "hubMcp.isolationFull": "Complète",
@@ -752,7 +866,8 @@ export const fr: Translations = {
   "hubMcp.unknown": "Inconnue",
   "hubMcp.save": "Enregistrer",
   "hubMcp.enabled": "Activé",
-  "hubMcp.enabledHelp": "Désactivé, le serveur s'arrête et ses outils disparaissent de Maestro.",
+  "hubMcp.enabledHelp":
+    "Désactivé, le serveur s'arrête et ses outils disparaissent de Maestro.",
   "hubMcp.tools": "Outils",
   "hubMcp.log": "Journal",
   "hubMcp.logEmpty": "Le serveur n'a encore rien écrit.",
@@ -761,36 +876,43 @@ export const fr: Translations = {
   "hubMcp.showLog": "Afficher le journal",
   "hubMcp.remove": "Supprimer",
   "hubMcp.removeTitle": "Supprimer {name} ?",
-  "hubMcp.removeMessage": "Le serveur, ses réglages et ses secrets sont effacés de {hub}, et ses outils disparaissent de Maestro.",
-  "hubMcp.foldersHelp": "Dossiers de {hub}. Le serveur pourra lire et modifier celui que vous choisissez.",
+  "hubMcp.removeMessage":
+    "Le serveur, ses réglages et ses secrets sont effacés de {hub}, et ses outils disparaissent de Maestro.",
+  "hubMcp.foldersHelp":
+    "Dossiers de {hub}. Le serveur pourra lire et modifier celui que vous choisissez.",
   "hubMcp.useFolder": "Utiliser ce dossier",
   "hubMcp.parentFolder": "Dossier parent",
   "hubMcp.offline": "Fonctionne hors ligne",
   "hubMcp.searchPlaceholder": "Rechercher un serveur",
   "hubMcp.selection": "Sélection",
   "hubMcp.otherServers": "Autres serveurs",
-  "hubMcp.searchFailed": "La recherche n'a pas abouti. Vérifiez la connexion de {hub}.",
+  "hubMcp.searchFailed":
+    "La recherche n'a pas abouti. Vérifiez la connexion de {hub}.",
   "hubMcp.noResults": "Aucun serveur open source à installer ne correspond.",
   "hubMcp.source": "Source",
   "hubMcp.repository": "Dépôt",
   "hubMcp.install": "Installer",
   "hubMcp.unverified": "Source non vérifiée",
-  "hubMcp.unverifiedHelp": "Ce serveur ne vient ni de la sélection ni d'un registre. Il tournera isolé, mais installez-le seulement si vous lui faites confiance.",
+  "hubMcp.unverifiedHelp":
+    "Ce serveur ne vient ni de la sélection ni d'un registre. Il tournera isolé, mais installez-le seulement si vous lui faites confiance.",
   "hubMcp.manual": "Ajouter manuellement",
   "hubMcp.manualSource": "Type de paquet",
   "hubMcp.manualName": "Nom",
   "hubMcp.manualPackage": "Paquet",
-  "hubMcp.manualPackageHelp": "Le nom exact du paquet, par exemple @scope/server.",
+  "hubMcp.manualPackageHelp":
+    "Le nom exact du paquet, par exemple @scope/server.",
   "hubMcp.manualUrl": "Adresse du fichier .mcpb",
   "hubMcp.manualUrlHelp": "Une adresse https.",
   "hubMcp.manualVersion": "Version",
   "hubMcp.manualVersionHelp": "Une version exacte, par exemple 1.2.0.",
   "hubMcp.manualChecksum": "Empreinte SHA-256",
-  "hubMcp.manualChecksumHelp": "Sampler Hub refuse un fichier qui ne correspond pas.",
+  "hubMcp.manualChecksumHelp":
+    "Sampler Hub refuse un fichier qui ne correspond pas.",
   "hubMcp.manualContinue": "Continuer",
   "hubMcp.manualPublisher": "Ajout manuel",
   "hubMcp.partialTitle": "Isolation partielle",
-  "hubMcp.partialMessage": "Ce système ne peut pas isoler complètement le serveur : il aura les mêmes droits que votre compte sur {hub}. Installer quand même ?",
+  "hubMcp.partialMessage":
+    "Ce système ne peut pas isoler complètement le serveur : il aura les mêmes droits que votre compte sur {hub}. Installer quand même ?",
   "hubDevice.name": "Nom de l'appareil",
   "hubDevice.nameHelp": "Le nom que vos autres appareils voient dans la liste.",
   "hubDevice.rename": "Renommer",
@@ -805,7 +927,8 @@ export const fr: Translations = {
   "hubDevice.never": "Jamais",
   "hubDevice.remove": "Retirer cet appareil",
   "hubDevice.removeTitle": "Retirer {name} ?",
-  "hubDevice.removeMessage": "Cet appareil perd tout de suite l'accès à {hub}. Il devra être appairé à nouveau pour se synchroniser.",
+  "hubDevice.removeMessage":
+    "Cet appareil perd tout de suite l'accès à {hub}. Il devra être appairé à nouveau pour se synchroniser.",
   "hubDevice.failed": "L'action a échoué : {error}",
   "settings.nav.general.title": "Général",
   "settings.nav.general.subtitle": "Langue, thème",
@@ -813,13 +936,15 @@ export const fr: Translations = {
   "settings.nav.maestro.subtitle": "Voix, préférences",
   "settings.nav.maestro.subtitleDesktop": "Instructions",
   "settings.maestro.voice": "Voix",
-  "settings.maestro.applyColor": "Appliquer la couleur de Maestro à toute l'app",
+  "settings.maestro.applyColor":
+    "Appliquer la couleur de Maestro à toute l'app",
   "settings.maestro.applyColorHelp":
     "Les boutons, interrupteurs, liens et la barre de chat prennent la couleur de la voix de Maestro.",
   "settings.personality.title": "Personnalité",
   "settings.personality.edit": "Modifier",
   "settings.personality.save": "Enregistrer",
-  "settings.personality.sentence": "Maestro semble {mood}, adopte un ton {style} et donne des réponses {depth}.",
+  "settings.personality.sentence":
+    "Maestro semble {mood}, adopte un ton {style} et donne des réponses {depth}.",
   "settings.personality.mood.neutral": "neutre",
   "settings.personality.mood.happy": "joyeux",
   "settings.personality.mood.enthusiastic": "enthousiaste",
@@ -836,49 +961,68 @@ export const fr: Translations = {
   "settings.nav.overlay.title": "Assistant Overlay",
   "settings.nav.overlay.subtitle": "Voix, contexte de l'écran",
   "settings.nav.maestroPreferences.title": "Préférences",
-  "settings.nav.maestroPreferences.subtitle": "Instructions, lecture automatique",
+  "settings.nav.maestroPreferences.subtitle":
+    "Instructions, lecture automatique",
   "settings.nav.syncChoices.title": "Choix de sync",
   "settings.nav.syncChoices.subtitle": "Discussions, réglages et providers",
-  "settings.nav.dataManagement.subtitle": "Exporter, importer et supprimer les discussions",
+  "settings.nav.dataManagement.subtitle":
+    "Exporter, importer et supprimer les discussions",
   "settings.nav.screenSaver.title": "Standby",
-  "settings.nav.screenSaver.subtitle": "Écran connecté sur le dock, mot de réveil",
+  "settings.nav.screenSaver.subtitle":
+    "Écran connecté sur le dock, mot de réveil",
   "settings.nav.service.title": "Providers",
   "settings.nav.service.subtitle": "Service IA, serveur Ollama",
   "settings.help.open": "Aide",
-  "settings.service.helpIntro": "Un provider est l'endroit où les réponses de Maestro sont calculées.",
+  "settings.service.helpIntro":
+    "Un provider est l'endroit où les réponses de Maestro sont calculées.",
   "settings.service.helpTypesTitle": "Types",
-  "settings.service.helpTypes": "Sur l'appareil : modèles locaux\nOllama : ton propre serveur\nClé API : services cloud\nSampler : ton hub",
+  "settings.service.helpTypes":
+    "Sur l'appareil : modèles locaux\nOllama : ton propre serveur\nClé API : services cloud\nSampler : ton hub",
   "settings.service.helpAddTitle": "Ajouter un provider",
   "help.howToUse": "Comment l'utiliser",
-  "settings.service.helpSteps": "1. Appuie sur + et choisis le type de fournisseur.\n2. Saisis son adresse ou sa clé API.\n3. Appuie sur sa tuile et choisis les modèles à activer.\n4. Choisis-en un dans le sélecteur de modèle du chat.",
-  "settings.cloud.helpIntro": "Garde tes données sur chaque appareil, ou sauvegarde-les sur ton cloud.",
+  "settings.service.helpSteps":
+    "1. Appuie sur + et choisis le type de fournisseur.\n2. Saisis son adresse ou sa clé API.\n3. Appuie sur sa tuile et choisis les modèles à activer.\n4. Choisis-en un dans le sélecteur de modèle du chat.",
+  "settings.cloud.helpIntro":
+    "Garde tes données sur chaque appareil, ou sauvegarde-les sur ton cloud.",
   "settings.cloud.helpSamplerTitle": "Sampler",
-  "settings.cloud.helpSampler": "Tes appareils se synchronisent via ton Sampler Hub.",
+  "settings.cloud.helpSampler":
+    "Tes appareils se synchronisent via ton Sampler Hub.",
   "settings.cloud.helpCloudTitle": "Cloud",
-  "settings.cloud.helpCloud": "Sans hub, ton cloud synchronise tes appareils. Avec un hub, il garde une sauvegarde quotidienne scellée avec le mot de passe de ton profil Sampler.",
+  "settings.cloud.helpCloud":
+    "Sans hub, ton cloud synchronise tes appareils. Avec un hub, il garde une sauvegarde quotidienne scellée avec le mot de passe de ton profil Sampler.",
   "settings.cloud.helpPinTitle": "PIN",
-  "settings.cloud.helpPin": "Sans hub, un PIN de 4 à 6 chiffres protège tes données cloud. Si tu l'oublies, tu perds l'accès à tes sauvegardes.",
-  "settings.syncChoices.helpIntro": "Choisis ce qui voyage entre tes appareils.",
-  "settings.syncChoices.helpProviders": "Ollama, API cloud et serveurs MCP. Sampler Hub uniquement.",
-  "settings.tools.helpIntro": "Les outils permettent à Maestro d'agir, pas seulement de répondre.",
+  "settings.cloud.helpPin":
+    "Sans hub, un PIN de 4 à 6 chiffres protège tes données cloud. Si tu l'oublies, tu perds l'accès à tes sauvegardes.",
+  "settings.syncChoices.helpIntro":
+    "Choisis ce qui voyage entre tes appareils.",
+  "settings.syncChoices.helpProviders":
+    "Ollama, API cloud et serveurs MCP. Sampler Hub uniquement.",
+  "settings.tools.helpIntro":
+    "Les outils permettent à Maestro d'agir, pas seulement de répondre.",
   "settings.tools.helpBuiltinTitle": "Outils intégrés",
-  "settings.tools.helpBuiltin": "Active ou désactive ce que Maestro peut faire seul, y compris les actions du téléphone sur mobile.",
-  "settings.tools.helpMcp": "Connecte des serveurs externes pour donner de nouveaux outils à Maestro.",
-  "settings.tools.helpMcpWhat": "Un serveur MCP donne à Maestro des outils en plus, comme chercher sur le web ou lire des fichiers.",
-  "settings.tools.helpMcpSteps": "1. Appuie sur + pour connecter un serveur.\n2. Saisis son adresse et connecte-toi si besoin.\n3. Ouvre-le et choisis les outils à activer.\n4. Demande à Maestro, et autorise un outil quand il veut en utiliser un.",
-  "sampler.helpModels": "Les modèles d'IA exécutés par {hub}. Les appareils liés les utilisent au lieu d'exécuter les leurs.",
-  "sampler.helpMcp": "Les serveurs MCP hébergés sur {hub}, comme outils pour Maestro. Chaque profil a les siens.",
-  "sampler.helpModelsSteps": "1. Cherche un modèle, comme qwen ou gemma.\n2. Choisis une version, les plus petites sont plus rapides.\n3. Appuie sur Télécharger et confirme.\n4. Une fois prêt, choisis-le dans le sélecteur de modèle du chat sur tes appareils.",
-  "sampler.helpMcpSteps": "1. Appuie sur Ajouter un serveur.\n2. Cherche un serveur, ou ajoute-en un manuellement.\n3. Vérifie ses détails, puis appuie sur Installer.\n4. Laisse-le activé, ses outils apparaissent dans Maestro sur tous tes appareils.",
+  "settings.tools.helpBuiltin":
+    "Active ou désactive ce que Maestro peut faire seul, y compris les actions du téléphone sur mobile.",
+  "settings.tools.helpMcp":
+    "Connecte des serveurs externes pour donner de nouveaux outils à Maestro.",
+  "settings.tools.helpMcpWhat":
+    "Un serveur MCP donne à Maestro des outils en plus, comme chercher sur le web ou lire des fichiers.",
+  "settings.tools.helpMcpSteps":
+    "1. Appuie sur + pour connecter un serveur.\n2. Saisis son adresse et connecte-toi si besoin.\n3. Ouvre-le et choisis les outils à activer.\n4. Demande à Maestro, et autorise un outil quand il veut en utiliser un.",
+  "sampler.helpModels":
+    "Les modèles d'IA exécutés par {hub}. Les appareils liés les utilisent au lieu d'exécuter les leurs.",
+  "sampler.helpMcp":
+    "Les serveurs MCP hébergés sur {hub}, comme outils pour Maestro. Chaque profil a les siens.",
+  "sampler.helpModelsSteps":
+    "1. Cherche un modèle, comme qwen ou gemma.\n2. Choisis une version, les plus petites sont plus rapides.\n3. Appuie sur Télécharger et confirme.\n4. Une fois prêt, choisis-le dans le sélecteur de modèle du chat sur tes appareils.",
+  "sampler.helpMcpSteps":
+    "1. Appuie sur Ajouter un serveur.\n2. Cherche un serveur, ou ajoute-en un manuellement.\n3. Vérifie ses détails, puis appuie sur Installer.\n4. Laisse-le activé, ses outils apparaissent dans Maestro sur tous tes appareils.",
   "settings.nav.tools.title": "Outils",
-  "settings.nav.tools.subtitle":
-    "Outils de l'assistant, actions mobiles",
+  "settings.nav.tools.subtitle": "Outils de l'assistant, actions mobiles",
   "settings.nav.tools.subtitleDesktop": "Outils de l'assistant",
   "settings.nav.advanced.title": "Avancé",
   "settings.nav.advanced.subtitle": "Transcription, partage",
   "settings.nav.privacy.title": "Confidentialité",
-  "settings.nav.privacy.subtitle":
-    "Confidentialité des données, permissions",
+  "settings.nav.privacy.subtitle": "Confidentialité des données, permissions",
   "settings.nav.support.title": "Support",
   "settings.nav.support.subtitle": "Signaler un problème, contacter le support",
   "settings.nav.info.title": "Informations",
@@ -898,7 +1042,8 @@ export const fr: Translations = {
 
   "settings.info.version": "Version",
   "settings.info.changelog": "Nouveautés de cette version",
-  "settings.info.changelogUnavailable": "Notes de version indisponibles. Vérifie ta connexion.",
+  "settings.info.changelogUnavailable":
+    "Notes de version indisponibles. Vérifie ta connexion.",
   "settings.info.links": "Liens",
   "settings.info.linksHelp":
     "Retrouve Opera en ligne, suis nos actualités et contribue au projet.",
@@ -936,6 +1081,7 @@ export const fr: Translations = {
   "settings.quickFlow.help":
     "Génère les titres de conversation et les suggestions de réponse en arrière-plan. Certains outils utilisent aussi son modèle. Un modèle petit et rapide est recommandé.",
   "settings.quickFlow.select": "Choisir le modèle Smart flow",
+  "settings.quickFlow.none": "Aucun",
   "settings.quickFlow.sameAsMain": "Identique au modèle principal",
 
   "settings.transcribeLocally.label": "Toujours transcrire localement",
@@ -987,9 +1133,9 @@ export const fr: Translations = {
   "settings.startup.launch": "Lancer au démarrage",
   "settings.startup.launchHelp":
     "Opera démarre avec l'ordinateur et attend dans la zone de notification.",
-  "settings.update.checks": "Rechercher les mises à jour",
+  "settings.update.checks": "Recherche automatique des mises à jour",
   "settings.update.checksHelp":
-    "Demande à GitHub les nouvelles versions d'Opera. Désactive pour couper toutes les requêtes de mise à jour.",
+    "Vérifie automatiquement sur GitHub les nouvelles versions et les notes de version.",
   "settings.update.beta": "Versions bêta",
   "settings.update.betaHelp":
     "Reçois les nouvelles versions d'Opera avant tout le monde.",
@@ -1004,9 +1150,12 @@ export const fr: Translations = {
   "settings.cloud.syncAccount": "Compte de synchro",
   "settings.cloud.selectSyncAccount": "Choisir le compte de synchro",
   "settings.cloud.backup": "Sauvegarde cloud",
-  "settings.cloud.backupHelp": "Sauvegarde quotidienne, scellée avec ton profil.",
-  "settings.cloud.backupDetailHelp": "Une fois par jour, tes données partent sur ton cloud, chiffrées avec le mot de passe de ton profil Sampler. Tes appareils continuent de se synchroniser via Sampler.",
-  "settings.cloud.backupNeedsProfile": "Choisis d'abord ton profil Sampler, la sauvegarde est scellée avec lui.",
+  "settings.cloud.backupHelp":
+    "Sauvegarde quotidienne, scellée avec ton profil.",
+  "settings.cloud.backupDetailHelp":
+    "Une fois par jour, tes données partent sur ton cloud, chiffrées avec le mot de passe de ton profil Sampler. Tes appareils continuent de se synchroniser via Sampler.",
+  "settings.cloud.backupNeedsProfile":
+    "Choisis d'abord ton profil Sampler, la sauvegarde est scellée avec lui.",
   "settings.cloud.connectionError": "Erreur de connexion",
   "settings.cloud.connectFailed":
     "Impossible de se connecter à {provider}. Vérifie tes réglages et réessaie.",
@@ -1017,8 +1166,7 @@ export const fr: Translations = {
   "settings.cloud.syncError": "Erreur de synchronisation",
   "settings.cloud.unknownError": "Une erreur inconnue est survenue.",
   "settings.cloud.progress.connecting": "Connexion à ton compte...",
-  "settings.cloud.progress.checking":
-    "Recherche d'une sauvegarde existante...",
+  "settings.cloud.progress.checking": "Recherche d'une sauvegarde existante...",
   "settings.cloud.progress.unlocking":
     "Téléchargement et déchiffrement de ta sauvegarde...",
   "settings.cloud.progress.resetting":
@@ -1053,7 +1201,7 @@ export const fr: Translations = {
   "settings.service.addProvider": "Ajouter un provider",
   "settings.service.cloudapiHelp":
     "Connecte Mistral, LM Studio ou tout serveur qui parle l'API OpenAI.",
-  "settings.service.local": "Intégré",
+  "settings.service.local": "Sur l'appareil",
   "settings.service.localHelp":
     "Utilise le modèle d'IA fourni avec ton appareil. Rien à télécharger.",
   "settings.local.help":
@@ -1074,30 +1222,44 @@ export const fr: Translations = {
   "settings.local.status.unavailable": "Indisponible",
   "settings.local.download": "Télécharger le modèle",
   "settings.local.downloading": "Téléchargement du modèle",
-  "settings.local.notDownloaded": "Le modèle du navigateur n'est pas encore téléchargé. Télécharge-le depuis Réglages > Sur l'appareil.",
-  "settings.local.appleIntelligenceOff": "Apple Intelligence est désactivé. Active-le dans Réglages > Apple Intelligence et Siri.",
-  "settings.local.appleModelNotReady": "Le modèle Apple n'est pas encore prêt. Réessaie dans un instant.",
-  "settings.local.aicoreUnavailable": "Gemini Nano n'est pas disponible sur cet appareil. Vérifie que Google AICore est installé et à jour.",
-  "settings.local.aicoreDownloading": "Gemini Nano est encore en téléchargement. Réessaie dans un instant.",
+  "settings.local.notDownloaded":
+    "Le modèle du navigateur n'est pas encore téléchargé. Télécharge-le depuis Réglages > Sur l'appareil.",
+  "settings.local.appleIntelligenceOff":
+    "Apple Intelligence est désactivé. Active-le dans Réglages > Apple Intelligence et Siri.",
+  "settings.local.appleModelNotReady":
+    "Le modèle Apple n'est pas encore prêt. Réessaie dans un instant.",
+  "settings.local.aicoreUnavailable":
+    "Gemini Nano n'est pas disponible sur cet appareil. Vérifie que Google AICore est installé et à jour.",
+  "settings.local.aicoreDownloading":
+    "Gemini Nano est encore en téléchargement. Réessaie dans un instant.",
   "settings.local.browserNone": "Ce navigateur n'a pas de modèle d'IA intégré.",
-  "settings.local.browserDownloading": "Le modèle du navigateur est encore en téléchargement. Réessaie dans un instant.",
-  "settings.local.browserUnsupported": "Cet appareil ne peut pas exécuter le modèle intégré du navigateur.",
+  "settings.local.browserDownloading":
+    "Le modèle du navigateur est encore en téléchargement. Réessaie dans un instant.",
+  "settings.local.browserUnsupported":
+    "Cet appareil ne peut pas exécuter le modèle intégré du navigateur.",
   "settings.local.noBackend": "Cet appareil n'a pas de modèle d'IA intégré.",
 
   "settings.model.capTools": "Outils",
-  "settings.model.capToolsHelp": "Permet au modèle d'appeler des outils externes et des serveurs MCP.",
+  "settings.model.capToolsHelp":
+    "Permet au modèle d'appeler des outils externes et des serveurs MCP.",
   "settings.model.promptToolsTitle": "Outils via le prompt",
-  "settings.model.promptToolsMessage": "Ce modèle ne gère pas les outils nativement. Opera les décrira dans son prompt et lira les appels dans sa réponse. Ça marche avec tous les modèles mais c'est moins fiable : le modèle peut ignorer un outil ou mal écrire l'appel.",
+  "settings.model.promptToolsMessage":
+    "Ce modèle ne gère pas les outils nativement. Opera les décrira dans son prompt et lira les appels dans sa réponse. Ça marche avec tous les modèles mais c'est moins fiable : le modèle peut ignorer un outil ou mal écrire l'appel.",
   "settings.model.capVision": "Vision",
-  "settings.model.capVisionHelp": "Permet au modèle d'analyser les images jointes à tes messages.",
+  "settings.model.capVisionHelp":
+    "Permet au modèle d'analyser les images jointes à tes messages.",
   "settings.model.capThinking": "Réflexion",
-  "settings.model.capThinkingHelp": "Active le raisonnement étape par étape avant la réponse du modèle.",
+  "settings.model.capThinkingHelp":
+    "Active le raisonnement étape par étape avant la réponse du modèle.",
   "settings.model.capAudio": "Audio",
-  "settings.model.capAudioHelp": "Permet au modèle de comprendre les fichiers audio joints à tes messages.",
+  "settings.model.capAudioHelp":
+    "Permet au modèle de comprendre les fichiers audio joints à tes messages.",
   "settings.model.capVideo": "Vidéo",
-  "settings.model.capVideoHelp": "Permet au modèle d'analyser les vidéos jointes à tes messages.",
+  "settings.model.capVideoHelp":
+    "Permet au modèle d'analyser les vidéos jointes à tes messages.",
   "settings.model.capLive": "Voix en direct",
-  "settings.model.capLiveHelp": "Active les conversations vocales en direct avec ce modèle.",
+  "settings.model.capLiveHelp":
+    "Active les conversations vocales en direct avec ce modèle.",
 
   "settings.service.litert": "Sur l'appareil",
   "settings.service.litertHelp":
@@ -1111,9 +1273,11 @@ export const fr: Translations = {
   "settings.litert.installed": "Installé",
   "settings.litert.loading": "Chargement...",
   "settings.litert.familyOther": "Autres",
-  "settings.litert.unavailable": "Ce modèle ne tient pas sur cet appareil ou n'a pas pu être chargé.",
+  "settings.litert.unavailable":
+    "Ce modèle ne tient pas sur cet appareil ou n'a pas pu être chargé.",
   "settings.litert.description": "Description",
-  "settings.litert.noDescription": "Aucune description disponible sur Hugging Face.",
+  "settings.litert.noDescription":
+    "Aucune description disponible sur Hugging Face.",
   "settings.litert.otherModels": "Autres modèles",
   "settings.litert.sameFamily": "Même famille",
   "settings.litert.loadFailed":
@@ -1126,12 +1290,14 @@ export const fr: Translations = {
   "settings.litert.downloaded": "Téléchargé",
   "settings.litert.speed": "Vitesse",
   "settings.litert.timeLeft": "Temps restant",
-  "settings.litert.noResults": "Aucun modèle compatible ne correspond à cette recherche.",
+  "settings.litert.noResults":
+    "Aucun modèle compatible ne correspond à cette recherche.",
   "settings.litert.downloadTitle": "Télécharger {name} ?",
   "settings.litert.downloadMessage":
     "{name} pèse {size} et sera téléchargé via ta connexion actuelle.",
   "settings.litert.huggingFaceTitle": "Chercher les modèles sur Hugging Face ?",
-  "settings.litert.huggingFaceMessage": "Le catalogue, les recherches et les téléchargements connectent cet appareil à huggingface.co, qui voit son adresse IP.",
+  "settings.litert.huggingFaceMessage":
+    "Le catalogue, les recherches et les téléchargements connectent cet appareil à huggingface.co, qui voit son adresse IP.",
   "settings.litert.huggingFaceAllow": "Autoriser",
   "settings.litert.downloadAction": "Télécharger",
   "settings.litert.deleteModel": "Supprimer le modèle",
@@ -1159,7 +1325,8 @@ export const fr: Translations = {
     "Le serveur est injoignable. Vérifie son adresse et ta connexion.",
   "generation.error.refused":
     "Le serveur a refusé la connexion. Vérifie la clé d'API.",
-  "generation.error.missingModel": "Ce modèle n'est pas disponible sur le serveur.",
+  "generation.error.missingModel":
+    "Ce modèle n'est pas disponible sur le serveur.",
   "generation.error.onDevice":
     "Le modèle sur l'appareil n'a pas pu s'exécuter. Réessaie, ou change de modèle dans les réglages.",
   "generation.error.unknown":
@@ -1203,8 +1370,10 @@ export const fr: Translations = {
   "settings.tts.voiceLabel": "Voix",
   "settings.tts.selectVoice": "Choisir la voix",
   "settings.tts.pack.title": "Télécharger les voix de Maestro",
-  "settings.tts.pack.help": "Installe le pack de voix pour utiliser et personnaliser la voix de Maestro.",
+  "settings.tts.pack.help":
+    "Installe le pack de voix pour utiliser et personnaliser la voix de Maestro.",
   "settings.tts.pack.download": "Télécharger les voix de Maestro",
+  "settings.tts.pack.downloading": "Téléchargement...",
   "settings.tts.speed": "Vitesse de lecture",
   "settings.tts.downloading": "Téléchargement de {engine}...",
   "settings.tts.downloadSuccess": "Voix {engine} téléchargée avec succès.",
@@ -1227,13 +1396,18 @@ export const fr: Translations = {
     "Salut, je suis Maestro ton assistant. Je serai là pour t'accompagner au quotidien, alors choisis la voix qui te convient le mieux.",
   "settings.tts.preview.2":
     "Tu préfères cette voix ? Elle est plutôt calme et posée pour te lire tes rappels ou tes notifications.",
-  "settings.tts.preview.3": "Ou peut-être celle-ci ? Le rythme est un peu plus dynamique pour lancer tes journées.",
-  "settings.tts.preview.4": "Et avec celle-là, qu'en penses-tu ? Le ton est pensé pour rester très clair et agréable à l'oreille.",
-  "settings.tts.preview.5": "Je peux aussi adopter ce timbre. L'intonation est un peu plus chaleureuse et spontanée.",
-  "settings.tts.preview.6": "Est-ce que cette tonalité te paraît plus naturelle ? C'est idéal si tu cherches une diction fluide.",
+  "settings.tts.preview.3":
+    "Ou peut-être celle-ci ? Le rythme est un peu plus dynamique pour lancer tes journées.",
+  "settings.tts.preview.4":
+    "Et avec celle-là, qu'en penses-tu ? Le ton est pensé pour rester très clair et agréable à l'oreille.",
+  "settings.tts.preview.5":
+    "Je peux aussi adopter ce timbre. L'intonation est un peu plus chaleureuse et spontanée.",
+  "settings.tts.preview.6":
+    "Est-ce que cette tonalité te paraît plus naturelle ? C'est idéal si tu cherches une diction fluide.",
   "settings.tts.preview.7":
     "Ou alors, tu préfères m'écouter avec celle-ci ? Elle reste bien neutre et facile à suivre en tâche de fond.",
-  "settings.tts.preview.8": "Choisis simplement celle qui te semble la plus confortable, et on pourra commencer.",
+  "settings.tts.preview.8":
+    "Choisis simplement celle qui te semble la plus confortable, et on pourra commencer.",
 
   "settings.privacy.data": "Confidentialité des données",
   "settings.privacy.intro":
@@ -1277,7 +1451,8 @@ export const fr: Translations = {
   "settings.support.report": "Signalement",
   "settings.support.reportHelp": "Décris le problème rencontré.",
   "settings.support.logs": "Logs d'Opera",
-  "settings.support.logsHelp": "Ce qu'Opera a écrit récemment, à lire ou à envoyer au support.",
+  "settings.support.logsHelp":
+    "Ce qu'Opera a écrit récemment, à lire ou à envoyer au support.",
   "settings.support.reportButton": "Signaler mon problème",
   "settings.support.more": "Besoin de plus d'aide",
   "settings.support.moreHelp":
@@ -1286,11 +1461,14 @@ export const fr: Translations = {
 
   "settings.tools.info.requires": "Fonctionne avec",
   "settings.tools.option.widget": "Afficher le widget",
-  "settings.tools.option.widgetHelp": "Affiche le résultat sous forme de carte dans la discussion.",
+  "settings.tools.option.widgetHelp":
+    "Affiche le résultat sous forme de carte dans la discussion.",
   "settings.tools.fetchPages.focus": "Focus",
-  "settings.tools.fetchPages.focusHelp": "Maestro ne garde que les détails utiles d'une page. Ajoute un passage du modèle, plus lent.",
+  "settings.tools.fetchPages.focusHelp":
+    "Maestro ne garde que les détails utiles d'une page. Ajoute un passage du modèle, plus lent.",
   "settings.tools.fetchPages.summarize": "Résumer",
-  "settings.tools.fetchPages.summarizeHelp": "Résume les longues pages au lieu de les lire par parties. Plus lent avec les modèles sur l'appareil.",
+  "settings.tools.fetchPages.summarizeHelp":
+    "Résume les longues pages au lieu de les lire par parties. Plus lent avec les modèles sur l'appareil.",
   "settings.tools.mcp.title": "Serveurs MCP",
   "settings.tools.mcp.help":
     "Connecte Opera à des serveurs MCP externes pour que l'assistant puisse utiliser leurs outils.",
@@ -1299,15 +1477,21 @@ export const fr: Translations = {
 
   "tools.consent.allow": "Autoriser",
   "tools.consent.decline": "Refuser",
-  "tools.consent.expired": "Cette demande a été interrompue. Redemande pour réessayer.",
+  "tools.consent.expired":
+    "Cette demande a été interrompue. Redemande pour réessayer.",
   "tools.consent.always": "Toujours autoriser",
   "tools.consent.mcp.title": "Utiliser {tool} ?",
-  "tools.consent.mcp.message": "Maestro veut lancer {tool} du serveur MCP {server}. Il peut envoyer des données à ce serveur.",
+  "tools.consent.mcp.message":
+    "Maestro veut lancer {tool} du serveur MCP {server}. Il peut envoyer des données à ce serveur.",
   "tools.confidential.title": "Utiliser {tool} ?",
-  "tools.confidential.contacts": "Le téléphone est verrouillé et Maestro veut lire tes contacts.",
-  "tools.confidential.calendar": "Le téléphone est verrouillé et Maestro veut utiliser ton agenda.",
-  "tools.confidential.clipboard": "Le téléphone est verrouillé et Maestro veut utiliser le presse-papiers.",
-  "tools.confidential.sendMessage": "Le téléphone est verrouillé et Maestro veut appeler ou envoyer un message.",
+  "tools.confidential.contacts":
+    "Le téléphone est verrouillé et Maestro veut lire tes contacts.",
+  "tools.confidential.calendar":
+    "Le téléphone est verrouillé et Maestro veut utiliser ton agenda.",
+  "tools.confidential.clipboard":
+    "Le téléphone est verrouillé et Maestro veut utiliser le presse-papiers.",
+  "tools.confidential.sendMessage":
+    "Le téléphone est verrouillé et Maestro veut appeler ou envoyer un message.",
 
   "settings.mcp.connecting": "Connexion...",
   "settings.mcp.noTools": "Aucun outil",

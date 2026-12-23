@@ -86,6 +86,7 @@ export const en = {
   "topbar.discussions": "Discussions",
   "topbar.new": "New",
 
+  "attachment.title": "Attach",
   "attachment.camera": "Camera",
   "attachment.file": "File",
   "attachment.photos": "Photos",
@@ -116,13 +117,15 @@ export const en = {
   "cloudSync.syncing": "Syncing...",
   "cloudSync.syncNow": "Sync Now",
   "cloudSync.lastBackup": "Last backup",
-  "cloudSync.backupReady": "One backup a day, sealed with your Sampler profile. Your devices sync through Sampler.",
+  "cloudSync.backupReady":
+    "One backup a day, sealed with your Sampler profile. Your devices sync through Sampler.",
   "cloudSync.backingUp": "Backing up...",
   "cloudSync.backupNow": "Back up now",
   "settings.cloud.backupAccount": "Backup account",
   "settings.cloud.selectBackupAccount": "Select a backup account",
   "cloudSync.backupSize": "Backup size",
 
+  "modelSelector.title": "Model Selector",
   "modelSelector.loading": "Loading...",
   "modelSelector.noModels": "No models found",
   "modelSelector.unreachable": "Unable to fetch models / server unreachable",
@@ -190,16 +193,20 @@ export const en = {
   "messageDetails.error": "Error",
 
   "whatsNew.title": "What's new in Opera {version}",
+  "whatsNew.samplerTitle": "What's new in Sampler {version}",
   "whatsNew.close": "Got it",
   "whatsNew.openGithub": "Open on GitHub",
-  "whatsNew.storeDelay": "Store distribution can take several days, but release is simultaneous.",
+  "whatsNew.storeDelay":
+    "Store distribution can take several days, but release is simultaneous.",
 
   "crashScreen.title": "Opera ran into a problem",
-  "crashScreen.help": "The error was saved. Reload Opera to report it or keep going.",
+  "crashScreen.help":
+    "The error was saved. Reload Opera to report it or keep going.",
   "crashScreen.retry": "Reload Opera",
   "bugReport.title": "Report a bug",
   "bugReport.crashTitle": "Opera closed unexpectedly",
-  "bugReport.crashHelp": "The error stays on this device until you send or delete it.",
+  "bugReport.crashHelp":
+    "The error stays on this device until you send or delete it.",
   "bugReport.crashError": "Error",
   "bugReport.crashWhen": "When",
   "bugReport.crashVersion": "Version",
@@ -216,7 +223,8 @@ export const en = {
   "bugReport.goal": "What were you trying to do?",
   "bugReport.goalPlaceholder": "Ex: dictate a message in French with the mic",
   "bugReport.happened": "What happened instead?",
-  "bugReport.happenedPlaceholder": "Ex: the mic turns off at once and nothing is written",
+  "bugReport.happenedPlaceholder":
+    "Ex: the mic turns off at once and nothing is written",
   "bugReport.shared": "What's shared",
   "bugReport.sharedHelp": "Addresses, emails and keys are masked.",
   "bugReport.attachLogs": "{count} log lines",
@@ -225,19 +233,24 @@ export const en = {
   "logs.export": "Export the logs",
   "logs.loading": "Loading…",
   "logs.empty": "Nothing written yet.",
-  "logs.sheetHelp": "Last {count} lines, newest at the bottom. Addresses, emails and keys are masked.",
+  "logs.sheetHelp":
+    "Last {count} lines, newest at the bottom. Addresses, emails and keys are masked.",
   "bugReport.attachContext": "Device and settings",
   "bugReport.attachScreenshot": "Screenshot",
-  "bugReport.screenshotHelp": "The screenshot goes to your clipboard, paste it into the issue.",
+  "bugReport.screenshotHelp":
+    "The screenshot goes to your clipboard, paste it into the issue.",
   "bugReport.preview": "Preview the report",
   "bugReport.previewTitle": "Exact content",
-  "bugReport.previewHelp": "This text opens on GitHub as is. Masked values show as [email], [masked] or host-…",
+  "bugReport.previewHelp":
+    "This text opens on GitHub as is. Masked values show as [email], [masked] or host-…",
   "bugReport.copy": "Copy the text",
-  "bugReport.consent": "You publish it yourself on GitHub, under your username, and it's public. Nothing leaves Opera before that.",
+  "bugReport.consent":
+    "You publish it yourself on GitHub, under your username, and it's public. Nothing leaves Opera before that.",
   "bugReport.send": "Open on GitHub",
   "bugReport.deleteCrash": "Delete this error",
   "bugReport.deleteConfirm.title": "Delete this error?",
-  "bugReport.deleteConfirm.message": "Opera won't offer to report it again. This can't be undone.",
+  "bugReport.deleteConfirm.message":
+    "Opera won't offer to report it again. This can't be undone.",
   "bugReport.githubFailed.title": "Could not open GitHub",
   "bugReport.githubFailed.message": "Please try again.",
 
@@ -261,7 +274,8 @@ export const en = {
 
   "dream.model": "Model",
   "dream.incognito": "Incognito mode",
-  "dream.noModel": "Choose a model with the button below, then ask your question again.",
+  "dream.noModel":
+    "Choose a model with the button below, then ask your question again.",
   "dream.voiceMissing.title": "Voice not installed",
   "dream.voiceRequired":
     "Download Maestro's voice in Opera's settings to talk to him here.",
@@ -330,7 +344,8 @@ export const en = {
   "live.selectCamera": "Select a camera",
   "live.hangUp": "Hang up",
   "live.notifPerm.title": "Allow notifications",
-  "live.notifPerm.message": "Opera needs notifications to show your ongoing call with Maestro and let you hang up or mute from the status bar.",
+  "live.notifPerm.message":
+    "Opera needs notifications to show your ongoing call with Maestro and let you hang up or mute from the status bar.",
   "live.notifPerm.allow": "Allow",
   "live.notifPerm.cancel": "Not now",
   "live.locked.title": "Call in progress",
@@ -363,13 +378,15 @@ export const en = {
   "settings.notice.update": "Opera {version} is available",
 
   "update.title": "Update available",
-  "update.message": "Opera {version} is ready to install. Opera restarts to finish the update.",
-  "update.installing": "Downloading Opera {version}. Opera restarts when it is done.",
+  "update.message":
+    "Opera {version} is ready to install. Opera restarts to finish the update.",
+  "update.installing":
+    "Downloading Opera {version}. Opera restarts when it is done.",
   "update.install": "Update now",
   "update.later": "Later",
   "update.upToDate": "Opera is up to date (version {version}).",
   "update.checkFailed": "The update check failed. Check your connection.",
-  "update.checkTitle": "Opera update information",
+  "update.checkTitle": "Softwares update information",
   "settings.update.checkNow": "Check now",
 
   "settings.nav.search.title": "Search",
@@ -386,10 +403,12 @@ export const en = {
   "settings.nav.cloud.title": "Sync & backup",
   "settings.nav.cloud.subtitle": "Sampler, cloud storage, backup",
   "settings.nav.hub.title": "Sampler Hub",
-  "settings.service.hubHelp":"Models running on your hub, from any network",
+  "settings.service.hubHelp":
+    "Models running on your Sampler Hub, from any network",
   "settings.nav.hub.subtitle": "Sampler device",
   "settings.hub.title": "Sampler device",
-  "settings.hub.help": "Add a device compatible with Sampler to improve the Opera experience.",
+  "settings.hub.help":
+    "Add a device compatible with Sampler to improve the Opera experience.",
   "settings.hub.pair": "Add a device",
   "settings.hub.name": "Name",
   "settings.hub.connection": "Connection",
@@ -400,7 +419,8 @@ export const en = {
   "settings.hub.offline": "Unreachable",
   "settings.hub.outdated": "Sampler needs an update on {hub}",
   "settings.hub.check": "Check connection",
-  "settings.hub.revoked": "{hub} no longer knows this device. Unpair it, then pair it again.",
+  "settings.hub.revoked":
+    "{hub} no longer knows this device. Unpair it, then pair it again.",
   "settings.hub.devices": "Connected devices",
   "settings.hub.unpair": "Unpair",
   "settings.hub.unpairTitle": "Unpair this device?",
@@ -409,27 +429,36 @@ export const en = {
   "hubPairing.pairing": "Pairing...",
   "hubPairing.allowCamera": "Allow camera",
   "hubPairing.error.InvalidLink": "This QR code is not a Sampler pairing code.",
-  "hubPairing.error.PairingRejected": "This code was already used or replaced. Show a new one on Sampler Hub.",
-  "hubPairing.error.PairingExpired": "This code expired. Show a new one on Sampler Hub.",
+  "hubPairing.error.PairingRejected":
+    "This code was already used or replaced. Show a new one on Sampler Hub.",
+  "hubPairing.error.PairingExpired":
+    "This code expired. Show a new one on Sampler Hub.",
   "hubPairing.error.Unauthorized": "Sampler Hub refused this device.",
-  "hubPairing.error.Unreachable": "Could not reach Sampler Hub. Check that it is running.",
-  "hubPairing.error.Outdated": "This Sampler Hub is too old for this version of Opera. Update it.",
+  "hubPairing.error.Unreachable":
+    "Could not reach Sampler Hub. Check that it is running.",
+  "hubPairing.error.Outdated":
+    "This Sampler Hub is too old for this version of Opera. Update it.",
   "hubPairing.error.Internal": "Pairing failed.",
   "hubPairing.code": "Pairing code",
-  "hubPairing.codeHelp": "Type the code shown on your device. An opera://hub/pair link works too.",
-  "hubPairing.createNeedsCode": "Creating a new profile requires a pairing code.",
+  "hubPairing.codeHelp":
+    "Type the code shown on your device. An opera://hub/pair link works too.",
+  "hubPairing.createNeedsCode":
+    "Creating a new profile requires a pairing code.",
   "hubPairing.nearby": "Sampler Hubs nearby",
-  "hubPairing.nearbyHelp": "These Sampler Hubs are on your network. Type the code shown by the one you want to join.",
+  "hubPairing.nearbyHelp":
+    "These Sampler Hubs are on your network. Type the code shown by the one you want to join.",
   "hubPairing.discoverHelp": "Hub detected nearby on the same network.",
   "hubPairing.searching": "Searching",
   "hubPairing.scanning": "Same network required. A VPN may block detection.",
   "hubPairing.noWifi": "To use automatic search, turn on Wi-Fi.",
   "hubPairing.wifiOn": "Turn on Wi-Fi",
   "hubPairing.discover": "Nearby hub",
-  "hubPairing.noneFound": "No Sampler Hub found. This device must be on the same Wi-Fi network as it.",
+  "hubPairing.noneFound":
+    "No Sampler Hub found. This device must be on the same Wi-Fi network as it.",
   "hubPairing.rescan": "Search again",
   "hubPairing.wifiOffTitle": "Wi-Fi is off",
-  "hubPairing.wifiOffMessage": "Automatic search finds Sampler Hubs on your Wi-Fi network. Turn it on, then search again.",
+  "hubPairing.wifiOffMessage":
+    "Automatic search finds Sampler Hubs on your Wi-Fi network. Turn it on, then search again.",
   "hubPairing.wifiSettings": "Open Wi-Fi settings",
   "hubPairing.useCode": "Use the code",
   "hubPairing.manual": "Manual connection",
@@ -439,20 +468,24 @@ export const en = {
   "hubPairing.link": "Link to {name}",
   "hubPairing.pair": "Add the device",
   "hubPairing.confirm": "Pair with this Sampler Hub?",
-  "hubPairing.confirmHelp": "Your conversations, settings and API keys will sync with this Sampler Hub. Only accept if this link comes from your own Sampler Hub.",
-  "hubPairing.alreadyPaired": "This device is already paired with {name}. Unpair it first to switch Sampler Hub.",
+  "hubPairing.confirmHelp":
+    "Your conversations, settings and API keys will sync with this Sampler Hub. Only accept if this link comes from your own Sampler Hub.",
+  "hubPairing.alreadyPaired":
+    "This device is already paired with {name}. Unpair it first to switch Sampler Hub.",
   "settings.hub.host": "Host Sampler Hub here",
   "settings.hub.useThisComputer": "Use this computer's Sampler Hub",
   "settings.hub.hostFailed": "Sampler Hub could not start.",
   "settings.hub.pairDevice": "Invite someone",
   "settings.hub.stopHosting": "Stop hosting",
-  "settings.hub.helpDesktop": "Sync this computer with a Sampler Hub, or make it the Sampler Hub for your other devices.",
+  "settings.hub.helpDesktop":
+    "Sync this computer with a Sampler Hub, or make it the Sampler Hub for your other devices.",
   "settings.hub.thisDevice": "This device",
   "settings.hub.inactive": "Inactive",
   "settings.hub.deviceConnected": "Connected",
   "settings.hub.deviceDisconnected": "Disconnected",
   "hubUpdate.title": "Sampler update information",
-  "hubUpdate.message": "Sampler {version} is ready to install on {hub}, which runs {current}. Sampler restarts in a few seconds and your devices reconnect on their own.",
+  "hubUpdate.message":
+    "Sampler {version} is ready to install on {hub}, which runs {current}. Sampler restarts in a few seconds and your devices reconnect on their own.",
   "hubUpdate.install": "Install now",
   "hubUpdate.later": "Later",
   "hubUpdate.failed": "The update could not be installed: {error}",
@@ -466,20 +499,28 @@ export const en = {
   "settings.hub.syncData": "Sync conversations",
   "settings.hub.syncDataHelp": "Chats, messages and images on this device.",
   "settings.hub.syncSettings": "Sync settings",
-  "settings.hub.syncSettingsHelp": "Active model, model settings, voices, Maestro, display and misc.",
-  "settings.hub.syncSettingsHelpCloud": "Language, theme, profile, Maestro instructions and MCP servers.",
+  "settings.hub.syncSettingsHelp":
+    "Active model, model settings, voices, Maestro, display and misc.",
+  "settings.hub.syncSettingsHelpCloud":
+    "Language, theme, profile, Maestro instructions and MCP servers.",
   "settings.hub.syncProviders": "Sync providers",
-  "settings.hub.syncProvidersHelp": "Ollama, OpenAI and MCP servers. API keys and tokens of cloud API providers are synced with {hub}.",
-  "settings.hub.syncHubOnly": "Sampler Hub only. API keys and tokens of cloud API providers are synced with Sampler Hub.",
+  "settings.hub.syncProvidersHelp":
+    "Ollama, OpenAI and MCP servers. API keys and tokens of cloud API providers are synced with {hub}.",
+  "settings.hub.syncHubOnly":
+    "Sampler Hub only. API keys and tokens of cloud API providers are synced with Sampler Hub.",
   "settings.hub.customRelay": "Custom relay",
-  "settings.hub.customRelayHelp": "When a direct connection is not possible, devices reach {hub} through this iroh relay instead of the public one.",
+  "settings.hub.customRelayHelp":
+    "When a direct connection is not possible, devices reach {hub} through this iroh relay instead of the public one.",
   "settings.hub.lanDiscovery": "Auto discovery",
   "settings.hub.updateChecks": "Automatic update checks",
-  "settings.hub.lanDiscoveryHelp": "Devices on the same network find {hub} and connect to it even without internet. They sign into an existing profile with its password, a new profile needs a code.",
+  "settings.hub.lanDiscoveryHelp":
+    "Devices on the same network find {hub} and connect to it even without internet. They sign into an existing profile with its password, a new profile needs a code.",
   "settings.hub.shareProviders": "Share {hub}'s providers",
-  "settings.hub.shareProvidersHelp": "Paired devices use Ollama and LM Studio on {hub}.",
+  "settings.hub.shareProvidersHelp":
+    "Paired devices use Ollama and LM Studio on {hub}.",
   "hubQr.title": "Pair a device",
-  "hubQr.help": "In Opera on the other device, open Sampler, then scan the QR code or type the code. It works once and expires in 10 minutes.",
+  "hubQr.help":
+    "In Opera on the other device, open Sampler, then scan the QR code or type the code. It works once and expires in 10 minutes.",
   "hubQr.failed": "{hub} could not create a code.",
   "hubQr.copy": "Copy code",
   "hubQr.copied": "Code copied",
@@ -493,23 +534,27 @@ export const en = {
   "hubProfile.password": "Password",
   "hubProfile.passwordPlaceholder": "Password",
   "hubProfile.confirmPlaceholder": "Confirm the password",
-  "hubProfile.unlockHelp": "The password of this profile. Your conversations come back once it is unlocked.",
+  "hubProfile.unlockHelp":
+    "The password of this profile. Your conversations come back once it is unlocked.",
   "hubProfile.unlocking": "Unlocking...",
   "hubProfile.unlock": "Unlock",
   "hubProfile.unlockTitle": "Profile connection",
   "hubProfile.name": "Name",
   "hubProfile.namePlaceholder": "Your name",
   "hubProfile.setPassword": "Set a password",
-  "hubProfile.setPasswordHelp": "It protects your profile from other connections. Nobody can reset it: if you forget it and lose all your devices, the profile is lost.",
+  "hubProfile.setPasswordHelp":
+    "It protects your profile from other connections. Nobody can reset it: if you forget it and lose all your devices, the profile is lost.",
   "hubProfile.creating": "Creating the profile...",
   "hubProfile.tooShort": "Use at least {count} characters.",
   "hubProfile.mismatch": "The two passwords differ.",
   "hubProfile.nameNeeded": "Give the profile a name.",
   "hubProfile.wrongPassword": "Wrong password.",
-  "hubProfile.tooMany": "Too many wrong passwords. Wait a moment, then try again.",
+  "hubProfile.tooMany":
+    "Too many wrong passwords. Wait a moment, then try again.",
   "hubProfile.linkTitle": "Confirm on your other device",
   "hubProfile.linkWaiting": "Waiting for your other device...",
-  "hubProfile.linkHelp": "Check that your other device shows the same digits, then confirm there.",
+  "hubProfile.linkHelp":
+    "Check that your other device shows the same digits, then confirm there.",
   "hubProfile.linkDenied": "Your other device refused this device.",
   "hubProfile.currentPassword": "Current password",
   "hubProfile.newPassword": "New password",
@@ -518,67 +563,87 @@ export const en = {
   "hubProfile.changeMyPassword": "Change my password",
   "hubProfile.noDevices": "No devices paired to this profile.",
   "hubQr.linkTitle": "Add one of my devices",
-  "hubQr.linkHelp": "On your other device, open Sampler in Opera, then scan the QR code or type the code. It joins your profile without your password, works once and expires in 10 minutes.",
+  "hubQr.linkHelp":
+    "On your other device, open Sampler in Opera, then scan the QR code or type the code. It joins your profile without your password, works once and expires in 10 minutes.",
   "hubQr.joiningTitle": "{device} wants to join your profile",
-  "hubQr.joiningHelp": "Check that the other device shows the same digits before confirming.",
+  "hubQr.joiningHelp":
+    "Check that the other device shows the same digits before confirming.",
   "hubQr.confirm": "Confirm",
   "hubQr.deny": "Refuse",
   "settings.hub.renameLabel": "Sampler Hub name",
   "settings.hub.rename": "Rename",
-  "settings.hub.renameHelp": "The name your devices see. Left empty, it takes the name of the computer that hosts it.",
+  "settings.hub.renameHelp":
+    "The name your devices see. Left empty, it takes the name of the computer that hosts it.",
   "settings.hub.renameSave": "Save name",
   "settings.hub.renameFailed": "Name not saved: {error}",
   "hubOnboarding.name.title": "Name your Sampler Hub",
-  "hubOnboarding.name.lead": "Your devices will see it under this name. You can change it in the preferences.",
+  "hubOnboarding.name.lead":
+    "Your devices will see it under this name. You can change it in the preferences.",
   "hubOnboarding.share.title": "What should {hub} share?",
-  "hubOnboarding.share.lead": "Everything you turn on here, your connected devices can use.",
+  "hubOnboarding.share.lead":
+    "Everything you turn on here, your connected devices can use.",
   "hubOnboarding.share.models": "llama.cpp",
-  "hubOnboarding.share.modelsHelp": "Run AI models on {hub}. Download and manage your models easily.",
+  "hubOnboarding.share.modelsHelp":
+    "Run AI models on {hub}. Download and manage your models easily.",
   "hubOnboarding.share.mcp": "MCP servers",
-  "hubOnboarding.share.mcpHelp": "Easily install and manage tools for Maestro, each isolated on {hub}.",
+  "hubOnboarding.share.mcpHelp":
+    "Easily install and manage tools for Maestro, each isolated on {hub}.",
   "hubOnboarding.share.providers": "Ollama and LM Studio",
-  "hubOnboarding.share.providersHelp": "If you use them on {hub}, your devices can reach them too.",
+  "hubOnboarding.share.providersHelp":
+    "If you use them on {hub}, your devices can reach them too.",
   "hubOnboarding.model.title": "Download your first model",
-  "hubOnboarding.model.lead": "It installs on {hub}. The one we advise fits in its memory.",
+  "hubOnboarding.model.lead":
+    "It installs on {hub}. The one we advise fits in its memory.",
   "hubOnboarding.model.recommended": "recommended",
   "hubOnboarding.model.download": "Download {size}",
   "hubOnboarding.model.later": "I'll choose later",
   "hubOnboarding.reach.title": "How do your devices join it?",
   "hubOnboarding.reach.lan": "Share on the local network",
-  "hubOnboarding.reach.lanHelp": "Make {hub} discoverable on the local network to simplify connecting your other devices.",
+  "hubOnboarding.reach.lanHelp":
+    "Make {hub} discoverable on the local network to simplify connecting your other devices.",
   "hubOnboarding.reach.outside": "Outside your network",
-  "hubOnboarding.reach.outsideHelp": "Your devices go through a relay. Everything is encrypted: the relay sees nothing of your exchanges.",
+  "hubOnboarding.reach.outsideHelp":
+    "Your devices go through a relay. Everything is encrypted: the relay sees nothing of your exchanges.",
   "hubOnboarding.reach.publicRelay": "Public relay",
   "hubOnboarding.connect.title": "Connect your other devices",
-  "hubOnboarding.connect.lead": "On your other device, open Opera, go to Sampler and scan this code.",
+  "hubOnboarding.connect.lead":
+    "On your other device, open Opera, go to Sampler and scan this code.",
   "hubOnboarding.connect.caption": "Valid once, for 10 minutes.",
   "hubOnboarding.connect.invite": "Invite someone else",
   "hubOnboarding.finish": "Finish",
   "hubOnboarding.sync.title": "What do you want everywhere?",
-  "hubOnboarding.sync.lead": "What you tick follows your profile on all your devices, encrypted with your password.",
+  "hubOnboarding.sync.lead":
+    "What you tick follows your profile on all your devices, encrypted with your password.",
   "hubOnboarding.sync.data": "Conversations",
   "hubOnboarding.sync.dataHelp": "Your chats, messages and images.",
   "hubOnboarding.sync.settings": "Settings",
-  "hubOnboarding.sync.settingsHelp": "Chosen model, voice, Maestro's personality, display.",
+  "hubOnboarding.sync.settingsHelp":
+    "Chosen model, voice, Maestro's personality, display.",
   "hubOnboarding.sync.providers": "Providers",
-  "hubOnboarding.sync.providersHelp": "Your Ollama, OpenAI and MCP servers, with their keys.",
+  "hubOnboarding.sync.providersHelp":
+    "Your Ollama, OpenAI and MCP servers, with their keys.",
   "hubOnboarding.offers.title": "What {hub} offers you",
-  "hubOnboarding.offers.lead": "These models and tools run on {hub}. This device uses them without installing anything.",
+  "hubOnboarding.offers.lead":
+    "These models and tools run on {hub}. This device uses them without installing anything.",
   "hubOnboarding.offers.models": "llama.cpp models",
   "hubOnboarding.offers.mcp": "MCP servers",
   "hubOnboarding.offers.tools": "{count} tools",
-  "hubOnboarding.offers.help": "You can turn them off here and back on anytime in the settings.",
+  "hubOnboarding.offers.help":
+    "You can turn them off here and back on anytime in the settings.",
   "hubOnboarding.ready.title": "All set,\n{name}.",
   "hubOnboarding.ready.titleNoName": "All set.",
-  "hubOnboarding.ready.lead": "This device is linked to {hub}. Pick up a conversation here, continue it elsewhere.",
+  "hubOnboarding.ready.lead":
+    "This device is linked to {hub}. Pick up a conversation here, continue it elsewhere.",
   "hubOnboarding.ready.addDevice": "Add another of my devices",
   "settings.hub.profile": "Profile",
-  "settings.hub.profileHelp": "Your conversations on this Sampler Hub are sealed with your profile key. Sampler Hub cannot read them, but its models and tools see your requests while they answer them.",
+  "settings.hub.profileHelp":
+    "Your conversations on this Sampler Hub are sealed with your profile key. Sampler Hub cannot read them, but its models and tools see your requests while they answer them.",
   "settings.hub.role": "Role",
   "settings.hub.roleAdmin": "Admin",
   "settings.hub.roleMember": "Member",
   "settings.hub.noProfile": "Choose your profile",
-  "settings.hub.noProfileHelp": "This device is paired but has no profile yet. Pick yours or create one to sync.",
+  "settings.hub.noProfileHelp":
+    "This device is paired but has no profile yet. Pick yours or create one to sync.",
   "settings.hub.chooseProfile": "Choose a profile",
   "settings.hub.changePassword": "Change the password",
   "settings.hub.addMyDevice": "Add one of my devices",
@@ -587,10 +652,13 @@ export const en = {
   "sampler.welcome": "Welcome to Sampler.",
   "sampler.startHosting": "Start hosting",
   "sampler.linkHub": "Link to a Sampler Hub",
-  "sampler.helpIntro": "Sampler is a protocol that links devices to a hub. The hub handles the requests between itself and the devices.",
+  "sampler.helpIntro":
+    "Sampler is a protocol that links devices to a hub. The hub handles the requests between itself and the devices.",
   "sampler.helpHost": "Desktop and server only. Runs the hub on this device.",
-  "sampler.helpLink": "Linking is automatic on the local network, or manual with a QR code or a code.",
-  "sampler.helpSteps": "1. On desktop or server, tap Start hosting to run the hub here.\n2. On another device, tap Link to a Sampler Hub.\n3. Join it automatically on the same network, or with a QR code or a code.\n4. Once linked, its models and tools work on this device.",
+  "sampler.helpLink":
+    "Linking is automatic on the local network, or manual with a QR code or a code.",
+  "sampler.helpSteps":
+    "1. On desktop or server, tap Start hosting to run the hub here.\n2. On another device, tap Link to a Sampler Hub.\n3. Join it automatically on the same network, or with a QR code or a code.\n4. Once linked, its models and tools work on this device.",
   "sampler.nav.home": "Home",
   "sampler.nav.homeHelp": "Your Sampler Hub at a glance",
   "sampler.home.orbit": "Orbit",
@@ -606,34 +674,40 @@ export const en = {
   "sampler.nav.mcpHelp": "Tools for Maestro",
   "sampler.nav.preferences": "Preferences",
   "sampler.logs": "{hub} logs",
-  "sampler.logsHelp": "What {hub} wrote since it started. Only admins see them.",
+  "sampler.logsHelp":
+    "What {hub} wrote since it started. Only admins see them.",
   "sampler.logsOutdated": "Update {hub} to read its logs.",
   "sampler.nav.preferencesHelp": "Network, updates and hosting",
   "sampler.model.preferencesHelp": "Sharing, nightly build, context",
   "sampler.profiles": "Profiles",
   "sampler.myDevices": "My devices",
   "sampler.devicesOf": "{name}'s devices",
-  "sampler.profilesHelp": "Each person has their own profile, sealed with their password. {hub} cannot read their conversations.",
+  "sampler.profilesHelp":
+    "Each person has their own profile, sealed with their password. {hub} cannot read their conversations.",
   "sampler.profile.devices": "{count} devices",
   "sampler.profile.makeAdmin": "Make admin",
   "sampler.profile.makeMember": "Make member",
   "sampler.profile.remove": "Remove the profile",
   "sampler.profile.removeTitle": "Remove {name}?",
-  "sampler.profile.removeMessage": "Their conversations, devices and MCP servers leave {hub}. Their devices keep what they already have.",
+  "sampler.profile.removeMessage":
+    "Their conversations, devices and MCP servers leave {hub}. Their devices keep what they already have.",
   "sampler.noProfile": "No profile",
   "sampler.failed": "Sampler Hub refused",
   "sampler.stopped": "Sampler Hub is stopped",
-  "sampler.stoppedHelp": "Your devices no longer sync with Sampler Hub nor use its models and tools. Start Sampler Hub to bring them back.",
+  "sampler.stoppedHelp":
+    "Your devices no longer sync with Sampler Hub nor use its models and tools. Start Sampler Hub to bring them back.",
   "sampler.stop": "Stop Sampler Hub",
   "sampler.stopTitle": "Stop Sampler Hub?",
-  "sampler.stopMessage": "Your devices stop syncing with Sampler Hub and lose its models and tools until you start it again, even after a restart.",
+  "sampler.stopMessage":
+    "Your devices stop syncing with Sampler Hub and lose its models and tools until you start it again, even after a restart.",
   "sampler.stopping": "Sampler Hub is stopping...",
   "sampler.start": "Start Sampler Hub",
   "sampler.lastSeen": "Last seen at {time}",
   "sampler.mcpNone": "No MCP server.",
   "sampler.mcpMine": "My MCP Hub",
   "sampler.performance": "Performance",
-  "sampler.performanceHelp": "Processor and memory Sampler Hub uses, with its models and MCP servers.",
+  "sampler.performanceHelp":
+    "Processor and memory Sampler Hub uses, with its models and MCP servers.",
   "sampler.usageHub": "Hub",
   "sampler.usageLlama": "llama.cpp",
   "sampler.usageMcp": "MCP",
@@ -642,90 +716,117 @@ export const en = {
   "sampler.usageAverage": "Average",
   "sampler.usagePeak": "Peak",
   "sampler.feature.models": "AI models",
-  "sampler.feature.modelsHelp": "Off, {hub} stops llama.cpp and no device uses its models.",
+  "sampler.feature.modelsHelp":
+    "Off, {hub} stops llama.cpp and no device uses its models.",
   "sampler.feature.mcp": "MCP servers",
-  "sampler.feature.mcpHelp": "Off, the servers of every profile stop and none can start.",
+  "sampler.feature.mcpHelp":
+    "Off, the servers of every profile stop and none can start.",
   "sampler.mcpState": "Status",
   "sampler.mcpStop": "Turn off",
   "sampler.mcpStart": "Turn on",
   "sampler.mcpRestart": "Restart",
   "sampler.mcpRemoveTitle": "Remove {name}?",
-  "sampler.mcpRemoveMessage": "Its settings and files on {hub} are deleted. {owner} can install it again.",
+  "sampler.mcpRemoveMessage":
+    "Its settings and files on {hub} are deleted. {owner} can install it again.",
   "sampler.model.title": "Model settings",
   "sampler.model.help": "Every device uses them. A change restarts llama.cpp.",
   "sampler.model.ctx": "Context size",
-  "sampler.model.ctxHelp": "Tokens a conversation can hold. Auto takes the model's own, larger uses more memory.",
+  "sampler.model.ctxHelp":
+    "Tokens a conversation can hold. Auto takes the model's own, larger uses more memory.",
   "sampler.model.keepAlive": "Keep alive",
   "sampler.model.keepAliveHelp": "How long a model stays loaded once unused.",
   "sampler.model.parallel": "Parallel requests",
-  "sampler.model.parallelHelp": "Requests answered at once, they share the context.",
+  "sampler.model.parallelHelp":
+    "Requests answered at once, they share the context.",
   "sampler.model.readOnly": "Set by the admin of {hub}.",
   "sampler.model.nightly": "llama.cpp nightly",
-  "sampler.model.nightlyHelp": "Runs the newest llama.cpp build instead of the stable one. A change restarts llama.cpp.",
+  "sampler.model.nightlyHelp":
+    "Runs the newest llama.cpp build instead of the stable one. A change restarts llama.cpp.",
   "sampler.model.build": "llama.cpp version",
   "sampler.model.installBuild": "Install llama.cpp",
   "sampler.model.checkBuild": "Check for updates",
   "sampler.model.checking": "Checking…",
-  "sampler.model.checkAfterDownloads": "Available once the model downloads finish.",
-  "sampler.model.checkAfterInstall": "Available once llama.cpp finishes installing.",
+  "sampler.model.checkAfterDownloads":
+    "Available once the model downloads finish.",
+  "sampler.model.checkAfterInstall":
+    "Available once llama.cpp finishes installing.",
   "sampler.model.updateTitle": "llama.cpp update",
   "sampler.model.upToDate": "llama.cpp is up to date ({build}).",
-  "sampler.model.updateAvailable": "llama.cpp {latest} is available on {hub}, which runs {build}. Installing restarts llama.cpp and stops replies in progress.",
+  "sampler.model.updateAvailable":
+    "llama.cpp {latest} is available on {hub}, which runs {build}. Installing restarts llama.cpp and stops replies in progress.",
   "sampler.model.appStoreTitle": "llama.cpp comes with Opera",
-  "sampler.model.appStoreMessage": "On the App Store, llama.cpp is part of Opera. New llama.cpp versions arrive with Opera updates from the App Store.",
+  "sampler.model.appStoreMessage":
+    "On the App Store, llama.cpp is part of Opera. New llama.cpp versions arrive with Opera updates from the App Store.",
   "sampler.registries": "MCP registries",
-  "sampler.registriesHelp": "Where {hub} searches for MCP servers. Empty, only the selection and manual installs remain.",
+  "sampler.registriesHelp":
+    "Where {hub} searches for MCP servers. Empty, only the selection and manual installs remain.",
   "sampler.addRegistry": "Add a registry",
   "sampler.registryRemoveTitle": "Remove this registry?",
   "sampler.registryFailed": "Registries not saved: {error}",
   "onboarding.restore.fromHub": "From a Sampler",
   "onboarding.restore.profileTitle": "Unlock {name}'s profile",
-  "onboarding.restore.profileMessage": "This backup is sealed with a Sampler profile. Type the profile password to restore it.",
+  "onboarding.restore.profileMessage":
+    "This backup is sealed with a Sampler profile. Type the profile password to restore it.",
   "hubModels.pageTitle": "AI Model",
-  "hubModels.navHelp": "Run llama.cpp models on Sampler Hub and share them with your devices.",
+  "hubModels.navHelp":
+    "Run llama.cpp models on Sampler Hub and share them with your devices.",
   "hubModels.title": "AI Model",
   "hubModels.loading": "Loading…",
-  "hubModels.idle": "Download a model: Sampler Hub installs llama.cpp and shares it with your devices.",
+  "hubModels.idle":
+    "Download a model: Sampler Hub installs llama.cpp and shares it with your devices.",
   "hubModels.installing": "Installing llama.cpp on Sampler Hub…",
   "hubModels.running": "llama.cpp runs on Sampler Hub with {backend}.",
-  "hubModels.runningNightly": "llama.cpp nightly runs on Sampler Hub with {backend}.",
+  "hubModels.runningNightly":
+    "llama.cpp nightly runs on Sampler Hub with {backend}.",
   "hubModels.startFailed": "llama.cpp could not start: {error}",
   "hubModels.downloading": "{percent}%",
   "hubModels.downloadFailed": "Failed, tap to remove",
   "hubModels.searchPlaceholder": "Search AI model",
   "hubModels.noFiles": "No usable GGUF file",
   "hubModels.versions": "Versions",
-  "hubModels.versionsHelp": "Smaller versions are faster, larger ones stay closer to the original model.",
+  "hubModels.versionsHelp":
+    "Smaller versions are faster, larger ones stay closer to the original model.",
   "hubModels.recommended": "Recommended",
   "hubModels.noResults": "No GGUF model matches this search.",
   "hubModels.downloads": "{count} downloads",
   "hubModels.download": "Download",
   "hubModels.downloadTitle": "Download {name}?",
-  "hubModels.downloadMessage": "{hub} downloads {size}, then shares it with your devices in the Sampler service.",
-  "hubModels.downloadFirst": "Downloading the model also installs llama.cpp from GitHub, automatically.",
-  "hubModels.noSpace": "{hub} lacks the disk space for this model: it needs {size}, {free} is free.",
-  "hubModels.memoryWarning": "It may need more memory than {hub} has, and run slowly or fail to load.",
+  "hubModels.downloadMessage":
+    "{hub} downloads {size}, then shares it with your devices in the Sampler service.",
+  "hubModels.downloadFirst":
+    "Downloading the model also installs llama.cpp from GitHub, automatically.",
+  "hubModels.noSpace":
+    "{hub} lacks the disk space for this model: it needs {size}, {free} is free.",
+  "hubModels.memoryWarning":
+    "It may need more memory than {hub} has, and run slowly or fail to load.",
   "hubModels.huggingFaceTitle": "Look up models on Hugging Face?",
-  "hubModels.huggingFaceMessage": "The catalog, the searches and the downloads of {hub} reach huggingface.co, which sees the IP address of {hub}. The list also refreshes on its own when update checks are on, otherwise only when you open it.",
+  "hubModels.huggingFaceMessage":
+    "The catalog, the searches and the downloads of {hub} reach huggingface.co, which sees the IP address of {hub}. The list also refreshes on its own when update checks are on, otherwise only when you open it.",
   "hubModels.huggingFaceAllow": "Allow",
   "hubModels.cancel": "Stop",
   "hubModels.cancelTitle": "Stop downloading {name}?",
   "hubModels.cancelMessage": "The part already downloaded is deleted.",
   "hubModels.delete": "Delete",
   "hubModels.deleteTitle": "Delete {name}?",
-  "hubModels.deleteMessage": "The model is removed from {hub} and no longer available on your devices.",
+  "hubModels.deleteMessage":
+    "The model is removed from {hub} and no longer available on your devices.",
   "hubModels.failed": "The action failed: {error}",
   "hubModels.current": "Current models",
+  "hubModels.downloaded.one": "Downloaded model",
+  "hubModels.downloaded.other": "Downloaded models",
   "hubMcp.pageTitle": "MCP servers",
-  "hubMcp.navHelp": "Install tools for Maestro, hosted and isolated on Sampler Hub.",
+  "hubMcp.navHelp":
+    "Install tools for Maestro, hosted and isolated on Sampler Hub.",
   "hubMcp.title": "Sampler Hub MCP servers",
   "hubMcp.loading": "Loading…",
   "hubMcp.failed": "The action failed: {error}",
   "hubMcp.cpu": "Processor",
   "hubMcp.cpuValue": "{value}%",
   "hubMcp.memory": "Memory",
-  "hubMcp.helpFull": "Each server runs isolated on Sampler Hub: it only sees its own folder and the ones you open to it. Its tools are available to Maestro on all your devices.",
-  "hubMcp.helpPartial": "This system cannot fully isolate servers: they get the same rights as your account. Only install servers you trust.",
+  "hubMcp.helpFull":
+    "Each server runs isolated on Sampler Hub: it only sees its own folder and the ones you open to it. Its tools are available to Maestro on all your devices.",
+  "hubMcp.helpPartial":
+    "This system cannot fully isolate servers: they get the same rights as your account. Only install servers you trust.",
   "hubMcp.add": "Add a server",
   "hubMcp.state.running": "Running · {count} tools",
   "hubMcp.state.update": "Update {version} available",
@@ -749,7 +850,8 @@ export const en = {
   "hubMcp.unknown": "Unknown",
   "hubMcp.save": "Save",
   "hubMcp.enabled": "Turned on",
-  "hubMcp.enabledHelp": "When off, the server stops and its tools leave Maestro.",
+  "hubMcp.enabledHelp":
+    "When off, the server stops and its tools leave Maestro.",
   "hubMcp.tools": "Tools",
   "hubMcp.log": "Log",
   "hubMcp.logEmpty": "The server has not written anything yet.",
@@ -758,36 +860,43 @@ export const en = {
   "hubMcp.showLog": "Show the log",
   "hubMcp.remove": "Remove",
   "hubMcp.removeTitle": "Remove {name}?",
-  "hubMcp.removeMessage": "The server, its settings and its secrets are deleted from {hub}, and its tools leave Maestro.",
-  "hubMcp.foldersHelp": "Folders on {hub}. The server can read and change the one you choose.",
+  "hubMcp.removeMessage":
+    "The server, its settings and its secrets are deleted from {hub}, and its tools leave Maestro.",
+  "hubMcp.foldersHelp":
+    "Folders on {hub}. The server can read and change the one you choose.",
   "hubMcp.useFolder": "Use this folder",
   "hubMcp.parentFolder": "Parent folder",
   "hubMcp.offline": "Works offline",
   "hubMcp.searchPlaceholder": "Search for a server",
   "hubMcp.selection": "Selection",
   "hubMcp.otherServers": "Other servers",
-  "hubMcp.searchFailed": "The search did not go through. Check {hub}'s connection.",
+  "hubMcp.searchFailed":
+    "The search did not go through. Check {hub}'s connection.",
   "hubMcp.noResults": "No installable open source server matches.",
   "hubMcp.source": "Source",
   "hubMcp.repository": "Repository",
   "hubMcp.install": "Install",
   "hubMcp.unverified": "Unverified source",
-  "hubMcp.unverifiedHelp": "This server comes from neither the selection nor a registry. It runs isolated, but only install it if you trust it.",
+  "hubMcp.unverifiedHelp":
+    "This server comes from neither the selection nor a registry. It runs isolated, but only install it if you trust it.",
   "hubMcp.manual": "Add manually",
   "hubMcp.manualSource": "Package type",
   "hubMcp.manualName": "Name",
   "hubMcp.manualPackage": "Package",
-  "hubMcp.manualPackageHelp": "The exact package name, for example @scope/server.",
+  "hubMcp.manualPackageHelp":
+    "The exact package name, for example @scope/server.",
   "hubMcp.manualUrl": "Address of the .mcpb file",
   "hubMcp.manualUrlHelp": "An https address.",
   "hubMcp.manualVersion": "Version",
   "hubMcp.manualVersionHelp": "An exact version, for example 1.2.0.",
   "hubMcp.manualChecksum": "SHA-256 checksum",
-  "hubMcp.manualChecksumHelp": "Sampler Hub refuses a file that does not match.",
+  "hubMcp.manualChecksumHelp":
+    "Sampler Hub refuses a file that does not match.",
   "hubMcp.manualContinue": "Continue",
   "hubMcp.manualPublisher": "Added manually",
   "hubMcp.partialTitle": "Partial isolation",
-  "hubMcp.partialMessage": "This system cannot fully isolate the server: it gets the same rights as your account on {hub}. Install anyway?",
+  "hubMcp.partialMessage":
+    "This system cannot fully isolate the server: it gets the same rights as your account on {hub}. Install anyway?",
   "hubDevice.name": "Device name",
   "hubDevice.nameHelp": "The name your other devices see in the list.",
   "hubDevice.rename": "Rename",
@@ -802,7 +911,8 @@ export const en = {
   "hubDevice.never": "Never",
   "hubDevice.remove": "Remove this device",
   "hubDevice.removeTitle": "Remove {name}?",
-  "hubDevice.removeMessage": "This device loses access to {hub} right away. It needs to be paired again to sync.",
+  "hubDevice.removeMessage":
+    "This device loses access to {hub} right away. It needs to be paired again to sync.",
   "hubDevice.failed": "The action failed: {error}",
   "settings.nav.general.title": "General",
   "settings.nav.general.subtitle": "Language, Theme",
@@ -816,7 +926,8 @@ export const en = {
   "settings.personality.title": "Personality",
   "settings.personality.edit": "Edit",
   "settings.personality.save": "Save",
-  "settings.personality.sentence": "Maestro seems {mood}, uses a {style} tone and gives {depth} answers.",
+  "settings.personality.sentence":
+    "Maestro seems {mood}, uses a {style} tone and gives {depth} answers.",
   "settings.personality.mood.neutral": "neutral",
   "settings.personality.mood.happy": "happy",
   "settings.personality.mood.enthusiastic": "enthusiastic",
@@ -836,37 +947,53 @@ export const en = {
   "settings.nav.maestroPreferences.subtitle": "Instructions, Auto-read replies",
   "settings.nav.syncChoices.title": "Sync choices",
   "settings.nav.syncChoices.subtitle": "Conversations, settings and providers",
-  "settings.nav.dataManagement.subtitle": "Export, import and delete conversations",
+  "settings.nav.dataManagement.subtitle":
+    "Export, import and delete conversations",
   "settings.nav.screenSaver.title": "Standby",
   "settings.nav.screenSaver.subtitle": "Docked smart display, wake word",
   "settings.nav.service.title": "Providers",
   "settings.nav.service.subtitle": "AI Service, Ollama server",
   "settings.help.open": "Help",
-  "settings.service.helpIntro": "A provider is where Maestro's answers are computed.",
+  "settings.service.helpIntro":
+    "A provider is where Maestro's answers are computed.",
   "settings.service.helpTypesTitle": "Types",
-  "settings.service.helpTypes": "On device: local models\nOllama: your own server\nAPI key: cloud services\nSampler: your hub",
+  "settings.service.helpTypes":
+    "On device: local models\nOllama: your own server\nAPI key: cloud services\nSampler: your hub",
   "settings.service.helpAddTitle": "Add a provider",
   "help.howToUse": "How to use",
-  "settings.service.helpSteps": "1. Tap + and pick the type of provider.\n2. Enter its address or API key.\n3. Tap its tile and choose the models to turn on.\n4. Pick one in the model selector of the chat.",
-  "settings.cloud.helpIntro": "Keep your data on every device, or back it up to your cloud.",
+  "settings.service.helpSteps":
+    "1. Tap + and pick the type of provider.\n2. Enter its address or API key.\n3. Tap its tile and choose the models to turn on.\n4. Pick one in the model selector of the chat.",
+  "settings.cloud.helpIntro":
+    "Keep your data on every device, or back it up to your cloud.",
   "settings.cloud.helpSamplerTitle": "Sampler",
   "settings.cloud.helpSampler": "Your devices sync through your Sampler Hub.",
   "settings.cloud.helpCloudTitle": "Cloud",
-  "settings.cloud.helpCloud": "Without a hub, your cloud syncs your devices. With a hub, it keeps a daily backup sealed with your Sampler profile password.",
+  "settings.cloud.helpCloud":
+    "Without a hub, your cloud syncs your devices. With a hub, it keeps a daily backup sealed with your Sampler profile password.",
   "settings.cloud.helpPinTitle": "PIN",
-  "settings.cloud.helpPin": "Without a hub, a 4 to 6 digit PIN protects your cloud data. If you forget it, you lose access to your backups.",
+  "settings.cloud.helpPin":
+    "Without a hub, a 4 to 6 digit PIN protects your cloud data. If you forget it, you lose access to your backups.",
   "settings.syncChoices.helpIntro": "Choose what travels between your devices.",
-  "settings.syncChoices.helpProviders": "Ollama, cloud API and MCP servers. Sampler Hub only.",
+  "settings.syncChoices.helpProviders":
+    "Ollama, cloud API and MCP servers. Sampler Hub only.",
   "settings.tools.helpIntro": "Tools let Maestro act, not just answer.",
   "settings.tools.helpBuiltinTitle": "Built-in tools",
-  "settings.tools.helpBuiltin": "Turn on or off what Maestro can do by itself, including phone actions on mobile.",
-  "settings.tools.helpMcp": "Connect external servers to give Maestro new tools.",
-  "settings.tools.helpMcpWhat": "An MCP server gives Maestro extra tools, like searching the web or reading files.",
-  "settings.tools.helpMcpSteps": "1. Tap + to connect a server.\n2. Enter its address, and sign in if asked.\n3. Open it and choose which tools to turn on.\n4. Ask Maestro, and allow a tool when it asks to use one.",
-  "sampler.helpModels": "AI models run by {hub}. Linked devices use them instead of running their own.",
-  "sampler.helpMcp": "MCP servers hosted on {hub}, as tools for Maestro. Each profile has its own.",
-  "sampler.helpModelsSteps": "1. Search for a model, like qwen or gemma.\n2. Choose a version, smaller ones are faster.\n3. Tap Download and confirm.\n4. When it is ready, pick it in the model selector of the chat on your devices.",
-  "sampler.helpMcpSteps": "1. Tap Add a server.\n2. Search for a server, or add one manually.\n3. Check its details, then tap Install.\n4. Keep it turned on, its tools appear in Maestro on all your devices.",
+  "settings.tools.helpBuiltin":
+    "Turn on or off what Maestro can do by itself, including phone actions on mobile.",
+  "settings.tools.helpMcp":
+    "Connect external servers to give Maestro new tools.",
+  "settings.tools.helpMcpWhat":
+    "An MCP server gives Maestro extra tools, like searching the web or reading files.",
+  "settings.tools.helpMcpSteps":
+    "1. Tap + to connect a server.\n2. Enter its address, and sign in if asked.\n3. Open it and choose which tools to turn on.\n4. Ask Maestro, and allow a tool when it asks to use one.",
+  "sampler.helpModels":
+    "AI models run by {hub}. Linked devices use them instead of running their own.",
+  "sampler.helpMcp":
+    "MCP servers hosted on {hub}, as tools for Maestro. Each profile has its own.",
+  "sampler.helpModelsSteps":
+    "1. Search for a model, like qwen or gemma.\n2. Choose a version, smaller ones are faster.\n3. Tap Download and confirm.\n4. When it is ready, pick it in the model selector of the chat on your devices.",
+  "sampler.helpMcpSteps":
+    "1. Tap Add a server.\n2. Search for a server, or add one manually.\n3. Check its details, then tap Install.\n4. Keep it turned on, its tools appear in Maestro on all your devices.",
   "settings.nav.tools.title": "Tools",
   "settings.nav.tools.subtitle": "Assistant Tools, Mobile actions",
   "settings.nav.tools.subtitleDesktop": "Assistant Tools",
@@ -887,13 +1014,14 @@ export const en = {
   "settings.screenSaver.incognito": "Incognito mode button",
   "settings.screenSaver.incognitoHelp":
     "Show the incognito mode button on the smart display.",
-  "settings.screenSaver.wakeWord": "Say \"Maestro\"",
+  "settings.screenSaver.wakeWord": 'Say "Maestro"',
   "settings.screenSaver.wakeWordHelp":
     "Ask Maestro hands free on the smart display. Listening happens on this device.",
 
   "settings.info.version": "Version",
   "settings.info.changelog": "What's new in this version",
-  "settings.info.changelogUnavailable": "Release notes unavailable. Check your connection.",
+  "settings.info.changelogUnavailable":
+    "Release notes unavailable. Check your connection.",
   "settings.info.links": "Links",
   "settings.info.linksHelp":
     "Find Opera online, follow our updates, and contribute to the project.",
@@ -931,6 +1059,7 @@ export const en = {
   "settings.quickFlow.help":
     "Generates conversation titles and reply suggestions in the background. Some tools use its model too. A small, fast model is recommended.",
   "settings.quickFlow.select": "Select Smart flow model",
+  "settings.quickFlow.none": "None",
   "settings.quickFlow.sameAsMain": "Same as main model",
 
   "settings.transcribeLocally.label": "Always Transcribe Locally",
@@ -981,9 +1110,9 @@ export const en = {
   "settings.startup.launch": "Launch at startup",
   "settings.startup.launchHelp":
     "Opera starts with your computer and waits in the tray.",
-  "settings.update.checks": "Check for updates",
+  "settings.update.checks": "Automatic update checks",
   "settings.update.checksHelp":
-    "Ask GitHub for new versions of Opera. Turn off to stop all update requests.",
+    "Check GitHub automatically for new versions and release notes.",
   "settings.update.beta": "Beta versions",
   "settings.update.betaHelp":
     "Get new versions of Opera before they reach everyone.",
@@ -999,8 +1128,10 @@ export const en = {
   "settings.cloud.selectSyncAccount": "Select a sync account",
   "settings.cloud.backup": "Cloud backup",
   "settings.cloud.backupHelp": "Daily cloud backup, sealed with your profile.",
-  "settings.cloud.backupDetailHelp": "Once a day, your data is backed up to your cloud, encrypted with your Sampler profile password. Your devices keep syncing through Sampler.",
-  "settings.cloud.backupNeedsProfile": "Choose your Sampler profile first, the backup is sealed with it.",
+  "settings.cloud.backupDetailHelp":
+    "Once a day, your data is backed up to your cloud, encrypted with your Sampler profile password. Your devices keep syncing through Sampler.",
+  "settings.cloud.backupNeedsProfile":
+    "Choose your Sampler profile first, the backup is sealed with it.",
   "settings.cloud.connectionError": "Connection Error",
   "settings.cloud.connectFailed":
     "Could not connect to {provider}. Check your settings and try again.",
@@ -1044,7 +1175,7 @@ export const en = {
   "settings.service.addProvider": "Add provider",
   "settings.service.cloudapiHelp":
     "Connect Mistral, LM Studio or any server that speaks the OpenAI API.",
-  "settings.service.local": "Built-in",
+  "settings.service.local": "On-Device",
   "settings.service.localHelp":
     "Use the AI model that ships with your device. Nothing to download.",
   "settings.local.help":
@@ -1065,30 +1196,44 @@ export const en = {
   "settings.local.status.unavailable": "Unavailable",
   "settings.local.download": "Download the model",
   "settings.local.downloading": "Downloading the model",
-  "settings.local.notDownloaded": "The browser model is not downloaded yet. Download it in Settings, On-Device.",
-  "settings.local.appleIntelligenceOff": "Apple Intelligence is turned off. Turn it on in Settings, Apple Intelligence & Siri.",
-  "settings.local.appleModelNotReady": "The Apple model is still getting ready. Try again in a moment.",
-  "settings.local.aicoreUnavailable": "Gemini Nano is not available on this device. Check that Google AICore is installed and up to date.",
-  "settings.local.aicoreDownloading": "Gemini Nano is still downloading. Try again in a moment.",
+  "settings.local.notDownloaded":
+    "The browser model is not downloaded yet. Download it in Settings, On-Device.",
+  "settings.local.appleIntelligenceOff":
+    "Apple Intelligence is turned off. Turn it on in Settings, Apple Intelligence & Siri.",
+  "settings.local.appleModelNotReady":
+    "The Apple model is still getting ready. Try again in a moment.",
+  "settings.local.aicoreUnavailable":
+    "Gemini Nano is not available on this device. Check that Google AICore is installed and up to date.",
+  "settings.local.aicoreDownloading":
+    "Gemini Nano is still downloading. Try again in a moment.",
   "settings.local.browserNone": "This browser has no built-in AI model.",
-  "settings.local.browserDownloading": "The browser model is still downloading. Try again in a moment.",
-  "settings.local.browserUnsupported": "This device cannot run the browser's built-in model.",
+  "settings.local.browserDownloading":
+    "The browser model is still downloading. Try again in a moment.",
+  "settings.local.browserUnsupported":
+    "This device cannot run the browser's built-in model.",
   "settings.local.noBackend": "This device has no built-in AI model.",
 
   "settings.model.capTools": "Tools",
-  "settings.model.capToolsHelp": "Lets the model call external tools and MCP servers.",
+  "settings.model.capToolsHelp":
+    "Lets the model call external tools and MCP servers.",
   "settings.model.promptToolsTitle": "Tools via the prompt",
-  "settings.model.promptToolsMessage": "This model does not support tools natively. Opera will describe the tools in its prompt and read the calls from its reply. It works with any model but is less reliable: the model may ignore a tool or write the call incorrectly.",
+  "settings.model.promptToolsMessage":
+    "This model does not support tools natively. Opera will describe the tools in its prompt and read the calls from its reply. It works with any model but is less reliable: the model may ignore a tool or write the call incorrectly.",
   "settings.model.capVision": "Vision",
-  "settings.model.capVisionHelp": "Lets the model analyze images attached to your messages.",
+  "settings.model.capVisionHelp":
+    "Lets the model analyze images attached to your messages.",
   "settings.model.capThinking": "Thinking",
-  "settings.model.capThinkingHelp": "Enables step-by-step reasoning before the model answers.",
+  "settings.model.capThinkingHelp":
+    "Enables step-by-step reasoning before the model answers.",
   "settings.model.capAudio": "Audio",
-  "settings.model.capAudioHelp": "Lets the model understand audio clips attached to your messages.",
+  "settings.model.capAudioHelp":
+    "Lets the model understand audio clips attached to your messages.",
   "settings.model.capVideo": "Video",
-  "settings.model.capVideoHelp": "Lets the model analyze video clips attached to your messages.",
+  "settings.model.capVideoHelp":
+    "Lets the model analyze video clips attached to your messages.",
   "settings.model.capLive": "Live voice",
-  "settings.model.capLiveHelp": "Enables real-time voice conversations with this model.",
+  "settings.model.capLiveHelp":
+    "Enables real-time voice conversations with this model.",
 
   "settings.service.litert": "On-Device",
   "settings.service.litertHelp":
@@ -1101,12 +1246,14 @@ export const en = {
   "settings.litert.installed": "Installed",
   "settings.litert.loading": "Loading...",
   "settings.litert.familyOther": "Other",
-  "settings.litert.unavailable": "This model does not fit this device or could not be loaded.",
+  "settings.litert.unavailable":
+    "This model does not fit this device or could not be loaded.",
   "settings.litert.description": "Description",
   "settings.litert.noDescription": "No description available on Hugging Face.",
   "settings.litert.otherModels": "Other models",
   "settings.litert.sameFamily": "Same family",
-  "settings.litert.loadFailed": "The model list could not be loaded. Check your connection.",
+  "settings.litert.loadFailed":
+    "The model list could not be loaded. Check your connection.",
   "settings.litert.downloadingModel": "Downloading {name}",
   "settings.litert.cancelDownload": "Cancel download",
   "settings.litert.cancelTitle": "Stop downloading {name}?",
@@ -1120,7 +1267,8 @@ export const en = {
   "settings.litert.downloadMessage":
     "{name} takes {size} and will be downloaded over your current connection.",
   "settings.litert.huggingFaceTitle": "Look up models on Hugging Face?",
-  "settings.litert.huggingFaceMessage": "The catalog, the searches and the downloads connect this device to huggingface.co, which sees its IP address.",
+  "settings.litert.huggingFaceMessage":
+    "The catalog, the searches and the downloads connect this device to huggingface.co, which sees its IP address.",
   "settings.litert.huggingFaceAllow": "Allow",
   "settings.litert.downloadAction": "Download",
   "settings.litert.deleteModel": "Delete model",
@@ -1128,7 +1276,8 @@ export const en = {
   "settings.litert.deleteMessage":
     "The model is removed from this device. You can download it again later.",
   "settings.litert.contextTitle": "Context Length",
-  "settings.litert.contextHelp": "KV cache budget — lower values use less memory.",
+  "settings.litert.contextHelp":
+    "KV cache budget — lower values use less memory.",
   "settings.litert.forceLoad": "Force load",
   "settings.litert.forceLoadHelp":
     "Bypass the memory pre-flight check and allow downloading models too big for this device. May crash if the device runs out of memory.",
@@ -1143,13 +1292,16 @@ export const en = {
     "This conversation is too long for the model. Start a new chat, or raise the context length in the settings.",
   "generation.error.memory":
     "Not enough free memory to load this model. Close a few apps, or pick a smaller one.",
-  "generation.error.unreachable": "The server is unreachable. Check its address and your connection.",
-  "generation.error.refused": "The server refused the connection. Check the API key.",
+  "generation.error.unreachable":
+    "The server is unreachable. Check its address and your connection.",
+  "generation.error.refused":
+    "The server refused the connection. Check the API key.",
   "generation.error.missingModel": "This model is not available on the server.",
   "generation.error.onDevice":
     "The on-device model failed to run. Try again, or switch model in the settings.",
   "generation.error.unknown": "Generation failed for an unknown reason.",
-  "generation.error.generic": "Generation failed. Try again, or switch model in the settings.",
+  "generation.error.generic":
+    "Generation failed. Try again, or switch model in the settings.",
   "settings.service.serverLink": "server link",
   "settings.service.failover": "Model failover",
   "settings.service.failoverHelp":
@@ -1186,8 +1338,10 @@ export const en = {
   "settings.tts.voiceLabel": "Voice",
   "settings.tts.selectVoice": "Select voice",
   "settings.tts.pack.title": "Download Maestro voices",
-  "settings.tts.pack.help": "Install the voice pack to use and personalize Maestro's voice.",
+  "settings.tts.pack.help":
+    "Install the voice pack to use and personalize Maestro's voice.",
   "settings.tts.pack.download": "Download Maestro voices",
+  "settings.tts.pack.downloading": "Downloading...",
   "settings.tts.speed": "Speaking speed",
   "settings.tts.downloading": "Downloading {engine}...",
   "settings.tts.downloadSuccess": "{engine} voice downloaded successfully.",
@@ -1210,13 +1364,18 @@ export const en = {
     "Hi, I'm Maestro, your assistant. I'll be here to help you every day, so pick the voice that suits you best.",
   "settings.tts.preview.2":
     "Do you prefer this voice? It's rather calm and steady for reading you your reminders or notifications.",
-  "settings.tts.preview.3": "Or maybe this one? The pace is a bit more upbeat to kick off your days.",
-  "settings.tts.preview.4": "And with this one, what do you think? The tone is made to stay very clear and pleasant to the ear.",
-  "settings.tts.preview.5": "I can also take on this timbre. The intonation is a little warmer and more spontaneous.",
-  "settings.tts.preview.6": "Does this tone feel more natural to you? It's ideal if you're looking for smooth delivery.",
+  "settings.tts.preview.3":
+    "Or maybe this one? The pace is a bit more upbeat to kick off your days.",
+  "settings.tts.preview.4":
+    "And with this one, what do you think? The tone is made to stay very clear and pleasant to the ear.",
+  "settings.tts.preview.5":
+    "I can also take on this timbre. The intonation is a little warmer and more spontaneous.",
+  "settings.tts.preview.6":
+    "Does this tone feel more natural to you? It's ideal if you're looking for smooth delivery.",
   "settings.tts.preview.7":
     "Or would you rather hear me with this one? It stays nicely neutral and easy to follow in the background.",
-  "settings.tts.preview.8": "Just choose the one that feels the most comfortable, and we can get started.",
+  "settings.tts.preview.8":
+    "Just choose the one that feels the most comfortable, and we can get started.",
 
   "settings.privacy.data": "Data privacy",
   "settings.privacy.intro":
@@ -1258,7 +1417,8 @@ export const en = {
   "settings.support.report": "Report",
   "settings.support.reportHelp": "Describe the issue you encountered.",
   "settings.support.logs": "Opera logs",
-  "settings.support.logsHelp": "What Opera wrote recently, to read or send to support.",
+  "settings.support.logsHelp":
+    "What Opera wrote recently, to read or send to support.",
   "settings.support.reportButton": "Report my issue",
   "settings.support.more": "Need more help",
   "settings.support.moreHelp":
@@ -1269,9 +1429,11 @@ export const en = {
   "settings.tools.option.widget": "Show widget",
   "settings.tools.option.widgetHelp": "Shows the result as a card in the chat.",
   "settings.tools.fetchPages.focus": "Focus",
-  "settings.tools.fetchPages.focusHelp": "Lets Maestro pick only the details it needs from a page. Adds a model pass, slower.",
+  "settings.tools.fetchPages.focusHelp":
+    "Lets Maestro pick only the details it needs from a page. Adds a model pass, slower.",
   "settings.tools.fetchPages.summarize": "Summarize",
-  "settings.tools.fetchPages.summarizeHelp": "Summarizes long pages instead of reading them in parts. Slower with on-device models.",
+  "settings.tools.fetchPages.summarizeHelp":
+    "Summarizes long pages instead of reading them in parts. Slower with on-device models.",
   "settings.tools.mcp.title": "MCP Servers",
   "settings.tools.mcp.help":
     "Connect Opera to external MCP servers so the assistant can use their tools.",
@@ -1283,12 +1445,17 @@ export const en = {
   "tools.consent.expired": "This request was interrupted. Ask again to retry.",
   "tools.consent.always": "Always allow",
   "tools.consent.mcp.title": "Use {tool}?",
-  "tools.consent.mcp.message": "Maestro wants to run {tool} from the MCP server {server}. It can send data to that server.",
+  "tools.consent.mcp.message":
+    "Maestro wants to run {tool} from the MCP server {server}. It can send data to that server.",
   "tools.confidential.title": "Use {tool}?",
-  "tools.confidential.contacts": "The phone is locked and Maestro wants to read your contacts.",
-  "tools.confidential.calendar": "The phone is locked and Maestro wants to use your calendar.",
-  "tools.confidential.clipboard": "The phone is locked and Maestro wants to use your clipboard.",
-  "tools.confidential.sendMessage": "The phone is locked and Maestro wants to call or send a message.",
+  "tools.confidential.contacts":
+    "The phone is locked and Maestro wants to read your contacts.",
+  "tools.confidential.calendar":
+    "The phone is locked and Maestro wants to use your calendar.",
+  "tools.confidential.clipboard":
+    "The phone is locked and Maestro wants to use your clipboard.",
+  "tools.confidential.sendMessage":
+    "The phone is locked and Maestro wants to call or send a message.",
 
   "settings.mcp.connecting": "Connecting...",
   "settings.mcp.noTools": "No tools",

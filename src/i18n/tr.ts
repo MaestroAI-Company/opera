@@ -87,6 +87,7 @@ export const tr = {
   "topbar.discussions": "Sohbetler",
   "topbar.new": "Yeni",
 
+  "attachment.title": "Ekle",
   "attachment.camera": "Kamera",
   "attachment.file": "Dosya",
   "attachment.photos": "Fotoğraflar",
@@ -124,6 +125,7 @@ export const tr = {
   "settings.cloud.selectBackupAccount": "Bir yedekleme hesabı seçin",
   "cloudSync.backupSize": "Yedek boyutu",
 
+  "modelSelector.title": "Model Seçici",
   "modelSelector.loading": "Yükleniyor...",
   "modelSelector.noModels": "Model bulunamadı",
   "modelSelector.unreachable": "Modeller alınamadı / sunucuya ulaşılamıyor",
@@ -191,6 +193,7 @@ export const tr = {
   "messageDetails.error": "Hata",
 
   "whatsNew.title": "Opera {version} yenilikleri",
+  "whatsNew.samplerTitle": "Sampler {version} yenilikleri",
   "whatsNew.close": "Anladım",
   "whatsNew.openGithub": "GitHub'da aç",
   "whatsNew.storeDelay": "Mağaza dağıtımı birkaç gün sürebilir, ancak sürüm eşzamanlı yayınlanır.",
@@ -370,7 +373,7 @@ export const tr = {
   "update.later": "Daha sonra",
   "update.upToDate": "Opera güncel (sürüm {version}).",
   "update.checkFailed": "Güncelleme denetimi başarısız oldu. Bağlantınızı kontrol edin.",
-  "update.checkTitle": "Opera güncelleme bilgisi",
+  "update.checkTitle": "Yazılım güncelleme bilgileri",
   "settings.update.checkNow": "Şimdi denetle",
 
   "settings.nav.search.title": "Ara",
@@ -387,7 +390,8 @@ export const tr = {
   "settings.nav.cloud.title": "Senkronizasyon ve yedekleme",
   "settings.nav.cloud.subtitle": "Sampler, bulut depolama, yedekleme",
   "settings.nav.hub.title": "Sampler Hub",
-  "settings.service.hubHelp": "Herhangi bir ağdan, hub'ınızda çalışan modeller",
+  "settings.service.hubHelp":
+    "Herhangi bir ağdan, Sampler Hub'ınızda çalışan modeller",
   "settings.nav.hub.subtitle": "Sampler cihazı",
   "settings.hub.title": "Sampler cihazı",
   "settings.hub.help": "Opera deneyimini geliştirmek için Sampler uyumlu bir cihaz ekleyin.",
@@ -717,6 +721,8 @@ export const tr = {
   "hubModels.deleteMessage": "Model {hub} üzerinden kaldırılır ve artık cihazlarınızda kullanılamaz.",
   "hubModels.failed": "İşlem başarısız oldu: {error}",
   "hubModels.current": "Mevcut modeller",
+  "hubModels.downloaded.one": "İndirilen model",
+  "hubModels.downloaded.other": "İndirilen modeller",
   "hubMcp.pageTitle": "MCP sunucuları",
   "hubMcp.navHelp": "Maestro için Sampler Hub üzerinde barındırılan ve yalıtılmış araçlar yükleyin.",
   "hubMcp.title": "Sampler Hub MCP sunucuları",
@@ -932,6 +938,7 @@ export const tr = {
   "settings.quickFlow.help":
     "Sohbet başlıklarını ve yanıt önerilerini arka planda oluşturur. Bazı araçlar da modelini kullanır. Küçük ve hızlı bir model önerilir.",
   "settings.quickFlow.select": "Smart flow modelini seçin",
+  "settings.quickFlow.none": "Yok",
   "settings.quickFlow.sameAsMain": "Ana modelle aynı",
 
   "settings.transcribeLocally.label": "Her Zaman Yerel Olarak Yazıya Dök",
@@ -982,9 +989,9 @@ export const tr = {
   "settings.startup.launch": "Başlangıçta başlat",
   "settings.startup.launchHelp":
     "Opera bilgisayarınızla birlikte başlar ve sistem tepsisinde bekler.",
-  "settings.update.checks": "Güncellemeleri denetle",
+  "settings.update.checks": "Otomatik güncelleme denetimleri",
   "settings.update.checksHelp":
-    "Opera'nın yeni sürümleri için GitHub'ı denetler. Tüm güncelleme isteklerini durdurmak için kapatın.",
+    "Yeni sürümler ve sürüm notları için GitHub'ı otomatik olarak denetler.",
   "settings.update.beta": "Beta sürümleri",
   "settings.update.betaHelp":
     "Opera'nın yeni sürümlerini herkese ulaşmadan önce alın.",
@@ -1045,7 +1052,7 @@ export const tr = {
   "settings.service.addProvider": "Sağlayıcı ekle",
   "settings.service.cloudapiHelp":
     "Mistral, LM Studio veya OpenAI API ile konuşan herhangi bir sunucuyu bağlayın.",
-  "settings.service.local": "Yerleşik",
+  "settings.service.local": "Cihaz İçi",
   "settings.service.localHelp":
     "Cihazınızla birlikte gelen yapay zeka modelini kullanın. İndirme gerekmez.",
   "settings.local.help":
@@ -1189,6 +1196,7 @@ export const tr = {
   "settings.tts.pack.title": "Maestro seslerini indir",
   "settings.tts.pack.help": "Maestro'nun sesini kullanmak ve kişiselleştirmek için ses paketini yükleyin.",
   "settings.tts.pack.download": "Maestro seslerini indir",
+  "settings.tts.pack.downloading": "İndiriliyor...",
   "settings.tts.speed": "Konuşma hızı",
   "settings.tts.downloading": "{engine} indiriliyor...",
   "settings.tts.downloadSuccess": "{engine} sesi başarıyla indirildi.",

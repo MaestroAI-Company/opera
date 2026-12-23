@@ -148,6 +148,8 @@ export const tr = {
   "widget.html.empty": "İçerik sağlanmadı",
 
   "markdown.thinking": "Düşünüyor...",
+  "markdown.loadingModel": "Model yükleniyor...",
+  "markdown.loadingModelProgress": "Model yükleniyor... {progress}%",
 
   "markdown.image.external": "Uzak görsel",
   "markdown.image.warning":

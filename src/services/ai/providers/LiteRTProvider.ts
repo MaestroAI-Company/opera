@@ -27,6 +27,7 @@ import {
 } from './huggingFaceCatalog';
 import { IAIProvider } from './IAIProvider';
 import { getCapabilityOverride, isProviderSupported } from './sources';
+import { setModelLoading } from '../modelLoading';
 
 const DEFAULT_CONTEXT_TOKENS = 8192;
 const FALLBACK_CONTEXT_TOKENS = [8192, 4096, 2048, 1024];
@@ -991,6 +992,7 @@ export class LiteRTProvider implements IAIProvider {
     let lastError: unknown = null;
     await Settings.setLocal(LOADING_MODEL_KEY, modelName).catch(() => {});
     try {
+      setModelLoading({ progress: 0 });
       for (const contextTokens of contextCandidates) {
         if (
           !forceLoad
@@ -1002,22 +1004,25 @@ export class LiteRTProvider implements IAIProvider {
         }
 
         const androidThreads = Platform.OS === 'android' && (!totalMemory || totalMemory >= 7.5e9) ? 6 : undefined;
-        const tryInit = (useGpu: boolean) => initLlama({
-          model: mainFile.uri,
-          n_ctx: contextTokens,
-          n_batch: 512,
-          n_ubatch: 256,
-          n_gpu_layers: useGpu ? 99 : 0,
-          no_gpu_devices: !useGpu,
-          flash_attn_type: useGpu ? 'auto' : 'off',
-          cache_type_k: 'q8_0',
-          cache_type_v: 'q8_0',
-          use_mmap: true,
-          use_mlock: false,
-          lazy_mode: 'auto',
-          ctx_shift: !needMultimodal,
-          ...(androidThreads ? { n_threads: androidThreads } : {}),
-        });
+        const tryInit = (useGpu: boolean) => initLlama(
+          {
+            model: mainFile.uri,
+            n_ctx: contextTokens,
+            n_batch: 512,
+            n_ubatch: 256,
+            n_gpu_layers: useGpu ? 99 : 0,
+            no_gpu_devices: !useGpu,
+            flash_attn_type: useGpu ? 'auto' : 'off',
+            cache_type_k: 'q8_0',
+            cache_type_v: 'q8_0',
+            use_mmap: true,
+            use_mlock: false,
+            lazy_mode: 'auto',
+            ctx_shift: !needMultimodal,
+            ...(androidThreads ? { n_threads: androidThreads } : {}),
+          },
+          (p) => setModelLoading({ progress: Math.max(0, Math.min(100, Math.round(p))) }),
+        );
 
         let ctx: LlamaContext | null = null;
         try {
@@ -1053,6 +1058,7 @@ export class LiteRTProvider implements IAIProvider {
         }
       }
     } finally {
+      setModelLoading(null);
       await Settings.setLocal(LOADING_MODEL_KEY, '').catch(() => {});
     }
 

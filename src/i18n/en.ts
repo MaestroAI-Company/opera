@@ -148,6 +148,8 @@ export const en = {
   "widget.html.empty": "No content provided",
 
   "markdown.thinking": "Thinking...",
+  "markdown.loadingModel": "Loading model...",
+  "markdown.loadingModelProgress": "Loading model... {progress}%",
 
   "markdown.image.external": "Remote image",
   "markdown.image.warning":

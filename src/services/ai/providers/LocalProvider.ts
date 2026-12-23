@@ -7,6 +7,7 @@ import { currentPlatform } from './sources';
 import { t } from '../../../i18n';
 import { MessageMetrics } from '../../db/DatabaseService';
 import { ToolCall, ToolDefinition } from "../tools/ITool";
+import { setModelLoading } from "../modelLoading";
 
 //availability from the platform sdk
 export type LocalModelStatus = 'unavailable' | 'downloadable' | 'downloading' | 'available';
@@ -102,6 +103,26 @@ export class LocalProvider implements IAIProvider {
     onMetrics?: (metrics: MessageMetrics) => void
   ): Promise<{ toolCalls?: ToolCall[], content?: string }> {
     if (!this.backend) throw new Error(t('settings.local.noBackend'));
-    return this.backend.sendMessage(modelName, systemPrompt, messages, onChunk, signal, options, onMetrics);
+    let cleared = false;
+    setModelLoading({});
+    try {
+      return await this.backend.sendMessage(
+        modelName,
+        systemPrompt,
+        messages,
+        (chunk) => {
+          if (!cleared) {
+            cleared = true;
+            setModelLoading(null);
+          }
+          onChunk(chunk);
+        },
+        signal,
+        options,
+        onMetrics
+      );
+    } finally {
+      setModelLoading(null);
+    }
   }
 }

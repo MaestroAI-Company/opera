@@ -150,6 +150,8 @@ export const fr: Translations = {
   "widget.html.empty": "Aucun contenu à afficher",
 
   "markdown.thinking": "Réflexion...",
+  "markdown.loadingModel": "Chargement du modèle...",
+  "markdown.loadingModelProgress": "Chargement du modèle... {progress}%",
 
   "markdown.image.external": "Image distante",
   "markdown.image.warning":

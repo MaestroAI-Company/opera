@@ -3,6 +3,7 @@ import { ToolCall, ToolDefinition } from '../tools/ITool';
 import { NotificationService } from '../../notifications/NotificationService';
 import { MessageMetrics } from '../../db/DatabaseService';
 import { universalFetch } from '../utils/universalFetch';
+import { setModelLoading } from '../modelLoading';
 
 //unreachable ip blocks the socket
 const PROBE_TIMEOUT_MS = 6000;
@@ -228,7 +229,16 @@ export class OllamaProvider implements IAIProvider {
     onMetrics?: (metrics: MessageMetrics) => void
   ): Promise<{ toolCalls?: ToolCall[], content?: string }> {
     if (!this.isConfigured()) throw new Error('AI server not configured');
-    {
+    let cleared = false;
+    const emitChunk = (chunk: string) => {
+      if (!cleared) {
+        cleared = true;
+        setModelLoading(null);
+      }
+      onChunk(chunk);
+    };
+    setModelLoading({});
+    try {
       const payload: any = {
         model: modelName,
         messages: [
@@ -292,20 +302,20 @@ export class OllamaProvider implements IAIProvider {
             //handle thinking stream
             if (typeof parsed.message.thinking === 'string' && parsed.message.thinking.length > 0) {
               if (!isThinkingMode) {
-                onChunk("<think>\n");
+                emitChunk("<think>\n");
                 isThinkingMode = true;
               }
-              onChunk(parsed.message.thinking);
+              emitChunk(parsed.message.thinking);
             }
 
             //handle content stream
             if (typeof parsed.message.content === 'string' && parsed.message.content.length > 0) {
               if (isThinkingMode) {
-                onChunk("\n</think>\n");
+                emitChunk("\n</think>\n");
                 isThinkingMode = false;
               }
               accumulatedContent += parsed.message.content;
-              onChunk(parsed.message.content);
+              emitChunk(parsed.message.content);
             }
 
             //collect tool calls
@@ -355,13 +365,15 @@ export class OllamaProvider implements IAIProvider {
 
       //close thinking mode if stream ended abruptly
       if (isThinkingMode) {
-        onChunk("\n</think>\n");
+        emitChunk("\n</think>\n");
       }
 
       return {
         toolCalls: collectedToolCalls.length > 0 ? collectedToolCalls : undefined,
         content: accumulatedContent.trim()
       };
+    } finally {
+      setModelLoading(null);
     }
   }
 }

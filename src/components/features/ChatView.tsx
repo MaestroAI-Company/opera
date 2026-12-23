@@ -25,6 +25,7 @@ import { useResponsive } from "../../hooks/useResponsive";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { t } from "../../i18n";
 import { AIModule } from "../../services/ai/AIModule";
+import { getModelLoading, subscribeModelLoading, type ModelLoadingStatus } from "../../services/ai/modelLoading";
 import { Suggestion } from "../../services/ai/generation/suggestions";
 import { openExternalUrl } from "../../services/ai/utils/openExternalUrl";
 import { resolveMentions, type ResolvedMention } from "../../services/ai/mentions";
@@ -345,6 +346,17 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
     return unsub;
   }, [isGenerating]);
 
+  const [modelLoading, setModelLoadingState] = useState<ModelLoadingStatus>(null);
+  useEffect(() => {
+    if (!isGenerating) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setModelLoadingState(null);
+      return;
+    }
+    setModelLoadingState(getModelLoading());
+    return subscribeModelLoading(setModelLoadingState);
+  }, [isGenerating]);
+
   //documents live in the message text
   const userDocuments = useMemo(
     () => (isUser ? splitDocumentBlocks(item.content) : null),
@@ -369,6 +381,10 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
   const isUsingTools = !isUser && disp.showToolsRow;
   //only real reasoning can unfold
   const hasReasoning = disp.thinkingText.length > 0;
+  const isLoadingModel = !isUser && !!isGenerating && modelLoading !== null && !hasReasoning && !disp.showMarkdown;
+  const loadingLabel = modelLoading?.progress != null
+    ? t("markdown.loadingModelProgress", { progress: modelLoading.progress })
+    : t("markdown.loadingModel");
   const reasoningOpen = thinkingOpen && hasReasoning;
 
   //split settled blocks from streaming tail
@@ -459,29 +475,35 @@ const MessageItem = React.memo(({ item, incognito, onRegenerate, speakerEnabled,
         </>
       ) : (
         <View style={styles.aiContainer}>
-          {(isCurrentlyThinking || isUsingTools) && (
+          {(isCurrentlyThinking || isUsingTools || isLoadingModel) && (
             <View style={styles.thinkingContainer}>
               <View style={styles.thinkingIcon}>
                 <ThinkingIcon incognito={incognito} />
               </View>
               <View style={styles.activityPills}>
-                {isCurrentlyThinking && (!!disp.currentThought || hasReasoning) && (
-                  <Pressable
-                    disabled={!hasReasoning}
-                    onPress={buzzPress(() => setThinkingOpen(prev => !prev))}
-                    style={pressStyle([styles.thinkingPill, reasoningOpen && styles.thinkingPillOpen], hasReasoning && "surface")}
-                  >
-                    {hasReasoning && (
-                      <View style={reasoningOpen && styles.thinkingArrowOpen}>
-                        <AppIcon source={rightArrowIcon} style={styles.thinkingArrow} />
-                      </View>
-                    )}
-                    {reasoningOpen ? (
-                      <Text style={styles.thinkingText}>{disp.thinkingText.replace(/\*\*/g, "")}</Text>
-                    ) : (
-                      <FlashingText text={disp.currentThought} />
-                    )}
-                  </Pressable>
+                {isLoadingModel ? (
+                  <View style={styles.thinkingPill}>
+                    <FlashingText text={loadingLabel} />
+                  </View>
+                ) : (
+                  isCurrentlyThinking && (!!disp.currentThought || hasReasoning) && (
+                    <Pressable
+                      disabled={!hasReasoning}
+                      onPress={buzzPress(() => setThinkingOpen(prev => !prev))}
+                      style={pressStyle([styles.thinkingPill, reasoningOpen && styles.thinkingPillOpen], hasReasoning && "surface")}
+                    >
+                      {hasReasoning && (
+                        <View style={reasoningOpen && styles.thinkingArrowOpen}>
+                          <AppIcon source={rightArrowIcon} style={styles.thinkingArrow} />
+                        </View>
+                      )}
+                      {reasoningOpen ? (
+                        <Text style={styles.thinkingText}>{disp.thinkingText.replace(/\*\*/g, "")}</Text>
+                      ) : (
+                        <FlashingText text={disp.currentThought} />
+                      )}
+                    </Pressable>
+                  )
                 )}
                 {isUsingTools && <ToolsPill calls={disp.toolCalls} />}
               </View>

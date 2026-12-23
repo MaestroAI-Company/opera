@@ -151,6 +151,8 @@ export const es: Translations = {
   "widget.html.empty": "Sin contenido",
 
   "markdown.thinking": "Pensando...",
+  "markdown.loadingModel": "Cargando modelo...",
+  "markdown.loadingModelProgress": "Cargando modelo... {progress}%",
 
   "markdown.image.external": "Imagen remota",
   "markdown.image.warning":

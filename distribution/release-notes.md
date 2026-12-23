@@ -1,20 +1,20 @@
-![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.1/distribution/updatebanner.png)
+![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.2/distribution/updatebanner.png)
 
-## Assistant & Lock Screen
+Everything from the previous beta still applies, see [v1.2.0-beta.1](https://github.com/MaestroAI-Company/opera/releases/tag/v1.2.0-beta.1).
 
-- New **assistant halo** with wave animation, finger glow trail, and smoother entry, powered by a native shader on Android.
-- Detected QR codes now highlight with the selection look.
-- **Lock screen protection** asks you to unlock before opening conversations, running confidential tools, or capturing the screen on a locked phone.
+## On-Device AI (GGUF)
 
-## Models & Local Engine
+- Switched on-device models to **llama.cpp (GGUF)** with support for larger dense and **MoE** models (including **MXFP4**) using memory-mapped weights to avoid out-of-memory kills on mobile.
+- Faster follow-up replies thanks to **KV cache reuse**, compacted tool definitions, and multi-thread tuning on Android.
+- Added guided migration prompts to replace legacy `.litertlm` models with GGUF downloads.
+- Fixed crashes during large multi-gigabyte model downloads on Android.
 
-- Upgraded the mobile AI engine to **ExecuTorch 1.0**, now also powering Supertonic voices and the wake word detector.
-- Model cards now show **avatars**, capability cards, and a sliding version picker for Sampler Hub models.
-- **Smart Flow** moved to General settings with a toggle for titles and suggestions.
-- Reply details now include **Time to first token**.
+## Interface & Updates
 
-## Interface & Languages
+- Added a **model loading pill** in chat showing load progress and prompt preparation until the first token arrives.
+- Added an **Updates** page with Sampler release notes, and refined the **Smart Flow** selector and settings sheets.
 
-- Added a floating **chat actions** pill with **TTS pause and resume**, plus a new conversation options sheet.
-- Added pixel skeleton loaders, pixel wave progress fills, inline Hub and device renaming, and split Sampler usage charts.
-- Added **Turkish** localization and TTS support.
+## Platform Fixes
+
+- Updated Android **ML Kit GenAI** and text recognition libraries.
+- Fixed Linux **AppImage** Wayland compatibility and file permissions.

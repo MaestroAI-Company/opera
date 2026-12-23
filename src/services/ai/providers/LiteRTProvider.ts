@@ -1,28 +1,29 @@
 import { Directory, DownloadPauseState, DownloadTask, File, Paths } from 'expo-file-system';
-import { Platform } from 'react-native';
+import * as Device from 'expo-device';
+import { AppState, DeviceEventEmitter, Platform } from 'react-native';
 import {
-  createLLM,
-  estimateMemory,
-  isMemoryError,
-  type Backend,
-  type LiteRTLMInstance,
-  type Message as LiteRTMessage,
-  type MultimodalPart,
-} from 'react-native-litert-lm';
-import { toByteArray } from 'react-native-quick-base64';
+  initLlama,
+  loadLlamaModelInfo,
+  type LlamaContext,
+  type RNLlamaMessagePart,
+  type RNLlamaOAICompatibleMessage,
+  type TokenData,
+} from 'llama.rn';
 import { t } from '../../../i18n';
 import { MessageMetrics } from '../../db/DatabaseService';
+import { AppEvents } from '../../events';
 import { NotificationService } from '../../notifications/NotificationService';
 import { Settings } from '../../settings/SettingsService';
+import { sendMessageWithToolPrompt } from '../tools/fallbackToolCall';
 import { ToolCall, ToolDefinition } from '../tools/ITool';
 import {
-  backendForFile,
   CatalogEntry,
   fetchCatalogEntry,
   formatBytes,
   getCatalogEntry,
   hydrateLiteRTCatalog,
   listCatalogEntries,
+  setModelContextCap,
 } from './huggingFaceCatalog';
 import { IAIProvider } from './IAIProvider';
 import { getCapabilityOverride, isProviderSupported } from './sources';
@@ -31,23 +32,170 @@ const DEFAULT_CONTEXT_TOKENS = 8192;
 const FALLBACK_CONTEXT_TOKENS = [8192, 4096, 2048, 1024];
 
 //documents survive ios cache eviction
-const MODELS_DIR = 'litert-models';
-const PENDING_KEY = 'litert_pending_download';
+const MODELS_DIR = 'llama-models';
+const PENDING_KEY = 'llama_pending_download';
+const LOADING_MODEL_KEY = 'llama_loading_model';
+const OLD_MODELS_DIR = 'litert-models';
+const OLD_CATALOG_KEY = 'litert_catalog';
+const OLD_PENDING_KEY = 'litert_pending_download';
+const LEGACY_MODELS_KEY = 'litert_legacy_models';
+
+type LegacyModelEntry = { id: string; label: string };
+let legacyModels: LegacyModelEntry[] = [];
+let legacyHydrated = false;
+let legacyHydrating: Promise<void> | null = null;
+
+function fallbackLegacyLabel(repoId: string): string {
+  return (repoId.split('/').pop() ?? repoId).replace(/[-_.]?(litert(-|_)?lm|gguf)$/i, '');
+}
+
+function normalizeModelLabel(label: string): string {
+  return label.trim().toLowerCase().replace(/[\s_-]+/g, '');
+}
+
+function persistLegacyModels(): void {
+  Settings.setLocal(LEGACY_MODELS_KEY, JSON.stringify(legacyModels)).catch(() => {});
+}
+
+//migrate old litertlm models once
+export async function hydrateLegacyLiteRTModels(): Promise<void> {
+  if (legacyHydrated) return;
+  if (legacyHydrating) return legacyHydrating;
+  legacyHydrating = (async () => {
+    try {
+      const found = new Map<string, LegacyModelEntry>();
+      const savedRaw = await Settings.getLocal(LEGACY_MODELS_KEY).catch(() => null);
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          if (Array.isArray(saved)) {
+            for (const item of saved) {
+              if (item && typeof item.id === 'string' && typeof item.label === 'string') {
+                found.set(item.id, { id: item.id, label: item.label });
+              }
+            }
+          }
+        } catch {
+          //ignore corrupt legacy list
+        }
+      }
+
+      const oldDir = new Directory(Paths.document, OLD_MODELS_DIR);
+      const oldCatalogRaw = await Settings.getLocal(OLD_CATALOG_KEY).catch(() => null);
+      const oldPending = (await Settings.getLocal(OLD_PENDING_KEY).catch(() => null))?.trim() ?? '';
+      let migrated = false;
+
+      if (oldDir.exists) {
+        migrated = true;
+        if (oldCatalogRaw) {
+          try {
+            const parsed = JSON.parse(oldCatalogRaw) as {
+              entries?: Record<string, { repoId?: string; file?: string; sizeBytes?: number; label?: string }>;
+            };
+            const entries = parsed?.entries && typeof parsed.entries === 'object' ? Object.values(parsed.entries) : [];
+            for (const entry of entries) {
+              if (entry?.repoId && entry.file && entry.repoId !== oldPending) {
+                const oldName = `${entry.repoId.replace(/\//g, '__')}__${entry.file}`;
+                const oldFile = new File(oldDir, oldName);
+                if (oldFile.exists && (!entry.sizeBytes || localSize(oldFile) === entry.sizeBytes)) {
+                  found.set(entry.repoId, {
+                    id: entry.repoId,
+                    label: entry.label || fallbackLegacyLabel(entry.repoId),
+                  });
+                }
+              }
+            }
+          } catch {
+            //ignore corrupt old catalog
+          }
+        }
+
+        try {
+          for (const item of oldDir.list()) {
+            const filename = decodeURIComponent(item.uri.split('/').filter(Boolean).pop() ?? '');
+            if (/\.litertlm$/i.test(filename)) {
+              const parts = filename.split('__');
+              if (parts.length >= 3) {
+                const repoId = `${parts[0]}/${parts[1]}`;
+                if (repoId !== oldPending && !found.has(repoId)) {
+                  found.set(repoId, { id: repoId, label: fallbackLegacyLabel(repoId) });
+                }
+              }
+            }
+          }
+        } catch {
+          //ignore unreadable old dir listing
+        }
+
+        try {
+          oldDir.delete();
+        } catch (e) {
+          console.warn('[Llama] could not remove old litert dir:', e);
+        }
+      }
+
+      if (oldCatalogRaw || oldPending) {
+        migrated = true;
+        await Settings.setLocal(OLD_CATALOG_KEY, '').catch(() => {});
+        await Settings.setLocal(OLD_PENDING_KEY, '').catch(() => {});
+      }
+
+      legacyModels = Array.from(found.values());
+      legacyHydrated = true;
+      if (migrated) persistLegacyModels();
+    } finally {
+      legacyHydrating = null;
+    }
+  })();
+  return legacyHydrating;
+}
+
+export function isLegacyLiteRTModel(modelName: string): boolean {
+  return legacyModels.some((m) => m.id === modelName) && !isLiteRTModelDownloaded(modelName);
+}
+
+export function legacySearchQuery(modelName: string): string {
+  const raw = getCatalogEntry(modelName)?.label
+    ?? legacyModels.find((m) => m.id === modelName)?.label
+    ?? (modelName.split('/').pop() || modelName);
+  return raw
+    .replace(/[-_.]?(litert(-|_)?lm|gguf)$/i, '')
+    .replace(/[-_](int4|int8|fp16|bf16|gpu|cpu|q[48](?:_ekv\d+)?|ekv\d+|multi[-_]prefill[-_]seq.*)$/i, '')
+    .replace(/^(gemma|llama|phi|granite|falcon)(\d)/i, '$1-$2')
+    .trim();
+}
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+type ChatMessage = { role: string; content: string; images?: string[]; tool_calls?: any[] };
+type DownloadPart = { url: string; file: File; sizeBytes: number };
+
+const activeProviders = new Set<LiteRTProvider>();
+
+function unloadActiveModelIf(modelName: string) {
+  for (const provider of activeProviders) {
+    provider.unloadIfLoaded(modelName);
+  }
+}
 
 function modelsDirectory(): Directory {
   return new Directory(Paths.document, MODELS_DIR);
 }
 
-function localFile(entry: CatalogEntry): File {
-  //remote names must stay in models dir
-  const segments = entry.file.split('/');
-  if (!entry.file || entry.file.includes('\\') || entry.file.startsWith('/')
+function localFileFor(repoId: string, remotePath: string): File {
+  //remote paths must stay in models dir
+  const segments = remotePath.split('/');
+  if (!remotePath || remotePath.includes('\\') || remotePath.startsWith('/')
     || segments.some((s) => s === '' || s === '.' || s === '..')) {
-    throw new Error(`Invalid model file name: ${entry.file}`);
+    throw new Error(`Invalid model file name: ${remotePath}`);
   }
   //repo id keeps filenames unique
-  const name = `${entry.repoId.replace(/\//g, '__')}__${entry.file}`;
+  const name = `${repoId.replace(/\//g, '__')}__${remotePath.replace(/\//g, '__')}`;
   return new File(modelsDirectory(), name);
+}
+
+function mainExpectedSize(entry: CatalogEntry): number {
+  return entry.modelSizeBytes ?? (entry.sizeBytes - (entry.mmprojSizeBytes ?? 0));
 }
 
 //shorter file means resumable transfer
@@ -60,40 +208,62 @@ function localSize(file: File): number {
 }
 
 export function getLiteRTModelLabel(modelName: string): string {
-  return getCatalogEntry(modelName)?.label ?? modelName;
+  return getCatalogEntry(modelName)?.label ?? legacyModels.find((m) => m.id === modelName)?.label ?? modelName;
 }
 
-export type LiteRTModelInfo = { id: string; label: string; sizeStr: string };
+export type LiteRTModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
 
-//disk managed here, browsing in the sheet
 export function getInstalledLiteRTModels(): LiteRTModelInfo[] {
-  return listCatalogEntries()
+  const installed: LiteRTModelInfo[] = listCatalogEntries()
     .filter((entry) => isLiteRTModelDownloaded(entry.repoId))
     .map((entry) => ({ id: entry.repoId, label: entry.label, sizeStr: formatBytes(entry.sizeBytes) }));
+  const downloadedIds = new Set(installed.map((m) => m.id));
+  const downloadedLabels = new Set(installed.map((m) => normalizeModelLabel(m.label)));
+  for (const legacy of legacyModels) {
+    if (!downloadedIds.has(legacy.id) && !downloadedLabels.has(normalizeModelLabel(legacy.label))) {
+      installed.push({ id: legacy.id, label: legacy.label, sizeStr: '', legacy: true });
+    }
+  }
+  return installed;
 }
 
 export function isLiteRTModel(modelName: string): boolean {
-  return !!getCatalogEntry(modelName);
+  return !!getCatalogEntry(modelName) || isLegacyLiteRTModel(modelName);
 }
 
-//filesystem read, safe while rendering
+//filesystem read safe while rendering
 export function isLiteRTModelDownloaded(modelName: string): boolean {
-  const model = getCatalogEntry(modelName);
-  if (!model?.url || !isProviderSupported('litert')) return false;
-  //full blob counts as installed
-  return localSize(localFile(model)) === model.sizeBytes;
+  const entry = getCatalogEntry(modelName);
+  if (!entry?.url || !isProviderSupported('litert')) return false;
+  if (localSize(localFileFor(entry.repoId, entry.file)) !== mainExpectedSize(entry)) return false;
+  if (entry.mmprojFile && entry.mmprojSizeBytes) {
+    return localSize(localFileFor(entry.repoId, entry.mmprojFile)) === entry.mmprojSizeBytes;
+  }
+  return true;
 }
 
 export function deleteLiteRTModel(modelName: string): void {
-  const model = getCatalogEntry(modelName);
-  if (!model?.url) throw new Error(`Unknown LiteRT model: ${modelName}`);
-  const file = localFile(model);
-  if (file.exists) file.delete();
+  const wasLegacy = legacyModels.some((m) => m.id === modelName);
+  if (wasLegacy) {
+    legacyModels = legacyModels.filter((m) => m.id !== modelName);
+    persistLegacyModels();
+  }
+  const entry = getCatalogEntry(modelName);
+  if (!entry?.url && !wasLegacy) throw new Error('Unknown model: ' + modelName);
+  if (entry?.url) {
+    unloadActiveModelIf(modelName);
+    const mainFile = localFileFor(entry.repoId, entry.file);
+    if (mainFile.exists) mainFile.delete();
+    if (entry.mmprojFile) {
+      const mmproj = localFileFor(entry.repoId, entry.mmprojFile);
+      if (mmproj.exists) mmproj.delete();
+    }
+  }
+  DeviceEventEmitter.emit(AppEvents.settingsChanged);
 }
 
 type ProgressCallback = (progress: number, etaSeconds: number, speedStr: string, sizeStr: string) => void;
 
-//raw bytes become ratio, speed, eta
 function createDownloadReporter(modelName: string, model: CatalogEntry, onProgress?: ProgressCallback) {
   const id = `litert-${modelName}`;
   const title = getLiteRTModelLabel(modelName);
@@ -115,14 +285,14 @@ function createDownloadReporter(modelName: string, model: CatalogEntry, onProgre
       lastTime = now;
     }
     const ratio = model.sizeBytes > 0 ? Math.min(received / model.sizeBytes, 1) : 0;
-    const etaSeconds = speed > 0 ? (model.sizeBytes - received) / speed : 0;
+    const etaSeconds = speed > 0 ? Math.max((model.sizeBytes - received) / speed, 0) : 0;
     const sizeStr = `${formatBytes(received)} / ${formatBytes(model.sizeBytes)}`;
     const speedStr = speed > 0 ? `${formatBytes(speed)}/s` : pending;
     onProgress?.(ratio, etaSeconds, speedStr, sizeStr);
     NotificationService.displayDownloadProgress(id, title, ratio, etaSeconds, speedStr, sizeStr);
   };
 
-  //foreground service before the first chunk
+  //foreground service before first chunk
   const start = async (resumedFrom = 0) => {
     started = true;
     lastBytes = resumedFrom;
@@ -133,7 +303,7 @@ function createDownloadReporter(modelName: string, model: CatalogEntry, onProgre
     await NotificationService.displayDownloadProgress(id, title, ratio, 0, pending, sizeStr);
   };
 
-  //cached models leave the tray alone
+  //cached models leave tray alone
   const settle = async (succeeded: boolean) => {
     if (!started) return;
     if (succeeded) await NotificationService.displayDownloadFinished(id, title);
@@ -146,7 +316,6 @@ function createDownloadReporter(modelName: string, model: CatalogEntry, onProgre
 export type LiteRTDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
 type LiteRTDownloadListener = (modelId: string, snapshot: LiteRTDownloadSnapshot | null) => void;
 
-//settings and picker share one download
 const activeDownloads = new Map<string, Promise<void>>();
 const lastProgress = new Map<string, LiteRTDownloadSnapshot>();
 const downloadListeners = new Set<LiteRTDownloadListener>();
@@ -156,7 +325,6 @@ export function subscribeLiteRTDownload(listener: LiteRTDownloadListener): () =>
   return () => { downloadListeners.delete(listener); };
 }
 
-//late screens seed from the latest snapshot
 export function getLiteRTDownloadSnapshot(modelName: string): LiteRTDownloadSnapshot | null {
   return lastProgress.get(modelName) ?? null;
 }
@@ -167,7 +335,6 @@ function broadcastLiteRTDownload(modelId: string, snapshot: LiteRTDownloadSnapsh
   downloadListeners.forEach((l) => l(modelId, snapshot));
 }
 
-//tasks let the ui cancel transfers
 const activeTasks = new Map<string, DownloadTask>();
 
 export class LiteRTDownloadCancelled extends Error {
@@ -177,21 +344,20 @@ export class LiteRTDownloadCancelled extends Error {
   }
 }
 
-//android resumes from the on-disk file
-//ios restarts, resume data is opaque
-function resumeStateFor(entry: CatalogEntry, file: File): DownloadPauseState | null {
+//android resumes from disk file
+//ios restarts because resume data opaque
+function resumeStateFor(url: string, sizeBytes: number, file: File): DownloadPauseState | null {
   if (Platform.OS !== 'android') return null;
   const done = localSize(file);
-  if (done <= 0 || done >= entry.sizeBytes) return null;
-  return { url: entry.url, fileUri: file.uri, isDirectory: false, resumeData: String(done) };
+  if (done <= 0 || done >= sizeBytes) return null;
+  return { url, fileUri: file.uri, isDirectory: false, resumeData: String(done) };
 }
 
-//settings can finish a mid-flight model
 async function setPendingDownload(modelName: string | null): Promise<void> {
   try {
     await Settings.setLocal(PENDING_KEY, modelName ?? '');
   } catch (error) {
-    console.warn('[LiteRT] could not record the pending download:', error);
+    console.warn('[Llama] could not record pending download:', error);
   }
 }
 
@@ -211,14 +377,13 @@ export function cancelLiteRTDownload(modelName: string): void {
   activeTasks.get(modelName)?.cancel();
 }
 
-//download now, build the engine later
 export async function downloadLiteRTModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
   const model = getCatalogEntry(modelName);
-  if (!model?.url) throw new Error(`Unknown LiteRT model: ${modelName}`);
-  if (!isProviderSupported('litert')) throw new Error('LiteRT-LM is not available on this platform');
+  if (!model?.url) throw new Error(`Unknown model: ${modelName}`);
+  if (!isProviderSupported('litert')) throw new Error('Local inference is not available on this platform');
   if (isLiteRTModelDownloaded(modelName)) return;
 
-  //second callers ride the same transfer
+  //second callers ride same transfer
   const existing = activeDownloads.get(modelName);
   if (existing) {
     if (!onProgress) return existing;
@@ -235,35 +400,70 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
 
   const directory = modelsDirectory();
   if (!directory.exists) directory.create({ intermediates: true });
-  const file = localFile(model);
 
-  //oversized file is broken, not partial
-  if (localSize(file) > model.sizeBytes) file.delete();
-  const resumeState = resumeStateFor(model, file);
-  const alreadyDone = resumeState ? localSize(file) : 0;
-  if (!resumeState && file.exists) file.delete();
+  const parts: DownloadPart[] = [];
+  if (model.mmprojFile && model.mmprojUrl && model.mmprojSizeBytes) {
+    parts.push({
+      url: model.mmprojUrl,
+      file: localFileFor(model.repoId, model.mmprojFile),
+      sizeBytes: model.mmprojSizeBytes,
+    });
+  }
+  parts.push({
+    url: model.url,
+    file: localFileFor(model.repoId, model.file),
+    sizeBytes: mainExpectedSize(model),
+  });
+
+  let initialDone = 0;
+  for (const part of parts) {
+    const size = localSize(part.file);
+    //oversized file is broken
+    if (size > part.sizeBytes) {
+      part.file.delete();
+    } else if (size === part.sizeBytes) {
+      initialDone += size;
+    } else if (size > 0) {
+      if (Platform.OS === 'android') initialDone += size;
+      else part.file.delete();
+    }
+  }
 
   const reporter = createDownloadReporter(modelName, model, (progress, etaSeconds, speedStr, sizeStr) => {
     onProgress?.(progress, etaSeconds, speedStr, sizeStr);
     broadcastLiteRTDownload(modelName, { progress, etaSeconds, speedStr, sizeStr });
   });
 
-  //ios hands int64 back as bigint
-  const options = { onProgress: (p: { bytesWritten: number }) => reporter.report(Number(p.bytesWritten)) };
-  const task = resumeState
-    ? DownloadTask.fromSavable(resumeState, options)
-    : new DownloadTask(model.url, file, options);
-  activeTasks.set(modelName, task);
-
   const download = (async () => {
-    await reporter.start(alreadyDone);
+    await reporter.start(initialDone);
     await setPendingDownload(modelName);
-    try {
-      await (resumeState ? task.resumeAsync() : task.downloadAsync());
-    } catch (e) {
-      await reporter.settle(false);
-      if (task.state === 'cancelled') throw new LiteRTDownloadCancelled();
-      throw e;
+    let completedBefore = 0;
+    for (const part of parts) {
+      if (localSize(part.file) === part.sizeBytes) {
+        completedBefore += part.sizeBytes;
+        continue;
+      }
+      const resumeState = resumeStateFor(part.url, part.sizeBytes, part.file);
+      if (!resumeState && part.file.exists) part.file.delete();
+      //ios hands int64 back as bigint
+      const options = {
+        onProgress: (p: { bytesWritten: number }) => reporter.report(completedBefore + Number(p.bytesWritten)),
+      };
+      const task = resumeState
+        ? DownloadTask.fromSavable(resumeState, options)
+        : new DownloadTask(part.url, part.file, options);
+      activeTasks.set(modelName, task);
+      try {
+        await (resumeState ? task.resumeAsync() : task.downloadAsync());
+      } catch (e) {
+        await reporter.settle(false);
+        if (task.state === 'cancelled') throw new LiteRTDownloadCancelled();
+        throw e;
+      } finally {
+        if (activeTasks.get(modelName) === task) activeTasks.delete(modelName);
+        task.release();
+      }
+      completedBefore += part.sizeBytes;
     }
     await reporter.settle(true);
   })();
@@ -272,304 +472,548 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
   try {
     await download;
     await setPendingDownload(null);
+    const targetLabel = normalizeModelLabel(model.label);
+    if (legacyModels.some((m) => m.id === modelName || normalizeModelLabel(m.label) === targetLabel)) {
+      legacyModels = legacyModels.filter((m) => m.id !== modelName && normalizeModelLabel(m.label) !== targetLabel);
+      persistLegacyModels();
+    }
   } catch (e) {
-    //cancel drops bytes, interrupts resume
     if (e instanceof LiteRTDownloadCancelled) {
       await setPendingDownload(null);
-      if (file.exists) file.delete();
+      for (const part of parts) {
+        if (part.file.exists) part.file.delete();
+      }
     }
     throw e;
   } finally {
     activeTasks.delete(modelName);
     activeDownloads.delete(modelName);
-    task.release();
     broadcastLiteRTDownload(modelName, null);
   }
 }
 
-//tool results replay as user turn
-function toLiteRTMessage(message: { role: string; content: string }): LiteRTMessage {
-  if (message.role === 'assistant') return { role: 'model', content: message.content };
-  if (message.role === 'system') return { role: 'system', content: message.content };
-  if (message.role === 'tool') {
-    return { role: 'user', content: `[SYSTEM: Automated Tool Execution Result]\n${message.content}` };
+//first twelve bytes of base64 payload
+function headerBytes(b64: string): string {
+  let value = 0;
+  let bits = 0;
+  let out = '';
+  for (const ch of b64.slice(0, 16)) {
+    const idx = BASE64_ALPHABET.indexOf(ch);
+    if (idx < 0) continue;
+    value = ((value << 6) | idx) & 0xffff;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out += String.fromCharCode((value >> bits) & 0xff);
+    }
   }
-  return { role: 'user', content: message.content };
+  return out;
 }
 
-//base64 images become vision buffers
-function buildParts(message?: { content: string; images?: string[] }): MultimodalPart[] {
-  if (!message) return [];
-  const parts: MultimodalPart[] = [];
-  for (const image of message.images ?? []) {
-    if (!image) continue;
-    const bytes = toByteArray(image.startsWith('data:') ? image.split(',')[1] : image);
-    parts.push({
-      type: 'image',
-      imageBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-    });
+function mediaDataUri(raw: string): string {
+  if (raw.startsWith('data:')) return raw;
+  if (raw.startsWith('iVBOR')) return `data:image/png;base64,${raw}`;
+  if (raw.startsWith('R0lGOD')) return `data:image/gif;base64,${raw}`;
+  if (raw.startsWith('UklGR')) return `data:image/webp;base64,${raw}`;
+  const head = headerBytes(raw);
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WAVE') return `data:audio/wav;base64,${raw}`;
+  if (head.startsWith('ID3') || (head.charCodeAt(0) === 0xff && (head.charCodeAt(1) & 0xe0) === 0xe0)) {
+    return `data:audio/mp3;base64,${raw}`;
   }
-  if (message.content.trim().length > 0) parts.push({ type: 'text', text: message.content });
-  return parts;
+  if (head.slice(4, 8) === 'ftyp') return `data:video/mp4;base64,${raw}`;
+  if (head.slice(0, 4) === String.fromCharCode(0x1a, 0x45, 0xdf, 0xa3)) {
+    return `data:video/webm;base64,${raw}`;
+  }
+  return `data:image/jpeg;base64,${raw}`;
 }
 
-//shaped like fetch abort, marks interrupted
+function toLlamaMessages(
+  systemPrompt: string,
+  messages: ChatMessage[],
+  allowMedia: boolean,
+  nativeTools: boolean,
+): RNLlamaOAICompatibleMessage[] {
+  const out: RNLlamaOAICompatibleMessage[] = [{ role: 'system', content: systemPrompt }];
+  let pendingIds: string[] = [];
+  messages.forEach((m, i) => {
+    if (m.role === 'assistant' && nativeTools && m.tool_calls?.length) {
+      pendingIds = m.tool_calls.map((tc, j) => tc.id ?? `call${String(i * 10 + j).padStart(5, '0')}`);
+      out.push({
+        role: 'assistant',
+        content: m.content || '',
+        tool_calls: m.tool_calls.map((tc, j) => ({
+          id: pendingIds[j],
+          type: 'function',
+          function: {
+            name: tc.function.name,
+            arguments: typeof tc.function.arguments === 'string'
+              ? tc.function.arguments
+              : JSON.stringify(tc.function.arguments ?? {}),
+          },
+        })),
+      } as unknown as RNLlamaOAICompatibleMessage);
+      return;
+    }
+    if (m.role === 'tool') {
+      const id = nativeTools ? pendingIds.shift() : undefined;
+      out.push(
+        id
+          ? ({ role: 'tool', tool_call_id: id, content: m.content } as unknown as RNLlamaOAICompatibleMessage)
+          : { role: 'user', content: `[Tool Result]\n${m.content}` }
+      );
+      return;
+    }
+    if (m.role === 'assistant' && !m.content?.trim()) return;
+    if (!allowMedia || !m.images?.length) {
+      out.push({ role: m.role, content: m.content });
+      return;
+    }
+    const parts: RNLlamaMessagePart[] = [];
+    if (m.content) parts.push({ type: 'text', text: m.content });
+    for (const img of m.images) {
+      //mtmd decodes image audio video uris
+      if (img) parts.push({ type: 'image_url', image_url: { url: mediaDataUri(img) } });
+    }
+    out.push({ role: m.role, content: parts });
+  });
+  return out;
+}
+
+function parseArguments(raw: string): Record<string, any> {
+  if (!raw.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    console.warn('[Llama] unreadable tool arguments:', raw.slice(0, 200));
+    return {};
+  }
+}
+
+function estimateNeededBytes(modelSizeBytes: number, ctxTokens: number): number {
+  return modelSizeBytes + 256 * 1024 * 1024 + ctxTokens * 64 * 1024;
+}
+
+//shaped like fetch abort
 function abortError(): Error {
   const error = new Error('aborted');
   error.name = 'AbortError';
   return error;
 }
 
-//reflection maps to a thinking budget
-function toThinkingOptions(think?: boolean | string): { enabled: boolean; tokenBudget: number } | undefined {
-  if (!think || think === 'none') return undefined;
-  return { enabled: true, tokenBudget: think === 'low' ? 512 : 2048 };
-}
-
 export class LiteRTProvider implements IAIProvider {
-  private llm: LiteRTLMInstance | null = null;
+  private ctx: LlamaContext | null = null;
   private loadedModel: string | null = null;
   private loadedKey = '';
   private loadedMultimodal = false;
-  //engine work runs one at a time
+  private lastConvSignature = '';
+  private generating = false;
+  private rejectsTools = new Set<string>();
+  //engine work runs one at time
   private pending: Promise<unknown> = Promise.resolve();
+
+  constructor() {
+    activeProviders.add(this);
+    try {
+      AppState.addEventListener?.('memoryWarning', () => {
+        if (!this.generating && this.ctx) {
+          this.enqueue(() => this.unload()).catch(() => {});
+        }
+      });
+    } catch {
+      //appstate optional outside react native
+    }
+  }
 
   async isAvailable(): Promise<boolean> {
     return isProviderSupported('litert');
   }
 
-  //list what is on disk, browse elsewhere
   async getAvailableModels(): Promise<string[]> {
     if (!isProviderSupported('litert')) return [];
-    //installed check reads the disk only
-    await hydrateLiteRTCatalog();
+    await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
     return getInstalledLiteRTModels().map((model) => model.id);
   }
 
-  //no litert tools, always prompt fallback
   async getModelCapabilities(modelName: string): Promise<string[]> {
     if (!isProviderSupported('litert')) return [];
     return getCatalogEntry(modelName)?.capabilities ?? [];
   }
 
-  //warm the disk, big downloads explicit
   async preloadModel(modelName: string): Promise<void> {
-    await hydrateLiteRTCatalog();
+    await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
+    if (isLegacyLiteRTModel(modelName)) return;
     if (!isLiteRTModelDownloaded(modelName)) return;
     try {
+      const crashedModel = (await Settings.getLocal(LOADING_MODEL_KEY).catch(() => null))?.trim();
+      if (crashedModel === modelName) {
+        console.warn('[Llama] skipping preload after previous native crash:', modelName);
+        return;
+      }
       await this.ensureLoaded(modelName, false);
     } catch (e) {
-      console.warn('LiteRT preloadModel error:', e);
+      console.warn('[Llama] preloadModel error:', e);
     }
   }
 
-  //weights fetched before the engine build
   async downloadService(modelName: string, onProgress?: ProgressCallback): Promise<void> {
     await downloadLiteRTModel(modelName, onProgress);
+  }
+
+  unloadIfLoaded(modelName: string): void {
+    if (this.loadedModel !== modelName) return;
+    try {
+      Promise.resolve(this.ctx?.stopCompletion()).catch(() => {});
+    } catch {
+      //context may already be released
+    }
+    this.enqueue(() => this.unload()).catch(() => {});
   }
 
   async sendMessage(
     modelName: string,
     systemPrompt: string,
-    messages: { role: string; content: string; images?: string[]; tool_calls?: any[] }[],
+    messages: ChatMessage[],
     onChunk: (chunk: string) => void,
     signal?: AbortSignal,
     options?: { think?: boolean | string; tools?: ToolDefinition[] },
     onMetrics?: (metrics: MessageMetrics) => void
   ): Promise<{ toolCalls?: ToolCall[]; content?: string }> {
     if (signal?.aborted) throw abortError();
-    const latest = messages[messages.length - 1];
-    //text only history, carry last image
+
+    const tools = options?.tools ?? [];
+    const hasMedia = messages.some((m) => (m.images?.length ?? 0) > 0);
     const modelCaps = getCapabilityOverride('litert', '', modelName) ?? getCatalogEntry(modelName)?.capabilities ?? [];
-    const carried = latest && !latest.images?.length && modelCaps.includes('vision')
-      ? [...messages].reverse().find((m) => m.images?.length)?.images
-      : undefined;
-    const lastMessage = carried ? { ...latest, images: carried } : latest;
+    const wantThinking = Boolean(options?.think && options.think !== 'none' && modelCaps.includes('thinking'));
+    const thinkingBudget = options?.think === 'low' ? 512 : 2048;
 
     let aborted = false;
     let rejectOnAbort: (error: Error) => void = () => {};
-    //abort frees the caller, engine finishes queued
     const abortedEarly = new Promise<never>((_, reject) => { rejectOnAbort = reject; });
     const onAbort = () => {
       aborted = true;
+      try {
+        Promise.resolve(this.ctx?.stopCompletion()).catch(() => {});
+      } catch {
+        //context may already be released
+      }
       rejectOnAbort(abortError());
     };
     signal?.addEventListener('abort', onAbort);
 
-    const run = this.enqueue(async () => {
-      const llm = await this.load(modelName, (lastMessage?.images?.length ?? 0) > 0);
+    const run = this.enqueue(async (): Promise<{ toolCalls?: ToolCall[]; content?: string; fallbackToToolPrompt?: boolean }> => {
+      const ctx = await this.load(modelName, hasMedia);
       if (aborted) return {};
 
-      const parts = buildParts(lastMessage);
-      if (parts.length === 0) return {};
+      const jinja = ctx.model?.chatTemplates?.jinja;
+      const canNativeTools = ctx.isJinjaSupported()
+        && Boolean(jinja?.toolUseCaps?.tools || jinja?.defaultCaps?.tools)
+        && !this.rejectsTools.has(modelName);
+      if (tools.length > 0 && !canNativeTools) {
+        return { fallbackToToolPrompt: true };
+      }
 
-      //replay our transcript, calls stay stateless
-      const history = messages
-        .slice(0, -1)
-        .map(toLiteRTMessage)
-        .filter((m) => m.content.trim().length > 0);
-      llm.resetConversation(JSON.stringify(history), systemPrompt);
+      const nativeTools = tools.length > 0 && canNativeTools;
+      const llamaMessages = toLlamaMessages(systemPrompt, messages, this.loadedMultimodal, nativeTools);
 
-      const startTime = Date.now();
+      const convSignature = `${systemPrompt}\0${messages[0]?.role ?? ''}:${messages[0]?.content?.slice(0, 200) ?? ''}`;
+      //clear recurrent state across different chats
+      if (this.lastConvSignature && this.lastConvSignature !== convSignature) {
+        await ctx.clearCache(false);
+      }
+      this.lastConvSignature = convSignature;
+
+      let sentReasoning = 0;
+      let sentContent = 0;
+      let inThink = false;
+      let accumulatedContent = '';
       let firstTokenAt = 0;
-      await llm.execute(
-        parts,
-        (token) => {
-          //drop chunks after an abort
-          if (aborted || !token) return;
-          if (!firstTokenAt) firstTokenAt = Date.now();
-          onChunk(token);
-        },
-        { thinking: toThinkingOptions(options?.think) }
-      );
+      const startTime = Date.now();
+
+      const emitReasoning = (delta: string) => {
+        if (!wantThinking || !delta) return;
+        if (!inThink) {
+          onChunk('<think>\n');
+          inThink = true;
+        }
+        onChunk(delta);
+      };
+
+      const emitContent = (delta: string) => {
+        if (!delta) return;
+        if (inThink) {
+          onChunk('\n</think>\n');
+          inThink = false;
+        }
+        accumulatedContent += delta;
+        onChunk(delta);
+      };
+
+      const onToken = (data: TokenData) => {
+        if (aborted) return;
+        if (!firstTokenAt && (data.token || data.reasoning_content || data.content)) {
+          firstTokenAt = Date.now();
+        }
+        if (data.accumulated_text !== undefined) {
+          if (data.reasoning_content && data.reasoning_content.length > sentReasoning) {
+            emitReasoning(data.reasoning_content.slice(sentReasoning));
+            sentReasoning = data.reasoning_content.length;
+          }
+          if (data.content && data.content.length > sentContent) {
+            emitContent(data.content.slice(sentContent));
+            sentContent = data.content.length;
+          }
+        } else if (data.token) {
+          emitContent(data.token);
+        }
+      };
+
+      this.generating = true;
+      let res;
+      try {
+        res = await ctx.completion(
+          {
+            messages: llamaMessages,
+            jinja: ctx.isJinjaSupported(),
+            enable_thinking: wantThinking,
+            reasoning_format: ctx.isJinjaSupported() ? 'auto' : 'none',
+            ...(wantThinking ? { thinking_budget_tokens: thinkingBudget } : {}),
+            ...(nativeTools ? { tools, tool_choice: 'auto' } : {}),
+          },
+          onToken,
+        );
+      } catch (e) {
+        if (nativeTools && !firstTokenAt && !aborted) {
+          console.warn('[Llama] native tool call failed:', e);
+          this.rejectsTools.add(modelName);
+          return { fallbackToToolPrompt: true };
+        }
+        throw e;
+      } finally {
+        this.generating = false;
+      }
 
       if (!aborted) {
-        const stats = llm.getStats();
+        if (sentReasoning > 0 || sentContent > 0 || (res.tool_calls?.length ?? 0) > 0) {
+          if (res.reasoning_content && res.reasoning_content.length > sentReasoning) {
+            emitReasoning(res.reasoning_content.slice(sentReasoning));
+          }
+          if (res.content && res.content.length > sentContent) {
+            emitContent(res.content.slice(sentContent));
+          }
+        } else if (accumulatedContent.length === 0) {
+          if (res.reasoning_content) emitReasoning(res.reasoning_content);
+          emitContent(res.content || res.text || '');
+        }
+        if (inThink) {
+          onChunk('\n</think>\n');
+          inThink = false;
+        }
+
+        const predicted = res.tokens_predicted || res.timings?.predicted_n || 0;
+        const contextTokens = res.tokens_cached
+          || ((res.timings?.prompt_n ?? res.tokens_evaluated ?? 0) + (res.timings?.cache_n ?? 0) + predicted);
+        let tokensPerSec: number | undefined;
+        if (res.timings?.predicted_per_second && res.timings.predicted_per_second > 0) {
+          tokensPerSec = res.timings.predicted_per_second;
+        } else if (res.timings?.predicted_ms && res.timings.predicted_ms > 0 && predicted > 0) {
+          tokensPerSec = predicted / (res.timings.predicted_ms / 1000);
+        } else if (firstTokenAt && predicted > 0) {
+          const genSec = Math.max((Date.now() - firstTokenAt) / 1000, 0.01);
+          tokensPerSec = predicted / genSec;
+        }
+        console.log(
+          `[Llama] done: ${modelName} prompt=${res.timings?.prompt_n ?? res.tokens_evaluated ?? 0} cached=${res.timings?.cache_n ?? res.tokens_cached ?? 0} pp=${(res.timings?.prompt_per_second ?? 0).toFixed(1)}t/s pred=${predicted} tg=${(tokensPerSec ?? 0).toFixed(1)}t/s ttft=${firstTokenAt ? ((firstTokenAt - startTime) / 1000).toFixed(2) : '-'}s`
+        );
         onMetrics?.({
           model: modelName,
           timeSec: (Date.now() - startTime) / 1000,
           ttftSec: firstTokenAt ? (firstTokenAt - startTime) / 1000 : undefined,
-          tokens: stats.completionTokens,
-          tokensPerSec: stats.tokensPerSecond,
+          tokens: predicted || undefined,
+          tokensPerSec,
+          contextTokens: contextTokens > 0 ? contextTokens : undefined,
         });
       }
-      return {};
+
+      const toolCalls: ToolCall[] = (res.tool_calls ?? []).map((tc) => ({
+        id: tc.id,
+        function: {
+          name: tc.function.name,
+          arguments: parseArguments(tc.function.arguments),
+        },
+      }));
+      return {
+        content: accumulatedContent.trim(),
+        toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+      };
     });
 
+    let result: { toolCalls?: ToolCall[]; content?: string; fallbackToToolPrompt?: boolean };
     try {
-      return await Promise.race([run, abortedEarly]);
+      result = await Promise.race([run, abortedEarly]);
     } finally {
       signal?.removeEventListener('abort', onAbort);
     }
+
+    //run outside enqueue to prevent deadlock
+    if (result.fallbackToToolPrompt) {
+      return sendMessageWithToolPrompt(
+        this,
+        modelName,
+        systemPrompt,
+        messages,
+        onChunk,
+        signal,
+        { think: options?.think },
+        tools,
+      );
+    }
+    return { content: result.content, toolCalls: result.toolCalls };
   }
 
-  //single engine, work never overlaps
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const next = this.pending.catch(() => {}).then(task);
     this.pending = next.then(() => {}, () => {});
     return next;
   }
 
-  //load only on model change
-  private ensureLoaded(modelName: string, multimodal: boolean, onProgress?: ProgressCallback): Promise<LiteRTLMInstance> {
+  private ensureLoaded(modelName: string, multimodal: boolean, onProgress?: ProgressCallback): Promise<LlamaContext> {
     return this.enqueue(() => this.load(modelName, multimodal, onProgress));
   }
 
-  private async load(modelName: string, multimodal: boolean, onProgress?: ProgressCallback): Promise<LiteRTLMInstance> {
-    if (!isProviderSupported('litert')) throw new Error('LiteRT-LM is not available on this platform');
+  private async unload(): Promise<void> {
+    const prev = this.ctx;
+    this.ctx = null;
+    this.loadedModel = null;
+    this.loadedKey = '';
+    this.loadedMultimodal = false;
+    this.lastConvSignature = '';
+    if (prev) await prev.release().catch(() => {});
+  }
+
+  private async load(modelName: string, multimodal: boolean, onProgress?: ProgressCallback): Promise<LlamaContext> {
+    if (!isProviderSupported('litert')) throw new Error('Local inference is not available on this platform');
+    await hydrateLegacyLiteRTModels();
+    if (isLegacyLiteRTModel(modelName)) throw new Error('LEGACY_LITERT_MODEL');
     let model = getCatalogEntry(modelName);
-    //backfill the cache size of old entries
     if (model?.url && model.contextLength === undefined) {
       model = (await fetchCatalogEntry(modelName).catch(() => null)) ?? model;
     }
-    if (!model?.url) throw new Error(`Unknown LiteRT model: ${modelName}`);
+    if (!model?.url) throw new Error(`Unknown model: ${modelName}`);
 
-    if (!this.llm) this.llm = createLLM();
-    const llm = this.llm;
     const settings = Settings.getCached();
-    //file or settings rebuild the engine
-    const loadKey = [model.file, settings.litertContextLength, settings.litertForceLoad].join('|');
-    //encoders cost gigabytes, load on demand
-    if (this.loadedModel === modelName && this.loadedKey === loadKey && (this.loadedMultimodal || !multimodal)) return llm;
-
-    //free the previous engine first
-    if (this.loadedModel) {
-      this.loadedModel = null;
-      this.loadedMultimodal = false;
-      await llm.unload();
+    const needMultimodal = multimodal && !!model.mmprojFile;
+    const loadKey = [model.file, model.mmprojFile ?? '', settings.litertContextLength, settings.litertForceLoad].join('|');
+    if (this.ctx && this.loadedModel === modelName && this.loadedKey === loadKey && (this.loadedMultimodal || !needMultimodal)) {
+      return this.ctx;
     }
 
-    //weights first, retried loads skip reporting
+    if (this.ctx) await this.unload();
+
     await downloadLiteRTModel(modelName, onProgress);
 
+    const mainFile = localFileFor(model.repoId, model.file);
+    try {
+      const info = await loadLlamaModelInfo(mainFile.uri) as Record<string, unknown>;
+      if (info && typeof info === 'object') {
+        for (const [k, v] of Object.entries(info)) {
+          if (k.endsWith('.context_length')) {
+            const n = Number(v);
+            if (Number.isFinite(n) && n > 0) {
+              if (n !== model.contextLength) {
+                model.contextLength = n;
+                setModelContextCap(modelName, n);
+              }
+              break;
+            }
+          }
+        }
+      }
+    } catch {
+      //gguf metadata read is optional
+    }
+
     const forceLoad = settings.litertForceLoad;
-    //compiled cache cannot grow
     const configuredContext = Math.min(
       settings.litertContextLength || DEFAULT_CONTEXT_TOKENS,
       model.contextLength || Infinity,
     );
-    const backend: Backend = backendForFile(model.file);
-
-    console.log(`[LiteRT] backend: ${backend}`);
-
-    //pre-flight memory check with fallback
     const contextCandidates = forceLoad
       ? [configuredContext]
       : [configuredContext, ...FALLBACK_CONTEXT_TOKENS.filter((c) => c < configuredContext)];
 
-    //smaller context cannot fix oversized weights
+    const totalMemory = Device.totalMemory;
     const floorContext = contextCandidates[contextCandidates.length - 1];
-    const floorEstimate = estimateMemory({
-      modelFileSizeBytes: model.sizeBytes,
-      availableMemoryBytes: llm.getMemoryUsage().availableMemoryBytes,
-      config: { backend, maxContextTokens: floorContext },
-    });
-    if (!forceLoad && floorEstimate.verdict === 'critical') {
-      throw new Error(
-        `not enough memory for ${getLiteRTModelLabel(modelName)}: ` +
-        `${formatBytes(floorEstimate.totalEstimatedBytes)} needed at ${floorContext} tokens, ` +
-        `${formatBytes(floorEstimate.availableBytes)} available`
-      );
+    if (!forceLoad && totalMemory && estimateNeededBytes(model.sizeBytes, floorContext) > totalMemory * 0.85) {
+      throw new Error('not enough memory for ' + getLiteRTModelLabel(modelName));
     }
 
     let lastError: unknown = null;
-
-    for (const contextTokens of contextCandidates) {
-      try {
-        const memory = llm.getMemoryUsage();
-        const estimate = estimateMemory({
-          modelFileSizeBytes: model.sizeBytes,
-          availableMemoryBytes: memory.availableMemoryBytes,
-          config: { backend, maxContextTokens: contextTokens },
-        });
-        console.log(
-          `[LiteRT] pre-flight: verdict=${estimate.verdict} ` +
-          `model=${formatBytes(model.sizeBytes)} avail=${formatBytes(memory.availableMemoryBytes)} ` +
-          `context=${contextTokens}`
-        );
-        if (estimate.verdict !== 'safe') {
-          console.warn(`[LiteRT] recommendation: ${estimate.recommendation}`);
-        }
-
-        await llm.loadModel(localFile(model).uri, {
-          backend,
-          multimodal,
-          maxContextTokens: contextTokens,
-          forceLoad,
-        });
-
-        //unload model before os kills process
-        llm.setMemoryWarningCallback((level, usage) => {
-          console.warn(`[LiteRT] memory warning: level=${level} avail=${formatBytes(usage.availableMemoryBytes)} rss=${formatBytes(usage.residentBytes)}`);
-          if (level === 'critical' && this.loadedModel) {
-            this.enqueue(async () => {
-              if (!this.loadedModel) return;
-              this.loadedModel = null;
-              this.loadedMultimodal = false;
-              await llm.unload();
-            }).catch(() => {});
-          }
-        });
-
-        this.loadedModel = modelName;
-        this.loadedKey = loadKey;
-        this.loadedMultimodal = multimodal;
-        console.log(`[LiteRT] loaded: ${modelName} context=${contextTokens} backend=${backend} multimodal=${multimodal}`);
-        return llm;
-      } catch (e) {
-        if (isMemoryError(e)) {
-          console.warn(
-            `[LiteRT] MemoryError at context=${contextTokens}: verdict=${e.estimate.verdict} ` +
-            `recommendation=${e.estimate.recommendation}`
-          );
-          lastError = e;
-          if (forceLoad) break;
+    await Settings.setLocal(LOADING_MODEL_KEY, modelName).catch(() => {});
+    try {
+      for (const contextTokens of contextCandidates) {
+        if (
+          !forceLoad
+          && totalMemory
+          && contextTokens !== floorContext
+          && estimateNeededBytes(model.sizeBytes, contextTokens) > totalMemory * 0.85
+        ) {
           continue;
         }
-        throw e;
+
+        const tryInit = (useGpu: boolean) => initLlama({
+          model: mainFile.uri,
+          n_ctx: contextTokens,
+          n_batch: 512,
+          n_ubatch: 256,
+          n_gpu_layers: useGpu ? 99 : 0,
+          no_gpu_devices: !useGpu,
+          flash_attn_type: useGpu ? 'auto' : 'off',
+          cache_type_k: 'q8_0',
+          cache_type_v: 'q8_0',
+          use_mmap: true,
+          use_mlock: false,
+          lazy_mode: 'auto',
+          ctx_shift: !needMultimodal,
+        });
+
+        let ctx: LlamaContext | null = null;
+        try {
+          try {
+            ctx = await tryInit(true);
+          } catch {
+            ctx = await tryInit(false);
+          }
+
+          if (needMultimodal && model.mmprojFile) {
+            const mmprojPath = localFileFor(model.repoId, model.mmprojFile).uri;
+            let ok = await ctx.initMultimodal({ path: mmprojPath, use_gpu: ctx.gpu, image_max_tokens: 512 }).catch(() => false);
+            if (!ok && ctx.gpu) {
+              ok = await ctx.initMultimodal({ path: mmprojPath, use_gpu: false, image_max_tokens: 512 }).catch(() => false);
+            }
+            if (!ok) {
+              await ctx.release().catch(() => {});
+              ctx = null;
+              throw new Error('failed to initialize multimodal projector');
+            }
+          }
+
+          this.ctx = ctx;
+          this.loadedModel = modelName;
+          this.loadedKey = loadKey;
+          this.loadedMultimodal = needMultimodal;
+          console.log(`[Llama] loaded: ${modelName} context=${contextTokens} gpu=${ctx.gpu} lib=${ctx.androidLib ?? 'none'} reasonNoGPU=${ctx.reasonNoGPU || 'none'} multimodal=${needMultimodal}`);
+          return ctx;
+        } catch (e) {
+          if (ctx) await ctx.release().catch(() => {});
+          lastError = e;
+          if (forceLoad) break;
+        }
       }
+    } finally {
+      await Settings.setLocal(LOADING_MODEL_KEY, '').catch(() => {});
     }
 
-    throw lastError ?? new Error('LiteRT model load failed: insufficient memory');
+    throw lastError ?? new Error('not enough memory for ' + getLiteRTModelLabel(modelName));
   }
 }

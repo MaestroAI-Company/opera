@@ -4,44 +4,59 @@ import { universalFetch } from '../utils/universalFetch';
 
 const HF_API = 'https://huggingface.co/api/models';
 const HF_AVATARS = 'https://huggingface.co/api/avatars';
-//only .litertlm containers run, not mediapipe
-const MODEL_EXT = '.litertlm';
-const CACHE_KEY = 'litert_catalog';
+const MODEL_EXT = '.gguf';
+const CACHE_KEY = 'gguf_catalog_v1';
 const LIST_LIMIT = 100;
 const SEARCH_LIMIT = 40;
 //resolving costs one blob call each
 const SEARCH_RESOLVE_MAX = 10;
 export const MIN_SEARCH_LENGTH = 2;
 
-//model size gated on android ram
-const MIN_TOTAL_RAM_RATIO = 4;
+//mmap plus kv cache needs headroom
+const MIN_TOTAL_RAM_RATIO = 2.4;
 
-//rough int4 gate for obvious giants
-const BYTES_PER_PARAM_FLOOR = 0.6e9;
+//rough q4 gate for obvious giants
+const BYTES_PER_PARAM_FLOOR = 0.55e9;
 
-//tiny models are test artifacts
+//tiny files are test artifacts
 const MIN_MODEL_BYTES = 50e6;
-
-//vendor npu builds lead nowhere useful
-const VENDOR_BUILD = /[._-](web|intel|Google_Tensor|qualcomm|mediatek)[._-]/i;
-
-//gpu delegate needs an opencl build
-const GPU_BUILD = /[._-]gpu[._-]/i;
-
-//gemma 4 plain build runs on both
-const GEMMA_4 = /gemma-4-/i;
-
-export function backendForFile(file: string): 'gpu' | 'cpu' {
-  return GPU_BUILD.test(file) || GEMMA_4.test(file) ? 'gpu' : 'cpu';
-}
+const MIN_MMPROJ_BYTES = 10e6;
 
 //speech and embedding models cannot chat
-const CHAT_PIPELINES = ['text-generation', 'image-text-to-text'];
+const CHAT_PIPELINES = [
+  'text-generation',
+  'image-text-to-text',
+  'audio-text-to-text',
+  'video-text-to-text',
+  'any-to-any',
+];
 
-//google litert-lm repos are gated
-//this org is the usable catalog
-//scoped to drop hobbyist re-uploads
-const CATALOG_AUTHOR = 'litert-community';
+const NON_CHAT_MODEL = /\b(embed|embedding|rerank|reranker|bge-|nomic-embed|whisper|tts|asr|orpheus|outetts|flux|sdxl|stable-diffusion|wan2|hunyuanvideo|vae)\b/i;
+
+const TRUSTED_AUTHORS = new Set([
+  'ggml-org',
+  'unsloth',
+  'bartowski',
+  'lmstudio-community',
+  'Qwen',
+  'google',
+  'microsoft',
+  'mistralai',
+  'ibm-granite',
+  'LiquidAI',
+  'HuggingFaceTB',
+  'deepseek-ai',
+]);
+
+const COMMUNITY_QUANTIZERS = new Set([
+  'ggml-org',
+  'bartowski',
+  'unsloth',
+  'lmstudio-community',
+  'mradermacher',
+  'MaziyarPanahi',
+  'second-state',
+]);
 
 export type CatalogEntry = {
   repoId: string;
@@ -50,27 +65,30 @@ export type CatalogEntry = {
   file: string;
   url: string;
   sizeBytes: number;
+  modelSizeBytes?: number;
+  mmprojFile?: string;
+  mmprojUrl?: string;
+  mmprojSizeBytes?: number;
   capabilities: string[];
   baseModel?: string;
-  //compiled kv cache, 0 unknown
   contextLength?: number;
 };
 
 export type ModelFamily = { id: string; label: string; repoIds: string[] };
 
 //deepseek matches before qwen
-const FAMILIES: { id: string; label: string; publisher: string; match: RegExp }[] = [
-  { id: 'deepseek', label: 'DeepSeek', publisher: 'DeepSeek', match: /deepseek/i },
-  { id: 'gemma', label: 'Gemma', publisher: 'Google', match: /gemma/i },
-  { id: 'qwen', label: 'Qwen', publisher: 'Qwen', match: /qwen/i },
-  { id: 'smollm', label: 'SmolLM', publisher: 'Hugging Face', match: /smol/i },
-  { id: 'phi', label: 'Phi', publisher: 'Microsoft', match: /phi-?\d/i },
-  { id: 'lfm', label: 'LFM', publisher: 'Liquid AI', match: /lfm\d/i },
-  { id: 'llama', label: 'Llama', publisher: 'Meta', match: /llama/i },
-  { id: 'mistral', label: 'Mistral', publisher: 'Mistral AI', match: /ministral|mistral/i },
-  { id: 'granite', label: 'Granite', publisher: 'IBM', match: /granite/i },
-  { id: 'falcon', label: 'Falcon', publisher: 'TII', match: /falcon/i },
-  { id: 'internvl', label: 'InternVL', publisher: 'Shanghai AI Lab', match: /internvl/i },
+const FAMILIES: { id: string; label: string; publisher: string; org: string; match: RegExp }[] = [
+  { id: 'deepseek', label: 'DeepSeek', publisher: 'DeepSeek', org: 'deepseek-ai', match: /deepseek/i },
+  { id: 'gemma', label: 'Gemma', publisher: 'Google', org: 'google', match: /gemma/i },
+  { id: 'qwen', label: 'Qwen', publisher: 'Qwen', org: 'Qwen', match: /qwen/i },
+  { id: 'smollm', label: 'SmolLM', publisher: 'Hugging Face', org: 'HuggingFaceTB', match: /smol/i },
+  { id: 'phi', label: 'Phi', publisher: 'Microsoft', org: 'microsoft', match: /phi-?\d/i },
+  { id: 'lfm', label: 'LFM', publisher: 'Liquid AI', org: 'LiquidAI', match: /lfm\d/i },
+  { id: 'llama', label: 'Llama', publisher: 'Meta', org: 'meta-llama', match: /llama/i },
+  { id: 'mistral', label: 'Mistral', publisher: 'Mistral AI', org: 'mistralai', match: /ministral|mistral/i },
+  { id: 'granite', label: 'Granite', publisher: 'IBM', org: 'ibm-granite', match: /granite/i },
+  { id: 'falcon', label: 'Falcon', publisher: 'TII', org: 'tiiuae', match: /falcon/i },
+  { id: 'internvl', label: 'InternVL', publisher: 'Shanghai AI Lab', org: 'OpenGVLab', match: /internvl/i },
 ];
 
 export const OTHER_FAMILY_ID = 'other';
@@ -92,7 +110,14 @@ export function fitsInDeviceMemory(sizeBytes: number): boolean {
 
 //strips org and packaging suffix
 function repoLabel(repoId: string): string {
-  return repoId.split('/').pop()!.replace(/[-_.]?litert(-|_)?lm$/i, '');
+  const name = repoId.split('/').pop()!.replace(/[-_.]?(gguf|litert(-|_)?lm)$/i, '');
+  const split = name.indexOf('_');
+  if (split > 0) {
+    const maker = name.slice(0, split);
+    const modelName = name.slice(split + 1);
+    if (modelName.toLowerCase().startsWith(maker.toLowerCase())) return modelName;
+  }
+  return name;
 }
 
 function familyOf(repoId: string): string {
@@ -124,14 +149,54 @@ function plausibleOnDevice(repoId: string): boolean {
   return fitsInDeviceMemory(paramsB * BYTES_PER_PARAM_FLOOR);
 }
 
-function capabilitiesFromTags(repoId: string, tags: string[], pipeline?: string): string[] {
-  if (GEMMA_4.test(repoId)) return ['vision', 'thinking'];
-  const capabilities: string[] = [];
+const MMPROJ_NAME = /(^|[/._-])mmproj([._-]|$)/i;
+const COMPANION_PREFIX = /^(mmproj|mtp-|draft-|dflash-|eagle3-)/i;
+const COMPANION_PART = /(mmproj|imatrix|vocab)/i;
+const SHARD_SUFFIX = /-\d{5}-of-\d{5}\.gguf$/i;
+
+function isCompanionFile(filename: string): boolean {
+  const base = filename.split('/').pop()!;
+  return COMPANION_PREFIX.test(base) || COMPANION_PART.test(base);
+}
+
+function isShardFile(filename: string): boolean {
+  return SHARD_SUFFIX.test(filename);
+}
+
+const AUDIO_CAPABLE_RE = /\b(audio|omni|gemma-3n|gemma-4|lfm\d*-(audio|omni)|ultravox|voxtral)\b/i;
+const AUDIO_ONLY_RE = /\b(lfm\d*-audio|ultravox|voxtral)\b/i;
+const THINKING_RE = /\b(reasoning|thinking|qwq|deepseek-r1|r1-distill|qwen3|gemma-4|smollm3|phi-4-.*reasoning|magistral)\b/i;
+
+function capabilitiesFromRepo(
+  repoId: string,
+  tags: string[],
+  pipeline: string | undefined,
+  hasMmproj: boolean,
+): string[] {
+  const capabilities: string[] = ['tools'];
   const lower = tags.map((t) => t.toLowerCase());
-  const vision = pipeline === 'image-text-to-text'
-    || lower.some((t) => t === 'vlm' || t === 'multimodal' || t === 'vision-language' || t === 'image-text-to-text');
-  if (vision) capabilities.push('vision');
-  if (lower.some((t) => t === 'reasoning' || t === 'thinking')) capabilities.push('thinking');
+
+  if (hasMmproj) {
+    if (!AUDIO_ONLY_RE.test(repoId) && pipeline !== 'audio-text-to-text') {
+      capabilities.push('vision');
+    }
+    if (
+      AUDIO_CAPABLE_RE.test(repoId)
+      || pipeline === 'audio-text-to-text'
+      || pipeline === 'any-to-any'
+      || lower.some((t) => t === 'audio' || t === 'audio-text-to-text' || t === 'any-to-any')
+    ) {
+      capabilities.push('audio');
+    }
+  }
+
+  if (
+    !/instruct-2507/i.test(repoId)
+    && (THINKING_RE.test(repoId) || tags.some((t) => THINKING_RE.test(t)))
+  ) {
+    capabilities.push('thinking');
+  }
+
   return capabilities;
 }
 
@@ -140,13 +205,21 @@ function baseModelFromTags(tags: string[]): string | undefined {
   return tags.find((t) => /^base_model:[^:]+$/.test(t))?.slice('base_model:'.length);
 }
 
-//upstream publisher avatar > litert-community
+//upstream publisher avatar over quantizer
 export function modelAvatarUrl(entry: CatalogEntry | null, repoId: string): string {
-  const owner = (entry?.baseModel ?? repoId).split('/')[0];
+  if (entry?.baseModel) {
+    return `${HF_AVATARS}/${entry.baseModel.split('/')[0]}`;
+  }
+  const owner = repoId.split('/')[0];
+  if (COMMUNITY_QUANTIZERS.has(owner)) {
+    const family = entry?.family ?? familyOf(repoId);
+    const org = FAMILIES.find((f) => f.id === family)?.org;
+    if (org) return `${HF_AVATARS}/${org}`;
+  }
   return `${HF_AVATARS}/${owner}`;
 }
 
-type HFSibling ={ rfilename: string; size?: number };
+type HFSibling = { rfilename: string; size?: number };
 type HFModel = {
   id: string;
   gated?: boolean | string;
@@ -176,7 +249,7 @@ function sanitize(parsed: unknown): Store {
   return { families, entries };
 }
 
-//retried, settings may be closed
+//retried because settings may be closed
 export async function hydrateLiteRTCatalog(): Promise<void> {
   if (hydrated) return;
   try {
@@ -184,13 +257,13 @@ export async function hydrateLiteRTCatalog(): Promise<void> {
     store = raw ? sanitize(JSON.parse(raw)) : { ...EMPTY_STORE };
     hydrated = true;
   } catch (error) {
-    console.warn('[litertCatalog] could not read the stored catalog:', error);
+    console.warn('[ggufCatalog] could not read the stored catalog:', error);
   }
 }
 
 function persist(): void {
   Settings.setLocal(CACHE_KEY, JSON.stringify(store)).catch((error) => {
-    console.warn('[litertCatalog] could not store the catalog:', error);
+    console.warn('[ggufCatalog] could not store the catalog:', error);
   });
 }
 
@@ -213,33 +286,65 @@ async function getJson(url: string): Promise<any> {
   return response.json();
 }
 
+function encodeHfPath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
 //runnable judged on list metadata
 function usableRepo(model: HFModel): boolean {
-  //gated repos need licences, avoid those
   if (model.gated !== false) return false;
-  //untagged repos keep the gemma builds
   if (model.pipeline_tag && !CHAT_PIPELINES.includes(model.pipeline_tag)) return false;
-  const files = (model.siblings ?? []).map((s) => s.rfilename);
-  if (!files.some((f) => f.endsWith(MODEL_EXT) && !VENDOR_BUILD.test(f))) return false;
+  if (NON_CHAT_MODEL.test(model.id) || (model.tags ?? []).some((t) => NON_CHAT_MODEL.test(t))) {
+    return false;
+  }
+  const siblings = model.siblings ?? [];
+  if (siblings.length > 0) {
+    const hasMain = siblings.some(
+      (s) => s.rfilename.toLowerCase().endsWith(MODEL_EXT)
+        && !isCompanionFile(s.rfilename)
+        && !isShardFile(s.rfilename),
+    );
+    if (!hasMain) return false;
+  }
   return plausibleOnDevice(model.id);
 }
 
-//one listing call, public models only
 export async function fetchFamilies(): Promise<ModelFamily[]> {
-  const url = `${HF_API}?author=${CATALOG_AUTHOR}&filter=litert-lm&full=true&sort=downloads&direction=-1&limit=${LIST_LIMIT}`;
-  const models: HFModel[] = await getJson(url);
+  const [ggmlModels, topModels]: [HFModel[], HFModel[]] = await Promise.all([
+    getJson(`${HF_API}?author=ggml-org&filter=gguf&full=true&sort=downloads&direction=-1&limit=60`),
+    getJson(`${HF_API}?filter=gguf&full=true&sort=downloads&direction=-1&limit=${LIST_LIMIT}`),
+  ]);
+
+  const seenIds = new Set<string>();
+  const seenLabels = new Set<string>();
+  const survivors: HFModel[] = [];
+
+  for (const model of [...ggmlModels, ...topModels]) {
+    const owner = model.id.split('/')[0];
+    if (!TRUSTED_AUTHORS.has(owner)) continue;
+    if (!usableRepo(model)) continue;
+    if (seenIds.has(model.id)) continue;
+    const labelKey = repoLabel(model.id).toLowerCase();
+    //dedupe mirrors keeping ggml-org first
+    if (seenLabels.has(labelKey)) continue;
+    seenIds.add(model.id);
+    seenLabels.add(labelKey);
+    survivors.push(model);
+  }
+
+  survivors.sort((a, b) => (b.downloads ?? 0) - (a.downloads ?? 0));
 
   const byFamily = new Map<string, string[]>();
-  for (const model of models) {
-    if (!usableRepo(model)) continue;
-
+  for (const model of survivors) {
     const family = familyOf(model.id);
     const repos = byFamily.get(family) ?? [];
     repos.push(model.id);
     byFamily.set(family, repos);
 
-    //list metadata cached, sizes cost calls
     const known = store.entries[model.id];
+    const hasMmproj = (model.siblings ?? []).some(
+      (s) => MMPROJ_NAME.test(s.rfilename) && !isShardFile(s.rfilename),
+    );
     store.entries[model.id] = {
       repoId: model.id,
       label: repoLabel(model.id),
@@ -247,13 +352,18 @@ export async function fetchFamilies(): Promise<ModelFamily[]> {
       file: known?.file ?? '',
       url: known?.url ?? '',
       sizeBytes: known?.sizeBytes ?? 0,
-      capabilities: capabilitiesFromTags(model.id, model.tags ?? [], model.pipeline_tag),
-      baseModel: baseModelFromTags(model.tags ?? []),
+      modelSizeBytes: known?.modelSizeBytes,
+      mmprojFile: known?.mmprojFile,
+      mmprojUrl: known?.mmprojUrl,
+      mmprojSizeBytes: known?.mmprojSizeBytes,
+      capabilities: known?.url
+        ? known.capabilities
+        : capabilitiesFromRepo(model.id, model.tags ?? [], model.pipeline_tag, hasMmproj),
+      baseModel: baseModelFromTags(model.tags ?? []) ?? known?.baseModel,
       contextLength: known?.contextLength,
     };
   }
 
-  //families keep the api popularity order
   const families: ModelFamily[] = [];
   for (const [id, repoIds] of byFamily) {
     families.push({ id, label: familyLabel(id), repoIds });
@@ -265,71 +375,103 @@ export async function fetchFamilies(): Promise<ModelFamily[]> {
   return families;
 }
 
-//smallest fitting build keeps headroom
-//gpu gemma build garbles on litert
-function pickFile(siblings: HFSibling[]): { file: string; sizeBytes: number } | null {
-  const candidates = siblings
-    .filter((s) => s.rfilename.endsWith(MODEL_EXT) && !VENDOR_BUILD.test(s.rfilename) && (s.size ?? 0) >= MIN_MODEL_BYTES)
-    .sort((a, b) => a.size! - b.size!)
-    .filter((s) => fitsInDeviceMemory(s.size!));
-  const fitting = candidates.find((s) => !GPU_BUILD.test(s.rfilename)) ?? candidates[0];
-  if (!fitting) return null;
-  return { file: fitting.rfilename, sizeBytes: fitting.size! };
+function mmprojRank(filename: string): number {
+  if (/(^|[^a-z])q8_0/i.test(filename)) return 0;
+  if (/(^|[^a-z])f16/i.test(filename)) return 1;
+  if (/(^|[^a-z])bf16/i.test(filename)) return 2;
+  if (/(^|[^a-z])f32/i.test(filename)) return 3;
+  return 4;
 }
 
-//manifest decides capabilities and cache
-async function readManifest(repoId: string): Promise<{ capabilities: string[] | null; contextLength: number }> {
-  try {
-    const manifest = await getJson(`https://huggingface.co/${repoId}/raw/main/litertlm_manifest.json`);
-    const contextLength = Number(manifest?.model?.context_length);
-    const declared = manifest?.model?.capabilities;
-    let capabilities: string[] | null = null;
-    if (declared) {
-      capabilities = [];
-      if (declared.vision) capabilities.push('vision');
-      if (declared.audio) capabilities.push('audio');
-      if (declared.thinking?.declared) capabilities.push('thinking');
-    }
-    return { capabilities, contextLength: contextLength > 0 ? contextLength : 0 };
-  } catch {
-    return { capabilities: null, contextLength: 0 };
-  }
+function quantRank(filename: string): number {
+  if (/q4_k_m/i.test(filename)) return 0;
+  if (/iq4_xs|q4_k_s|q4_0|q4_k_l|iq4_nl/i.test(filename)) return 1;
+  if (/q4/i.test(filename)) return 2;
+  if (/q5_k_m|q5_k_s|q5_0/i.test(filename)) return 3;
+  if (/q3_k_m|q3_k_l|iq3_m/i.test(filename)) return 4;
+  if (/q8_0/i.test(filename)) return 5;
+  return 6;
 }
 
-//one call per repo, for sizes
+type PickedFiles = {
+  file: string;
+  modelSizeBytes: number;
+  mmprojFile?: string;
+  mmprojSizeBytes?: number;
+};
+
+function pickFiles(siblings: HFSibling[]): PickedFiles | null {
+  const ggufs = siblings.filter(
+    (s) => s.rfilename.toLowerCase().endsWith(MODEL_EXT) && typeof s.size === 'number' && !isShardFile(s.rfilename),
+  );
+
+  const projectors = ggufs
+    .filter((s) => MMPROJ_NAME.test(s.rfilename) && s.size! >= MIN_MMPROJ_BYTES)
+    .sort((a, b) => mmprojRank(a.rfilename) - mmprojRank(b.rfilename) || a.size! - b.size!);
+  const mmproj = projectors[0];
+  const mmprojSize = mmproj?.size ?? 0;
+
+  const fitting = ggufs
+    .filter((s) => !isCompanionFile(s.rfilename) && s.size! >= MIN_MODEL_BYTES)
+    .filter((s) => fitsInDeviceMemory(s.size! + mmprojSize))
+    .sort((a, b) => quantRank(a.rfilename) - quantRank(b.rfilename) || a.size! - b.size!);
+
+  const model = fitting[0];
+  if (!model) return null;
+
+  return {
+    file: model.rfilename,
+    modelSizeBytes: model.size!,
+    ...(mmproj ? { mmprojFile: mmproj.rfilename, mmprojSizeBytes: mmproj.size! } : {}),
+  };
+}
+
+//one call per repo for sizes
 async function resolveEntry(repoId: string): Promise<CatalogEntry | null> {
   try {
     const model: HFModel = await getJson(`${HF_API}/${repoId}?blobs=true`);
-    const picked = pickFile(model.siblings ?? []);
+    const picked = pickFiles(model.siblings ?? []);
     if (!picked) return null;
 
-    const hasManifest = (model.siblings ?? []).some((s) => s.rfilename === 'litertlm_manifest.json');
-    const manifest = hasManifest ? await readManifest(repoId) : null;
-    const capabilities = manifest?.capabilities
-      ?? capabilitiesFromTags(repoId, model.tags ?? [], model.pipeline_tag);
+    const modelSize = picked.modelSizeBytes;
+    const mmprojSize = picked.mmprojSizeBytes ?? 0;
+    const capabilities = capabilitiesFromRepo(
+      repoId,
+      model.tags ?? [],
+      model.pipeline_tag,
+      Boolean(picked.mmprojFile),
+    );
 
     const entry: CatalogEntry = {
       repoId,
       label: repoLabel(repoId),
       family: familyOf(repoId),
       file: picked.file,
-      url: `https://huggingface.co/${repoId}/resolve/main/${picked.file}`,
-      sizeBytes: picked.sizeBytes,
+      url: `https://huggingface.co/${repoId}/resolve/main/${encodeHfPath(picked.file)}`,
+      sizeBytes: modelSize + mmprojSize,
+      modelSizeBytes: modelSize,
+      ...(picked.mmprojFile
+        ? {
+            mmprojFile: picked.mmprojFile,
+            mmprojUrl: `https://huggingface.co/${repoId}/resolve/main/${encodeHfPath(picked.mmprojFile)}`,
+            mmprojSizeBytes: picked.mmprojSizeBytes,
+          }
+        : {}),
       capabilities,
       baseModel: baseModelFromTags(model.tags ?? []),
-      contextLength: manifest?.contextLength ?? 0,
+      contextLength: store.entries[repoId]?.contextLength,
     };
     store.entries[repoId] = entry;
     return entry;
   } catch (error) {
-    console.warn(`[litertCatalog] could not read ${repoId}:`, error);
+    console.warn(`[ggufCatalog] could not read ${repoId}:`, error);
     return null;
   }
 }
 
 const bySize = (a: CatalogEntry, b: CatalogEntry) => a.sizeBytes - b.sizeBytes;
 
-//real size when resolved, else param guess
+//real size when resolved else guess
 function estimatedBytes(entry: CatalogEntry | undefined): number | null {
   if (!entry) return null;
   if (entry.sizeBytes > 0) return entry.sizeBytes;
@@ -340,6 +482,12 @@ function estimatedBytes(entry: CatalogEntry | undefined): number | null {
 //model kv cache or 0
 export function modelContextCap(repoId: string): number {
   return store.entries[repoId]?.contextLength ?? 0;
+}
+
+export function setModelContextCap(repoId: string, contextLength: number): void {
+  if (contextLength <= 0 || !store.entries[repoId]) return;
+  store.entries[repoId].contextLength = contextLength;
+  persist();
 }
 
 //closest sizes across the listed families
@@ -357,7 +505,7 @@ export function similarModels(repoId: string, limit = 6): string[] {
     .map((c) => c.id);
 }
 
-//same brand, catalog popularity order
+//same brand catalog popularity order
 export function sameFamilyModels(repoId: string): string[] {
   const family = familyOf(repoId);
   //other mixes unrelated brands
@@ -366,19 +514,18 @@ export function sameFamilyModels(repoId: string): string[] {
   return listed.filter((id) => id !== repoId);
 }
 
-//sizes resolve on pick, not on listing
+//sizes resolve on pick not listing
 export async function fetchCatalogEntry(repoId: string): Promise<CatalogEntry | null> {
   const known = store.entries[repoId];
-  //old entries lack the cache size
-  if (known?.url && known.contextLength !== undefined) return known;
+  if (known?.url) return known;
   const entry = await resolveEntry(repoId);
   persist();
-  return entry ?? (known?.url ? known : null);
+  return entry;
 }
 
 //short cards are link lines
 const MIN_DESCRIPTION_LENGTH = 80;
-//html, headings, lists, tables, images
+//html headings lists tables images
 const NON_PROSE = /^(<|#|\||[-*+>]\s|\d+\.\s|!\[)/;
 
 //first paragraph of model card
@@ -401,7 +548,7 @@ function summarizeReadme(readme: string): string | null {
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/\*\*|__|`/g, '')
       .trim();
-    //drops a sentence leading into a list
+    //drops a sentence leading into list
     if (joined.endsWith(':')) joined = joined.slice(0, joined.lastIndexOf('. ') + 1);
     if (joined.length >= MIN_DESCRIPTION_LENGTH) return joined;
     paragraph = [];
@@ -420,7 +567,7 @@ async function readReadme(repoId: string): Promise<string | null> {
 
 const descriptions = new Map<string, string | null>();
 
-//repos outside the litert catalog name their upstream in tags
+//repos outside catalog name upstream base
 async function readBaseModel(repoId: string): Promise<string | undefined> {
   try {
     const model: HFModel = await getJson(`${HF_API}/${repoId}`);
@@ -430,7 +577,7 @@ async function readBaseModel(repoId: string): Promise<string | undefined> {
   }
 }
 
-//upstream card > litert card if gated
+//upstream card beats quantizer card
 export async function fetchModelDescription(repoId: string): Promise<string | null> {
   if (descriptions.has(repoId)) return descriptions.get(repoId)!;
   const base = repoId in store.entries ? store.entries[repoId].baseModel : await readBaseModel(repoId);
@@ -443,7 +590,7 @@ export async function fetchModelDescription(repoId: string): Promise<string | nu
 export async function searchModels(query: string, signal?: AbortSignal): Promise<CatalogEntry[]> {
   const q = query.trim();
   if (q.length < MIN_SEARCH_LENGTH) return [];
-  const url = `${HF_API}?filter=litert-lm&search=${encodeURIComponent(q)}&full=true&sort=downloads&direction=-1&limit=${SEARCH_LIMIT}`;
+  const url = `${HF_API}?filter=gguf&search=${encodeURIComponent(q)}&full=true&sort=downloads&direction=-1&limit=${SEARCH_LIMIT}`;
   const models: HFModel[] = await getJson(url);
   if (signal?.aborted) return [];
 

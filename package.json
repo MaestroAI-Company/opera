@@ -48,7 +48,7 @@
     "expo-share-intent": "^9.0.0",
     "expo-sharing": "~58.0.21",
     "expo-speech": "~58.0.3",
-    "expo-speech-recognition": "^56.0.1",
+    "expo-speech-recognition": "^58.2.0",
     "expo-splash-screen": "~58.0.12",
     "expo-sqlite": "~58.0.15",
     "expo-status-bar": "~58.0.4",
@@ -58,6 +58,7 @@
     "expo-widgets": "~58.0.28",
     "fflate": "^0.8.3",
     "katex": "^0.18.2",
+    "llama.rn": "^0.13.0",
     "lottie-react-native": "~7.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -70,7 +71,6 @@
     "react-native-gesture-handler": "~3.3.0",
     "react-native-get-random-values": "~1.11.0",
     "react-native-keyboard-controller": "1.22.7",
-    "react-native-litert-lm": "^0.8.2",
     "react-native-nitro-modules": "^0.37.1",
     "react-native-quick-base64": "^3.0.1",
     "react-native-quick-crypto": "^1.1.6",
@@ -112,7 +112,7 @@
   },
   "private": true,
   "allowScripts": {
-    "react-native-litert-lm@0.8.2": true,
+    "llama.rn@0.13.0": true,
     "unrs-resolver@1.12.2": true
   }
 }

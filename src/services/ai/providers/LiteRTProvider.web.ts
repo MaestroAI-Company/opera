@@ -1,12 +1,22 @@
 import { IAIProvider } from './IAIProvider';
 import { ToolCall } from '../tools/ITool';
 
-//native arm64 runtime, absent on web
+//native llama runtime absent on web
 export function getLiteRTModelLabel(modelName: string): string {
   return modelName;
 }
 
-export type LiteRTModelInfo = { id: string; label: string; sizeStr: string };
+export type LiteRTModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
+
+export async function hydrateLegacyLiteRTModels(): Promise<void> {}
+
+export function isLegacyLiteRTModel(): boolean {
+  return false;
+}
+
+export function legacySearchQuery(modelName: string): string {
+  return modelName;
+}
 
 export function getInstalledLiteRTModels(): LiteRTModelInfo[] {
   return [];
@@ -36,7 +46,7 @@ export async function getPendingLiteRTDownload(): Promise<string | null> {
 export function cancelLiteRTDownload(): void {}
 
 export async function downloadLiteRTModel(): Promise<void> {
-  throw new Error('LiteRT-LM is not available on this platform');
+  throw new Error('Local inference is not available on this platform');
 }
 
 export type LiteRTDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
@@ -65,6 +75,6 @@ export class LiteRTProvider implements IAIProvider {
   }
 
   async sendMessage(): Promise<{ toolCalls?: ToolCall[]; content?: string }> {
-    throw new Error('LiteRT-LM is not available on this platform');
+    throw new Error('Local inference is not available on this platform');
   }
 }

@@ -8,10 +8,13 @@ export type RunStatus = 'streaming' | 'done' | 'error' | 'aborted';
 //translate the frequent raw errors
 function describeError(raw?: string): string {
   const text = raw ?? '';
+  if (/LEGACY_LITERT_MODEL/.test(text)) {
+    return t('settings.litert.legacyError');
+  }
   if (/maximum number of tokens|too long|context length|context window/i.test(text)) {
     return t('generation.error.contextLength');
   }
-  if (/insufficient memory|MemoryError|not enough memory|OutOfMemory/i.test(text)) {
+  if (/insufficient memory|MemoryError|not enough memory|OutOfMemory|failed to allocate|ggml_alloc/i.test(text)) {
     return t('generation.error.memory');
   }
   if (/Network request failed|Failed to fetch|ECONNREFUSED|ETIMEDOUT|timeout|Unable to resolve host/i.test(text)) {
@@ -24,7 +27,7 @@ function describeError(raw?: string): string {
     return t('generation.error.missingModel');
   }
   //native sdk matches, not our naming
-  if (/litert|LiteRtLm|tensor_buffer|Status Code/i.test(text)) {
+  if (/litert|LiteRtLm|tensor_buffer|Status Code|rnllama|llama\.cpp|gguf|mtmd/i.test(text)) {
     return t('generation.error.onDevice');
   }
   if (text.trim().length === 0) return t('generation.error.unknown');

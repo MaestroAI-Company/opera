@@ -95,12 +95,12 @@ jobs:
           fi
 
       - name: Install dependencies
-        if: runner.os != 'Windows' || runner.arch != 'ARM64'
+        if: runner.os != 'Windows'
         run: npm install
 
-      # sharp has no arm windows build and the app never runs it
+      # skip native mobile postinstalls on windows (sharp arm64, llama.rn gnu tar)
       - name: Install dependencies without native scripts
-        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        if: runner.os == 'Windows'
         run: |
           npm install --ignore-scripts
           npx patch-package

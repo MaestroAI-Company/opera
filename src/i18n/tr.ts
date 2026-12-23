@@ -1133,6 +1133,13 @@ export const tr = {
   "settings.litert.forceLoad": "Zorla yükle",
   "settings.litert.forceLoadHelp":
     "Bellek ön kontrolünü atlar ve bu cihaz için çok büyük modellerin indirilmesine izin verir. Cihazın belleği dolarsa çökebilir.",
+  "settings.litert.legacyStatus": "Yeniden indirilmeli",
+  "settings.litert.legacyTitle": "Yerel motor güncellendi",
+  "settings.litert.legacyMessage":
+    "Opera artık yeni bir yerel motor (llama.cpp) kullanıyor. {name} depolama alanı açmak için silindi ve katalogdan yeniden indirilmesi gerekiyor.",
+  "settings.litert.legacySearch": "Ara",
+  "settings.litert.legacyError":
+    "Opera yeni bir yerel motora geçti. Bu modeli Ayarlar'dan yeniden indirin.",
   "generation.error.contextLength":
     "Bu sohbet model için çok uzun. Yeni bir sohbet başlatın veya ayarlardan bağlam uzunluğunu artırın.",
   "generation.error.memory":

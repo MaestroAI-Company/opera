@@ -1132,6 +1132,13 @@ export const en = {
   "settings.litert.forceLoad": "Force load",
   "settings.litert.forceLoadHelp":
     "Bypass the memory pre-flight check and allow downloading models too big for this device. May crash if the device runs out of memory.",
+  "settings.litert.legacyStatus": "Re-download needed",
+  "settings.litert.legacyTitle": "On-device engine updated",
+  "settings.litert.legacyMessage":
+    "Opera now uses a new local engine (llama.cpp). {name} was removed to free storage and needs to be downloaded again from the catalog.",
+  "settings.litert.legacySearch": "Search",
+  "settings.litert.legacyError":
+    "Opera switched to a new on-device engine. Re-download this model from Settings.",
   "generation.error.contextLength":
     "This conversation is too long for the model. Start a new chat, or raise the context length in the settings.",
   "generation.error.memory":

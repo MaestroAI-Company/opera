@@ -18,6 +18,7 @@ import {
   DeviceEventEmitter,
   Easing,
   ImageBackground,
+  Keyboard,
   PanResponder,
   Platform,
   Pressable,
@@ -121,6 +122,13 @@ import {
   Suggestion,
 } from "../services/ai/generation/suggestions";
 import { hydrateLiteRTCatalog } from "../services/ai/providers/huggingFaceCatalog";
+import {
+  deleteLiteRTModel,
+  getLiteRTModelLabel,
+  hydrateLegacyLiteRTModels,
+  isLegacyLiteRTModel,
+  legacySearchQuery,
+} from "../services/ai/providers/LiteRTProvider";
 import {
   getOllamaTuning,
   migrateModelSources,
@@ -534,6 +542,7 @@ export default function Index() {
   const [settingsInitialSheet, setSettingsInitialSheet] = useState<{
     service: string;
     url: string;
+    search?: string;
   } | null>(null);
   //a hub release waiting for the user
   const [hubUpdate, setHubUpdate] = useState<{
@@ -548,6 +557,7 @@ export default function Index() {
   const [dbReady, setDbReady] = useState(false);
   const [dbFailed, setDbFailed] = useState(false);
   const [showDataWarning, setShowDataWarning] = useState(false);
+  const [legacyModelModal, setLegacyModelModal] = useState<string | null>(null);
 
   const drawerVisibleRef = useRef(drawerVisible);
   useEffect(() => {
@@ -956,7 +966,9 @@ export default function Index() {
     setSettingsInitialSubPage("main");
     setSettingsInitialSheet(null);
     const cached = Settings.getCached();
-    if (cached.ollamaModel) setSelectedModel(cached.ollamaModel);
+    if (cached.ollamaModel || cached.aiService === "litert") {
+      setSelectedModel(cached.ollamaModel);
+    }
     setAiService(cached.aiService);
     setOllamaUrl(cached.ollamaUrl);
     setSpeakerEnabled(cached.speaker);
@@ -1587,7 +1599,10 @@ export default function Index() {
         AIModule.configure(s.ollamaUrl, tuning.contextLength, tuning.keepAlive);
         AIModule.setMode(s.aiService);
         //model name comes from the catalog
-        await hydrateLiteRTCatalog();
+        await Promise.all([
+          hydrateLiteRTCatalog(),
+          hydrateLegacyLiteRTModels(),
+        ]);
         STT.setLanguage(s.whisperLanguage);
       } catch (e) {
         console.warn("Failed to load settings at boot", e);
@@ -1699,7 +1714,9 @@ export default function Index() {
       () => {
         const cached = Settings.getCached();
         //another device may switch the model
-        if (cached.ollamaModel) setSelectedModel(cached.ollamaModel);
+        if (cached.ollamaModel || cached.aiService === "litert") {
+          setSelectedModel(cached.ollamaModel);
+        }
         setSpeakerEnabled(cached.speaker);
         setAlwaysWhisper(cached.alwaysWhisper);
         setAiService(Settings.getCached().aiService);
@@ -2141,10 +2158,25 @@ export default function Index() {
     [selectedModel],
   );
 
+  //legacy litert models need redownload
+  const blockIfLegacyModel = useCallback(() => {
+    if (
+      aiService === "litert" &&
+      selectedModel &&
+      isLegacyLiteRTModel(selectedModel)
+    ) {
+      Keyboard.dismiss();
+      setLegacyModelModal(selectedModel);
+      return true;
+    }
+    return false;
+  }, [aiService, selectedModel]);
+
   //send a message — creates conversation on first send
   const handleSend = useCallback(
     async (text: string, images?: string[], viaVoice?: boolean) => {
       if (!dbReady && !incognitoMode) return;
+      if (blockIfLegacyModel()) return;
 
       let conv = activeConversation;
       let isFirstMessage = false;
@@ -2318,6 +2350,7 @@ export default function Index() {
       userInstruction,
       aiService,
       ollamaUrl,
+      blockIfLegacyModel,
     ],
   );
 
@@ -2402,6 +2435,7 @@ export default function Index() {
   const handleRegenerate = useCallback(
     async (aiMessageId: string) => {
       if (!activeConversation) return;
+      if (blockIfLegacyModel()) return;
 
       if (generatingConvId === activeConversation.id) {
         GenerationService.stop(activeConversation.id);
@@ -2539,6 +2573,7 @@ export default function Index() {
       aiService,
       userInstruction,
       selectedReflection,
+      blockIfLegacyModel,
     ],
   );
 
@@ -2573,6 +2608,7 @@ export default function Index() {
       const conv = activeConversation;
       if (!session || !conv) return;
       if (!dbReady && !conv.id.startsWith("incognito_")) return;
+      if (blockIfLegacyModel()) return;
 
       const msgIndex = messagesRef.current.findIndex(
         (m) => m.id === session.messageId,
@@ -2741,6 +2777,7 @@ export default function Index() {
       selectedReflection,
       loadConversations,
       setSuggestions,
+      blockIfLegacyModel,
     ],
   );
 
@@ -3173,11 +3210,12 @@ export default function Index() {
                     onFocus={
                       isTablet ? () => setSidebarOpen(false) : undefined
                     }
-                    onSend={(text, images, viaVoice) =>
-                      editSession
+                    onSend={(text, images, viaVoice) => {
+                      if (blockIfLegacyModel()) return false;
+                      return editSession
                         ? confirmEdit(text, images)
-                        : handleSend(text, images, viaVoice)
-                    }
+                        : handleSend(text, images, viaVoice);
+                    }}
                     editing={!!editSession}
                     onEditCancel={handleEditCancel}
                     editDraft={editDraft}
@@ -3602,6 +3640,65 @@ export default function Index() {
             onPress: () => {
               Settings.set("dataWarningDismissed", true);
               setShowDataWarning(false);
+            },
+          },
+        ]}
+      />
+
+      <NotificationModal
+        visible={!!legacyModelModal}
+        title={t("settings.litert.legacyTitle")}
+        message={
+          legacyModelModal
+            ? t("settings.litert.legacyMessage", {
+                name: getLiteRTModelLabel(legacyModelModal),
+              })
+            : undefined
+        }
+        onClose={() => setLegacyModelModal(null)}
+        buttons={[
+          {
+            text: t("common.delete"),
+            style: "secondary",
+            onPress: () => {
+              const target = legacyModelModal;
+              setLegacyModelModal(null);
+              if (!target) return;
+              try {
+                deleteLiteRTModel(target);
+              } catch (e) {
+                console.warn("Could not delete legacy model:", e);
+              }
+              if (selectedModel === target) {
+                setSelectedModel("");
+                Settings.set("ollamaModel", "");
+              }
+            },
+          },
+          {
+            text: t("settings.litert.legacySearch"),
+            style: "primary",
+            onPress: () => {
+              const target = legacyModelModal;
+              setLegacyModelModal(null);
+              if (!target) return;
+              const query = legacySearchQuery(target);
+              try {
+                deleteLiteRTModel(target);
+              } catch (e) {
+                console.warn("Could not delete legacy model:", e);
+              }
+              if (selectedModel === target) {
+                setSelectedModel("");
+                Settings.set("ollamaModel", "");
+              }
+              openDrawerSafely(() =>
+                setSettingsInitialSheet({
+                  service: "litert",
+                  url: "",
+                  search: query,
+                }),
+              );
             },
           },
         ]}

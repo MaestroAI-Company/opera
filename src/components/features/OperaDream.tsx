@@ -24,7 +24,7 @@ import { AIModule } from "../../services/ai/AIModule";
 import { buildSystemPrompt } from "../../services/ai/generation/chatGeneration";
 import { GenerationService } from "../../services/ai/generation/GenerationService";
 import { hydrateLiteRTCatalog } from "../../services/ai/providers/huggingFaceCatalog";
-import { getLiteRTModelLabel, isLiteRTModel } from "../../services/ai/providers/LiteRTProvider";
+import { getLiteRTModelLabel, hydrateLegacyLiteRTModels, isLiteRTModel } from "../../services/ai/providers/LiteRTProvider";
 import { getLocalModelLabel, isLocalModel } from "../../services/ai/providers/LocalProvider";
 import { getOllamaTuning, migrateModelSources } from "../../services/ai/providers/sources";
 import { resolveQuickFlow } from "../../services/ai/quickFlow";
@@ -251,7 +251,7 @@ function OperaDream() {
     const init = async () => {
       try {
         await Promise.all([DB.init(), Settings.init()]);
-        await hydrateLiteRTCatalog();
+        await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
         applySettings(await Settings.load());
       } catch (e) {
         console.warn("Failed to load settings in the dream", e);

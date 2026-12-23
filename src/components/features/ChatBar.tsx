@@ -136,7 +136,11 @@ const compressImageToDataUri = async (uri: string): Promise<string> => {
 };
 
 type ChatInputBarProps = {
-  onSend?: (message: string, images?: string[], viaVoice?: boolean) => void;
+  onSend?: (
+    message: string,
+    images?: string[],
+    viaVoice?: boolean,
+  ) => boolean | void | Promise<unknown>;
   onStop?: () => void;
   onTranscribe?: (
     wavBuffer: ArrayBuffer,
@@ -1208,11 +1212,12 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         return false;
       }
       const images = await buildImages();
-      onSend(
+      const sent = onSend(
         formatDocumentsForPrompt(documents) + finalText,
         [...images, ...documents.flatMap((d) => d.images)],
         voiceText != null,
       );
+      if (sent === false) return false;
       setText("");
       if (Platform.OS === "web") setWebInputHeight(undefined);
       setSelectedFiles([]);

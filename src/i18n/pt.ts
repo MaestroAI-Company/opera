@@ -1104,6 +1104,13 @@ export const pt: Translations = {
   "settings.litert.forceLoad": "Forçar carregamento",
   "settings.litert.forceLoadHelp":
     "Ignora a verificação prévia de memória e permite transferir modelos demasiado grandes para este dispositivo. Pode bloquear se o dispositivo ficar sem memória.",
+  "settings.litert.legacyStatus": "Transferir novamente",
+  "settings.litert.legacyTitle": "Motor local atualizado",
+  "settings.litert.legacyMessage":
+    "O Opera usa agora um novo motor local (llama.cpp). {name} foi removido para libertar espaço e tem de ser transferido novamente a partir do catálogo.",
+  "settings.litert.legacySearch": "Pesquisar",
+  "settings.litert.legacyError":
+    "O Opera mudou de motor local. Transfere novamente este modelo nas definições.",
   "generation.error.contextLength":
     "Esta conversa é demasiado longa para o modelo. Inicia um novo chat ou aumenta o tamanho do contexto nas definições.",
   "generation.error.memory":

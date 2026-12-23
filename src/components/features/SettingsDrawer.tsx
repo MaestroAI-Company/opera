@@ -85,7 +85,9 @@ import {
   getInstalledLiteRTModels,
   getLiteRTModelLabel,
   getPendingLiteRTDownload,
+  hydrateLegacyLiteRTModels,
   isLiteRTModelDownloaded,
+  legacySearchQuery,
   LiteRTDownloadCancelled,
   LiteRTDownloadSnapshot,
   LiteRTModelInfo,
@@ -349,8 +351,9 @@ import AppIcon, { type IconSource } from "../ui/AppIcon";
 
 const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
 
-//tools and video stay hidden here
+//video stays hidden on device
 const LITERT_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
+  "tools",
   "vision",
   "audio",
   "thinking",
@@ -456,7 +459,7 @@ type SettingsDrawerProps = {
   windowed?: boolean;
   initialSubPage?: SubPage;
   //provider whose sheet opens on show
-  initialSheet?: { service: string; url: string } | null;
+  initialSheet?: { service: string; url: string; search?: string } | null;
   //opens the sheet alone, the drawer stays closed
   sheetOnly?: boolean;
   //an opera://hub/pair link to confirm
@@ -2107,7 +2110,7 @@ export default function SettingsDrawer({
         const s = await Settings.load();
         showSettings(s);
         //installed read is synchronous while rendering
-        await hydrateLiteRTCatalog();
+        await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
         setInstalledLitertModels(getInstalledLiteRTModels());
         //apply to services
         const tuning = getOllamaTuning(s.ollamaUrl);
@@ -3063,7 +3066,54 @@ export default function SettingsDrawer({
     );
   };
 
+  const removeLegacyLitert = (modelId: string) => {
+    try {
+      deleteLiteRTModel(modelId);
+    } catch (e) {
+      console.warn("Could not delete the model:", e);
+    }
+    refreshLitertModels();
+    if (onDeviceDisabledModels.includes(modelId)) {
+      saveOnDeviceDisabledModels(
+        onDeviceDisabledModels.filter((m) => m !== modelId),
+      );
+    }
+    const cached = Settings.getCached();
+    if (cached.aiService === "litert" && cached.ollamaModel === modelId) {
+      Settings.set("ollamaModel", "");
+    }
+  };
+
+  const promptLegacyLitert = (model: LiteRTModelInfo) => {
+    Keyboard.dismiss();
+    showAlert(
+      t("settings.litert.legacyTitle"),
+      t("settings.litert.legacyMessage", { name: model.label }),
+      [
+        {
+          text: t("common.delete"),
+          style: "secondary",
+          onPress: () => {
+            setAlertModalVisible(false);
+            removeLegacyLitert(model.id);
+          },
+        },
+        {
+          text: t("settings.litert.legacySearch"),
+          style: "primary",
+          onPress: () => {
+            const query = legacySearchQuery(model.id);
+            setAlertModalVisible(false);
+            removeLegacyLitert(model.id);
+            askHuggingFace(() => openAddModelSearchWith(query));
+          },
+        },
+      ],
+    );
+  };
+
   const openLitertSheet = () => {
+    refreshLitertModels();
     setLitertSearchHandoff(false);
     setLitertBrowseVisible(false);
     setLitertSearchVisible(false);
@@ -3110,6 +3160,31 @@ export default function SettingsDrawer({
     setLitertSearchResults([]);
     setLitertBrowseVisible(true);
     //cache paints, hub refreshes behind
+    const cached = getCachedFamilies();
+    setLitertFamilies(cached);
+    setLitertBrowserFailed(false);
+    setLitertBrowserLoading(cached.length === 0);
+    try {
+      setLitertFamilies(await fetchFamilies());
+    } catch (e) {
+      console.warn("Could not list the hugging face models:", e);
+      setLitertBrowserFailed(cached.length === 0);
+    } finally {
+      setLitertBrowserLoading(false);
+    }
+  };
+
+  const openAddModelSearchWith = async (query: string) => {
+    const trimmed = query.trim();
+    setLitertDetail(null);
+    setHfModelInput(trimmed);
+    setLitertSearchHandoff(false);
+    setLitertSearchResults([]);
+    setLitertSearchFailed(false);
+    setLitertSearchLoading(trimmed.length >= MIN_SEARCH_LENGTH);
+    setLitertBrowseVisible(true);
+    setLitertSearchVisible(true);
+    setLitertSheetVisible(true);
     const cached = getCachedFamilies();
     setLitertFamilies(cached);
     setLitertBrowserFailed(false);
@@ -3235,6 +3310,10 @@ export default function SettingsDrawer({
       openOpenAIAddSheet();
     } else if (service === "local" || service === "litert") {
       openLitertSheet();
+      if (initialSheet.search) {
+        const q = initialSheet.search;
+        askHuggingFace(() => openAddModelSearchWith(q));
+      }
     } else if (service === "ollama") {
       const index = ollamaServers.findIndex((s) => s.url === url);
       if (index < 0) return;
@@ -6056,9 +6135,11 @@ export default function SettingsDrawer({
   //on-device provider, models and options
   const renderLitertContent = () => {
     const localModels = localSheet?.models ?? [];
+    const runnableLitertModels = installedLitertModels.filter((m) => !m.legacy);
+    const legacyLitertModels = installedLitertModels.filter((m) => m.legacy);
     const allModelIds = [
       ...localModels.map((m) => m.id),
-      ...installedLitertModels.map((m) => m.id),
+      ...runnableLitertModels.map((m) => m.id),
     ];
     const disabledSet = new Set(onDeviceDisabledModels);
     const enabledCount = allModelIds.filter(
@@ -6103,7 +6184,9 @@ export default function SettingsDrawer({
             )}
           </View>
 
-          {allModelIds.length === 0 && !downloadingLitert ? (
+          {allModelIds.length === 0 &&
+          legacyLitertModels.length === 0 &&
+          !downloadingLitert ? (
             <Text style={styles.helpText}>
               {t(
                 litertSupported
@@ -6139,7 +6222,7 @@ export default function SettingsDrawer({
                     label: model.label,
                     onPress: () => openLocalModel(model.id),
                   })),
-                  ...installedLitertModels.map((model) => ({
+                  ...runnableLitertModels.map((model) => ({
                     id: model.id,
                     label: model.label,
                     onPress: () => openInstalledLitert(model.id),
@@ -6158,6 +6241,16 @@ export default function SettingsDrawer({
                     onLongPress: () => toggleOnDeviceModel(model.id, !on),
                   };
                 }),
+                ...legacyLitertModels.map((model) => ({
+                  key: model.id,
+                  title: model.label,
+                  icon: plugOutIcon,
+                  active: false,
+                  error: true,
+                  status: t("settings.litert.legacyStatus"),
+                  onPress: () => promptLegacyLitert(model),
+                  onLongPress: () => promptLegacyLitert(model),
+                })),
               ]}
             />
           )}
@@ -7273,7 +7366,7 @@ export default function SettingsDrawer({
               <Text style={styles.litertDetailMeta}>
                 {formatBytes(entry.sizeBytes)}
               </Text>
-              {entry.contextLength != null && (
+              {entry.contextLength != null && entry.contextLength > 0 && (
                 <Text style={styles.litertDetailMeta}>
                   {t("settings.local.sheet.tokens", {
                     count: entry.contextLength.toLocaleString(),

@@ -1104,6 +1104,13 @@ export const de: Translations = {
   "settings.litert.forceLoad": "Laden erzwingen",
   "settings.litert.forceLoadHelp":
     "Überspringt die Speicherprüfung vorab und erlaubt das Herunterladen von Modellen, die für dieses Gerät zu groß sind. Kann abstürzen, wenn dem Gerät der Speicher ausgeht.",
+  "settings.litert.legacyStatus": "Erneut herunterladen",
+  "settings.litert.legacyTitle": "Lokale Engine aktualisiert",
+  "settings.litert.legacyMessage":
+    "Opera nutzt jetzt eine neue lokale Engine (llama.cpp). {name} wurde gelöscht, um Speicher freizugeben, und muss aus dem Katalog erneut heruntergeladen werden.",
+  "settings.litert.legacySearch": "Suchen",
+  "settings.litert.legacyError":
+    "Opera nutzt eine neue lokale Engine. Lade dieses Modell in den Einstellungen erneut herunter.",
   "generation.error.contextLength":
     "Diese Unterhaltung ist für das Modell zu lang. Starte einen neuen Chat oder erhöhe die Kontextlänge in den Einstellungen.",
   "generation.error.memory":

@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
+import { isTauri } from '../platform';
 
 export type LocationSnapshot = {
   latitude: number;
@@ -12,6 +13,16 @@ export type LocationSnapshot = {
 };
 
 const CACHE_TTL_MS = 15 * 60 * 1000;
+//wkwebview blocks navigator.geolocation on macos
+const isMacTauri =
+  isTauri &&
+  typeof navigator !== 'undefined' &&
+  /Mac/i.test(navigator.platform || navigator.userAgent);
+
+async function invokeMac<T>(cmd: string): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd);
+}
 
 class LocationServiceImpl {
   private cache: LocationSnapshot | null = null;
@@ -19,6 +30,7 @@ class LocationServiceImpl {
   //ask os for permission
   async requestPermission(): Promise<boolean> {
     try {
+      if (isMacTauri) return await invokeMac<boolean>('macos_location_request_permission');
       const { status } = await Location.requestForegroundPermissionsAsync();
       return status === 'granted';
     } catch (e) {
@@ -30,6 +42,7 @@ class LocationServiceImpl {
   //read current permission without prompting
   async hasPermission(): Promise<boolean> {
     try {
+      if (isMacTauri) return await invokeMac<boolean>('macos_location_has_permission');
       const { status } = await Location.getForegroundPermissionsAsync();
       return status === 'granted';
     } catch {
@@ -41,6 +54,20 @@ class LocationServiceImpl {
   async refresh(): Promise<LocationSnapshot | null> {
     try {
       if (!(await this.hasPermission())) return null;
+      if (isMacTauri) {
+        const pos = await invokeMac<{ latitude: number; longitude: number; accuracy?: number } | null>(
+          'macos_location_get_position',
+        );
+        if (!pos) return null;
+        const snap: LocationSnapshot = {
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          accuracy: pos.accuracy ?? null,
+          timestamp: Date.now(),
+        };
+        this.cache = snap;
+        return snap;
+      }
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });

@@ -12,8 +12,8 @@ const SEARCH_LIMIT = 40;
 const SEARCH_RESOLVE_MAX = 10;
 export const MIN_SEARCH_LENGTH = 2;
 
-//mmap plus kv cache needs headroom
-const MIN_TOTAL_RAM_RATIO = 2.4;
+//file-backed mmap fits larger and moe models
+const MIN_TOTAL_RAM_RATIO = 1.25;
 
 //rough q4 gate for obvious giants
 const BYTES_PER_PARAM_FLOOR = 0.55e9;
@@ -385,7 +385,7 @@ function mmprojRank(filename: string): number {
 
 function quantRank(filename: string): number {
   if (/q4_k_m/i.test(filename)) return 0;
-  if (/iq4_xs|q4_k_s|q4_0|q4_k_l|iq4_nl/i.test(filename)) return 1;
+  if (/iq4_xs|q4_k_s|q4_0|q4_k_l|iq4_nl|mxfp4/i.test(filename)) return 1;
   if (/q4/i.test(filename)) return 2;
   if (/q5_k_m|q5_k_s|q5_0/i.test(filename)) return 3;
   if (/q3_k_m|q3_k_l|iq3_m/i.test(filename)) return 4;

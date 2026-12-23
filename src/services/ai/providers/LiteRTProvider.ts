@@ -591,8 +591,12 @@ function parseArguments(raw: string): Record<string, any> {
   }
 }
 
-function estimateNeededBytes(modelSizeBytes: number, ctxTokens: number): number {
-  return modelSizeBytes + 256 * 1024 * 1024 + ctxTokens * 64 * 1024;
+function estimateNeededBytes(modelSizeBytes: number, ctxTokens: number, avoidRepack = false): number {
+  //mmap avoids full weight copy
+  const weightRam = avoidRepack
+    ? Math.min(modelSizeBytes * 0.25, 1.5 * 1024 * 1024 * 1024)
+    : modelSizeBytes;
+  return weightRam + 256 * 1024 * 1024 + ctxTokens * 64 * 1024;
 }
 
 //shaped like fetch abort
@@ -731,6 +735,7 @@ export class LiteRTProvider implements IAIProvider {
     const abortedEarly = new Promise<never>((_, reject) => { rejectOnAbort = reject; });
     const onAbort = () => {
       aborted = true;
+      setModelLoading(null);
       try {
         Promise.resolve(this.ctx?.stopCompletion()).catch(() => {});
       } catch {
@@ -794,6 +799,7 @@ export class LiteRTProvider implements IAIProvider {
         if (aborted) return;
         if (!firstTokenAt && (data.token || data.reasoning_content || data.content)) {
           firstTokenAt = Date.now();
+          setModelLoading(null);
         }
         if (data.accumulated_text !== undefined) {
           if (data.reasoning_content && data.reasoning_content.length > sentReasoning) {
@@ -810,6 +816,8 @@ export class LiteRTProvider implements IAIProvider {
       };
 
       this.generating = true;
+      //prefill has no progress callback
+      setModelLoading({});
       let res;
       try {
         res = await ctx.completion(
@@ -832,6 +840,7 @@ export class LiteRTProvider implements IAIProvider {
         throw e;
       } finally {
         this.generating = false;
+        setModelLoading(null);
       }
 
       if (!aborted) {
@@ -984,8 +993,9 @@ export class LiteRTProvider implements IAIProvider {
       : [configuredContext, ...FALLBACK_CONTEXT_TOKENS.filter((c) => c < configuredContext)];
 
     const totalMemory = Device.totalMemory;
+    const avoidRepack = Boolean(totalMemory && model.sizeBytes > totalMemory * 0.35);
     const floorContext = contextCandidates[contextCandidates.length - 1];
-    if (!forceLoad && totalMemory && estimateNeededBytes(model.sizeBytes, floorContext) > totalMemory * 0.85) {
+    if (!forceLoad && totalMemory && estimateNeededBytes(model.sizeBytes, floorContext, avoidRepack) > totalMemory * 0.85) {
       throw new Error('not enough memory for ' + getLiteRTModelLabel(modelName));
     }
 
@@ -998,7 +1008,7 @@ export class LiteRTProvider implements IAIProvider {
           !forceLoad
           && totalMemory
           && contextTokens !== floorContext
-          && estimateNeededBytes(model.sizeBytes, contextTokens) > totalMemory * 0.85
+          && estimateNeededBytes(model.sizeBytes, contextTokens, avoidRepack) > totalMemory * 0.85
         ) {
           continue;
         }
@@ -1017,6 +1027,7 @@ export class LiteRTProvider implements IAIProvider {
             cache_type_v: 'q8_0',
             use_mmap: true,
             use_mlock: false,
+            no_extra_bufts: avoidRepack,
             lazy_mode: 'auto',
             ctx_shift: !needMultimodal,
             ...(androidThreads ? { n_threads: androidThreads } : {}),
@@ -1049,7 +1060,7 @@ export class LiteRTProvider implements IAIProvider {
           this.loadedModel = modelName;
           this.loadedKey = loadKey;
           this.loadedMultimodal = needMultimodal;
-          console.log(`[Llama] loaded: ${modelName} context=${contextTokens} gpu=${ctx.gpu} lib=${ctx.androidLib ?? 'none'} reasonNoGPU=${ctx.reasonNoGPU || 'none'} multimodal=${needMultimodal}`);
+          console.log(`[Llama] loaded: ${modelName} context=${contextTokens} gpu=${ctx.gpu} repack=${!avoidRepack} lib=${ctx.androidLib ?? 'none'} reasonNoGPU=${ctx.reasonNoGPU || 'none'} multimodal=${needMultimodal}`);
           return ctx;
         } catch (e) {
           if (ctx) await ctx.release().catch(() => {});

@@ -50,6 +50,8 @@ class CentralAIModule {
   private capabilitiesCache = new Map<string, string[]>();
   //server of the active provider
   private activeUrl = '';
+  //cached local model for litert chores
+  private localChoreModel?: string | null;
 
   constructor() {
     this.providers = new Map();
@@ -95,6 +97,18 @@ class CentralAIModule {
       throw new Error(`No AI provider configured for mode: ${this.activeMode}`);
     }
     return provider;
+  }
+
+  //cache fast local model for background chores
+  private async resolveLocalChoreModel(): Promise<string | null> {
+    if (this.localChoreModel !== undefined) return this.localChoreModel;
+    try {
+      const models = (await this.providers.get('LOCAL')?.getAvailableModels()) ?? [];
+      this.localChoreModel = models.find((m) => m.includes('fast')) ?? models[0] ?? null;
+    } catch {
+      this.localChoreModel = null;
+    }
+    return this.localChoreModel;
   }
 
   async isAvailable(): Promise<boolean> {
@@ -311,7 +325,7 @@ class CentralAIModule {
     //lets maestro answer which model it runs on
     if (modelName) lines.push(`Underlying Model: ${modelName}`);
     if (Settings.getCached().includeDateTime) {
-      lines.push(`Current Date and Time: ${new Date().toLocaleString()}`);
+      lines.push(`Current Date and Time: ${new Date().toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}`);
     }
     const userName = Settings.getCached().name.trim();
     if (userName) lines.push(`User Name: ${userName}`);
@@ -347,11 +361,25 @@ class CentralAIModule {
     signal?: AbortSignal,
     options?: { think?: boolean | string }
   ): Promise<void> {
+    const processedMessages = await this.processImages(messages);
+    //keep litert kv cache intact during chores
+    if (!target.service && this.activeMode === 'LITERT') {
+      const localModel = await this.resolveLocalChoreModel();
+      const localProvider = localModel ? this.providers.get('LOCAL') : undefined;
+      if (localModel && localProvider) {
+        try {
+          const localPrompt = systemPrompt + this.buildContextBlock(localModel);
+          await localProvider.sendMessage(localModel, localPrompt, processedMessages, onChunk, signal, options);
+          return;
+        } catch (err) {
+          if (signal?.aborted) throw err;
+        }
+      }
+    }
     const provider = target.service
       ? this.providerFor(target.service, target.url)
       : this.getActiveProvider();
     if (!provider) throw new Error(`No AI provider for quick flow source: ${target.service}`);
-    const processedMessages = await this.processImages(messages);
     const enhancedPrompt = systemPrompt + this.buildContextBlock(target.model);
     await provider.sendMessage(target.model, enhancedPrompt, processedMessages, onChunk, signal, options);
   }

@@ -601,6 +601,44 @@ function abortError(): Error {
   return error;
 }
 
+function trimSentence(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const first = clean.split(/(?<=[.!?])\s/)[0] ?? clean;
+  return first.length > maxLen ? first.slice(0, maxLen - 1).trimEnd() + '…' : first;
+}
+
+//shrink tool schemas to speed local prefill
+function compactToolsForLocal(tools: ToolDefinition[]): ToolDefinition[] {
+  return tools.map((tool) => {
+    const props = tool.function.parameters?.properties;
+    const compactProps: Record<string, any> | undefined = props
+      ? Object.fromEntries(
+          Object.entries(props).map(([k, v]: [string, any]) => {
+            if (!v || typeof v !== 'object') return [k, v];
+            const next: Record<string, any> = { type: v.type };
+            if (v.enum) next.enum = v.enum;
+            if (v.items) next.items = v.items;
+            if (typeof v.description === 'string' && v.description.trim()) {
+              next.description = trimSentence(v.description, 48);
+            }
+            return [k, next];
+          }),
+        )
+      : undefined;
+    return {
+      type: tool.type,
+      function: {
+        name: tool.function.name,
+        description: trimSentence(tool.function.description || '', 80),
+        parameters: {
+          ...tool.function.parameters,
+          ...(compactProps ? { properties: compactProps } : {}),
+        },
+      },
+    };
+  });
+}
+
 export class LiteRTProvider implements IAIProvider {
   private ctx: LlamaContext | null = null;
   private loadedModel: string | null = null;
@@ -716,7 +754,9 @@ export class LiteRTProvider implements IAIProvider {
       const nativeTools = tools.length > 0 && canNativeTools;
       const llamaMessages = toLlamaMessages(systemPrompt, messages, this.loadedMultimodal, nativeTools);
 
-      const convSignature = `${systemPrompt}\0${messages[0]?.role ?? ''}:${messages[0]?.content?.slice(0, 200) ?? ''}`;
+      //strip volatile timestamp for cache stability
+      const stablePrompt = systemPrompt.replace(/^(?:- )?Current Date and Time:.*$/m, '');
+      const convSignature = `${stablePrompt}\0${messages[0]?.role ?? ''}:${messages[0]?.content?.slice(0, 200) ?? ''}`;
       //clear recurrent state across different chats
       if (this.lastConvSignature && this.lastConvSignature !== convSignature) {
         await ctx.clearCache(false);
@@ -778,7 +818,7 @@ export class LiteRTProvider implements IAIProvider {
             enable_thinking: wantThinking,
             reasoning_format: ctx.isJinjaSupported() ? 'auto' : 'none',
             ...(wantThinking ? { thinking_budget_tokens: thinkingBudget } : {}),
-            ...(nativeTools ? { tools, tool_choice: 'auto' } : {}),
+            ...(nativeTools ? { tools: compactToolsForLocal(tools), tool_choice: 'auto' } : {}),
           },
           onToken,
         );
@@ -961,6 +1001,7 @@ export class LiteRTProvider implements IAIProvider {
           continue;
         }
 
+        const androidThreads = Platform.OS === 'android' && (!totalMemory || totalMemory >= 7.5e9) ? 6 : undefined;
         const tryInit = (useGpu: boolean) => initLlama({
           model: mainFile.uri,
           n_ctx: contextTokens,
@@ -975,6 +1016,7 @@ export class LiteRTProvider implements IAIProvider {
           use_mlock: false,
           lazy_mode: 'auto',
           ctx_shift: !needMultimodal,
+          ...(androidThreads ? { n_threads: androidThreads } : {}),
         });
 
         let ctx: LlamaContext | null = null;

@@ -1,1 +1,1 @@
-On Android, Maestro's overlay can now open over the lock screen and asks you to unlock before using private data. Open WebUI and other OpenAI-compatible servers now load their models. Maestro knows its model and your screen, tools get their own settings pages, and Hugging Face catalogs ask first. Sampler Profiles is now Devices, tablets and foldables get a better layout, and Linux AppImages start again.
+Opera now displays the download size of Maestro's voice pack and asks before downloading it, and fixes camera and location permissions on macOS.

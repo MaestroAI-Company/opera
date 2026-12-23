@@ -55,6 +55,8 @@ class NotificationServiceImpl {
   private fgOwners = new Set<string>();
   //ids shown without the service
   private fgDenied = new Set<string>();
+  //last progress update timestamp per download
+  private lastDownloadNotifAt = new Map<string, number>();
 
   private async ensureChannel(id: string, name: string, importance: AndroidImportance) {
     if (Platform.OS !== 'android') return null;
@@ -68,6 +70,7 @@ class NotificationServiceImpl {
   //stop service when no owner left
   private async releaseForegroundService(id: string) {
     this.fgOwners.delete(id);
+    this.lastDownloadNotifAt.delete(id);
     if (this.fgOwners.size === 0) await notifee.stopForegroundService();
   }
 
@@ -117,19 +120,26 @@ class NotificationServiceImpl {
     if (Platform.OS === 'ios') return this.updateDownloadActivity(id, modelName, progress, details);
     //only holds the android service
     if (Platform.OS !== 'android') return;
+
+    const alreadyRunning = this.fgOwners.has(id);
+    const now = Date.now();
+    //throttle progress updates to avoid fgs spam
+    if ((alreadyRunning || this.fgDenied.has(id) || this.lastDownloadNotifAt.has(id)) && now - (this.lastDownloadNotifAt.get(id) ?? 0) < 1000) {
+      return;
+    }
+    this.lastDownloadNotifAt.set(id, now);
+
     const channelId = await this.ensureChannel('downloads', 'Model Downloads', AndroidImportance.LOW);
-
     const detailText = details.length > 0 ? `\n${details.join(' • ')}` : '';
-
-    this.fgOwners.add(id);
-    await notifee.displayNotification({
+    const notification = {
       id,
       title: `Downloading ${modelName}`,
       body: `${Math.round(progress * 100)}% downloaded${detailText}`,
       android: {
         channelId: channelId || 'default',
         onlyAlertOnce: true,
-        asForegroundService: true, //keep app alive in background
+        ongoing: true,
+        asForegroundService: !alreadyRunning,
         smallIcon: 'ic_launcher',
         color: getColors().primary,
         progress: {
@@ -137,10 +147,29 @@ class NotificationServiceImpl {
           current: Math.round(progress * 100),
         },
       },
+    };
+
+    if (!alreadyRunning && !this.fgDenied.has(id)) {
+      this.fgOwners.add(id);
+      try {
+        //keep app alive in background
+        await notifee.displayNotification(notification);
+        return;
+      } catch {
+        //android refuses it once backgrounded
+        this.fgOwners.delete(id);
+        this.fgDenied.add(id);
+      }
+    }
+    await notifee.displayNotification({
+      ...notification,
+      android: { ...notification.android, asForegroundService: false },
     });
   }
 
   async displayDownloadFinished(id: string, modelName: string) {
+    this.lastDownloadNotifAt.delete(id);
+    this.fgDenied.delete(id);
     if (Platform.OS === 'ios') return this.endDownloadActivity(id);
     if (Platform.OS !== 'android') return;
     const channelId = await this.ensureChannel('downloads', 'Model Downloads', AndroidImportance.LOW);
@@ -215,6 +244,8 @@ class NotificationServiceImpl {
   }
 
   async cancelNotification(id: string) {
+    this.lastDownloadNotifAt.delete(id);
+    this.fgDenied.delete(id);
     await this.endDownloadActivity(id);
     await this.releaseForegroundService(id);
     await notifee.cancelNotification(id);

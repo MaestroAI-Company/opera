@@ -9,7 +9,7 @@ export type RunStatus = 'streaming' | 'done' | 'error' | 'aborted';
 function describeError(raw?: string): string {
   const text = raw ?? '';
   if (/LEGACY_LITERT_MODEL/.test(text)) {
-    return t('settings.litert.legacyError');
+    return t('settings.llama.legacyError');
   }
   if (/maximum number of tokens|too long|context length|context window/i.test(text)) {
     return t('generation.error.contextLength');

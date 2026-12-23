@@ -76,7 +76,7 @@ import {
   formatBytes,
   getCachedFamilies,
   getCatalogEntry,
-  hydrateLiteRTCatalog,
+  hydrateLlamaCatalog,
   MIN_SEARCH_LENGTH,
   modelAvatarUrl,
   ModelFamily,
@@ -86,20 +86,20 @@ import {
   similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-  cancelLiteRTDownload,
-  deleteLiteRTModel,
-  downloadLiteRTModel,
-  getInstalledLiteRTModels,
-  getLiteRTModelLabel,
-  getPendingLiteRTDownload,
+  cancelLlamaDownload,
+  deleteLlamaModel,
+  downloadLlamaModel,
+  getInstalledLlamaModels,
+  getLlamaModelLabel,
+  getPendingLlamaDownload,
   hydrateLegacyLiteRTModels,
-  isLiteRTModelDownloaded,
+  isLlamaModelDownloaded,
   legacySearchQuery,
-  LiteRTDownloadCancelled,
-  LiteRTDownloadSnapshot,
-  LiteRTModelInfo,
-  subscribeLiteRTDownload,
-} from "../../services/ai/providers/LiteRTProvider";
+  LlamaDownloadCancelled,
+  LlamaDownloadSnapshot,
+  LlamaModelInfo,
+  subscribeLlamaDownload,
+} from "../../services/ai/providers/LlamaProvider";
 import {
   isLocalModel,
   LocalModelSheet,
@@ -138,7 +138,7 @@ import {
   PROMPT_TIERS,
   serializeProviders,
   serializeServers,
-  setLitertPromptTier,
+  setLlamaPromptTier,
   setOnDeviceCapabilities,
   setOnDeviceDisabledModels,
   setOpenAIApiKey,
@@ -378,7 +378,7 @@ const promptApiIcon = require("../../../assets/icons/model/promptapi.png");
 const samplerIcon = require("../../../assets/icons/operaiconEgg.png");
 
 //video stays hidden on device
-const LITERT_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
+const LLAMA_CAPABILITY_IDS: readonly ModelCapabilityId[] = [
   "tools",
   "vision",
   "audio",
@@ -641,7 +641,7 @@ const PromptTierSelector = memo(function PromptTierSelector({
       <Text
         style={[
           styles.settingLabel,
-          !first && styles.litertDetailSection,
+          !first && styles.llamaDetailSection,
           { marginBottom: Spacing.md },
         ]}
       >
@@ -891,7 +891,7 @@ const ModelToggleHeaderCard = memo(function ModelToggleHeaderCard({
   return (
     <View style={styles.sheetCard}>
       {enabled && <ModelHeaderBackdrop uri={avatarUri} source={avatarSource} />}
-      <View style={styles.litertDetailHeader}>
+      <View style={styles.llamaDetailHeader}>
         {showLogo && (
           <ModelHeaderLogo
             uri={avatarUri}
@@ -899,12 +899,12 @@ const ModelToggleHeaderCard = memo(function ModelToggleHeaderCard({
             fallbackIcon={fallbackIcon}
           />
         )}
-        <View style={styles.litertDetailInfo}>
-          <Text style={styles.litertDetailName}>{title}</Text>
+        <View style={styles.llamaDetailInfo}>
+          <Text style={styles.llamaDetailName}>{title}</Text>
           {meta.map(
             (line, i) =>
               !!line && (
-                <Text key={i} style={styles.litertDetailMeta}>
+                <Text key={i} style={styles.llamaDetailMeta}>
                   {line}
                 </Text>
               ),
@@ -973,7 +973,7 @@ const ProviderModelDetail = memo(function ProviderModelDetail({
               </Text>
               <Text
                 style={[
-                  styles.litertDetailMeta,
+                  styles.llamaDetailMeta,
                   styles.modelServerLine,
                   enabled && styles.litText,
                 ]}
@@ -1438,7 +1438,7 @@ export default function SettingsDrawer({
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
   const [lastSyncSize, setLastSyncSize] = useState<number | null>(null);
 
-  const [litertSheetVisible, setLitertSheetVisible] = useState(false);
+  const [llamaSheetVisible, setLlamaSheetVisible] = useState(false);
   const [capabilitySheet, setCapabilitySheet] = useState<{
     capability: ModelCapabilityId;
     enabled: boolean;
@@ -1510,17 +1510,17 @@ export default function SettingsDrawer({
   //id outlives the close so the sheet keeps its content
   const [cloudSetupVisible, setCloudSetupVisible] = useState(false);
   const [cloudSetupId, setCloudSetupId] = useState("");
-  const [litertBrowseVisible, setLitertBrowseVisible] = useState(false);
-  const [litertSearchVisible, setLitertSearchVisible] = useState(false);
-  const [litertDownloadVisible, setLitertDownloadVisible] = useState(false);
-  const [litertDetail, setLitertDetail] = useState<{
+  const [llamaBrowseVisible, setLlamaBrowseVisible] = useState(false);
+  const [llamaSearchVisible, setLlamaSearchVisible] = useState(false);
+  const [llamaDownloadVisible, setLlamaDownloadVisible] = useState(false);
+  const [llamaDetail, setLlamaDetail] = useState<{
     repoId: string;
     entry: CatalogEntry | null;
     loading: boolean;
     //undefined while the card loads
     description?: string | null;
   } | null>(null);
-  const shownLitertDetail = useRetainedValue(litertDetail);
+  const shownLlamaDetail = useRetainedValue(llamaDetail);
   //installed model shown in detail sheet
   const [installedModel, setInstalledModel] = useState<{
     id: string;
@@ -1530,9 +1530,9 @@ export default function SettingsDrawer({
   const addModelScrollRef = useRef<ScrollView>(null);
   const profileCardRef = useRef<View>(null);
   //measured width, the slide's push distance
-  const [litertBodyWidth, setLitertBodyWidth] = useState(320);
+  const [llamaBodyWidth, setLlamaBodyWidth] = useState(320);
   const [addModelBodyWidth, setAddModelBodyWidth] = useState(320);
-  const isLitertSheetWide = wideAt(litertBodyWidth);
+  const isLlamaSheetWide = wideAt(llamaBodyWidth);
 
   const hubSupported = SamplerHub.isSupported();
   const [pairedHub, setPairedHub] = useState<PairedHub | null>(null);
@@ -1625,10 +1625,10 @@ export default function SettingsDrawer({
     instructionsSheetVisible ||
     profileEditVisible ||
     searchSheetVisible ||
-    litertSheetVisible ||
-    litertBrowseVisible ||
-    litertSearchVisible ||
-    litertDownloadVisible ||
+    llamaSheetVisible ||
+    llamaBrowseVisible ||
+    llamaSearchVisible ||
+    llamaDownloadVisible ||
     ollamaDetailIndex !== null ||
     hubDetailUrl !== null ||
     openaiAddVisible ||
@@ -1642,28 +1642,28 @@ export default function SettingsDrawer({
 
   const [hfModelInput, setHfModelInput] = useState("");
   //entry fields hand their focus to the search page
-  const [litertSearchHandoff, setLitertSearchHandoff] = useState(false);
-  const [litertForceLoad, setLitertForceLoadState] = useState(false);
-  const [litertContextLength, setLitertContextLengthState] = useState("8192");
-  const [installedLitertModels, setInstalledLitertModels] = useState<
-    LiteRTModelInfo[]
+  const [llamaSearchHandoff, setLlamaSearchHandoff] = useState(false);
+  const [llamaForceLoad, setLlamaForceLoadState] = useState(false);
+  const [llamaContextLength, setLlamaContextLengthState] = useState("8192");
+  const [installedLlamaModels, setInstalledLlamaModels] = useState<
+    LlamaModelInfo[]
   >([]);
-  const [downloadingLitert, setDownloadingLitert] = useState<string | null>(
+  const [downloadingLlama, setDownloadingLlama] = useState<string | null>(
     null,
   );
-  const shownDownloadingLitert = useRetainedValue(downloadingLitert);
-  const [litertDownloadProgress, setLitertDownloadProgress] =
-    useState<LiteRTDownloadSnapshot | null>(null);
+  const shownDownloadingLlama = useRetainedValue(downloadingLlama);
+  const [llamaDownloadProgress, setLlamaDownloadProgress] =
+    useState<LlamaDownloadSnapshot | null>(null);
   //families browse as carousels
-  const [litertFamilies, setLitertFamilies] = useState<ModelFamily[]>([]);
-  const [litertSearchResults, setLitertSearchResults] = useState<
+  const [llamaFamilies, setLlamaFamilies] = useState<ModelFamily[]>([]);
+  const [llamaSearchResults, setLlamaSearchResults] = useState<
     CatalogEntry[]
   >([]);
-  const [litertBrowserLoading, setLitertBrowserLoading] = useState(false);
-  const [litertBrowserFailed, setLitertBrowserFailed] = useState(false);
+  const [llamaBrowserLoading, setLlamaBrowserLoading] = useState(false);
+  const [llamaBrowserFailed, setLlamaBrowserFailed] = useState(false);
   //kept apart so the catalog never shows a search state
-  const [litertSearchLoading, setLitertSearchLoading] = useState(false);
-  const [litertSearchFailed, setLitertSearchFailed] = useState(false);
+  const [llamaSearchLoading, setLlamaSearchLoading] = useState(false);
+  const [llamaSearchFailed, setLlamaSearchFailed] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   //sheet may grow up to just under the status bar
@@ -1959,7 +1959,7 @@ export default function SettingsDrawer({
     ];
   };
 
-  const litertContextLengthOptions = withContextFloor("litert", [
+  const llamaContextLengthOptions = withContextFloor("llama", [
     { id: "1024", label: "1k" },
     { id: "2048", label: "2k" },
     { id: "4096", label: "4k" },
@@ -2295,8 +2295,8 @@ export default function SettingsDrawer({
       setShareInstanceUrlState(s.shareInstanceUrl || "");
       setShowRemoteImagesState(s.showRemoteImages);
       setLockScreenConsentState(s.lockScreenConsent);
-      setLitertForceLoadState(s.litertForceLoad);
-      setLitertContextLengthState(String(s.litertContextLength));
+      setLlamaForceLoadState(s.llamaForceLoad);
+      setLlamaContextLengthState(String(s.llamaContextLength));
       setOnDeviceDisabledModelsState(getOnDeviceDisabledModels());
     };
     //other devices change settings through sync
@@ -2310,8 +2310,8 @@ export default function SettingsDrawer({
         const s = await Settings.load();
         showSettings(s);
         //installed read is synchronous while rendering
-        await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
-        setInstalledLitertModels(getInstalledLiteRTModels());
+        await Promise.all([hydrateLlamaCatalog(), hydrateLegacyLiteRTModels()]);
+        setInstalledLlamaModels(getInstalledLlamaModels());
         //apply to services
         const tuning = getOllamaTuning(s.ollamaUrl);
         AIModule.configure(s.ollamaUrl, tuning.contextLength, tuning.keepAlive);
@@ -2414,7 +2414,7 @@ export default function SettingsDrawer({
 
   //built-in facts, read on page open
   useEffect(() => {
-    if (!litertSheetVisible || !localAvailable) return;
+    if (!llamaSheetVisible || !localAvailable) return;
     let cancelled = false;
     AIModule.getLocalModelSheet()
       .then((sheet) => {
@@ -2427,7 +2427,7 @@ export default function SettingsDrawer({
     return () => {
       cancelled = true;
     };
-  }, [litertSheetVisible, localAvailable]);
+  }, [llamaSheetVisible, localAvailable]);
 
   //browsers need a user gesture
   const handleDownloadLocal = async (modelId: string) => {
@@ -3174,19 +3174,19 @@ export default function SettingsDrawer({
     );
   };
 
-  const refreshLitertModels = useCallback(() => {
-    setInstalledLitertModels(getInstalledLiteRTModels());
+  const refreshLlamaModels = useCallback(() => {
+    setInstalledLlamaModels(getInstalledLlamaModels());
   }, []);
 
-  const setLitertForceLoad = (v: boolean) => {
-    setLitertForceLoadState(v);
-    Settings.set("litertForceLoad", v);
+  const setLlamaForceLoad = (v: boolean) => {
+    setLlamaForceLoadState(v);
+    Settings.set("llamaForceLoad", v);
   };
 
-  const setLitertContextLength = (v: string) => {
-    setLitertContextLengthState(v);
+  const setLlamaContextLength = (v: string) => {
+    setLlamaContextLengthState(v);
     const parsed = parseInt(v, 10);
-    if (!isNaN(parsed)) Settings.set("litertContextLength", parsed);
+    if (!isNaN(parsed)) Settings.set("llamaContextLength", parsed);
   };
 
   const saveOnDeviceDisabledModels = (next: string[]) => {
@@ -3202,46 +3202,46 @@ export default function SettingsDrawer({
     );
   };
 
-  const handleDownloadLitert = async (entry: CatalogEntry) => {
-    setLitertDetail(null);
-    setLitertSearchVisible(false);
-    setLitertBrowseVisible(false);
-    setDownloadingLitert(entry.repoId);
-    setLitertDownloadProgress(null);
+  const handleDownloadLlama = async (entry: CatalogEntry) => {
+    setLlamaDetail(null);
+    setLlamaSearchVisible(false);
+    setLlamaBrowseVisible(false);
+    setDownloadingLlama(entry.repoId);
+    setLlamaDownloadProgress(null);
     try {
       //progress arrives through the shared subscription below
-      await downloadLiteRTModel(entry.repoId);
+      await downloadLlamaModel(entry.repoId);
     } catch (e) {
       //failures alert, cancels do not
-      if (!(e instanceof LiteRTDownloadCancelled)) {
+      if (!(e instanceof LlamaDownloadCancelled)) {
         showAlert(
           t("common.error"),
           e instanceof Error ? e.message : String(e),
         );
       }
     } finally {
-      setDownloadingLitert(null);
-      setLitertDownloadProgress(null);
-      setLitertDownloadVisible(false);
-      refreshLitertModels();
+      setDownloadingLlama(null);
+      setLlamaDownloadProgress(null);
+      setLlamaDownloadVisible(false);
+      refreshLlamaModels();
     }
   };
 
-  const handleCancelLitert = () => {
-    if (!downloadingLitert) return;
-    const target = downloadingLitert;
+  const handleCancelLlama = () => {
+    if (!downloadingLlama) return;
+    const target = downloadingLlama;
     showAlert(
-      t("settings.litert.cancelTitle", {
-        name: getLiteRTModelLabel(target),
+      t("settings.llama.cancelTitle", {
+        name: getLlamaModelLabel(target),
       }),
-      t("settings.litert.cancelMessage"),
+      t("settings.llama.cancelMessage"),
       [
         {
           text: t("common.stop"),
           style: "danger",
           onPress: () => {
             setAlertModalVisible(false);
-            cancelLiteRTDownload(target);
+            cancelLlamaDownload(target);
           },
         },
         {
@@ -3253,20 +3253,20 @@ export default function SettingsDrawer({
     );
   };
 
-  const confirmDownloadLitert = (entry: CatalogEntry) => {
+  const confirmDownloadLlama = (entry: CatalogEntry) => {
     showAlert(
-      t("settings.litert.downloadTitle", { name: entry.label }),
-      t("settings.litert.downloadMessage", {
+      t("settings.llama.downloadTitle", { name: entry.label }),
+      t("settings.llama.downloadMessage", {
         name: entry.label,
         size: formatBytes(entry.sizeBytes),
       }),
       [
         {
-          text: t("settings.litert.downloadAction"),
+          text: t("settings.llama.downloadAction"),
           style: "primary",
           onPress: () => {
             setAlertModalVisible(false);
-            handleDownloadLitert(entry);
+            handleDownloadLlama(entry);
           },
         },
         {
@@ -3278,10 +3278,10 @@ export default function SettingsDrawer({
     );
   };
 
-  const handleDeleteLitert = (model: LiteRTModelInfo) => {
+  const handleDeleteLlama = (model: LlamaModelInfo) => {
     showAlert(
-      t("settings.litert.deleteTitle", { name: model.label }),
-      t("settings.litert.deleteMessage"),
+      t("settings.llama.deleteTitle", { name: model.label }),
+      t("settings.llama.deleteMessage"),
       [
         {
           text: t("common.delete"),
@@ -3289,11 +3289,11 @@ export default function SettingsDrawer({
           onPress: () => {
             setAlertModalVisible(false);
             try {
-              deleteLiteRTModel(model.id);
+              deleteLlamaModel(model.id);
             } catch (e) {
               console.warn("Could not delete the model:", e);
             }
-            refreshLitertModels();
+            refreshLlamaModels();
             if (onDeviceDisabledModels.includes(model.id)) {
               saveOnDeviceDisabledModels(
                 onDeviceDisabledModels.filter((m) => m !== model.id),
@@ -3311,45 +3311,45 @@ export default function SettingsDrawer({
     );
   };
 
-  const removeLegacyLitert = (modelId: string) => {
+  const removeLegacyLlama = (modelId: string) => {
     try {
-      deleteLiteRTModel(modelId);
+      deleteLlamaModel(modelId);
     } catch (e) {
       console.warn("Could not delete the model:", e);
     }
-    refreshLitertModels();
+    refreshLlamaModels();
     if (onDeviceDisabledModels.includes(modelId)) {
       saveOnDeviceDisabledModels(
         onDeviceDisabledModels.filter((m) => m !== modelId),
       );
     }
     const cached = Settings.getCached();
-    if (cached.aiService === "litert" && cached.ollamaModel === modelId) {
+    if (cached.aiService === "llama" && cached.ollamaModel === modelId) {
       Settings.set("ollamaModel", "");
     }
   };
 
-  const promptLegacyLitert = (model: LiteRTModelInfo) => {
+  const promptLegacyLlama = (model: LlamaModelInfo) => {
     Keyboard.dismiss();
     showAlert(
-      t("settings.litert.legacyTitle"),
-      t("settings.litert.legacyMessage", { name: model.label }),
+      t("settings.llama.legacyTitle"),
+      t("settings.llama.legacyMessage", { name: model.label }),
       [
         {
           text: t("common.delete"),
           style: "secondary",
           onPress: () => {
             setAlertModalVisible(false);
-            removeLegacyLitert(model.id);
+            removeLegacyLlama(model.id);
           },
         },
         {
-          text: t("settings.litert.legacySearch"),
+          text: t("settings.llama.legacySearch"),
           style: "primary",
           onPress: () => {
             const query = legacySearchQuery(model.id);
             setAlertModalVisible(false);
-            removeLegacyLitert(model.id);
+            removeLegacyLlama(model.id);
             askHuggingFace(() => openAddModelSearchWith(query));
           },
         },
@@ -3357,16 +3357,16 @@ export default function SettingsDrawer({
     );
   };
 
-  const openLitertSheet = () => {
-    refreshLitertModels();
-    setLitertSearchHandoff(false);
-    setLitertBrowseVisible(false);
-    setLitertSearchVisible(false);
-    setLitertDetail(null);
+  const openLlamaSheet = () => {
+    refreshLlamaModels();
+    setLlamaSearchHandoff(false);
+    setLlamaBrowseVisible(false);
+    setLlamaSearchVisible(false);
+    setLlamaDetail(null);
     setInstalledModel(null);
     setSelectedLocalModelId(null);
-    setLitertDownloadVisible(false);
-    setLitertSheetVisible(true);
+    setLlamaDownloadVisible(false);
+    setLlamaSheetVisible(true);
   };
 
   //ask once before hugging face
@@ -3376,8 +3376,8 @@ export default function SettingsDrawer({
       return;
     }
     showAlert(
-      t("settings.litert.huggingFaceTitle"),
-      t("settings.litert.huggingFaceMessage"),
+      t("settings.llama.huggingFaceTitle"),
+      t("settings.llama.huggingFaceMessage"),
       [
         {
           text: t("common.cancel"),
@@ -3385,7 +3385,7 @@ export default function SettingsDrawer({
           onPress: () => setAlertModalVisible(false),
         },
         {
-          text: t("settings.litert.huggingFaceAllow"),
+          text: t("settings.llama.huggingFaceAllow"),
           style: "primary",
           onPress: () => {
             setAlertModalVisible(false);
@@ -3398,100 +3398,100 @@ export default function SettingsDrawer({
   };
 
   const openAddModelSheet = async () => {
-    setLitertDetail(null);
+    setLlamaDetail(null);
     setHfModelInput("");
-    setLitertSearchVisible(false);
-    setLitertSearchHandoff(false);
-    setLitertSearchResults([]);
-    setLitertBrowseVisible(true);
+    setLlamaSearchVisible(false);
+    setLlamaSearchHandoff(false);
+    setLlamaSearchResults([]);
+    setLlamaBrowseVisible(true);
     //cache paints, hub refreshes behind
     const cached = getCachedFamilies();
-    setLitertFamilies(cached);
-    setLitertBrowserFailed(false);
-    setLitertBrowserLoading(cached.length === 0);
+    setLlamaFamilies(cached);
+    setLlamaBrowserFailed(false);
+    setLlamaBrowserLoading(cached.length === 0);
     try {
-      setLitertFamilies(await fetchFamilies());
+      setLlamaFamilies(await fetchFamilies());
     } catch (e) {
       console.warn("Could not list the hugging face models:", e);
-      setLitertBrowserFailed(cached.length === 0);
+      setLlamaBrowserFailed(cached.length === 0);
     } finally {
-      setLitertBrowserLoading(false);
+      setLlamaBrowserLoading(false);
     }
   };
 
   const openAddModelSearchWith = async (query: string) => {
     const trimmed = query.trim();
-    setLitertDetail(null);
+    setLlamaDetail(null);
     setHfModelInput(trimmed);
-    setLitertSearchHandoff(false);
-    setLitertSearchResults([]);
-    setLitertSearchFailed(false);
-    setLitertSearchLoading(trimmed.length >= MIN_SEARCH_LENGTH);
-    setLitertBrowseVisible(true);
-    setLitertSearchVisible(true);
-    setLitertSheetVisible(true);
+    setLlamaSearchHandoff(false);
+    setLlamaSearchResults([]);
+    setLlamaSearchFailed(false);
+    setLlamaSearchLoading(trimmed.length >= MIN_SEARCH_LENGTH);
+    setLlamaBrowseVisible(true);
+    setLlamaSearchVisible(true);
+    setLlamaSheetVisible(true);
     const cached = getCachedFamilies();
-    setLitertFamilies(cached);
-    setLitertBrowserFailed(false);
-    setLitertBrowserLoading(cached.length === 0);
+    setLlamaFamilies(cached);
+    setLlamaBrowserFailed(false);
+    setLlamaBrowserLoading(cached.length === 0);
     try {
-      setLitertFamilies(await fetchFamilies());
+      setLlamaFamilies(await fetchFamilies());
     } catch (e) {
       console.warn("Could not list the hugging face models:", e);
-      setLitertBrowserFailed(cached.length === 0);
+      setLlamaBrowserFailed(cached.length === 0);
     } finally {
-      setLitertBrowserLoading(false);
+      setLlamaBrowserLoading(false);
     }
   };
 
   //queries hit the hub, not families
-  const runLitertSearch = useCallback(
+  const runLlamaSearch = useCallback(
     async (query: string, signal: AbortSignal) => {
-      setLitertSearchFailed(false);
-      setLitertSearchLoading(true);
+      setLlamaSearchFailed(false);
+      setLlamaSearchLoading(true);
       try {
         const results = await searchModels(query, signal);
-        if (!signal.aborted) setLitertSearchResults(results);
+        if (!signal.aborted) setLlamaSearchResults(results);
       } catch (e) {
         console.warn("Could not search the hugging face models:", e);
-        if (!signal.aborted) setLitertSearchFailed(true);
+        if (!signal.aborted) setLlamaSearchFailed(true);
       } finally {
-        if (!signal.aborted) setLitertSearchLoading(false);
+        if (!signal.aborted) setLlamaSearchLoading(false);
       }
     },
     [],
   );
 
-  const openLitertSearch = () => {
+  const openLlamaSearch = () => {
     setHfModelInput("");
-    setLitertSearchResults([]);
-    setLitertSearchLoading(false);
-    setLitertSearchFailed(false);
-    setLitertSearchHandoff(true);
-    setLitertSearchVisible(true);
+    setLlamaSearchResults([]);
+    setLlamaSearchLoading(false);
+    setLlamaSearchFailed(false);
+    setLlamaSearchHandoff(true);
+    setLlamaSearchVisible(true);
   };
 
   //sizes resolve on open, not on listing
-  const openLitertDetail = async (repoId: string) => {
+  const openLlamaDetail = async (repoId: string) => {
     //keyboard slides away with the push
     Keyboard.dismiss();
-    if (litertDetail !== null) {
+    if (llamaDetail !== null) {
       //similar model swaps in place
       addModelScrollRef.current?.scrollTo({ y: 0, animated: false });
     }
-    setLitertDetail({ repoId, entry: null, loading: true });
+    setLlamaDetail({ repoId, entry: null, loading: true });
     fetchModelDescription(repoId).then((description) =>
-      setLitertDetail((prev) =>
+      setLlamaDetail((prev) =>
         prev?.repoId === repoId ? { ...prev, description } : prev,
       ),
     );
     const entry = await fetchCatalogEntry(repoId);
-    setLitertDetail((prev) =>
+    setLlamaDetail((prev) =>
       prev?.repoId === repoId ? { ...prev, entry, loading: false } : prev,
     );
   };
 
-  const openInstalledLitert = (repoId: string) => {
+  const openInstalledLlama = (repoId: string) => {
     Keyboard.dismiss();
     setInstalledModel({ id: repoId });
     fetchModelDescription(repoId).then((description) =>
@@ -3506,14 +3506,14 @@ export default function SettingsDrawer({
     setSelectedLocalModelId(modelId);
   };
 
-  const openLitertDownload = () => {
+  const openLlamaDownload = () => {
     Keyboard.dismiss();
-    setLitertDownloadVisible(true);
+    setLlamaDownloadVisible(true);
   };
 
-  const litertFamilyName = (family: ModelFamily) =>
+  const llamaFamilyName = (family: ModelFamily) =>
     family.id === OTHER_FAMILY_ID
-      ? t("settings.litert.familyOther")
+      ? t("settings.llama.familyOther")
       : family.label;
 
   const setProviderEnabled = (ids: string | string[], enabled: boolean) => {
@@ -3531,9 +3531,9 @@ export default function SettingsDrawer({
   };
 
   //built-in models live under on-device
-  const litertSupported = isProviderSupported("litert");
+  const llamaSupported = isProviderSupported("llama");
   const onDeviceProviders = [
-    ...(litertSupported ? ["litert"] : []),
+    ...(llamaSupported ? ["llama"] : []),
     ...(localAvailable ? ["local"] : []),
   ];
 
@@ -3549,8 +3549,8 @@ export default function SettingsDrawer({
     const { service, url } = initialSheet;
     if (service === "add") {
       openOpenAIAddSheet();
-    } else if (service === "local" || service === "litert") {
-      openLitertSheet();
+    } else if (service === "local" || service === "llama") {
+      openLlamaSheet();
       if (initialSheet.search) {
         const q = initialSheet.search;
         askHuggingFace(() => openAddModelSearchWith(q));
@@ -3576,32 +3576,32 @@ export default function SettingsDrawer({
 
   //dead downloads resume from disk
   useEffect(() => {
-    if (!litertSheetVisible || downloadingLitert) return;
+    if (!llamaSheetVisible || downloadingLlama) return;
     let dropped = false;
-    getPendingLiteRTDownload().then((pending) => {
+    getPendingLlamaDownload().then((pending) => {
       if (dropped || !pending) return;
       const entry = getCatalogEntry(pending);
-      if (entry?.url) handleDownloadLitert(entry);
+      if (entry?.url) handleDownloadLlama(entry);
     });
     return () => {
       dropped = true;
     };
     //eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [litertSheetVisible]);
+  }, [llamaSheetVisible]);
 
   //typing settles before a round trip
   useEffect(() => {
     const query = hfModelInput.trim();
     if (
-      !litertSheetVisible ||
-      !litertBrowseVisible ||
-      !litertSearchVisible ||
+      !llamaSheetVisible ||
+      !llamaBrowseVisible ||
+      !llamaSearchVisible ||
       query.length < MIN_SEARCH_LENGTH
     )
       return;
     const controller = new AbortController();
     const timer = setTimeout(
-      () => runLitertSearch(query, controller.signal),
+      () => runLlamaSearch(query, controller.signal),
       400,
     );
     return () => {
@@ -3610,29 +3610,29 @@ export default function SettingsDrawer({
     };
   }, [
     hfModelInput,
-    litertSheetVisible,
-    litertBrowseVisible,
-    litertSearchVisible,
-    runLitertSearch,
+    llamaSheetVisible,
+    llamaBrowseVisible,
+    llamaSearchVisible,
+    runLlamaSearch,
   ]);
 
   //external downloads still drive this bar
   useEffect(() => {
-    const reportProgress = throttleProgress(setLitertDownloadProgress);
-    return subscribeLiteRTDownload((modelId, snapshot) => {
+    const reportProgress = throttleProgress(setLlamaDownloadProgress);
+    return subscribeLlamaDownload((modelId, snapshot) => {
       if (snapshot) {
-        setDownloadingLitert(modelId);
+        setDownloadingLlama(modelId);
         reportProgress(snapshot);
       } else {
-        setDownloadingLitert((current) =>
+        setDownloadingLlama((current) =>
           current === modelId ? null : current,
         );
-        setLitertDownloadProgress(null);
-        setLitertDownloadVisible(false);
-        refreshLitertModels();
+        setLlamaDownloadProgress(null);
+        setLlamaDownloadVisible(false);
+        refreshLlamaModels();
       }
     });
-  }, [refreshLitertModels]);
+  }, [refreshLlamaModels]);
 
   const setWhisperModel = (v: string) => {
     setWhisperModelState(v);
@@ -4384,13 +4384,13 @@ export default function SettingsDrawer({
       setActiveSubPage("main");
       //keep standalone provider sheet opened from picker
       if (sheetOnlyRef.current) return;
-      setLitertSheetVisible(false);
-      setLitertBrowseVisible(false);
-      setLitertSearchVisible(false);
-      setLitertDetail(null);
+      setLlamaSheetVisible(false);
+      setLlamaBrowseVisible(false);
+      setLlamaSearchVisible(false);
+      setLlamaDetail(null);
       setInstalledModel(null);
       setSelectedLocalModelId(null);
-      setLitertDownloadVisible(false);
+      setLlamaDownloadVisible(false);
       setOllamaDetailIndex(null);
       setHubDetailUrl(null);
       setOpenAIDetailIndex(null);
@@ -5287,13 +5287,13 @@ export default function SettingsDrawer({
           <View style={styles.toggleGroupRow}>
             <View style={styles.toggleGroupContent}>
               <Text style={styles.settingLabel}>
-                {t("settings.litert.forceLoad")}
+                {t("settings.llama.forceLoad")}
               </Text>
               <Text style={[styles.helpText, { marginBottom: 0 }]}>
-                {t("settings.litert.forceLoadHelp")}
+                {t("settings.llama.forceLoadHelp")}
               </Text>
             </View>
-            <Toggle checked={litertForceLoad} onToggle={setLitertForceLoad} />
+            <Toggle checked={llamaForceLoad} onToggle={setLlamaForceLoad} />
           </View>
         </View>
       </View>
@@ -6230,7 +6230,7 @@ export default function SettingsDrawer({
                         Platform.OS === "android" || Platform.OS === "ios"
                           ? phoneIcon
                           : laptopIcon,
-                      title: t("settings.service.litert"),
+                      title: t("settings.service.llama"),
                       active: onDeviceProviders.some((id) =>
                         enabledProviders.includes(id),
                       ),
@@ -6241,7 +6241,7 @@ export default function SettingsDrawer({
                           ? "settings.service.on"
                           : "settings.service.off",
                       ),
-                      onPress: openLitertSheet,
+                      onPress: openLlamaSheet,
                     },
                   ]
                 : []),
@@ -6457,13 +6457,13 @@ export default function SettingsDrawer({
   };
 
   //on-device provider, models and options
-  const renderLitertContent = () => {
+  const renderLlamaContent = () => {
     const localModels = localSheet?.models ?? [];
-    const runnableLitertModels = installedLitertModels.filter((m) => !m.legacy);
-    const legacyLitertModels = installedLitertModels.filter((m) => m.legacy);
+    const runnableLlamaModels = installedLlamaModels.filter((m) => !m.legacy);
+    const legacyLlamaModels = installedLlamaModels.filter((m) => m.legacy);
     const allModelIds = [
       ...localModels.map((m) => m.id),
-      ...runnableLitertModels.map((m) => m.id),
+      ...runnableLlamaModels.map((m) => m.id),
     ];
     const disabledSet = new Set(onDeviceDisabledModels);
     const enabledCount = allModelIds.filter(
@@ -6484,20 +6484,20 @@ export default function SettingsDrawer({
     const cachedLocalCount =
       cachedLocal.length > 0
         ? cachedLocal.length
-        : getCachedModels("litert").filter(isLocalModel).length;
+        : getCachedModels("llama").filter(isLocalModel).length;
     const localSkeletonCount =
       cachedLocalCount +
-        installedLitertModels.length +
-        (downloadingLitert ? 1 : 0) || DEFAULT_SKELETON_COUNT;
+        installedLlamaModels.length +
+        (downloadingLlama ? 1 : 0) || DEFAULT_SKELETON_COUNT;
 
     return (
       <>
         {renderProviderToggle(
           onDeviceProviders,
-          t("settings.service.litert"),
+          t("settings.service.llama"),
           t(
-            litertSupported
-              ? "settings.service.litertHelp"
+            llamaSupported
+              ? "settings.service.llamaHelp"
               : "settings.service.localHelp",
           ),
           undefined,
@@ -6511,7 +6511,7 @@ export default function SettingsDrawer({
                 ? t("settings.ollama.modelsCount", {
                     count: `${enabledCount}/${allModelIds.length}`,
                   })
-                : t("settings.litert.modelTitle")}
+                : t("settings.llama.modelTitle")}
             </Text>
             {!localSheetLoading && allModelIds.length > 0 && (
               <Checkbox checked={allOn} onToggle={setAllOn} />
@@ -6521,34 +6521,34 @@ export default function SettingsDrawer({
           {localSheetLoading ? (
             <CardGridSkeleton count={localSkeletonCount} />
           ) : allModelIds.length === 0 &&
-            legacyLitertModels.length === 0 &&
-            !downloadingLitert ? (
+            legacyLlamaModels.length === 0 &&
+            !downloadingLlama ? (
             <Text style={styles.helpText}>
               {t(
-                litertSupported
-                  ? "settings.litert.help"
+                llamaSupported
+                  ? "settings.llama.help"
                   : "settings.local.help",
               )}
             </Text>
           ) : (
             <CardGrid
               cards={[
-                ...(downloadingLitert
+                ...(downloadingLlama
                   ? [
                       {
                         key: "downloading",
-                        title: getLiteRTModelLabel(downloadingLitert),
+                        title: getLlamaModelLabel(downloadingLlama),
                         avatarUri: modelAvatarUrl(
-                          getCatalogEntry(downloadingLitert),
-                          downloadingLitert,
+                          getCatalogEntry(downloadingLlama),
+                          downloadingLlama,
                         ),
-                        progress: litertDownloadProgress?.progress ?? 0,
-                        status: t("settings.litert.downloadingPercent", {
+                        progress: llamaDownloadProgress?.progress ?? 0,
+                        status: t("settings.llama.downloadingPercent", {
                           percent: Math.round(
-                            (litertDownloadProgress?.progress ?? 0) * 100,
+                            (llamaDownloadProgress?.progress ?? 0) * 100,
                           ),
                         }),
-                        onPress: openLitertDownload,
+                        onPress: openLlamaDownload,
                       },
                     ]
                   : []),
@@ -6560,7 +6560,7 @@ export default function SettingsDrawer({
                     avatarUri: undefined,
                     onPress: () => openLocalModel(model.id),
                   })),
-                  ...runnableLitertModels.map((model) => ({
+                  ...runnableLlamaModels.map((model) => ({
                     id: model.id,
                     label: model.label,
                     avatar: undefined,
@@ -6568,7 +6568,7 @@ export default function SettingsDrawer({
                       getCatalogEntry(model.id),
                       model.id,
                     ),
-                    onPress: () => openInstalledLitert(model.id),
+                    onPress: () => openInstalledLlama(model.id),
                   })),
                 ].map((model) => {
                   const on = !disabledSet.has(model.id);
@@ -6586,68 +6586,68 @@ export default function SettingsDrawer({
                     onLongPress: () => toggleOnDeviceModel(model.id, !on),
                   };
                 }),
-                ...legacyLitertModels.map((model) => ({
+                ...legacyLlamaModels.map((model) => ({
                   key: model.id,
                   title: model.label,
                   icon: plugOutIcon,
                   active: false,
                   error: true,
-                  status: t("settings.litert.legacyStatus"),
-                  onPress: () => promptLegacyLitert(model),
-                  onLongPress: () => promptLegacyLitert(model),
+                  status: t("settings.llama.legacyStatus"),
+                  onPress: () => promptLegacyLlama(model),
+                  onLongPress: () => promptLegacyLlama(model),
                 })),
               ]}
             />
           )}
 
           {/* web has the built-in model only */}
-          {litertSupported && (
+          {llamaSupported && (
             <Group
               style={[
                 styles.highlightGroup,
                 styles.modelListReconnect,
-                !!downloadingLitert && styles.highlightGroupDisabled,
+                !!downloadingLlama && styles.highlightGroupDisabled,
               ]}
             >
               <ActionButton
                 icon={add2Icon}
-                label={t("settings.litert.addModel")}
+                label={t("settings.llama.addModel")}
                 variant="highlight"
-                disabled={!!downloadingLitert}
+                disabled={!!downloadingLlama}
                 onPress={() => askHuggingFace(openAddModelSheet)}
               />
             </Group>
           )}
         </View>
 
-        {litertSupported && (
+        {llamaSupported && (
           <View style={styles.sheetCard}>
             <View
               style={[
                 styles.settingRowVertical,
                 { marginBottom: 0 },
-                isLitertSheetWide && styles.toggleGroupRow,
+                isLlamaSheetWide && styles.toggleGroupRow,
               ]}
             >
-              <View style={isLitertSheetWide && styles.toggleGroupContent}>
+              <View style={isLlamaSheetWide && styles.toggleGroupContent}>
                 <Text style={styles.settingLabel}>
-                  {t("settings.litert.contextTitle")}
+                  {t("settings.llama.contextTitle")}
                 </Text>
                 <Text
                   style={[
                     styles.helpText,
-                    !isLitertSheetWide && { marginBottom: Spacing.md },
+                    !isLlamaSheetWide && { marginBottom: Spacing.md },
                   ]}
                 >
-                  {t("settings.litert.contextHelp")}
+                  {t("settings.llama.contextHelp")}
                 </Text>
               </View>
-              <Group style={isLitertSheetWide && sheetSliderStyle}>
+              <Group style={isLlamaSheetWide && sheetSliderStyle}>
                 <Slider
                   icon={message2Icon}
-                  options={litertContextLengthOptions}
-                  selectedValue={litertContextLength}
-                  onSelect={setLitertContextLength}
+                  options={llamaContextLengthOptions}
+                  selectedValue={llamaContextLength}
+                  onSelect={setLlamaContextLength}
                 />
               </Group>
             </View>
@@ -7339,34 +7339,34 @@ export default function SettingsDrawer({
   );
 
   //the hub query waits for enough chars
-  const isLitertQuerying = hfModelInput.trim().length >= MIN_SEARCH_LENGTH;
+  const isLlamaQuerying = hfModelInput.trim().length >= MIN_SEARCH_LENGTH;
 
-  const isLitertMobile = !isLargeScreen && !isDesktop;
-  const litertColumns = isLitertMobile ? 1 : isDesktop ? 3 : 2;
-  const litertGridInnerWidth = Math.max(
+  const isLlamaMobile = !isLargeScreen && !isDesktop;
+  const llamaColumns = isLlamaMobile ? 1 : isDesktop ? 3 : 2;
+  const llamaGridInnerWidth = Math.max(
     0,
     addModelBodyWidth - Spacing.lg2 * 2 - Spacing.md * 2,
   );
   //leave a peek of the next column on the right edge to hint horizontal scroll
-  const litertCardWidth =
-    litertGridInnerWidth > 0
+  const llamaCardWidth =
+    llamaGridInnerWidth > 0
       ? Math.floor(
-          (litertGridInnerWidth - Spacing.lg2 * litertColumns - 28) /
-            litertColumns,
+          (llamaGridInnerWidth - Spacing.lg2 * llamaColumns - 28) /
+            llamaColumns,
         )
       : 280;
 
-  const renderLitertCard = (repoId: string) => {
+  const renderLlamaCard = (repoId: string) => {
     const entry = getCatalogEntry(repoId);
     const uri = modelAvatarUrl(entry, repoId);
-    const meta = isLiteRTModelDownloaded(repoId)
-      ? t("settings.litert.installed")
+    const meta = isLlamaModelDownloaded(repoId)
+      ? t("settings.llama.installed")
       : familyPublisher(entry?.family ?? "");
     return (
       <Pressable
         key={repoId}
-        onPress={() => openLitertDetail(repoId)}
-        style={styles.litertCard}
+        onPress={() => openLlamaDetail(repoId)}
+        style={styles.llamaCard}
       >
         {({
           pressed,
@@ -7380,24 +7380,24 @@ export default function SettingsDrawer({
                   <Image
                     source={{ uri }}
                     blurRadius={100}
-                    style={styles.litertCardBgImage}
+                    style={styles.llamaCardBgImage}
                     resizeMode="cover"
                   />
-                  <View style={styles.litertCardBgTint} />
+                  <View style={styles.llamaCardBgTint} />
                 </View>
               )}
-              <View style={styles.litertCardLogoBox}>
+              <View style={styles.llamaCardLogoBox}>
                 <Image
                   source={{ uri }}
-                  style={styles.litertCardLogo}
+                  style={styles.llamaCardLogo}
                   resizeMode="cover"
                 />
               </View>
-              <View style={styles.litertCardInfo}>
-                <Text style={styles.litertCardName} numberOfLines={2}>
+              <View style={styles.llamaCardInfo}>
+                <Text style={styles.llamaCardName} numberOfLines={2}>
                   {entry?.label ?? repoId.split("/").pop()}
                 </Text>
-                <Text style={styles.litertCardMeta} numberOfLines={1}>
+                <Text style={styles.llamaCardMeta} numberOfLines={1}>
                   {meta}
                 </Text>
               </View>
@@ -7409,7 +7409,7 @@ export default function SettingsDrawer({
   };
 
   //pair models into two-row columns for horizontal scrolling
-  const renderLitertCarousel = (repoIds: string[]) => {
+  const renderLlamaCarousel = (repoIds: string[]) => {
     const columnsList: string[][] = [];
     for (let i = 0; i < repoIds.length; i += 2) {
       columnsList.push(repoIds.slice(i, i + 2));
@@ -7418,30 +7418,30 @@ export default function SettingsDrawer({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.litertCarousel}
-        snapToInterval={!isDesktop ? litertCardWidth + Spacing.lg2 : undefined}
+        contentContainerStyle={styles.llamaCarousel}
+        snapToInterval={!isDesktop ? llamaCardWidth + Spacing.lg2 : undefined}
         snapToAlignment="start"
         decelerationRate={!isDesktop ? "fast" : "normal"}
       >
         {columnsList.map((col, colIndex) => (
           <View
             key={col[0] ?? colIndex}
-            style={[styles.litertCarouselColumn, { width: litertCardWidth }]}
+            style={[styles.llamaCarouselColumn, { width: llamaCardWidth }]}
           >
-            {col.map(renderLitertCard)}
+            {col.map(renderLlamaCard)}
           </View>
         ))}
       </ScrollView>
     );
   };
 
-  const renderLitertSearchResult = (entry: CatalogEntry) => {
+  const renderLlamaSearchResult = (entry: CatalogEntry) => {
     const uri = modelAvatarUrl(entry, entry.repoId);
     return (
       <Pressable
         key={entry.repoId}
-        onPress={() => openLitertDetail(entry.repoId)}
-        style={styles.litertSearchResultRow}
+        onPress={() => openLlamaDetail(entry.repoId)}
+        style={styles.llamaSearchResultRow}
       >
         {({
           pressed,
@@ -7455,26 +7455,26 @@ export default function SettingsDrawer({
                   <Image
                     source={{ uri }}
                     blurRadius={100}
-                    style={styles.litertCardBgImage}
+                    style={styles.llamaCardBgImage}
                     resizeMode="cover"
                   />
-                  <View style={styles.litertCardBgTint} />
+                  <View style={styles.llamaCardBgTint} />
                 </View>
               )}
-              <View style={styles.litertSearchResultLogoBox}>
+              <View style={styles.llamaSearchResultLogoBox}>
                 <Image
                   source={{ uri }}
-                  style={styles.litertSearchResultLogo}
+                  style={styles.llamaSearchResultLogo}
                   resizeMode="cover"
                 />
               </View>
-              <View style={styles.litertSearchResultInfo}>
-                <Text style={styles.litertSearchResultName} numberOfLines={1}>
+              <View style={styles.llamaSearchResultInfo}>
+                <Text style={styles.llamaSearchResultName} numberOfLines={1}>
                   {entry.label}
                 </Text>
-                <Text style={styles.litertRowMeta} numberOfLines={1}>
-                  {isLiteRTModelDownloaded(entry.repoId)
-                    ? t("settings.litert.installed")
+                <Text style={styles.llamaRowMeta} numberOfLines={1}>
+                  {isLlamaModelDownloaded(entry.repoId)
+                    ? t("settings.llama.installed")
                     : formatBytes(entry.sizeBytes)}
                 </Text>
               </View>
@@ -7490,16 +7490,16 @@ export default function SettingsDrawer({
     );
   };
 
-  const renderLitertDetail = () => {
-    if (!shownLitertDetail) return null;
-    const { repoId, entry: resolved, loading, description } = shownLitertDetail;
+  const renderLlamaDetail = () => {
+    if (!shownLlamaDetail) return null;
+    const { repoId, entry: resolved, loading, description } = shownLlamaDetail;
     const entry = resolved ?? getCatalogEntry(repoId);
-    const installed = isLiteRTModelDownloaded(repoId);
-    const canDownload = !!resolved && !installed && !downloadingLitert;
+    const installed = isLlamaModelDownloaded(repoId);
+    const canDownload = !!resolved && !installed && !downloadingLlama;
     const publisher = familyPublisher(entry?.family ?? "");
     const capabilities = (resolved?.capabilities ?? [])
       .filter((c): c is ModelCapabilityId =>
-        LITERT_CAPABILITY_IDS.includes(c as ModelCapabilityId),
+        LLAMA_CAPABILITY_IDS.includes(c as ModelCapabilityId),
       )
       .map((c) => ({
         id: c,
@@ -7509,11 +7509,11 @@ export default function SettingsDrawer({
     //both carousels share one card
     const sections = [
       {
-        title: t("settings.litert.otherModels"),
+        title: t("settings.llama.otherModels"),
         repoIds: similarModels(repoId),
       },
       {
-        title: t("settings.litert.sameFamily"),
+        title: t("settings.llama.sameFamily"),
         repoIds: sameFamilyModels(repoId),
       },
     ].filter((section) => section.repoIds.length > 0);
@@ -7524,14 +7524,14 @@ export default function SettingsDrawer({
       <>
         <View style={styles.sheetCard}>
           <ModelHeaderBackdrop uri={avatarUri} />
-          <View style={styles.litertDetailHeader}>
+          <View style={styles.llamaDetailHeader}>
             <ModelHeaderLogo uri={avatarUri} />
-            <View style={styles.litertDetailInfo}>
-              <Text style={styles.litertDetailName}>
+            <View style={styles.llamaDetailInfo}>
+              <Text style={styles.llamaDetailName}>
                 {entry?.label ?? repoId.split("/").pop()}
               </Text>
               {!!publisher && (
-                <Text style={styles.litertDetailMeta}>{publisher}</Text>
+                <Text style={styles.llamaDetailMeta}>{publisher}</Text>
               )}
               {loading ? (
                 <Skeleton
@@ -7541,20 +7541,20 @@ export default function SettingsDrawer({
                   style={{ marginTop: Spacing.xs2 }}
                 />
               ) : (
-                <Text style={styles.litertDetailMeta}>
+                <Text style={styles.llamaDetailMeta}>
                   {resolved
                     ? formatBytes(resolved.sizeBytes)
-                    : t("settings.litert.unavailable")}
+                    : t("settings.llama.unavailable")}
                 </Text>
               )}
               {capabilities.map((capability) => (
-                <View key={capability.id} style={styles.litertCapability}>
+                <View key={capability.id} style={styles.llamaCapability}>
                   <AppIcon
                     source={capability.icon}
-                    style={styles.litertCapabilityIcon}
+                    style={styles.llamaCapabilityIcon}
                     tintColor={Colors.textSecondary}
                   />
-                  <Text style={styles.litertDetailMeta}>
+                  <Text style={styles.llamaDetailMeta}>
                     {capability.label}
                   </Text>
                 </View>
@@ -7565,7 +7565,7 @@ export default function SettingsDrawer({
           <Group
             style={[
               styles.highlightGroup,
-              styles.litertDetailDownload,
+              styles.llamaDetailDownload,
               !canDownload && styles.highlightGroupDisabled,
             ]}
           >
@@ -7573,19 +7573,19 @@ export default function SettingsDrawer({
               icon={download2Icon}
               label={
                 installed
-                  ? t("settings.litert.installed")
-                  : t("settings.litert.downloadAction")
+                  ? t("settings.llama.installed")
+                  : t("settings.llama.downloadAction")
               }
               variant="highlight"
               disabled={!canDownload}
-              onPress={() => resolved && confirmDownloadLitert(resolved)}
+              onPress={() => resolved && confirmDownloadLlama(resolved)}
             />
           </Group>
 
           {description !== null && description !== "" && (
             <>
-              <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-                {t("settings.litert.description")}
+              <Text style={[styles.settingLabel, styles.llamaDetailSection]}>
+                {t("settings.llama.description")}
               </Text>
               {description === undefined ? (
                 <DescriptionSkeleton />
@@ -7597,13 +7597,13 @@ export default function SettingsDrawer({
         </View>
 
         {sections.length > 0 && (
-          <View style={[styles.sheetCard, styles.litertFamilies]}>
+          <View style={[styles.sheetCard, styles.llamaFamilies]}>
             {sections.map((section) => (
               <View key={section.title}>
-                <Text style={[styles.settingLabel, styles.litertFamilyTitle]}>
+                <Text style={[styles.settingLabel, styles.llamaFamilyTitle]}>
                   {section.title}
                 </Text>
-                {renderLitertCarousel(section.repoIds)}
+                {renderLlamaCarousel(section.repoIds)}
               </View>
             ))}
           </View>
@@ -7612,23 +7612,23 @@ export default function SettingsDrawer({
     );
   };
 
-  const litertList = litertBrowserLoading ? (
-    <View style={styles.litertFamilies}>
+  const llamaList = llamaBrowserLoading ? (
+    <View style={styles.llamaFamilies}>
       {[0, 1].map((familyIndex) => (
         <View key={familyIndex}>
           <Skeleton
             width={120}
             height={18}
             borderRadius={Radius.sm}
-            style={styles.litertFamilyTitle}
+            style={styles.llamaFamilyTitle}
           />
-          <View style={styles.litertCarouselSkeleton}>
+          <View style={styles.llamaCarouselSkeleton}>
             {[0, 1].map((colIndex) => (
               <View
                 key={colIndex}
                 style={[
-                  styles.litertCarouselColumn,
-                  { width: litertCardWidth },
+                  styles.llamaCarouselColumn,
+                  { width: llamaCardWidth },
                 ]}
               >
                 <Skeleton height={88} borderRadius={Radius.huge} />
@@ -7639,66 +7639,66 @@ export default function SettingsDrawer({
         </View>
       ))}
     </View>
-  ) : litertBrowserFailed ? (
-    <Text style={styles.helpText}>{t("settings.litert.loadFailed")}</Text>
+  ) : llamaBrowserFailed ? (
+    <Text style={styles.helpText}>{t("settings.llama.loadFailed")}</Text>
   ) : (
-    <View style={styles.litertFamilies}>
-      {litertFamilies.map((family) => (
+    <View style={styles.llamaFamilies}>
+      {llamaFamilies.map((family) => (
         <View key={family.id}>
-          <Text style={[styles.settingLabel, styles.litertFamilyTitle]}>
-            {litertFamilyName(family)}
+          <Text style={[styles.settingLabel, styles.llamaFamilyTitle]}>
+            {llamaFamilyName(family)}
           </Text>
-          {renderLitertCarousel(family.repoIds)}
+          {renderLlamaCarousel(family.repoIds)}
         </View>
       ))}
     </View>
   );
 
   //nothing until a query goes out
-  const litertSearchList = litertSearchLoading ? (
-    <View style={[styles.sheetCard, styles.litertSearchResultsCard]}>
+  const llamaSearchList = llamaSearchLoading ? (
+    <View style={[styles.sheetCard, styles.llamaSearchResultsCard]}>
       {Array.from({ length: DEFAULT_SKELETON_COUNT }, (_, i) => (
         <Skeleton key={i} height={72} borderRadius={Radius.huge} />
       ))}
     </View>
-  ) : litertSearchFailed ? (
+  ) : llamaSearchFailed ? (
     <Text style={[styles.helpText, { textAlign: "center" }]}>
-      {t("settings.litert.loadFailed")}
+      {t("settings.llama.loadFailed")}
     </Text>
-  ) : litertSearchResults.length > 0 ? (
+  ) : llamaSearchResults.length > 0 ? (
     <>
-      <View style={styles.litertSearchResultsHeader}>
-        <Text style={styles.litertSearchResultsTitle}>
+      <View style={styles.llamaSearchResultsHeader}>
+        <Text style={styles.llamaSearchResultsTitle}>
           {t("conversations.search.results")}
         </Text>
       </View>
-      <View style={[styles.sheetCard, styles.litertSearchResultsCard]}>
-        {litertSearchResults.map(renderLitertSearchResult)}
+      <View style={[styles.sheetCard, styles.llamaSearchResultsCard]}>
+        {llamaSearchResults.map(renderLlamaSearchResult)}
       </View>
     </>
   ) : (
-    isLitertQuerying && (
+    isLlamaQuerying && (
       <Text style={[styles.helpText, { textAlign: "center" }]}>
-        {t("settings.litert.noResults")}
+        {t("settings.llama.noResults")}
       </Text>
     )
   );
 
-  const renderLitertSearchField = () => (
+  const renderLlamaSearchField = () => (
     <Group>
       <TextInputField
         variant="search"
-        placeholder={t("settings.litert.addModelPlaceholder")}
+        placeholder={t("settings.llama.addModelPlaceholder")}
         value={hfModelInput}
         onChangeText={setHfModelInput}
-        onFocus={() => setLitertSearchHandoff(false)}
-        autoFocus={litertSearchHandoff}
+        onFocus={() => setLlamaSearchHandoff(false)}
+        autoFocus={llamaSearchHandoff}
       />
     </Group>
   );
 
   //installed model detail adapted to the provider model sheet
-  const renderInstalledLitertDetail = () => {
+  const renderInstalledLlamaDetail = () => {
     if (!shownInstalledModel) return null;
     const entry = getCatalogEntry(shownInstalledModel.id);
     if (!entry) return null;
@@ -7717,8 +7717,8 @@ export default function SettingsDrawer({
           {shownInstalledModel.description !== null &&
             shownInstalledModel.description !== "" && (
               <>
-                <Text style={[styles.settingLabel, styles.litertDetailSection]}>
-                  {t("settings.litert.description")}
+                <Text style={[styles.settingLabel, styles.llamaDetailSection]}>
+                  {t("settings.llama.description")}
                 </Text>
                 {shownInstalledModel.description === undefined ? (
                   <DescriptionSkeleton />
@@ -7734,9 +7734,9 @@ export default function SettingsDrawer({
         <ModelCapabilityToggles
           key={entry.repoId}
           model={entry.repoId}
-          service="litert"
+          service="llama"
           url=""
-          rows={LITERT_CAPABILITY_IDS}
+          rows={LLAMA_CAPABILITY_IDS}
           onCapabilitiesChange={setOnDeviceCapabilities}
           onOpenCapability={openCapabilitySheet}
         />
@@ -7745,10 +7745,10 @@ export default function SettingsDrawer({
           <PromptTierSelector
             key={entry.repoId}
             model={entry.repoId}
-            service="litert"
+            service="llama"
             url=""
             first
-            onPromptTierChange={setLitertPromptTier}
+            onPromptTierChange={setLlamaPromptTier}
           />
         </View>
 
@@ -7757,10 +7757,10 @@ export default function SettingsDrawer({
             <Group style={styles.highlightGroup}>
               <ActionButton
                 icon={deleteIcon}
-                label={t("settings.litert.deleteModel")}
+                label={t("settings.llama.deleteModel")}
                 variant="highlight"
                 onPress={() =>
-                  handleDeleteLitert({
+                  handleDeleteLlama({
                     id: entry.repoId,
                     label: entry.label,
                     sizeStr: formatBytes(entry.sizeBytes),
@@ -7850,7 +7850,7 @@ export default function SettingsDrawer({
               <Group
                 style={[
                   styles.highlightGroup,
-                  facts.length > 0 && styles.litertDetailDownload,
+                  facts.length > 0 && styles.llamaDetailDownload,
                   !!localDownload && styles.highlightGroupDisabled,
                 ]}
               >
@@ -7893,7 +7893,7 @@ export default function SettingsDrawer({
             service="local"
             url=""
             first
-            onPromptTierChange={setLitertPromptTier}
+            onPromptTierChange={setLlamaPromptTier}
           />
         </View>
       </>
@@ -7901,8 +7901,8 @@ export default function SettingsDrawer({
   };
 
   //active on-device download page
-  const renderLitertDownloadDetail = () => {
-    const target = downloadingLitert ?? shownDownloadingLitert;
+  const renderLlamaDownloadDetail = () => {
+    const target = downloadingLlama ?? shownDownloadingLlama;
     if (!target) return null;
     const entry = getCatalogEntry(target);
     const publisher = entry ? familyPublisher(entry.family) : "";
@@ -7912,14 +7912,14 @@ export default function SettingsDrawer({
         {entry && (
           <View style={styles.sheetCard}>
             <ModelHeaderBackdrop uri={modelAvatarUrl(entry, entry.repoId)} />
-            <View style={styles.litertDetailHeader}>
+            <View style={styles.llamaDetailHeader}>
               <ModelHeaderLogo uri={modelAvatarUrl(entry, entry.repoId)} />
-              <View style={styles.litertDetailInfo}>
-                <Text style={styles.litertDetailName}>{entry.label}</Text>
+              <View style={styles.llamaDetailInfo}>
+                <Text style={styles.llamaDetailName}>{entry.label}</Text>
                 {!!publisher && (
-                  <Text style={styles.litertDetailMeta}>{publisher}</Text>
+                  <Text style={styles.llamaDetailMeta}>{publisher}</Text>
                 )}
-                <Text style={styles.litertDetailMeta}>
+                <Text style={styles.llamaDetailMeta}>
                   {formatBytes(entry.sizeBytes)}
                 </Text>
               </View>
@@ -7930,35 +7930,35 @@ export default function SettingsDrawer({
         <View style={styles.sheetCard}>
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
             <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-              {t("settings.litert.downloadingModel", {
-                name: getLiteRTModelLabel(target),
+              {t("settings.llama.downloadingModel", {
+                name: getLlamaModelLabel(target),
               })}
             </Text>
 
             <Group style={styles.infoGroup}>
-              <ProgressBar progress={litertDownloadProgress?.progress ?? 0} />
+              <ProgressBar progress={llamaDownloadProgress?.progress ?? 0} />
               <ActionButton
-                label={t("settings.litert.downloaded")}
+                label={t("settings.llama.downloaded")}
                 rightElement={
-                  <Text style={styles.litertDownloadMeta}>
-                    {litertDownloadProgress?.sizeStr ?? t("download.starting")}
+                  <Text style={styles.llamaDownloadMeta}>
+                    {llamaDownloadProgress?.sizeStr ?? t("download.starting")}
                   </Text>
                 }
               />
               <ActionButton
-                label={t("settings.litert.speed")}
+                label={t("settings.llama.speed")}
                 rightElement={
-                  <Text style={styles.litertDownloadMeta}>
-                    {litertDownloadProgress?.speedStr ?? t("download.starting")}
+                  <Text style={styles.llamaDownloadMeta}>
+                    {llamaDownloadProgress?.speedStr ?? t("download.starting")}
                   </Text>
                 }
               />
               <ActionButton
-                label={t("settings.litert.timeLeft")}
+                label={t("settings.llama.timeLeft")}
                 rightElement={
-                  <Text style={styles.litertDownloadMeta}>
-                    {litertDownloadProgress?.etaSeconds
-                      ? `${Math.round(litertDownloadProgress.etaSeconds)}s`
+                  <Text style={styles.llamaDownloadMeta}>
+                    {llamaDownloadProgress?.etaSeconds
+                      ? `${Math.round(llamaDownloadProgress.etaSeconds)}s`
                       : t("download.starting")}
                   </Text>
                 }
@@ -7972,9 +7972,9 @@ export default function SettingsDrawer({
             <Group style={styles.highlightGroup}>
               <ActionButton
                 icon={cancelIcon}
-                label={t("settings.litert.cancelDownload")}
+                label={t("settings.llama.cancelDownload")}
                 variant="highlight"
-                onPress={handleCancelLitert}
+                onPress={handleCancelLlama}
               />
             </Group>
           </View>
@@ -7983,46 +7983,46 @@ export default function SettingsDrawer({
     );
   };
 
-  type LitertModelKind = "installed" | "local" | "download";
+  type LlamaModelKind = "installed" | "local" | "download";
 
-  const litertModelKind: LitertModelKind | null =
+  const llamaModelKind: LlamaModelKind | null =
     installedModel !== null
       ? "installed"
       : selectedLocalModelId !== null && !!selectedLocalModel
         ? "local"
-        : litertDownloadVisible && !!downloadingLitert
+        : llamaDownloadVisible && !!downloadingLlama
           ? "download"
           : null;
-  const shownLitertModelKind = useRetainedValue(litertModelKind);
+  const shownLlamaModelKind = useRetainedValue(llamaModelKind);
 
-  type LitertAddModelPage = "browse" | "search";
+  type LlamaAddModelPage = "browse" | "search";
 
-  const litertAddModelPage: LitertAddModelPage = litertSearchVisible
+  const llamaAddModelPage: LlamaAddModelPage = llamaSearchVisible
     ? "search"
     : "browse";
 
-  const handleLitertAddModelBack = () => {
-    if (litertAddModelPage === "browse") return false;
+  const handleLlamaAddModelBack = () => {
+    if (llamaAddModelPage === "browse") return false;
     Keyboard.dismiss();
-    setLitertSearchVisible(false);
-    setLitertSearchHandoff(false);
+    setLlamaSearchVisible(false);
+    setLlamaSearchHandoff(false);
     return true;
   };
 
   //on-device provider sheet
-  const litertSheet = (
+  const llamaSheet = (
     <DrawerSheet
-      visible={litertSheetVisible}
+      visible={llamaSheetVisible}
       onClose={() => {
-        setLitertSheetVisible(false);
-        setLitertBrowseVisible(false);
-        setLitertSearchVisible(false);
-        setLitertDetail(null);
+        setLlamaSheetVisible(false);
+        setLlamaBrowseVisible(false);
+        setLlamaSearchVisible(false);
+        setLlamaDetail(null);
         setInstalledModel(null);
         setSelectedLocalModelId(null);
-        setLitertDownloadVisible(false);
+        setLlamaDownloadVisible(false);
       }}
-      title={t("settings.service.litert")}
+      title={t("settings.service.llama")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8041,31 +8041,31 @@ export default function SettingsDrawer({
         keyboardShouldPersistTaps="handled"
         onLayout={(e) => {
           const width = e.nativeEvent.layout.width;
-          setLitertBodyWidth((prev) => (prev !== width ? width : prev));
+          setLlamaBodyWidth((prev) => (prev !== width ? width : prev));
         }}
       >
-        {renderLitertContent()}
+        {renderLlamaContent()}
       </SheetScrollView>
     </DrawerSheet>
   );
 
   //on device model detail sheet
-  const litertModelSheet = (
+  const llamaModelSheet = (
     <DrawerSheet
-      visible={litertModelKind !== null}
+      visible={llamaModelKind !== null}
       onClose={() => {
         setInstalledModel(null);
         setSelectedLocalModelId(null);
-        setLitertDownloadVisible(false);
+        setLlamaDownloadVisible(false);
       }}
       title={
-        shownLitertModelKind === "installed"
-          ? (shownInstalledModel?.id ?? t("settings.service.litert"))
-          : shownLitertModelKind === "local"
-            ? (shownLocalModel?.label ?? t("settings.service.litert"))
-            : shownLitertModelKind === "download"
-              ? (shownDownloadingLitert ?? t("settings.service.litert"))
-              : t("settings.service.litert")
+        shownLlamaModelKind === "installed"
+          ? (shownInstalledModel?.id ?? t("settings.service.llama"))
+          : shownLlamaModelKind === "local"
+            ? (shownLocalModel?.label ?? t("settings.service.llama"))
+            : shownLlamaModelKind === "download"
+              ? (shownDownloadingLlama ?? t("settings.service.llama"))
+              : t("settings.service.llama")
       }
       mode="overlay"
       isLargeScreen={isLargeScreen}
@@ -8084,28 +8084,28 @@ export default function SettingsDrawer({
         contentContainerStyle={styles.addModelSheetContent}
         keyboardShouldPersistTaps="handled"
       >
-        {shownLitertModelKind === "installed" && renderInstalledLitertDetail()}
-        {shownLitertModelKind === "local" && renderLocalModelDetail()}
-        {shownLitertModelKind === "download" && renderLitertDownloadDetail()}
+        {shownLlamaModelKind === "installed" && renderInstalledLlamaDetail()}
+        {shownLlamaModelKind === "local" && renderLocalModelDetail()}
+        {shownLlamaModelKind === "download" && renderLlamaDownloadDetail()}
       </SheetScrollView>
     </DrawerSheet>
   );
 
   //add-model browser sheet over on-device sheet
-  const litertAddModelSheet = (
+  const llamaAddModelSheet = (
     <DrawerSheet
-      visible={litertBrowseVisible}
+      visible={llamaBrowseVisible}
       onClose={() => {
-        setLitertBrowseVisible(false);
-        setLitertSearchVisible(false);
-        setLitertSearchHandoff(false);
-        setLitertDetail(null);
+        setLlamaBrowseVisible(false);
+        setLlamaSearchVisible(false);
+        setLlamaSearchHandoff(false);
+        setLlamaDetail(null);
       }}
       onBack={
-        litertAddModelPage !== "browse" ? handleLitertAddModelBack : undefined
+        llamaAddModelPage !== "browse" ? handleLlamaAddModelBack : undefined
       }
-      backPulseKey={litertAddModelPage}
-      title={t("settings.litert.addModel")}
+      backPulseKey={llamaAddModelPage}
+      title={t("settings.llama.addModel")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8121,16 +8121,16 @@ export default function SettingsDrawer({
       desktopStyle={styles.searchSheetDesktop}
     >
       <SheetBody
-        style={styles.litertSheetBody}
+        style={styles.llamaSheetBody}
         onLayout={(e) => {
           const width = e.nativeEvent.layout.width;
           setAddModelBodyWidth((prev) => (prev !== width ? width : prev));
         }}
       >
         <PageStack
-          page={litertAddModelPage}
+          page={llamaAddModelPage}
           parentOf={(p) => (p === "search" ? "browse" : null)}
-          onBack={handleLitertAddModelBack}
+          onBack={handleLlamaAddModelBack}
           renderPage={(page) => (
             <SheetScrollView
               contentContainerStyle={styles.addModelSheetContent}
@@ -8138,25 +8138,25 @@ export default function SettingsDrawer({
             >
               {page === "browse" && (
                 <>
-                  <View style={styles.sheetCard}>{litertList}</View>
+                  <View style={styles.sheetCard}>{llamaList}</View>
                   <View style={styles.floatingSearchSpacer} />
                 </>
               )}
               {page === "search" && (
                 <>
                   <View style={styles.sheetCard}>
-                    {renderLitertSearchField()}
+                    {renderLlamaSearchField()}
                   </View>
-                  {litertSearchList}
+                  {llamaSearchList}
                 </>
               )}
             </SheetScrollView>
           )}
         />
-        {litertAddModelPage === "browse" && (
+        {llamaAddModelPage === "browse" && (
           <FloatingSearchBar
-            label={t("settings.litert.addModelPlaceholder")}
-            onPress={openLitertSearch}
+            label={t("settings.llama.addModelPlaceholder")}
+            onPress={openLlamaSearch}
             bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
           />
         )}
@@ -8165,11 +8165,11 @@ export default function SettingsDrawer({
   );
 
   //model detail sheet over the add-model browser
-  const litertDetailSheet = (
+  const llamaDetailSheet = (
     <DrawerSheet
-      visible={litertDetail !== null}
-      onClose={() => setLitertDetail(null)}
-      title={shownLitertDetail?.repoId ?? t("settings.litert.addModel")}
+      visible={llamaDetail !== null}
+      onClose={() => setLlamaDetail(null)}
+      title={shownLlamaDetail?.repoId ?? t("settings.llama.addModel")}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8187,7 +8187,7 @@ export default function SettingsDrawer({
         contentContainerStyle={styles.addModelSheetContent}
         keyboardShouldPersistTaps="handled"
       >
-        {renderLitertDetail()}
+        {renderLlamaDetail()}
       </SheetScrollView>
     </DrawerSheet>
   );
@@ -8857,7 +8857,7 @@ export default function SettingsDrawer({
       >
         <SheetBody
           style={[
-            styles.litertSheetBody,
+            styles.llamaSheetBody,
             isDesktop && {
               flexGrow: 0,
               flexShrink: 1,
@@ -10263,10 +10263,10 @@ export default function SettingsDrawer({
               : []),
             toggle(
               "forceLoad",
-              t("settings.litert.forceLoad"),
-              t("settings.litert.forceLoadHelp"),
-              litertForceLoad,
-              setLitertForceLoad,
+              t("settings.llama.forceLoad"),
+              t("settings.llama.forceLoadHelp"),
+              llamaForceLoad,
+              setLlamaForceLoad,
             ),
           ]
         : []),
@@ -10470,10 +10470,10 @@ export default function SettingsDrawer({
 
   const overlaySheets = (
     <>
-      {litertSheet}
-      {litertModelSheet}
-      {litertAddModelSheet}
-      {litertDetailSheet}
+      {llamaSheet}
+      {llamaModelSheet}
+      {llamaAddModelSheet}
+      {llamaDetailSheet}
       {helpSheet}
       {ollamaServerSheet}
       {hubServerSheet}
@@ -10938,38 +10938,38 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.body,
       fontSize: FontSizes.label,
     },
-    litertDetailHeader: {
+    llamaDetailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
     },
-    litertDetailInfo: {
+    llamaDetailInfo: {
       flex: 1,
     },
-    litertDetailName: {
+    llamaDetailName: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.lg,
       color: Colors.textPrimary,
       marginBottom: Spacing.xs,
     },
-    litertDetailMeta: {
+    llamaDetailMeta: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       color: Colors.textSecondary,
       lineHeight: 20,
     },
-    litertCapability: {
+    llamaCapability: {
       flexDirection: "row",
       alignItems: "center",
       gap: Spacing.xs2,
     },
-    litertCapabilityIcon: {
+    llamaCapabilityIcon: {
       width: 14,
       height: 14,
     },
-    litertDetailDownload: {
+    llamaDetailDownload: {
       marginTop: Spacing.lg2,
     },
-    litertDetailSection: {
+    llamaDetailSection: {
       marginTop: Spacing.xxl,
     },
     //server line inset like the label
@@ -10977,24 +10977,24 @@ const makeStyles = (Colors: ThemeColors) =>
       marginTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
     },
-    litertFamilies: {
+    llamaFamilies: {
       gap: Spacing.xxl,
     },
-    litertFamilyTitle: {
+    llamaFamilyTitle: {
       marginBottom: Spacing.md,
     },
-    litertCarousel: {
+    llamaCarousel: {
       gap: Spacing.lg2,
     },
-    litertCarouselSkeleton: {
+    llamaCarouselSkeleton: {
       flexDirection: "row",
       gap: Spacing.lg2,
       overflow: "hidden",
     },
-    litertCarouselColumn: {
+    llamaCarouselColumn: {
       gap: Spacing.lg2,
     },
-    litertCard: {
+    llamaCard: {
       width: "100%",
       flexDirection: "row",
       alignItems: "center",
@@ -11004,16 +11004,16 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.lg2,
       overflow: "hidden",
     },
-    litertCardBgImage: {
+    llamaCardBgImage: {
       ...StyleSheet.absoluteFill,
       width: "100%",
       height: "100%",
     },
-    litertCardBgTint: {
+    llamaCardBgTint: {
       ...StyleSheet.absoluteFill,
       backgroundColor: Colors.surfaceBlurTint,
     },
-    litertCardLogoBox: {
+    llamaCardLogoBox: {
       width: 64,
       height: 64,
       borderRadius: Radius.lg2,
@@ -11021,33 +11021,33 @@ const makeStyles = (Colors: ThemeColors) =>
       justifyContent: "center",
       overflow: "hidden",
     },
-    litertCardLogo: {
+    llamaCardLogo: {
       width: "100%",
       height: "100%",
       borderRadius: Radius.lg2,
     },
-    litertCardInfo: {
+    llamaCardInfo: {
       flex: 1,
       justifyContent: "center",
       gap: Spacing.xs2,
     },
-    litertCardName: {
+    llamaCardName: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.bodyMd,
       lineHeight: 18,
       color: Colors.textPrimary,
     },
-    litertCardMeta: {
+    llamaCardMeta: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       color: Colors.textMuted,
     },
-    litertRowMeta: {
+    llamaRowMeta: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
     },
-    litertDownloadMeta: {
+    llamaDownloadMeta: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.micro,
       color: Colors.textMuted,
@@ -11084,19 +11084,19 @@ const makeStyles = (Colors: ThemeColors) =>
     modelRowTag: {
       color: Colors.textMuted,
     },
-    litertSearchResultsHeader: {
+    llamaSearchResultsHeader: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       paddingLeft: Spacing.md,
     },
-    litertSearchResultsTitle: {
+    llamaSearchResultsTitle: {
       fontSize: FontSizes.label,
       fontFamily: Fonts.mono,
       color: Colors.textMuted,
       textTransform: "uppercase",
     },
-    litertSearchResultRow: {
+    llamaSearchResultRow: {
       flexDirection: "row",
       alignItems: "center",
       backgroundColor: Colors.surface,
@@ -11105,30 +11105,30 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.lg2,
       overflow: "hidden",
     },
-    litertSearchResultsCard: {
+    llamaSearchResultsCard: {
       gap: Spacing.md,
     },
-    litertSearchResultLogoBox: {
+    llamaSearchResultLogoBox: {
       width: 48,
       height: 48,
       borderRadius: Radius.lg2,
       overflow: "hidden",
     },
-    litertSearchResultLogo: {
+    llamaSearchResultLogo: {
       width: "100%",
       height: "100%",
       borderRadius: Radius.lg2,
     },
-    litertSearchResultInfo: {
+    llamaSearchResultInfo: {
       flex: 1,
       gap: Spacing.xs2,
     },
-    litertSearchResultName: {
+    llamaSearchResultName: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.body,
       color: Colors.textPrimary,
     },
-    litertSheetBody: {
+    llamaSheetBody: {
       flex: 1,
     },
     addModelSheetContent: {

@@ -54,9 +54,9 @@ export type AppSettings = {
   assistantPromptDismissed: boolean;
   hasSeenAssistantOverlay: boolean;
   shareInstanceUrl: string;
-  litertForceLoad: boolean;
-  litertContextLength: number;
-  litertPromptTiers: string;
+  llamaForceLoad: boolean;
+  llamaContextLength: number;
+  llamaPromptTiers: string;
   onDeviceDisabledModels: string;
   onDeviceCapabilities: string;
   showRemoteImages: boolean;
@@ -77,7 +77,7 @@ export const BASE_DEFAULTS: AppSettings = {
   ollamaUrls: '[]',
   openaiUrls: '[]',
   mcpServers: '[]',
-  enabledProviders: 'local,litert,ollama,openai',
+  enabledProviders: 'local,llama,ollama,openai',
   modelFailover: true,
   ollamaModel: '',
   ollamaContextLength: 8192,
@@ -132,10 +132,10 @@ export const BASE_DEFAULTS: AppSettings = {
   hasSeenAssistantOverlay: false,
   //empty means the built-in privatebin instance
   shareInstanceUrl: '',
-  litertForceLoad: false,
-  litertContextLength: 8192,
+  llamaForceLoad: false,
+  llamaContextLength: 8192,
   //model id to prompt tier json
-  litertPromptTiers: '{}',
+  llamaPromptTiers: '{}',
   onDeviceDisabledModels: '[]',
   onDeviceCapabilities: '{}',
   showRemoteImages: false,
@@ -169,7 +169,7 @@ const BOOLEAN_KEYS = [
   'dreamWakeWord',
   'assistantPromptDismissed',
   'hasSeenAssistantOverlay',
-  'litertForceLoad',
+  'llamaForceLoad',
   'showRemoteImages',
   'lockScreenConsent',
   'overlayEnabled',
@@ -180,7 +180,7 @@ const BOOLEAN_KEYS = [
 const NUMBER_KEYS = [
   'ollamaContextLength',
   'ollamaKeepAlive',
-  'litertContextLength',
+  'llamaContextLength',
 ] as const;
 
 export function isBooleanKey(key: string): boolean {

@@ -598,7 +598,7 @@ export default function HubMcpSheet({
           {preparing && !listing.description ? (
             <>
               <Text style={[styles.settingLabel, styles.detailSection]}>
-                {t("settings.litert.description")}
+                {t("settings.llama.description")}
               </Text>
               <DescriptionSkeleton />
             </>
@@ -606,7 +606,7 @@ export default function HubMcpSheet({
             !!listing.description && (
               <>
                 <Text style={[styles.settingLabel, styles.detailSection]}>
-                  {t("settings.litert.description")}
+                  {t("settings.llama.description")}
                 </Text>
                 <Text style={styles.helpText}>{listing.description}</Text>
               </>

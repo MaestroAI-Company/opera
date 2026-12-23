@@ -121,14 +121,14 @@ import {
   generateSuggestions,
   Suggestion,
 } from "../services/ai/generation/suggestions";
-import { hydrateLiteRTCatalog } from "../services/ai/providers/huggingFaceCatalog";
+import { hydrateLlamaCatalog } from "../services/ai/providers/huggingFaceCatalog";
 import {
-  deleteLiteRTModel,
-  getLiteRTModelLabel,
+  deleteLlamaModel,
+  getLlamaModelLabel,
   hydrateLegacyLiteRTModels,
   isLegacyLiteRTModel,
   legacySearchQuery,
-} from "../services/ai/providers/LiteRTProvider";
+} from "../services/ai/providers/LlamaProvider";
 import {
   getOllamaTuning,
   migrateModelSources,
@@ -921,7 +921,7 @@ export default function Index() {
     setSettingsInitialSubPage("main");
     setSettingsInitialSheet(null);
     const cached = Settings.getCached();
-    if (cached.ollamaModel || cached.aiService === "litert") {
+    if (cached.ollamaModel || cached.aiService === "llama") {
       setSelectedModel(cached.ollamaModel);
     }
     setAiService(cached.aiService);
@@ -1555,7 +1555,7 @@ export default function Index() {
         AIModule.setMode(s.aiService);
         //model name comes from the catalog
         await Promise.all([
-          hydrateLiteRTCatalog(),
+          hydrateLlamaCatalog(),
           hydrateLegacyLiteRTModels(),
         ]);
         STT.setLanguage(s.whisperLanguage);
@@ -1669,7 +1669,7 @@ export default function Index() {
       () => {
         const cached = Settings.getCached();
         //another device may switch the model
-        if (cached.ollamaModel || cached.aiService === "litert") {
+        if (cached.ollamaModel || cached.aiService === "llama") {
           setSelectedModel(cached.ollamaModel);
         }
         setSpeakerEnabled(cached.speaker);
@@ -2113,10 +2113,10 @@ export default function Index() {
     [selectedModel],
   );
 
-  //legacy litert models need redownload
+  //legacy models need redownload
   const blockIfLegacyModel = useCallback(() => {
     if (
-      aiService === "litert" &&
+      aiService === "llama" &&
       selectedModel &&
       isLegacyLiteRTModel(selectedModel)
     ) {
@@ -3597,11 +3597,11 @@ export default function Index() {
 
       <NotificationModal
         visible={!!legacyModelModal}
-        title={t("settings.litert.legacyTitle")}
+        title={t("settings.llama.legacyTitle")}
         message={
           legacyModelModal
-            ? t("settings.litert.legacyMessage", {
-                name: getLiteRTModelLabel(legacyModelModal),
+            ? t("settings.llama.legacyMessage", {
+                name: getLlamaModelLabel(legacyModelModal),
               })
             : undefined
         }
@@ -3615,7 +3615,7 @@ export default function Index() {
               setLegacyModelModal(null);
               if (!target) return;
               try {
-                deleteLiteRTModel(target);
+                deleteLlamaModel(target);
               } catch (e) {
                 console.warn("Could not delete legacy model:", e);
               }
@@ -3626,7 +3626,7 @@ export default function Index() {
             },
           },
           {
-            text: t("settings.litert.legacySearch"),
+            text: t("settings.llama.legacySearch"),
             style: "primary",
             onPress: () => {
               const target = legacyModelModal;
@@ -3634,7 +3634,7 @@ export default function Index() {
               if (!target) return;
               const query = legacySearchQuery(target);
               try {
-                deleteLiteRTModel(target);
+                deleteLlamaModel(target);
               } catch (e) {
                 console.warn("Could not delete legacy model:", e);
               }
@@ -3644,7 +3644,7 @@ export default function Index() {
               }
               openDrawerSafely(() =>
                 setSettingsInitialSheet({
-                  service: "litert",
+                  service: "llama",
                   url: "",
                   search: query,
                 }),

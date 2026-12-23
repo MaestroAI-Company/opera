@@ -14,7 +14,7 @@ export type ModelSource = {
   url: string;
 };
 
-export const PROVIDER_IDS = ['local', 'litert', 'ollama', 'openai', 'samplerhub'] as const;
+export const PROVIDER_IDS = ['local', 'llama', 'ollama', 'openai', 'samplerhub'] as const;
 
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
@@ -24,8 +24,8 @@ export type ProviderPlatform = 'android' | 'ios' | 'web' | 'desktop';
 //providers with a reachable backend
 const PROVIDER_PLATFORMS: Record<ProviderId, readonly ProviderPlatform[]> = {
   local: ['android', 'ios', 'web', 'desktop'],
-  //litert-lm is native arm64, mobile only
-  litert: ['android', 'ios'],
+  //llama.rn is native arm64, mobile only
+  llama: ['android', 'ios'],
   ollama: ['android', 'ios', 'web', 'desktop'],
   openai: ['android', 'ios', 'web', 'desktop'],
   //platforms that ship the hub client
@@ -43,13 +43,13 @@ export function isProviderSupported(id: string): boolean {
   const platforms = PROVIDER_PLATFORMS[id as ProviderId];
   //llama.rn ships arm64 and x86_64
   const archs = Device.supportedCpuArchitectures;
-  if (id === 'litert' && Platform.OS === 'android' && archs && !archs.some((a) => a === 'arm64-v8a' || a === 'x86_64')) return false;
+  if (id === 'llama' && Platform.OS === 'android' && archs && !archs.some((a) => a === 'arm64-v8a' || a === 'x86_64')) return false;
   return !!platforms && platforms.includes(currentPlatform());
 }
 
 //models that exist on this device only
 export function isDeviceOnlyProvider(id: string): boolean {
-  return id === 'local' || id === 'litert';
+  return id === 'local' || id === 'llama';
 }
 
 //loopback servers only work on this device
@@ -294,9 +294,9 @@ export function getCapabilityOverride(service: string, url: string, model: strin
   return findServer(service, url)?.capabilities?.[model];
 }
 
-function litertPromptTiers(): Record<string, PromptTier> {
+function llamaPromptTiers(): Record<string, PromptTier> {
   try {
-    return JSON.parse(Settings.getCached().litertPromptTiers) || {};
+    return JSON.parse(Settings.getCached().llamaPromptTiers) || {};
   } catch {
     return {};
   }
@@ -305,15 +305,15 @@ function litertPromptTiers(): Record<string, PromptTier> {
 export function getPromptTierOverride(service: string, url: string, model: string): PromptTier | undefined {
   //on-device models have no server entry
   if (isDeviceOnlyProvider(service)) {
-    const tier = litertPromptTiers()[model];
+    const tier = llamaPromptTiers()[model];
     return PROMPT_TIERS.includes(tier) ? tier : undefined;
   }
   return findServer(service, url)?.promptTiers?.[model];
 }
 
-export function setLitertPromptTier(model: string, tier: PromptTier | undefined): void {
-  const { [model]: _removed, ...rest } = litertPromptTiers();
-  Settings.set('litertPromptTiers', JSON.stringify(tier ? { ...rest, [model]: tier } : rest));
+export function setLlamaPromptTier(model: string, tier: PromptTier | undefined): void {
+  const { [model]: _removed, ...rest } = llamaPromptTiers();
+  Settings.set('llamaPromptTiers', JSON.stringify(tier ? { ...rest, [model]: tier } : rest));
 }
 
 //undefined falls back to global
@@ -400,8 +400,8 @@ export function buildSources(localAvailable: boolean): ModelSource[] {
   if (localAvailable && isProviderSupported('local') && enabled.includes('local')) {
     sources.push({ key: 'local', service: 'local', label: t('settings.service.local'), url: '' });
   }
-  if (isProviderSupported('litert') && enabled.includes('litert')) {
-    sources.push({ key: 'litert', service: 'litert', label: t('settings.service.litert'), url: '' });
+  if (isProviderSupported('llama') && enabled.includes('llama')) {
+    sources.push({ key: 'llama', service: 'llama', label: t('settings.service.llama'), url: '' });
   }
   if (isProviderSupported('ollama') && enabled.includes('ollama')) {
     sources.push(...serverSources('ollama', getOllamaServers(), 'Ollama'));

@@ -21,7 +21,7 @@ import {
   fetchCatalogEntry,
   formatBytes,
   getCatalogEntry,
-  hydrateLiteRTCatalog,
+  hydrateLlamaCatalog,
   listCatalogEntries,
   setModelContextCap,
 } from './huggingFaceCatalog';
@@ -152,7 +152,7 @@ export async function hydrateLegacyLiteRTModels(): Promise<void> {
 }
 
 export function isLegacyLiteRTModel(modelName: string): boolean {
-  return legacyModels.some((m) => m.id === modelName) && !isLiteRTModelDownloaded(modelName);
+  return legacyModels.some((m) => m.id === modelName) && !isLlamaModelDownloaded(modelName);
 }
 
 export function legacySearchQuery(modelName: string): string {
@@ -171,7 +171,7 @@ const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 type ChatMessage = { role: string; content: string; images?: string[]; tool_calls?: any[] };
 type DownloadPart = { url: string; file: File; sizeBytes: number };
 
-const activeProviders = new Set<LiteRTProvider>();
+const activeProviders = new Set<LlamaProvider>();
 
 function unloadActiveModelIf(modelName: string) {
   for (const provider of activeProviders) {
@@ -208,15 +208,15 @@ function localSize(file: File): number {
   }
 }
 
-export function getLiteRTModelLabel(modelName: string): string {
+export function getLlamaModelLabel(modelName: string): string {
   return getCatalogEntry(modelName)?.label ?? legacyModels.find((m) => m.id === modelName)?.label ?? modelName;
 }
 
-export type LiteRTModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
+export type LlamaModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
 
-export function getInstalledLiteRTModels(): LiteRTModelInfo[] {
-  const installed: LiteRTModelInfo[] = listCatalogEntries()
-    .filter((entry) => isLiteRTModelDownloaded(entry.repoId))
+export function getInstalledLlamaModels(): LlamaModelInfo[] {
+  const installed: LlamaModelInfo[] = listCatalogEntries()
+    .filter((entry) => isLlamaModelDownloaded(entry.repoId))
     .map((entry) => ({ id: entry.repoId, label: entry.label, sizeStr: formatBytes(entry.sizeBytes) }));
   const downloadedIds = new Set(installed.map((m) => m.id));
   const downloadedLabels = new Set(installed.map((m) => normalizeModelLabel(m.label)));
@@ -228,14 +228,14 @@ export function getInstalledLiteRTModels(): LiteRTModelInfo[] {
   return installed;
 }
 
-export function isLiteRTModel(modelName: string): boolean {
+export function isLlamaModel(modelName: string): boolean {
   return !!getCatalogEntry(modelName) || isLegacyLiteRTModel(modelName);
 }
 
 //filesystem read safe while rendering
-export function isLiteRTModelDownloaded(modelName: string): boolean {
+export function isLlamaModelDownloaded(modelName: string): boolean {
   const entry = getCatalogEntry(modelName);
-  if (!entry?.url || !isProviderSupported('litert')) return false;
+  if (!entry?.url || !isProviderSupported('llama')) return false;
   if (localSize(localFileFor(entry.repoId, entry.file)) !== mainExpectedSize(entry)) return false;
   if (entry.mmprojFile && entry.mmprojSizeBytes) {
     return localSize(localFileFor(entry.repoId, entry.mmprojFile)) === entry.mmprojSizeBytes;
@@ -243,7 +243,7 @@ export function isLiteRTModelDownloaded(modelName: string): boolean {
   return true;
 }
 
-export function deleteLiteRTModel(modelName: string): void {
+export function deleteLlamaModel(modelName: string): void {
   const wasLegacy = legacyModels.some((m) => m.id === modelName);
   if (wasLegacy) {
     legacyModels = legacyModels.filter((m) => m.id !== modelName);
@@ -266,8 +266,8 @@ export function deleteLiteRTModel(modelName: string): void {
 type ProgressCallback = (progress: number, etaSeconds: number, speedStr: string, sizeStr: string) => void;
 
 function createDownloadReporter(modelName: string, model: CatalogEntry, onProgress?: ProgressCallback) {
-  const id = `litert-${modelName}`;
-  const title = getLiteRTModelLabel(modelName);
+  const id = `llama-${modelName}`;
+  const title = getLlamaModelLabel(modelName);
   const pending = t('download.starting');
   let started = false;
   let lastBytes = 0;
@@ -314,23 +314,23 @@ function createDownloadReporter(modelName: string, model: CatalogEntry, onProgre
   return { start, report, settle };
 }
 
-export type LiteRTDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
-type LiteRTDownloadListener = (modelId: string, snapshot: LiteRTDownloadSnapshot | null) => void;
+export type LlamaDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
+type LlamaDownloadListener = (modelId: string, snapshot: LlamaDownloadSnapshot | null) => void;
 
 const activeDownloads = new Map<string, Promise<void>>();
-const lastProgress = new Map<string, LiteRTDownloadSnapshot>();
-const downloadListeners = new Set<LiteRTDownloadListener>();
+const lastProgress = new Map<string, LlamaDownloadSnapshot>();
+const downloadListeners = new Set<LlamaDownloadListener>();
 
-export function subscribeLiteRTDownload(listener: LiteRTDownloadListener): () => void {
+export function subscribeLlamaDownload(listener: LlamaDownloadListener): () => void {
   downloadListeners.add(listener);
   return () => { downloadListeners.delete(listener); };
 }
 
-export function getLiteRTDownloadSnapshot(modelName: string): LiteRTDownloadSnapshot | null {
+export function getLlamaDownloadSnapshot(modelName: string): LlamaDownloadSnapshot | null {
   return lastProgress.get(modelName) ?? null;
 }
 
-function broadcastLiteRTDownload(modelId: string, snapshot: LiteRTDownloadSnapshot | null) {
+function broadcastLlamaDownload(modelId: string, snapshot: LlamaDownloadSnapshot | null) {
   if (snapshot) lastProgress.set(modelId, snapshot);
   else lastProgress.delete(modelId);
   downloadListeners.forEach((l) => l(modelId, snapshot));
@@ -338,10 +338,10 @@ function broadcastLiteRTDownload(modelId: string, snapshot: LiteRTDownloadSnapsh
 
 const activeTasks = new Map<string, DownloadTask>();
 
-export class LiteRTDownloadCancelled extends Error {
+export class LlamaDownloadCancelled extends Error {
   constructor() {
     super('cancelled');
-    this.name = 'LiteRTDownloadCancelled';
+    this.name = 'LlamaDownloadCancelled';
   }
 }
 
@@ -362,33 +362,33 @@ async function setPendingDownload(modelName: string | null): Promise<void> {
   }
 }
 
-export async function getPendingLiteRTDownload(): Promise<string | null> {
+export async function getPendingLlamaDownload(): Promise<string | null> {
   try {
     const stored = (await Settings.getLocal(PENDING_KEY))?.trim();
     if (!stored) return null;
     const entry = getCatalogEntry(stored);
-    if (!entry?.url || isLiteRTModelDownloaded(stored)) return null;
+    if (!entry?.url || isLlamaModelDownloaded(stored)) return null;
     return stored;
   } catch {
     return null;
   }
 }
 
-export function cancelLiteRTDownload(modelName: string): void {
+export function cancelLlamaDownload(modelName: string): void {
   activeTasks.get(modelName)?.cancel();
 }
 
-export async function downloadLiteRTModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
+export async function downloadLlamaModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
   const model = getCatalogEntry(modelName);
   if (!model?.url) throw new Error(`Unknown model: ${modelName}`);
-  if (!isProviderSupported('litert')) throw new Error('Local inference is not available on this platform');
-  if (isLiteRTModelDownloaded(modelName)) return;
+  if (!isProviderSupported('llama')) throw new Error('Local inference is not available on this platform');
+  if (isLlamaModelDownloaded(modelName)) return;
 
   //second callers ride same transfer
   const existing = activeDownloads.get(modelName);
   if (existing) {
     if (!onProgress) return existing;
-    const unsubscribe = subscribeLiteRTDownload((id, snapshot) => {
+    const unsubscribe = subscribeLlamaDownload((id, snapshot) => {
       if (id === modelName && snapshot) onProgress(snapshot.progress, snapshot.etaSeconds, snapshot.speedStr, snapshot.sizeStr);
     });
     try {
@@ -432,7 +432,7 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
 
   const reporter = createDownloadReporter(modelName, model, (progress, etaSeconds, speedStr, sizeStr) => {
     onProgress?.(progress, etaSeconds, speedStr, sizeStr);
-    broadcastLiteRTDownload(modelName, { progress, etaSeconds, speedStr, sizeStr });
+    broadcastLlamaDownload(modelName, { progress, etaSeconds, speedStr, sizeStr });
   });
 
   const download = (async () => {
@@ -458,7 +458,7 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
         await (resumeState ? task.resumeAsync() : task.downloadAsync());
       } catch (e) {
         await reporter.settle(false);
-        if (task.state === 'cancelled') throw new LiteRTDownloadCancelled();
+        if (task.state === 'cancelled') throw new LlamaDownloadCancelled();
         throw e;
       } finally {
         if (activeTasks.get(modelName) === task) activeTasks.delete(modelName);
@@ -479,7 +479,7 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
       persistLegacyModels();
     }
   } catch (e) {
-    if (e instanceof LiteRTDownloadCancelled) {
+    if (e instanceof LlamaDownloadCancelled) {
       await setPendingDownload(null);
       for (const part of parts) {
         if (part.file.exists) part.file.delete();
@@ -489,7 +489,7 @@ export async function downloadLiteRTModel(modelName: string, onProgress?: Progre
   } finally {
     activeTasks.delete(modelName);
     activeDownloads.delete(modelName);
-    broadcastLiteRTDownload(modelName, null);
+    broadcastLlamaDownload(modelName, null);
   }
 }
 
@@ -644,7 +644,7 @@ function compactToolsForLocal(tools: ToolDefinition[]): ToolDefinition[] {
   });
 }
 
-export class LiteRTProvider implements IAIProvider {
+export class LlamaProvider implements IAIProvider {
   private ctx: LlamaContext | null = null;
   private loadedModel: string | null = null;
   private loadedKey = '';
@@ -669,24 +669,24 @@ export class LiteRTProvider implements IAIProvider {
   }
 
   async isAvailable(): Promise<boolean> {
-    return isProviderSupported('litert');
+    return isProviderSupported('llama');
   }
 
   async getAvailableModels(): Promise<string[]> {
-    if (!isProviderSupported('litert')) return [];
-    await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
-    return getInstalledLiteRTModels().map((model) => model.id);
+    if (!isProviderSupported('llama')) return [];
+    await Promise.all([hydrateLlamaCatalog(), hydrateLegacyLiteRTModels()]);
+    return getInstalledLlamaModels().map((model) => model.id);
   }
 
   async getModelCapabilities(modelName: string): Promise<string[]> {
-    if (!isProviderSupported('litert')) return [];
+    if (!isProviderSupported('llama')) return [];
     return getCatalogEntry(modelName)?.capabilities ?? [];
   }
 
   async preloadModel(modelName: string): Promise<void> {
-    await Promise.all([hydrateLiteRTCatalog(), hydrateLegacyLiteRTModels()]);
+    await Promise.all([hydrateLlamaCatalog(), hydrateLegacyLiteRTModels()]);
     if (isLegacyLiteRTModel(modelName)) return;
-    if (!isLiteRTModelDownloaded(modelName)) return;
+    if (!isLlamaModelDownloaded(modelName)) return;
     try {
       const crashedModel = (await Settings.getLocal(LOADING_MODEL_KEY).catch(() => null))?.trim();
       if (crashedModel === modelName) {
@@ -700,7 +700,7 @@ export class LiteRTProvider implements IAIProvider {
   }
 
   async downloadService(modelName: string, onProgress?: ProgressCallback): Promise<void> {
-    await downloadLiteRTModel(modelName, onProgress);
+    await downloadLlamaModel(modelName, onProgress);
   }
 
   unloadIfLoaded(modelName: string): void {
@@ -726,7 +726,7 @@ export class LiteRTProvider implements IAIProvider {
 
     const tools = options?.tools ?? [];
     const hasMedia = messages.some((m) => (m.images?.length ?? 0) > 0);
-    const modelCaps = getCapabilityOverride('litert', '', modelName) ?? getCatalogEntry(modelName)?.capabilities ?? [];
+    const modelCaps = getCapabilityOverride('llama', '', modelName) ?? getCatalogEntry(modelName)?.capabilities ?? [];
     const wantThinking = Boolean(options?.think && options.think !== 'none' && modelCaps.includes('thinking'));
     const thinkingBudget = options?.think === 'low' ? 512 : 2048;
 
@@ -942,7 +942,7 @@ export class LiteRTProvider implements IAIProvider {
   }
 
   private async load(modelName: string, multimodal: boolean, onProgress?: ProgressCallback): Promise<LlamaContext> {
-    if (!isProviderSupported('litert')) throw new Error('Local inference is not available on this platform');
+    if (!isProviderSupported('llama')) throw new Error('Local inference is not available on this platform');
     await hydrateLegacyLiteRTModels();
     if (isLegacyLiteRTModel(modelName)) throw new Error('LEGACY_LITERT_MODEL');
     let model = getCatalogEntry(modelName);
@@ -953,14 +953,14 @@ export class LiteRTProvider implements IAIProvider {
 
     const settings = Settings.getCached();
     const needMultimodal = multimodal && !!model.mmprojFile;
-    const loadKey = [model.file, model.mmprojFile ?? '', settings.litertContextLength, settings.litertForceLoad].join('|');
+    const loadKey = [model.file, model.mmprojFile ?? '', settings.llamaContextLength, settings.llamaForceLoad].join('|');
     if (this.ctx && this.loadedModel === modelName && this.loadedKey === loadKey && (this.loadedMultimodal || !needMultimodal)) {
       return this.ctx;
     }
 
     if (this.ctx) await this.unload();
 
-    await downloadLiteRTModel(modelName, onProgress);
+    await downloadLlamaModel(modelName, onProgress);
 
     const mainFile = localFileFor(model.repoId, model.file);
     try {
@@ -983,9 +983,9 @@ export class LiteRTProvider implements IAIProvider {
       //gguf metadata read is optional
     }
 
-    const forceLoad = settings.litertForceLoad;
+    const forceLoad = settings.llamaForceLoad;
     const configuredContext = Math.min(
-      settings.litertContextLength || DEFAULT_CONTEXT_TOKENS,
+      settings.llamaContextLength || DEFAULT_CONTEXT_TOKENS,
       model.contextLength || Infinity,
     );
     const contextCandidates = forceLoad
@@ -996,7 +996,7 @@ export class LiteRTProvider implements IAIProvider {
     const avoidRepack = Boolean(totalMemory && model.sizeBytes > totalMemory * 0.35);
     const floorContext = contextCandidates[contextCandidates.length - 1];
     if (!forceLoad && totalMemory && estimateNeededBytes(model.sizeBytes, floorContext, avoidRepack) > totalMemory * 0.85) {
-      throw new Error('not enough memory for ' + getLiteRTModelLabel(modelName));
+      throw new Error('not enough memory for ' + getLlamaModelLabel(modelName));
     }
 
     let lastError: unknown = null;
@@ -1073,6 +1073,6 @@ export class LiteRTProvider implements IAIProvider {
       await Settings.setLocal(LOADING_MODEL_KEY, '').catch(() => {});
     }
 
-    throw lastError ?? new Error('not enough memory for ' + getLiteRTModelLabel(modelName));
+    throw lastError ?? new Error('not enough memory for ' + getLlamaModelLabel(modelName));
   }
 }

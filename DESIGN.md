@@ -549,8 +549,8 @@ Two families:
 <Group>
   <ProgressBar progress={progress} icon={downloadIcon} />
   <ActionButton
-    label={t("settings.litert.speed")}
-    rightElement={<Text style={styles.litertRowMeta}>{speedStr}</Text>}
+    label={t("settings.llama.speed")}
+    rightElement={<Text style={styles.llamaRowMeta}>{speedStr}</Text>}
   />
 </Group>
 ```
@@ -604,7 +604,7 @@ A section made of one toggle row that turns a feature, a provider or a model on 
 
 Model detail sheet (`ProviderModelDetail`, a DrawerSheet opened from a provider's model list): three `sheetCard` sections, spaced by the sheet content.
 
-1. Toggle card: the model name as the `settingLabel` title, the server line under it (`litertDetailMeta`, inset like the label, with the provider icon when there is one), the Toggle on the right.
+1. Toggle card: the model name as the `settingLabel` title, the server line under it (`llamaDetailMeta`, inset like the label, with the provider icon when there is one), the Toggle on the right.
 2. Capabilities: a `settingLabel` title, then one row per capability, its icon and label on the left and a Checkbox on the right. It appears once the capabilities are loaded.
 3. System prompt size: a `settingLabel` title with `marginBottom: Spacing.md`, then a Selector in a Group (`fullWidth`).
 
@@ -678,8 +678,8 @@ Layouts used across pages that are not components:
 - **Profile tiles**: hub profiles show as `ProfileCard compact` tiles, 180 wide, wrapped with `Spacing.md` gaps.
 - **Usage card**: live processor and memory of the Sampler or one of its features. A row with label and help, then a Group holding a `ProgressBar` (processor) followed by info rows (processor, memory, counts).
 - **Empty state** (Sampler welcome, Sampler stopped): no nav, the content centered on the screen. A Petrona `FontSizes.displayLg` title like the chat greeting, a centered help line (Figtree `FontSizes.bodyMd`, muted, max 420 wide), then a 260 wide column of Groups (the highlight Group first).
-- **Detail header** (`litertDetailHeader`): the first block of an item page or sheet. A 120px logo tile, then the name (Fragment Mono `FontSizes.lg`), Figtree meta lines and capability icons. Related items follow as horizontal carousels of 96px tiles.
-- **Search results** (model search in `HubModelsSheet` and `SettingsDrawer`): one section card with `padding: 0` and `overflow: "hidden"` (`litertSearchResultsCard`, `resultsCard`) holding the rows edge to edge. A row is `Spacing.lg2` padding with a 48px logo tile (`LogoTile`, `logoTile` background with 2px `border` overlay, `Radius.xxl`), a two-line info block and a muted 18px arrow on the right. Loading, error and empty messages sit in their own section card.
+- **Detail header** (`llamaDetailHeader`): the first block of an item page or sheet. A 120px logo tile, then the name (Fragment Mono `FontSizes.lg`), Figtree meta lines and capability icons. Related items follow as horizontal carousels of 96px tiles.
+- **Search results** (model search in `HubModelsSheet` and `SettingsDrawer`): one section card with `padding: 0` and `overflow: "hidden"` (`llamaSearchResultsCard`, `resultsCard`) holding the rows edge to edge. A row is `Spacing.lg2` padding with a 48px logo tile (`LogoTile`, `logoTile` background with 2px `border` overlay, `Radius.xxl`), a two-line info block and a muted 18px arrow on the right. Loading, error and empty messages sit in their own section card.
 - **Hero** (`MaestroCard`, `ProfileCard`, the cloud account avatar): an illustration that introduces a page, centered above its sections or at the top of its section.
 - **Actions section**: the reconnect, delete and remove actions of an item page close it in their own section, as one Group with no label.
 - **Conversation list**: rows sit straight on the grouped background under Fragment Mono uppercase titles (`sectionTitle`). The selected row turns into the red pill and shows its actions (share, pin, delete) as white IconButtons.

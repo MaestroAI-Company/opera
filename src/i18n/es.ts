@@ -1224,60 +1224,60 @@ export const es: Translations = {
   "settings.model.capLiveHelp":
     "Activa conversaciones de voz en directo con este modelo.",
 
-  "settings.service.litert": "En el dispositivo",
-  "settings.service.litertHelp":
+  "settings.service.llama": "En el dispositivo",
+  "settings.service.llamaHelp":
     "Descarga modelos abiertos de Hugging Face y ejecútalos en este dispositivo.",
-  "settings.litert.title": "En el dispositivo",
-  "settings.litert.modelTitle": "Modelos",
-  "settings.litert.help": "Añade y gestiona tus modelos de IA de Hugging Face.",
-  "settings.litert.addModel": "Añadir modelo de IA",
-  "settings.litert.addModelPlaceholder": "buscar modelos",
-  "settings.litert.installed": "Instalados",
-  "settings.litert.loading": "Cargando...",
-  "settings.litert.familyOther": "Otros",
-  "settings.litert.unavailable":
+  "settings.llama.title": "En el dispositivo",
+  "settings.llama.modelTitle": "Modelos",
+  "settings.llama.help": "Añade y gestiona tus modelos de IA de Hugging Face.",
+  "settings.llama.addModel": "Añadir modelo de IA",
+  "settings.llama.addModelPlaceholder": "buscar modelos",
+  "settings.llama.installed": "Instalados",
+  "settings.llama.loading": "Cargando...",
+  "settings.llama.familyOther": "Otros",
+  "settings.llama.unavailable":
     "Este modelo no cabe en este dispositivo o no se pudo cargar.",
-  "settings.litert.description": "Descripción",
-  "settings.litert.noDescription":
+  "settings.llama.description": "Descripción",
+  "settings.llama.noDescription":
     "No hay descripción disponible en Hugging Face.",
-  "settings.litert.otherModels": "Otros modelos",
-  "settings.litert.sameFamily": "Misma familia",
-  "settings.litert.loadFailed":
+  "settings.llama.otherModels": "Otros modelos",
+  "settings.llama.sameFamily": "Misma familia",
+  "settings.llama.loadFailed":
     "No se pudo cargar la lista de modelos. Comprueba tu conexión.",
-  "settings.litert.downloadingModel": "Descargando {name}",
-  "settings.litert.cancelDownload": "Cancelar descarga",
-  "settings.litert.cancelTitle": "¿Detener la descarga de {name}?",
-  "settings.litert.cancelMessage": "Se elimina la parte ya descargada.",
-  "settings.litert.downloadingPercent": "Descargando {percent}%",
-  "settings.litert.downloaded": "Descargado",
-  "settings.litert.speed": "Velocidad",
-  "settings.litert.timeLeft": "Tiempo restante",
-  "settings.litert.noResults":
+  "settings.llama.downloadingModel": "Descargando {name}",
+  "settings.llama.cancelDownload": "Cancelar descarga",
+  "settings.llama.cancelTitle": "¿Detener la descarga de {name}?",
+  "settings.llama.cancelMessage": "Se elimina la parte ya descargada.",
+  "settings.llama.downloadingPercent": "Descargando {percent}%",
+  "settings.llama.downloaded": "Descargado",
+  "settings.llama.speed": "Velocidad",
+  "settings.llama.timeLeft": "Tiempo restante",
+  "settings.llama.noResults":
     "Ningún modelo compatible coincide con esta búsqueda.",
-  "settings.litert.downloadTitle": "¿Descargar {name}?",
-  "settings.litert.downloadMessage":
+  "settings.llama.downloadTitle": "¿Descargar {name}?",
+  "settings.llama.downloadMessage":
     "{name} ocupa {size} y se descargará con tu conexión actual.",
-  "settings.litert.huggingFaceTitle": "¿Buscar modelos en Hugging Face?",
-  "settings.litert.huggingFaceMessage":
+  "settings.llama.huggingFaceTitle": "¿Buscar modelos en Hugging Face?",
+  "settings.llama.huggingFaceMessage":
     "El catálogo, las búsquedas y las descargas conectan este dispositivo con huggingface.co, que ve su dirección IP.",
-  "settings.litert.huggingFaceAllow": "Permitir",
-  "settings.litert.downloadAction": "Descargar",
-  "settings.litert.deleteModel": "Eliminar modelo",
-  "settings.litert.deleteTitle": "¿Eliminar {name}?",
-  "settings.litert.deleteMessage":
+  "settings.llama.huggingFaceAllow": "Permitir",
+  "settings.llama.downloadAction": "Descargar",
+  "settings.llama.deleteModel": "Eliminar modelo",
+  "settings.llama.deleteTitle": "¿Eliminar {name}?",
+  "settings.llama.deleteMessage":
     "El modelo se elimina de este dispositivo. Puedes volver a descargarlo más tarde.",
-  "settings.litert.contextTitle": "Longitud de contexto",
-  "settings.litert.contextHelp":
+  "settings.llama.contextTitle": "Longitud de contexto",
+  "settings.llama.contextHelp":
     "Presupuesto de caché KV: los valores bajos usan menos memoria.",
-  "settings.litert.forceLoad": "Forzar carga",
-  "settings.litert.forceLoadHelp":
+  "settings.llama.forceLoad": "Forzar carga",
+  "settings.llama.forceLoadHelp":
     "Omite la comprobación previa de memoria y permite descargar modelos demasiado grandes para este dispositivo. Puede fallar si el dispositivo se queda sin memoria.",
-  "settings.litert.legacyStatus": "Volver a descargar",
-  "settings.litert.legacyTitle": "Motor local actualizado",
-  "settings.litert.legacyMessage":
+  "settings.llama.legacyStatus": "Volver a descargar",
+  "settings.llama.legacyTitle": "Motor local actualizado",
+  "settings.llama.legacyMessage":
     "Opera usa ahora un nuevo motor local (llama.cpp). {name} se eliminó para liberar espacio y debe descargarse de nuevo desde el catálogo.",
-  "settings.litert.legacySearch": "Buscar",
-  "settings.litert.legacyError":
+  "settings.llama.legacySearch": "Buscar",
+  "settings.llama.legacyError":
     "Opera cambió de motor local. Vuelve a descargar este modelo desde los ajustes.",
   "generation.error.contextLength":
     "Esta conversación es demasiado larga para el modelo. Empieza un chat nuevo o aumenta la longitud de contexto en los ajustes.",

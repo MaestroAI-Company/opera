@@ -65,10 +65,10 @@ import { AIModule } from "../../services/ai/AIModule";
 import { estimateContextTokens } from "../../services/ai/generation/chatGeneration";
 import { modelContextCap } from "../../services/ai/providers/huggingFaceCatalog";
 import {
-  getLiteRTModelLabel,
-  isLiteRTModel,
-  subscribeLiteRTDownload,
-} from "../../services/ai/providers/LiteRTProvider";
+  getLlamaModelLabel,
+  isLlamaModel,
+  subscribeLlamaDownload,
+} from "../../services/ai/providers/LlamaProvider";
 import {
   getLocalModelLabel,
   isLocalModel,
@@ -110,9 +110,9 @@ export const REFLECTION_ICONS = {
   low: lowIcon,
   high: brainIcon,
 };
-//built-in and litert models in one tab
+//built-in and llama models in one tab
 const DEVICE_TAB = "device";
-const DEVICE_SERVICES = ["local", "litert"];
+const DEVICE_SERVICES = ["local", "llama"];
 const deviceIcon =
   Platform.OS === "android" || Platform.OS === "ios" ? phoneIcon : laptopIcon;
 
@@ -159,10 +159,10 @@ const contextWindowFor = (
   ollamaUrl: string,
   model: string,
 ) => {
-  if (service === "litert") {
+  if (service === "llama") {
     //model cache caps the setting
     return Math.min(
-      Settings.getCached().litertContextLength,
+      Settings.getCached().llamaContextLength,
       modelContextCap(model) || Infinity,
     );
   }
@@ -207,8 +207,8 @@ const shortModelName = (key: string) => {
 export const displayName = (model: string) =>
   isLocalModel(model)
     ? getLocalModelLabel(model, true)
-    : isLiteRTModel(model)
-      ? getLiteRTModelLabel(model)
+    : isLlamaModel(model)
+      ? getLlamaModelLabel(model)
       : shortModelName(model);
 
 //keeps the model pill narrow
@@ -431,7 +431,7 @@ export function ModelSelectorDrawer({
       setSourcesRevision((r) => r + 1),
     );
     //downloaded models must appear here too
-    const unsubscribe = subscribeLiteRTDownload((_, snapshot) => {
+    const unsubscribe = subscribeLlamaDownload((_, snapshot) => {
       if (!snapshot) setSourcesRevision((r) => r + 1);
     });
     return () => {
@@ -449,13 +449,13 @@ export function ModelSelectorDrawer({
   const { sources, hubUrls } = useMemo(() => {
     let all = buildSources(localAvailable);
     //built-in models share the on-device tab
-    const litert = all.find((s) => s.service === "litert");
-    if (litert && all.some((s) => s.service === "local")) {
+    const llama = all.find((s) => s.service === "llama");
+    if (llama && all.some((s) => s.service === "local")) {
       all = all
         .filter((s) => s.service !== "local")
         .map((s) =>
-          s === litert
-            ? { ...litert, key: DEVICE_TAB, service: DEVICE_TAB }
+          s === llama
+            ? { ...llama, key: DEVICE_TAB, service: DEVICE_TAB }
             : s,
         );
     }
@@ -480,7 +480,7 @@ export function ModelSelectorDrawer({
     isDevice(source)
       ? isLocalModel(model)
         ? "local"
-        : "litert"
+        : "llama"
       : source.service;
   //fetch callback stays stable
   const hubUrlsRef = useRef(hubUrls);
@@ -712,7 +712,7 @@ export function ModelSelectorDrawer({
     if (!onOpenProviderSettings) return;
     //settings open the same page for both
     onOpenProviderSettings(
-      isDevice(source) ? { ...source, service: "litert" } : source,
+      isDevice(source) ? { ...source, service: "llama" } : source,
     );
   };
 
@@ -748,8 +748,8 @@ export function ModelSelectorDrawer({
       ? splitHubModelKey(model).model
       : isLocalModel(model)
         ? getLocalModelLabel(model, true)
-        : isLiteRTModel(model)
-          ? getLiteRTModelLabel(model)
+        : isLlamaModel(model)
+          ? getLlamaModelLabel(model)
           : model;
   //path prefixes stay in the model detail
   const displayName = (model: string) => {

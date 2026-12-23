@@ -34,6 +34,17 @@ export async function hydrateModelCache(): Promise<void> {
     const [raw, rawPicks] = await Promise.all([Settings.getLocal(STORE_KEY), Settings.getLocal(PICK_KEY)]);
     cache = raw ? sanitize(JSON.parse(raw)) : {};
     picks = rawPicks ? sanitizePicks(JSON.parse(rawPicks)) : {};
+    //migrate legacy litert cache entries
+    if (cache.litert) {
+      if (!cache.llama) cache.llama = cache.litert;
+      delete cache.litert;
+      Settings.setLocal(STORE_KEY, JSON.stringify(cache)).catch(() => {});
+    }
+    if (picks.litert) {
+      if (!picks.llama) picks.llama = picks.litert;
+      delete picks.litert;
+      Settings.setLocal(PICK_KEY, JSON.stringify(picks)).catch(() => {});
+    }
     hydrated = true;
   } catch (error) {
     console.warn('[modelCache] could not read the stored model list:', error);

@@ -87,12 +87,12 @@ export default function VoiceDownloadSheet({
         <SheetScrollView contentContainerStyle={styles.content}>
           <View style={styles.card}>
             <Text style={[styles.label, { marginBottom: Spacing.md }]}>
-              {t("settings.litert.downloadingModel", { name: engine })}
+              {t("settings.llama.downloadingModel", { name: engine })}
             </Text>
             <Group style={[styles.infoGroup, { marginBottom: Spacing.lg2 }]}>
               <ProgressBar progress={snapshot?.progress ?? 0} />
               <ActionButton
-                label={t("settings.litert.downloaded")}
+                label={t("settings.llama.downloaded")}
                 rightElement={
                   <Text style={styles.rowMeta}>
                     {snapshot?.sizeStr || starting}
@@ -100,7 +100,7 @@ export default function VoiceDownloadSheet({
                 }
               />
               <ActionButton
-                label={t("settings.litert.speed")}
+                label={t("settings.llama.speed")}
                 rightElement={
                   <Text style={styles.rowMeta}>
                     {snapshot?.speedStr ?? starting}
@@ -108,7 +108,7 @@ export default function VoiceDownloadSheet({
                 }
               />
               <ActionButton
-                label={t("settings.litert.timeLeft")}
+                label={t("settings.llama.timeLeft")}
                 rightElement={
                   <Text style={styles.rowMeta}>
                     {snapshot?.etaSeconds
@@ -122,7 +122,7 @@ export default function VoiceDownloadSheet({
               <Group>
                 <ActionButton
                   icon={cancelIcon}
-                  label={t("settings.litert.cancelDownload")}
+                  label={t("settings.llama.cancelDownload")}
                   disabled={!snapshot}
                   onPress={() => setConfirmCancel(true)}
                 />
@@ -133,8 +133,8 @@ export default function VoiceDownloadSheet({
       </SheetBody>
       <NotificationModal
         visible={confirmCancel}
-        title={t("settings.litert.cancelTitle", { name: engine })}
-        message={t("settings.litert.cancelMessage")}
+        title={t("settings.llama.cancelTitle", { name: engine })}
+        message={t("settings.llama.cancelMessage")}
         onClose={() => setConfirmCancel(false)}
         buttons={[
           {

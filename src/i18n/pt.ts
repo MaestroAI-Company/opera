@@ -1229,61 +1229,61 @@ export const pt: Translations = {
   "settings.model.capLiveHelp":
     "Ativa conversas de voz em tempo real com este modelo.",
 
-  "settings.service.litert": "No dispositivo",
-  "settings.service.litertHelp":
+  "settings.service.llama": "No dispositivo",
+  "settings.service.llamaHelp":
     "Transfere modelos abertos do Hugging Face e executa-os neste dispositivo.",
-  "settings.litert.title": "No dispositivo",
-  "settings.litert.modelTitle": "Modelos",
-  "settings.litert.help":
+  "settings.llama.title": "No dispositivo",
+  "settings.llama.modelTitle": "Modelos",
+  "settings.llama.help":
     "Adiciona e gere os teus modelos de IA do Hugging Face.",
-  "settings.litert.addModel": "Adicionar modelo de IA",
-  "settings.litert.addModelPlaceholder": "pesquisar modelos",
-  "settings.litert.installed": "Instalados",
-  "settings.litert.loading": "A carregar...",
-  "settings.litert.familyOther": "Outros",
-  "settings.litert.unavailable":
+  "settings.llama.addModel": "Adicionar modelo de IA",
+  "settings.llama.addModelPlaceholder": "pesquisar modelos",
+  "settings.llama.installed": "Instalados",
+  "settings.llama.loading": "A carregar...",
+  "settings.llama.familyOther": "Outros",
+  "settings.llama.unavailable":
     "Este modelo não cabe neste dispositivo ou não foi possível carregá-lo.",
-  "settings.litert.description": "Descrição",
-  "settings.litert.noDescription":
+  "settings.llama.description": "Descrição",
+  "settings.llama.noDescription":
     "Nenhuma descrição disponível no Hugging Face.",
-  "settings.litert.otherModels": "Outros modelos",
-  "settings.litert.sameFamily": "Mesma família",
-  "settings.litert.loadFailed":
+  "settings.llama.otherModels": "Outros modelos",
+  "settings.llama.sameFamily": "Mesma família",
+  "settings.llama.loadFailed":
     "Não foi possível carregar a lista de modelos. Verifica a tua ligação.",
-  "settings.litert.downloadingModel": "A transferir {name}",
-  "settings.litert.cancelDownload": "Cancelar transferência",
-  "settings.litert.cancelTitle": "Parar a transferência de {name}?",
-  "settings.litert.cancelMessage": "A parte já transferida é eliminada.",
-  "settings.litert.downloadingPercent": "A transferir {percent}%",
-  "settings.litert.downloaded": "Transferido",
-  "settings.litert.speed": "Velocidade",
-  "settings.litert.timeLeft": "Tempo restante",
-  "settings.litert.noResults":
+  "settings.llama.downloadingModel": "A transferir {name}",
+  "settings.llama.cancelDownload": "Cancelar transferência",
+  "settings.llama.cancelTitle": "Parar a transferência de {name}?",
+  "settings.llama.cancelMessage": "A parte já transferida é eliminada.",
+  "settings.llama.downloadingPercent": "A transferir {percent}%",
+  "settings.llama.downloaded": "Transferido",
+  "settings.llama.speed": "Velocidade",
+  "settings.llama.timeLeft": "Tempo restante",
+  "settings.llama.noResults":
     "Nenhum modelo compatível corresponde a esta pesquisa.",
-  "settings.litert.downloadTitle": "Transferir {name}?",
-  "settings.litert.downloadMessage":
+  "settings.llama.downloadTitle": "Transferir {name}?",
+  "settings.llama.downloadMessage":
     "{name} ocupa {size} e será transferido através da tua ligação atual.",
-  "settings.litert.huggingFaceTitle": "Procurar modelos no Hugging Face?",
-  "settings.litert.huggingFaceMessage":
+  "settings.llama.huggingFaceTitle": "Procurar modelos no Hugging Face?",
+  "settings.llama.huggingFaceMessage":
     "O catálogo, as pesquisas e as transferências ligam este dispositivo a huggingface.co, que vê o seu endereço IP.",
-  "settings.litert.huggingFaceAllow": "Permitir",
-  "settings.litert.downloadAction": "Transferir",
-  "settings.litert.deleteModel": "Eliminar modelo",
-  "settings.litert.deleteTitle": "Eliminar {name}?",
-  "settings.litert.deleteMessage":
+  "settings.llama.huggingFaceAllow": "Permitir",
+  "settings.llama.downloadAction": "Transferir",
+  "settings.llama.deleteModel": "Eliminar modelo",
+  "settings.llama.deleteTitle": "Eliminar {name}?",
+  "settings.llama.deleteMessage":
     "O modelo é removido deste dispositivo. Podes transferi-lo novamente mais tarde.",
-  "settings.litert.contextTitle": "Tamanho do contexto",
-  "settings.litert.contextHelp":
+  "settings.llama.contextTitle": "Tamanho do contexto",
+  "settings.llama.contextHelp":
     "Orçamento da cache KV: valores mais baixos usam menos memória.",
-  "settings.litert.forceLoad": "Forçar carregamento",
-  "settings.litert.forceLoadHelp":
+  "settings.llama.forceLoad": "Forçar carregamento",
+  "settings.llama.forceLoadHelp":
     "Ignora a verificação prévia de memória e permite transferir modelos demasiado grandes para este dispositivo. Pode bloquear se o dispositivo ficar sem memória.",
-  "settings.litert.legacyStatus": "Transferir novamente",
-  "settings.litert.legacyTitle": "Motor local atualizado",
-  "settings.litert.legacyMessage":
+  "settings.llama.legacyStatus": "Transferir novamente",
+  "settings.llama.legacyTitle": "Motor local atualizado",
+  "settings.llama.legacyMessage":
     "O Opera usa agora um novo motor local (llama.cpp). {name} foi removido para libertar espaço e tem de ser transferido novamente a partir do catálogo.",
-  "settings.litert.legacySearch": "Pesquisar",
-  "settings.litert.legacyError":
+  "settings.llama.legacySearch": "Pesquisar",
+  "settings.llama.legacyError":
     "O Opera mudou de motor local. Transfere novamente este modelo nas definições.",
   "generation.error.contextLength":
     "Esta conversa é demasiado longa para o modelo. Inicia um novo chat ou aumenta o tamanho do contexto nas definições.",

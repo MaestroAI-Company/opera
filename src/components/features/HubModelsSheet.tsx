@@ -181,7 +181,7 @@ function VersionRowContent({
         {isInstalled && (
           <View style={[styles.versionBadge, styles.installedBadge]}>
             <Text style={[styles.versionBadgeText, styles.installedBadgeText]}>
-              {t("settings.litert.installed")}
+              {t("settings.llama.installed")}
             </Text>
           </View>
         )}
@@ -756,9 +756,9 @@ export default function HubModelsSheet({
 
   const fileMeta = (file: string, size: number) => {
     const running = downloadOf(file);
-    if (installed.has(file)) return t("settings.litert.installed");
+    if (installed.has(file)) return t("settings.llama.installed");
     if (running) {
-      return t("settings.litert.downloadingPercent", {
+      return t("settings.llama.downloadingPercent", {
         percent: running.total
           ? Math.floor((running.received / running.total) * 100)
           : 0,
@@ -931,14 +931,14 @@ export default function HubModelsSheet({
 
   const browseList =
     catalog.length === 0 ? (
-      <Text style={styles.helpText}>{t("settings.litert.loading")}</Text>
+      <Text style={styles.helpText}>{t("settings.llama.loading")}</Text>
     ) : (
       <View style={styles.families}>
         {families.map((family) => (
           <View key={family.id}>
             <Text style={[styles.settingLabel, styles.familyTitle]}>
               {family.id === OTHER_FAMILY
-                ? t("settings.litert.familyOther")
+                ? t("settings.llama.familyOther")
                 : family.id}
             </Text>
             {renderCarousel(family.models)}
@@ -950,11 +950,11 @@ export default function HubModelsSheet({
   //nothing until a query goes out
   const searchList = searchLoading ? (
     <Text style={[styles.helpText, { textAlign: "center" }]}>
-      {t("settings.litert.loading")}
+      {t("settings.llama.loading")}
     </Text>
   ) : searchFailed ? (
     <Text style={[styles.helpText, { textAlign: "center" }]}>
-      {t("settings.litert.loadFailed")}
+      {t("settings.llama.loadFailed")}
     </Text>
   ) : results.length > 0 ? (
     <>
@@ -1035,8 +1035,8 @@ export default function HubModelsSheet({
               icon={downloadIcon}
               label={
                 allInstalled
-                  ? t("settings.litert.installed")
-                  : t("settings.litert.downloadAction")
+                  ? t("settings.llama.installed")
+                  : t("settings.llama.downloadAction")
               }
               variant="highlight"
               disabled={allBusy}
@@ -1063,13 +1063,13 @@ export default function HubModelsSheet({
           )}
 
           <Text style={[styles.settingLabel, styles.detailSection]}>
-            {t("settings.litert.description")}
+            {t("settings.llama.description")}
           </Text>
           {description === undefined ? (
             <DescriptionSkeleton />
           ) : (
             <Text style={styles.helpText}>
-              {description ?? t("settings.litert.noDescription")}
+              {description ?? t("settings.llama.noDescription")}
             </Text>
           )}
         </View>
@@ -1078,7 +1078,7 @@ export default function HubModelsSheet({
           <View style={[styles.contentCard, styles.families]}>
             <View>
               <Text style={[styles.settingLabel, styles.familyTitle]}>
-                {t("settings.litert.otherModels")}
+                {t("settings.llama.otherModels")}
               </Text>
               {renderCarousel(others)}
             </View>
@@ -1247,8 +1247,8 @@ export default function HubModelsSheet({
                     icon={downloadIcon}
                     label={
                       chosen && installed.has(chosen.file)
-                        ? t("settings.litert.installed")
-                        : t("settings.litert.downloadAction")
+                        ? t("settings.llama.installed")
+                        : t("settings.llama.downloadAction")
                     }
                     variant="highlight"
                     disabled={chosenBusy}

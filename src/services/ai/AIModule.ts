@@ -7,7 +7,7 @@ import { sendMessageWithToolPrompt } from './tools/fallbackToolCall';
 import { describeToolCallError } from './tools/toolCallParser';
 import { SYSTEM_PROMPTS } from '../../../constants/prompts';
 import { LocalModelSheet, LocalProvider } from './providers/LocalProvider';
-import { LiteRTProvider } from './providers/LiteRTProvider';
+import { LlamaProvider } from './providers/LlamaProvider';
 import { MessageMetrics } from '../db/DatabaseService';
 import { LocationService } from '../location/LocationService';
 import { Settings } from '../settings/SettingsService';
@@ -50,7 +50,7 @@ class CentralAIModule {
   private capabilitiesCache = new Map<string, string[]>();
   //server of the active provider
   private activeUrl = '';
-  //cached local model for litert chores
+  //cached local model for llama chores
   private localChoreModel?: string | null;
 
   constructor() {
@@ -59,8 +59,8 @@ class CentralAIModule {
     this.providers.set('OLLAMA', new OllamaProvider(DEFAULT_URL));
     //universal on-device provider (routes to the platform local backend)
     this.providers.set('LOCAL', new LocalProvider());
-    //litert-lm runs on-device hugging face models
-    this.providers.set('LITERT', new LiteRTProvider());
+    //llama.rn runs on-device hugging face models
+    this.providers.set('LLAMA', new LlamaProvider());
     //url arrives with first configure
     this.providers.set('OPENAI', new OpenAIProvider(''));
   }
@@ -362,8 +362,8 @@ class CentralAIModule {
     options?: { think?: boolean | string }
   ): Promise<void> {
     const processedMessages = await this.processImages(messages);
-    //keep litert kv cache intact during chores
-    if (!target.service && this.activeMode === 'LITERT') {
+    //keep llama kv cache intact during chores
+    if (!target.service && this.activeMode === 'LLAMA') {
       const localModel = await this.resolveLocalChoreModel();
       const localProvider = localModel ? this.providers.get('LOCAL') : undefined;
       if (localModel && localProvider) {

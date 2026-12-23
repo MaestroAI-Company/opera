@@ -102,7 +102,7 @@ export function formatBytes(bytes: number): string {
 
 export function fitsInDeviceMemory(sizeBytes: number): boolean {
   //force load lifts the size gate
-  if (Settings.getCached().litertForceLoad) return true;
+  if (Settings.getCached().llamaForceLoad) return true;
   const totalMemory = Device.totalMemory;
   if (!totalMemory) return true;
   return totalMemory >= sizeBytes * MIN_TOTAL_RAM_RATIO;
@@ -250,7 +250,7 @@ function sanitize(parsed: unknown): Store {
 }
 
 //retried because settings may be closed
-export async function hydrateLiteRTCatalog(): Promise<void> {
+export async function hydrateLlamaCatalog(): Promise<void> {
   if (hydrated) return;
   try {
     const raw = await Settings.getLocal(CACHE_KEY);

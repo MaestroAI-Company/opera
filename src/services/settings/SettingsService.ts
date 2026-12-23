@@ -48,6 +48,37 @@ class SettingsService {
       storedValues[row.key] = row.value;
     }
 
+    //migrate legacy litert provider id and keys
+    const keyRenames: [string, string][] = [
+      ['litertForceLoad', 'llamaForceLoad'],
+      ['litertContextLength', 'llamaContextLength'],
+      ['litertPromptTiers', 'llamaPromptTiers'],
+    ];
+    for (const [oldKey, newKey] of keyRenames) {
+      if (storedValues[oldKey] !== undefined) {
+        if (storedValues[newKey] === undefined) {
+          storedValues[newKey] = storedValues[oldKey];
+          await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [newKey, storedValues[newKey]]);
+        }
+        delete storedValues[oldKey];
+        await db.runAsync('DELETE FROM settings WHERE key = ?', [oldKey]);
+      }
+    }
+    for (const key of ['aiService', 'quickFlowService'] as const) {
+      if (storedValues[key] === 'litert') {
+        storedValues[key] = 'llama';
+        await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, 'llama']);
+      }
+    }
+    if (storedValues.enabledProviders) {
+      const items = storedValues.enabledProviders.split(',').map((p) => p.trim()).filter(Boolean);
+      if (items.includes('litert')) {
+        const migrated = Array.from(new Set(items.map((p) => (p === 'litert' ? 'llama' : p)))).join(',');
+        storedValues.enabledProviders = migrated;
+        await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['enabledProviders', migrated]);
+      }
+    }
+
     //one reader rule for all keys
     const settings = { ...DEFAULTS };
     for (const key of Object.keys(DEFAULTS) as (keyof AppSettings)[]) {

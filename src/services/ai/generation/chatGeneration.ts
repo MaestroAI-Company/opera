@@ -61,12 +61,12 @@ export function autoPromptTier(model: string, service: string): ModelTier {
   if (model.startsWith('aicore-nano-full')) return 'medium';
   if (isLocalModel(model)) return 'small';
   //tiny cache needs the small prompt
-  const cap = service === 'litert' ? modelContextCap(model) : 0;
+  const cap = service === 'llama' ? modelContextCap(model) : 0;
   if (cap > 0 && cap <= SMALL_CACHE_TOKENS) return 'small';
   const paramsB = parseParamsB(model);
   if (paramsB === null) {
     //unknown sizes: on-device small, servers large
-    return service === 'litert' ? 'small' : 'large';
+    return service === 'llama' ? 'small' : 'large';
   }
   if (paramsB < 3) return 'small';
   if (paramsB <= 14) return 'medium';
@@ -124,7 +124,7 @@ export function contextFloorTokens(service: string, userInstruction: string): nu
   //other sources assume their usual tier
   const prompt = settings.aiService === service
     ? buildSystemPrompt(settings.ollamaModel, userInstruction)
-    : promptForTier(service === 'litert' ? 'small' : 'large', userInstruction);
+    : promptForTier(service === 'llama' ? 'small' : 'large', userInstruction);
   return estimateTokens(prompt) + CONTEXT_MARGIN;
 }
 

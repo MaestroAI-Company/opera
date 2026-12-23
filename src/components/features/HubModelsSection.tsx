@@ -437,7 +437,7 @@ function HubDownloadPage({
 
       <View style={styles.sheetCard}>
         <Text style={[styles.settingLabel, { marginBottom: Spacing.md }]}>
-          {t("settings.litert.downloadingModel", { name })}
+          {t("settings.llama.downloadingModel", { name })}
         </Text>
         {!!error && (
           <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
@@ -447,7 +447,7 @@ function HubDownloadPage({
         <Group style={styles.infoGroup}>
           <ProgressBar progress={total ? received / total : 0} />
           <ActionButton
-            label={t("settings.litert.downloaded")}
+            label={t("settings.llama.downloaded")}
             rightElement={
               <Text style={styles.rowMeta}>
                 {total
@@ -457,7 +457,7 @@ function HubDownloadPage({
             }
           />
           <ActionButton
-            label={t("settings.litert.speed")}
+            label={t("settings.llama.speed")}
             rightElement={
               <Text style={styles.rowMeta}>
                 {speed ? `${formatBytes(speed)}/s` : starting}
@@ -465,7 +465,7 @@ function HubDownloadPage({
             }
           />
           <ActionButton
-            label={t("settings.litert.timeLeft")}
+            label={t("settings.llama.timeLeft")}
             rightElement={
               <Text style={styles.rowMeta}>{eta ? `${eta}s` : starting}</Text>
             }
@@ -478,7 +478,7 @@ function HubDownloadPage({
         <Group style={styles.highlightGroup}>
           <ActionButton
             icon={cancelIcon}
-            label={t("settings.litert.cancelDownload")}
+            label={t("settings.llama.cancelDownload")}
             variant="highlight"
             onPress={() => setConfirmCancel(true)}
           />
@@ -584,13 +584,13 @@ function HubInstalledPage({
         {!!repo && (
           <>
             <Text style={[styles.settingLabel, styles.detailSection]}>
-              {t("settings.litert.description")}
+              {t("settings.llama.description")}
             </Text>
             {description?.repo !== repo ? (
               <DescriptionSkeleton />
             ) : (
               <Text style={styles.helpText}>
-                {description.text ?? t("settings.litert.noDescription")}
+                {description.text ?? t("settings.llama.noDescription")}
               </Text>
             )}
           </>
@@ -625,7 +625,7 @@ function HubInstalledPage({
           >
             <ActionButton
               icon={binIcon}
-              label={t("settings.litert.deleteModel")}
+              label={t("settings.llama.deleteModel")}
               variant="highlight"
               disabled={busy}
               onPress={() => setConfirmDelete(true)}

@@ -376,7 +376,7 @@ export function HubMcpServerPage({
             {!!listing.description && (
               <>
                 <Text style={[styles.settingLabel, styles.detailSection]}>
-                  {t("settings.litert.description")}
+                  {t("settings.llama.description")}
                 </Text>
                 <Text style={styles.helpText}>{listing.description}</Text>
               </>

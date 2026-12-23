@@ -2,11 +2,11 @@ import { IAIProvider } from './IAIProvider';
 import { ToolCall } from '../tools/ITool';
 
 //native llama runtime absent on web
-export function getLiteRTModelLabel(modelName: string): string {
+export function getLlamaModelLabel(modelName: string): string {
   return modelName;
 }
 
-export type LiteRTModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
+export type LlamaModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
 
 export async function hydrateLegacyLiteRTModels(): Promise<void> {}
 
@@ -18,48 +18,48 @@ export function legacySearchQuery(modelName: string): string {
   return modelName;
 }
 
-export function getInstalledLiteRTModels(): LiteRTModelInfo[] {
+export function getInstalledLlamaModels(): LlamaModelInfo[] {
   return [];
 }
 
-export function isLiteRTModel(): boolean {
+export function isLlamaModel(): boolean {
   return false;
 }
 
-export function isLiteRTModelDownloaded(): boolean {
+export function isLlamaModelDownloaded(): boolean {
   return false;
 }
 
-export function deleteLiteRTModel(): void {}
+export function deleteLlamaModel(): void {}
 
-export class LiteRTDownloadCancelled extends Error {
+export class LlamaDownloadCancelled extends Error {
   constructor() {
     super('cancelled');
-    this.name = 'LiteRTDownloadCancelled';
+    this.name = 'LlamaDownloadCancelled';
   }
 }
 
-export async function getPendingLiteRTDownload(): Promise<string | null> {
+export async function getPendingLlamaDownload(): Promise<string | null> {
   return null;
 }
 
-export function cancelLiteRTDownload(): void {}
+export function cancelLlamaDownload(): void {}
 
-export async function downloadLiteRTModel(): Promise<void> {
+export async function downloadLlamaModel(): Promise<void> {
   throw new Error('Local inference is not available on this platform');
 }
 
-export type LiteRTDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
+export type LlamaDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
 
-export function subscribeLiteRTDownload(): () => void {
+export function subscribeLlamaDownload(): () => void {
   return () => {};
 }
 
-export function getLiteRTDownloadSnapshot(): LiteRTDownloadSnapshot | null {
+export function getLlamaDownloadSnapshot(): LlamaDownloadSnapshot | null {
   return null;
 }
 
-export class LiteRTProvider implements IAIProvider {
+export class LlamaProvider implements IAIProvider {
   async isAvailable(): Promise<boolean> {
     return false;
   }

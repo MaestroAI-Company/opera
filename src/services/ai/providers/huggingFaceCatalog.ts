@@ -100,10 +100,17 @@ export function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(1024, i)).toFixed(2))} ${units[i]}`;
 }
 
+let hostTotalMemory: number | null = null;
+
+//tauri reports desktop ram for memory gate
+export function setHostTotalMemory(bytes: number | null): void {
+  hostTotalMemory = typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0 ? bytes : null;
+}
+
 export function fitsInDeviceMemory(sizeBytes: number): boolean {
   //force load lifts the size gate
   if (Settings.getCached().llamaForceLoad) return true;
-  const totalMemory = Device.totalMemory;
+  const totalMemory = hostTotalMemory ?? Device.totalMemory;
   if (!totalMemory) return true;
   return totalMemory >= sizeBytes * MIN_TOTAL_RAM_RATIO;
 }
@@ -229,12 +236,40 @@ type HFModel = {
   siblings?: HFSibling[];
 };
 
+export function inferModelLabel(repoId: string): string {
+  return repoLabel(repoId);
+}
+
+export function inferModelFamily(repoId: string): string {
+  return familyOf(repoId);
+}
+
+export function inferCatalogCapabilities(repoId: string, hasMmproj: boolean): string[] {
+  return capabilitiesFromRepo(repoId, [], undefined, hasMmproj);
+}
+
 type Store = { families: ModelFamily[]; entries: Record<string, CatalogEntry> };
 
 const EMPTY_STORE: Store = { families: [], entries: {} };
 
 let store: Store = EMPTY_STORE;
 let hydrated = false;
+let hydrating: Promise<void> | null = null;
+let watchingStorage = false;
+
+function watchStorage(): void {
+  if (watchingStorage || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  watchingStorage = true;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== `opera_local_${CACHE_KEY}` && event.key !== CACHE_KEY) return;
+    try {
+      store = event.newValue ? sanitize(JSON.parse(event.newValue)) : { ...EMPTY_STORE };
+      hydrated = true;
+    } catch {
+      //ignore corrupt cross-window catalog
+    }
+  });
+}
 
 function sanitize(parsed: unknown): Store {
   if (!parsed || typeof parsed !== 'object') return { families: [], entries: {} };
@@ -251,20 +286,42 @@ function sanitize(parsed: unknown): Store {
 
 //retried because settings may be closed
 export async function hydrateLlamaCatalog(): Promise<void> {
+  watchStorage();
   if (hydrated) return;
-  try {
-    const raw = await Settings.getLocal(CACHE_KEY);
-    store = raw ? sanitize(JSON.parse(raw)) : { ...EMPTY_STORE };
-    hydrated = true;
-  } catch (error) {
-    console.warn('[ggufCatalog] could not read the stored catalog:', error);
-  }
+  if (hydrating) return hydrating;
+  hydrating = (async () => {
+    try {
+      const raw = await Settings.getLocal(CACHE_KEY);
+      store = raw ? sanitize(JSON.parse(raw)) : { ...EMPTY_STORE };
+      hydrated = true;
+    } catch (error) {
+      console.warn('[ggufCatalog] could not read the stored catalog:', error);
+    } finally {
+      hydrating = null;
+    }
+  })();
+  return hydrating;
 }
 
 function persist(): void {
   Settings.setLocal(CACHE_KEY, JSON.stringify(store)).catch((error) => {
     console.warn('[ggufCatalog] could not store the catalog:', error);
   });
+}
+
+export function upsertCatalogEntry(entry: CatalogEntry): void {
+  watchStorage();
+  const prev = store.entries[entry.repoId];
+  if (prev && JSON.stringify(prev) === JSON.stringify(entry)) return;
+  store = {
+    ...store,
+    entries: {
+      ...store.entries,
+      [entry.repoId]: entry,
+    },
+  };
+  hydrated = true;
+  persist();
 }
 
 export function getCatalogEntry(repoId: string): CatalogEntry | null {

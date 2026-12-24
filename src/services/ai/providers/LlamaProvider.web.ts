@@ -1,80 +1,122 @@
+import { MessageMetrics } from '../../db/DatabaseService';
+import { ToolCall, ToolDefinition } from '../tools/ITool';
 import { IAIProvider } from './IAIProvider';
-import { ToolCall } from '../tools/ITool';
+import {
+  cancelLlamaDownload as desktopCancelLlamaDownload,
+  deleteLlamaModel as desktopDeleteLlamaModel,
+  downloadLlamaModel as desktopDownloadLlamaModel,
+  getInstalledLlamaModels as desktopGetInstalledLlamaModels,
+  getLlamaDownloadSnapshot as desktopGetLlamaDownloadSnapshot,
+  getLlamaModelLabel as desktopGetLlamaModelLabel,
+  getPendingLlamaDownload as desktopGetPendingLlamaDownload,
+  hydrateLegacyLiteRTModels as desktopHydrateLegacyLiteRTModels,
+  isLegacyLiteRTModel as desktopIsLegacyLiteRTModel,
+  isLlamaModel as desktopIsLlamaModel,
+  isLlamaModelDownloaded as desktopIsLlamaModelDownloaded,
+  legacySearchQuery as desktopLegacySearchQuery,
+  LlamaDownloadCancelled,
+  type LlamaDownloadSnapshot,
+  type LlamaModelInfo,
+  LlamaProvider as DesktopLlamaProvider,
+  subscribeLlamaDownload as desktopSubscribeLlamaDownload,
+} from './LlamaDesktopProvider';
 
-//native llama runtime absent on web
+const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+type ChatMessage = { role: string; content: string; images?: string[]; tool_calls?: any[] };
+type ProgressCallback = (progress: number, etaSeconds: number, speedStr: string, sizeStr: string) => void;
+type LlamaDownloadListener = (modelId: string, snapshot: LlamaDownloadSnapshot | null) => void;
+
+export { LlamaDownloadCancelled, type LlamaDownloadSnapshot, type LlamaModelInfo };
+
+//plain browser web has no native llama runtime
 export function getLlamaModelLabel(modelName: string): string {
-  return modelName;
+  return isTauri ? desktopGetLlamaModelLabel(modelName) : modelName;
 }
 
-export type LlamaModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
+export async function hydrateLegacyLiteRTModels(): Promise<void> {
+  if (isTauri) await desktopHydrateLegacyLiteRTModels();
+}
 
-export async function hydrateLegacyLiteRTModels(): Promise<void> {}
-
-export function isLegacyLiteRTModel(): boolean {
-  return false;
+export function isLegacyLiteRTModel(modelName: string): boolean {
+  return isTauri ? desktopIsLegacyLiteRTModel(modelName) : false;
 }
 
 export function legacySearchQuery(modelName: string): string {
-  return modelName;
+  return isTauri ? desktopLegacySearchQuery(modelName) : modelName;
 }
 
 export function getInstalledLlamaModels(): LlamaModelInfo[] {
-  return [];
+  return isTauri ? desktopGetInstalledLlamaModels() : [];
 }
 
-export function isLlamaModel(): boolean {
-  return false;
+export function isLlamaModel(modelName: string): boolean {
+  return isTauri ? desktopIsLlamaModel(modelName) : false;
 }
 
-export function isLlamaModelDownloaded(): boolean {
-  return false;
+export function isLlamaModelDownloaded(modelName: string): boolean {
+  return isTauri ? desktopIsLlamaModelDownloaded(modelName) : false;
 }
 
-export function deleteLlamaModel(): void {}
-
-export class LlamaDownloadCancelled extends Error {
-  constructor() {
-    super('cancelled');
-    this.name = 'LlamaDownloadCancelled';
-  }
+export function deleteLlamaModel(modelName: string): void {
+  if (isTauri) desktopDeleteLlamaModel(modelName);
 }
 
 export async function getPendingLlamaDownload(): Promise<string | null> {
-  return null;
+  return isTauri ? desktopGetPendingLlamaDownload() : null;
 }
 
-export function cancelLlamaDownload(): void {}
-
-export async function downloadLlamaModel(): Promise<void> {
-  throw new Error('Local inference is not available on this platform');
+export function cancelLlamaDownload(modelName: string): void {
+  if (isTauri) desktopCancelLlamaDownload(modelName);
 }
 
-export type LlamaDownloadSnapshot = { progress: number; etaSeconds: number; speedStr: string; sizeStr: string };
-
-export function subscribeLlamaDownload(): () => void {
-  return () => {};
+export async function downloadLlamaModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
+  if (!isTauri) throw new Error('Local inference is not available on this platform');
+  await desktopDownloadLlamaModel(modelName, onProgress);
 }
 
-export function getLlamaDownloadSnapshot(): LlamaDownloadSnapshot | null {
-  return null;
+export function subscribeLlamaDownload(listener: LlamaDownloadListener): () => void {
+  return isTauri ? desktopSubscribeLlamaDownload(listener) : () => {};
+}
+
+export function getLlamaDownloadSnapshot(modelName: string): LlamaDownloadSnapshot | null {
+  return isTauri ? desktopGetLlamaDownloadSnapshot(modelName) : null;
 }
 
 export class LlamaProvider implements IAIProvider {
+  private desktop = isTauri ? new DesktopLlamaProvider() : null;
+
   async isAvailable(): Promise<boolean> {
-    return false;
+    return this.desktop ? this.desktop.isAvailable() : false;
   }
 
   async getAvailableModels(): Promise<string[]> {
-    return [];
+    return this.desktop ? this.desktop.getAvailableModels() : [];
   }
 
-  async preloadModel(): Promise<void> {}
-
-  async getModelCapabilities(): Promise<string[]> {
-    return [];
+  async preloadModel(modelName: string): Promise<void> {
+    if (this.desktop) await this.desktop.preloadModel(modelName);
   }
 
-  async sendMessage(): Promise<{ toolCalls?: ToolCall[]; content?: string }> {
-    throw new Error('Local inference is not available on this platform');
+  async getModelCapabilities(modelName: string): Promise<string[]> {
+    return this.desktop ? this.desktop.getModelCapabilities(modelName) : [];
+  }
+
+  async downloadService(modelName: string, onProgress?: ProgressCallback): Promise<void> {
+    if (!this.desktop) throw new Error('Local inference is not available on this platform');
+    await this.desktop.downloadService(modelName, onProgress);
+  }
+
+  async sendMessage(
+    modelName: string,
+    systemPrompt: string,
+    messages: ChatMessage[],
+    onChunk: (chunk: string) => void,
+    signal?: AbortSignal,
+    options?: { think?: boolean | string; tools?: ToolDefinition[] },
+    onMetrics?: (metrics: MessageMetrics) => void,
+  ): Promise<{ toolCalls?: ToolCall[]; content?: string }> {
+    if (!this.desktop) throw new Error('Local inference is not available on this platform');
+    return this.desktop.sendMessage(modelName, systemPrompt, messages, onChunk, signal, options, onMetrics);
   }
 }

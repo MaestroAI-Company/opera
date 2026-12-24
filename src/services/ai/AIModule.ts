@@ -1,3 +1,4 @@
+import { DeviceEventEmitter } from 'react-native';
 import { IAIProvider } from './providers/IAIProvider';
 import { OllamaProvider } from './providers/OllamaProvider';
 import { ToolManager } from './tools/ToolManager';
@@ -8,16 +9,19 @@ import { describeToolCallError } from './tools/toolCallParser';
 import { SYSTEM_PROMPTS } from '../../../constants/prompts';
 import { LocalModelSheet, LocalProvider } from './providers/LocalProvider';
 import { LlamaProvider } from './providers/LlamaProvider';
+import { configureLlamaDesktop } from './providers/LlamaDesktopProvider';
 import { MessageMetrics } from '../db/DatabaseService';
+import { AppEvents } from '../events';
 import { LocationService } from '../location/LocationService';
 import { Settings } from '../settings/SettingsService';
 import { DEFAULT_OLLAMA_URL, imageToBase64 } from './utils/imageToBase64';
 import { resolveQuickFlow, QuickFlowTarget } from './quickFlow';
-import { activeSourceKey, buildSources, getCapabilityOverride, getDisabledModels, getOllamaTuning, hubProviderKind, OPENAI_PROVIDER_ID, ModelSource } from './providers/sources';
+import { activeSourceKey, buildSources, getCapabilityOverride, getDisabledModels, getEnabledProviders, getOllamaTuning, hubProviderKind, OPENAI_PROVIDER_ID, ModelSource } from './providers/sources';
 import { OpenAIProvider } from './providers/OpenAIProvider';
 import { getCachedModels, hydrateModelCache } from './providers/modelCache';
 
 const DEFAULT_URL = DEFAULT_OLLAMA_URL;
+const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 //hub servers speak ollama or openai
 function hubProvider(url: string, contextLength?: number, keepAlive?: number): IAIProvider {
@@ -52,6 +56,7 @@ class CentralAIModule {
   private activeUrl = '';
   //cached local model for llama chores
   private localChoreModel?: string | null;
+  private lastDesktopLlamaConfig: { enabled: boolean; contextLength: number } | null = null;
 
   constructor() {
     this.providers = new Map();
@@ -63,6 +68,28 @@ class CentralAIModule {
     this.providers.set('LLAMA', new LlamaProvider());
     //url arrives with first configure
     this.providers.set('OPENAI', new OpenAIProvider(''));
+    if (isTauri) {
+      DeviceEventEmitter.addListener(AppEvents.settingsChanged, () => this.syncDesktopLlama());
+      DeviceEventEmitter.addListener(AppEvents.settingsSynced, () => this.syncDesktopLlama());
+    }
+  }
+
+  private syncDesktopLlama(): void {
+    if (!isTauri) return;
+    const enabled = getEnabledProviders().includes('llama');
+    const contextLength = Settings.getCached().llamaContextLength;
+    if (
+      this.lastDesktopLlamaConfig
+      && this.lastDesktopLlamaConfig.enabled === enabled
+      && this.lastDesktopLlamaConfig.contextLength === contextLength
+    ) {
+      return;
+    }
+    this.lastDesktopLlamaConfig = { enabled, contextLength };
+    configureLlamaDesktop(enabled, contextLength).catch(() => {
+      //allow retry after backend startup finishes
+      this.lastDesktopLlamaConfig = null;
+    });
   }
 
   //switch active provider from settings
@@ -83,6 +110,7 @@ class CentralAIModule {
     this.providers.set('SAMPLERHUB', hubProvider(raw, contextLength, keepAlive));
     //new server can serve different models
     this.capabilitiesCache.clear();
+    this.syncDesktopLlama();
   }
 
   //service and url of the active source

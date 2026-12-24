@@ -24,8 +24,8 @@ export type ProviderPlatform = 'android' | 'ios' | 'web' | 'desktop';
 //providers with a reachable backend
 const PROVIDER_PLATFORMS: Record<ProviderId, readonly ProviderPlatform[]> = {
   local: ['android', 'ios', 'web', 'desktop'],
-  //llama.rn is native arm64, mobile only
-  llama: ['android', 'ios'],
+  //mobile llama runtime or desktop server
+  llama: ['android', 'ios', 'desktop'],
   ollama: ['android', 'ios', 'web', 'desktop'],
   openai: ['android', 'ios', 'web', 'desktop'],
   //platforms that ship the hub client

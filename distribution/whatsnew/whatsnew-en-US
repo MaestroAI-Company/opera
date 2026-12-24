@@ -1,1 +1,1 @@
-Maintenance beta fixing the Windows x64 desktop build so all desktop and mobile platforms ship together. Includes all llama.cpp GGUF on-device improvements and chat loading indicators from beta 2.
+Desktop now includes an integrated llama.cpp on-device provider to download and run Hugging Face GGUF models locally, sharing models and the llama-server runtime with the embedded Sampler-Hub without duplicate storage. Includes multi-window sync and Sampler-Hub v0.18.0.

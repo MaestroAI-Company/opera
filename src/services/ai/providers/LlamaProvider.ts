@@ -30,6 +30,7 @@ import { getCapabilityOverride, isProviderSupported } from './sources';
 import { setModelLoading } from '../modelLoading';
 
 const DEFAULT_CONTEXT_TOKENS = 8192;
+const MIN_CONTEXT_TOKENS = 1024;
 const FALLBACK_CONTEXT_TOKENS = [8192, 4096, 2048, 1024];
 
 //documents survive ios cache eviction
@@ -580,6 +581,55 @@ function toLlamaMessages(
   return out;
 }
 
+//conservative estimate for local tokenizers
+function estimateLlamaMessageTokens(msg: RNLlamaOAICompatibleMessage): number {
+  const content = (msg as any).content;
+  let tokens = 12;
+  if (typeof content === 'string') {
+    tokens += Math.ceil(content.length / 3);
+  } else if (Array.isArray(content)) {
+    for (const part of content) {
+      if (part?.type === 'text' && typeof part.text === 'string') {
+        tokens += Math.ceil(part.text.length / 3);
+      } else if (part?.type === 'image_url') {
+        tokens += 512;
+      }
+    }
+  }
+  const toolCalls = (msg as any).tool_calls;
+  if (Array.isArray(toolCalls) && toolCalls.length > 0) {
+    tokens += Math.ceil(JSON.stringify(toolCalls).length / 3);
+  }
+  return tokens;
+}
+
+//drop oldest turns when prompt exceeds context
+function trimMessagesToContext(
+  messages: RNLlamaOAICompatibleMessage[],
+  maxContextTokens: number,
+): { messages: RNLlamaOAICompatibleMessage[]; trimmed: boolean } {
+  if (maxContextTokens <= 0 || messages.length <= 2) return { messages, trimmed: false };
+  const headroom = Math.min(256, Math.floor(maxContextTokens * 0.25));
+  const budget = Math.max(256, maxContextTokens - headroom);
+  const costs = messages.map(estimateLlamaMessageTokens);
+  let total = costs.reduce((sum, c) => sum + c, 0);
+  if (total <= budget) return { messages, trimmed: false };
+
+  const hasSystem = messages[0]?.role === 'system';
+  const startIdx = hasSystem ? 1 : 0;
+  let dropUntil = startIdx;
+  while (dropUntil < messages.length - 1 && total > budget) {
+    total -= costs[dropUntil];
+    dropUntil++;
+  }
+  if (dropUntil === startIdx) return { messages, trimmed: false };
+
+  const kept = hasSystem
+    ? [messages[0], ...messages.slice(dropUntil)]
+    : messages.slice(dropUntil);
+  return { messages: kept, trimmed: true };
+}
+
 function parseArguments(raw: string): Record<string, any> {
   if (!raw.trim()) return {};
   try {
@@ -649,6 +699,7 @@ export class LlamaProvider implements IAIProvider {
   private loadedModel: string | null = null;
   private loadedKey = '';
   private loadedMultimodal = false;
+  private loadedContext = 0;
   private lastConvSignature = '';
   private generating = false;
   private rejectsTools = new Set<string>();
@@ -758,13 +809,14 @@ export class LlamaProvider implements IAIProvider {
       }
 
       const nativeTools = tools.length > 0 && canNativeTools;
-      const llamaMessages = toLlamaMessages(systemPrompt, messages, this.loadedMultimodal, nativeTools);
+      const rawLlamaMessages = toLlamaMessages(systemPrompt, messages, this.loadedMultimodal, nativeTools);
+      const { messages: llamaMessages, trimmed } = trimMessagesToContext(rawLlamaMessages, this.loadedContext);
 
       //strip volatile timestamp for cache stability
       const stablePrompt = systemPrompt.replace(/^(?:- )?Current Date and Time:.*$/m, '');
       const convSignature = `${stablePrompt}\0${messages[0]?.role ?? ''}:${messages[0]?.content?.slice(0, 200) ?? ''}`;
-      //clear recurrent state across different chats
-      if (this.lastConvSignature && this.lastConvSignature !== convSignature) {
+      //clear recurrent state across chats or trimmed history
+      if (trimmed || (this.lastConvSignature && this.lastConvSignature !== convSignature)) {
         await ctx.clearCache(false);
       }
       this.lastConvSignature = convSignature;
@@ -937,6 +989,7 @@ export class LlamaProvider implements IAIProvider {
     this.loadedModel = null;
     this.loadedKey = '';
     this.loadedMultimodal = false;
+    this.loadedContext = 0;
     this.lastConvSignature = '';
     if (prev) await prev.release().catch(() => {});
   }
@@ -985,7 +1038,7 @@ export class LlamaProvider implements IAIProvider {
 
     const forceLoad = settings.llamaForceLoad;
     const configuredContext = Math.min(
-      settings.llamaContextLength || DEFAULT_CONTEXT_TOKENS,
+      Math.max(settings.llamaContextLength || DEFAULT_CONTEXT_TOKENS, MIN_CONTEXT_TOKENS),
       model.contextLength || Infinity,
     );
     const contextCandidates = forceLoad
@@ -1060,6 +1113,7 @@ export class LlamaProvider implements IAIProvider {
           this.loadedModel = modelName;
           this.loadedKey = loadKey;
           this.loadedMultimodal = needMultimodal;
+          this.loadedContext = contextTokens;
           console.log(`[Llama] loaded: ${modelName} context=${contextTokens} gpu=${ctx.gpu} repack=${!avoidRepack} lib=${ctx.androidLib ?? 'none'} reasonNoGPU=${ctx.reasonNoGPU || 'none'} multimodal=${needMultimodal}`);
           return ctx;
         } catch (e) {

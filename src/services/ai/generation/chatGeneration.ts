@@ -115,8 +115,8 @@ export function screenContextSegment(messages: Pick<Message, 'screenContext'>[])
   return '';
 }
 
-//headroom for the first reply
-const CONTEXT_MARGIN = 100;
+//headroom for replies and template overhead
+const CONTEXT_MARGIN = 512;
 
 //smallest context that still fits the system prompt
 export function contextFloorTokens(service: string, userInstruction: string): number {

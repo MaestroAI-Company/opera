@@ -1953,6 +1953,7 @@ export default function SettingsDrawer({
     options: { id: string; label: string }[],
   ) => {
     const floor = contextFloorTokens(service, instruction);
+    if (options.length > 0 && floor <= Number(options[0].id)) return options;
     return [
       { id: String(floor), label: `${(floor / 1024).toFixed(1)}k` },
       ...options.filter((o) => Number(o.id) > floor),

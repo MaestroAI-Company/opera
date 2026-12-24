@@ -54,6 +54,7 @@ export type AppSettings = {
   shareInstanceUrl: string;
   litertForceLoad: boolean;
   litertContextLength: number;
+  litertThreads: number;
   litertPromptTiers: string;
   onDeviceDisabledModels: string;
   onDeviceCapabilities: string;
@@ -131,6 +132,7 @@ export const BASE_DEFAULTS: AppSettings = {
   shareInstanceUrl: '',
   litertForceLoad: false,
   litertContextLength: 8192,
+  litertThreads: 4,
   //model id to prompt tier json
   litertPromptTiers: '{}',
   onDeviceDisabledModels: '[]',
@@ -177,6 +179,7 @@ const NUMBER_KEYS = [
   'ollamaContextLength',
   'ollamaKeepAlive',
   'litertContextLength',
+  'litertThreads',
 ] as const;
 
 export function isBooleanKey(key: string): boolean {

@@ -1109,8 +1109,14 @@ export const en = {
   "settings.litert.deleteTitle": "Delete {name}?",
   "settings.litert.deleteMessage":
     "The model is removed from this device. You can download it again later.",
+  "settings.litert.variantTitle": "Build",
+  "settings.litert.variantHelp": "The GPU build uses the graphics chip and needs a compatible GPU. The CPU build works on every device.",
+  "settings.litert.variantCpu": "CPU",
+  "settings.litert.variantGpu": "GPU",
   "settings.litert.contextTitle": "Context Length",
   "settings.litert.contextHelp": "KV cache budget — lower values use less memory.",
+  "settings.litert.threadsTitle": "CPU threads",
+  "settings.litert.threadsHelp": "CPU cores used by on-device models on the CPU backend. Higher values are faster but use more battery.",
   "settings.litert.forceLoad": "Force load",
   "settings.litert.forceLoadHelp":
     "Bypass the memory pre-flight check and allow downloading models too big for this device. May crash if the device runs out of memory.",

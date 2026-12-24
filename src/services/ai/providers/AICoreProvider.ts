@@ -213,11 +213,10 @@ export class AICoreProvider implements LocalBackend {
 
   async getModelCapabilities(modelName: string): Promise<string[]> {
     if (!this.supported()) return [];
-    const info = await this.readInfo(modelName);
     const caps = ["vision"];
     //native tool calls need the function calling feature
-    if (info.functionCalling) caps.push("tools");
-    if (info.thinking) caps.push("thinking");
+    if (await this.functionCallingFor(modelName)) caps.push("tools");
+    if (await this.thinkingModeFor(modelName)) caps.push("thinking");
     return caps;
   }
 
@@ -259,14 +258,29 @@ export class AICoreProvider implements LocalBackend {
   }
 
   //native calls need the function calling feature
-  private async nativeToolsFor(modelName: string): Promise<boolean> {
+  private async functionCallingFor(modelName: string): Promise<boolean> {
     const cached = infoCache.get(modelName)?.functionCalling;
     if (cached !== undefined) return cached;
     try {
       const supported = !!(await MODULE.isFunctionCallingAvailable(modelName));
       infoCache.set(modelName, { ...infoCache.get(modelName), functionCalling: supported });
       return supported;
-    } catch {
+    } catch (e) {
+      console.warn(`AICore isFunctionCallingAvailable check failed for ${modelName}:`, e);
+      return false;
+    }
+  }
+
+  //thinking needs the thinking feature
+  private async thinkingModeFor(modelName: string): Promise<boolean> {
+    const cached = infoCache.get(modelName)?.thinking;
+    if (cached !== undefined) return cached;
+    try {
+      const supported = !!(await MODULE.isThinkingModeAvailable(modelName));
+      infoCache.set(modelName, { ...infoCache.get(modelName), thinking: supported });
+      return supported;
+    } catch (e) {
+      console.warn(`AICore isThinkingModeAvailable check failed for ${modelName}:`, e);
       return false;
     }
   }
@@ -288,6 +302,19 @@ export class AICoreProvider implements LocalBackend {
     onMetrics?: (metrics: MessageMetrics) => void
   ): Promise<{ toolCalls?: ToolCall[], content?: string }> {
     if (!this.supported()) throw new Error('AICore not available on this device');
+    //check requested features before any request or feature check
+    if (options?.think) {
+      const thinking = await this.thinkingModeFor(modelName);
+      if (!thinking) {
+        throw new Error(`Thinking mode is not available for ${modelName} on this device`);
+      }
+    }
+    if (options?.tools?.length) {
+      const functionCalling = await this.functionCallingFor(modelName);
+      if (!functionCalling) {
+        throw new Error(`Function calling is not available for ${modelName} on this device`);
+      }
+    }
     //say why the model refuses instead of a native error
     const status = await MODULE.checkStatus(modelName).catch(() => 3);
     if (STATUS[status] === 'unavailable') throw new Error(t('settings.local.aicoreUnavailable'));
@@ -317,7 +344,9 @@ export class AICoreProvider implements LocalBackend {
 
     const tools = options?.tools ?? [];
     const hasTools = tools.length > 0;
-    const nativeTools = hasTools && (await this.nativeToolsFor(modelName));
+    const nativeTools = hasTools && (await this.functionCallingFor(modelName));
+    //only request thinking when the device model reports the feature
+    const think = !!options?.think && (await this.thinkingModeFor(modelName));
     const knownNames = tools.map((t) => t.function.name);
 
     //prompt tools when not native
@@ -333,7 +362,7 @@ export class AICoreProvider implements LocalBackend {
         tools: tools.length,
         nativeTools,
         turns: contents.length,
-        think: !!options?.think,
+        think,
       });
     }
 
@@ -405,7 +434,7 @@ export class AICoreProvider implements LocalBackend {
             effectiveSystemPrompt,
             JSON.stringify(contents),
             nativeTools ? JSON.stringify(tools) : null,
-            !!options?.think,
+            think,
             requestId,
           )
             .then((result: { text?: string; functionCalls?: string } | null) => {

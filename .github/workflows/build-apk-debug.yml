@@ -1,0 +1,77 @@
+name: Build Release APK (patched)
+
+on:
+  push:
+    branches: [patch-litert-perf]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: false
+          tool-cache: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prebuild Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+
+      - name: Tune Gradle memory
+        run: |
+          {
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g"
+            echo "org.gradle.parallel=false"
+            echo "org.gradle.workers.max=1"
+          } >> android/gradle.properties
+
+      - name: Disable release lint
+        run: echo 'android { lint { checkReleaseBuilds false } }' >> android/app/build.gradle
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        env:
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          ls -lh app/build/outputs/apk/release/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opera-release-patched
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

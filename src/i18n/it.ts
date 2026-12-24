@@ -1081,8 +1081,14 @@ export const it: Translations = {
   "settings.litert.deleteTitle": "Eliminare {name}?",
   "settings.litert.deleteMessage":
     "Il modello viene rimosso da questo dispositivo. Potrai scaricarlo di nuovo più tardi.",
+  "settings.litert.variantTitle": "Versione",
+  "settings.litert.variantHelp": "La versione GPU usa il chip grafico e richiede una GPU compatibile. La versione CPU funziona su ogni dispositivo.",
+  "settings.litert.variantCpu": "CPU",
+  "settings.litert.variantGpu": "GPU",
   "settings.litert.contextTitle": "Lunghezza del contesto",
   "settings.litert.contextHelp": "Budget della cache KV: valori più bassi usano meno memoria.",
+  "settings.litert.threadsTitle": "Thread CPU",
+  "settings.litert.threadsHelp": "Core CPU usati dai modelli sul dispositivo con il backend CPU. Valori più alti sono più veloci ma consumano più batteria.",
   "settings.litert.forceLoad": "Forza il caricamento",
   "settings.litert.forceLoadHelp":
     "Salta il controllo preliminare della memoria e consente di scaricare modelli troppo grandi per questo dispositivo. Può andare in crash se il dispositivo esaurisce la memoria.",

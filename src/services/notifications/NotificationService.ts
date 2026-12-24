@@ -7,6 +7,8 @@ import { activityStyle, type DownloadActivityProps } from '../../widgets/liveAct
 
 const progressId = (convId: string) => `gen-${convId}`;
 const doneId = (convId: string) => `gen-done-${convId}`;
+//one id for the foreground service notification
+const FG_NOTIFICATION_ID = 'opera-fg';
 
 //keep notification titles readable
 const asTitle = (prompt: string) => {
@@ -49,12 +51,24 @@ export async function takePendingNotificationConvId(): Promise<string | null> {
   }
 }
 
+type NotificationPayload = Parameters<typeof notifee.displayNotification>[0];
+
 class NotificationServiceImpl {
   private channels = new Map<string, string>();
-  //ids holding the foreground service
-  private fgOwners = new Set<string>();
+  //ids holding a progress notification, oldest first
+  private owners = new Set<string>();
+  //owner shown in the foreground notification
+  private fgOwner: string | null = null;
+  //notifee service runs with the fixed id
+  private serviceActive = false;
   //ids shown without the service
   private fgDenied = new Set<string>();
+  //latest payload of each owner for the handover
+  private payloads = new Map<string, NotificationPayload>();
+  //last progress draw per notification
+  private lastDrawn = new Map<string, number>();
+  //foreground changes run one at a time
+  private fgQueue: Promise<void> = Promise.resolve();
 
   private async ensureChannel(id: string, name: string, importance: AndroidImportance) {
     if (Platform.OS !== 'android') return null;
@@ -65,10 +79,82 @@ class NotificationServiceImpl {
     return this.channels.get(id) ?? null;
   }
 
-  //stop service when no owner left
-  private async releaseForegroundService(id: string) {
-    this.fgOwners.delete(id);
-    if (this.fgOwners.size === 0) await notifee.stopForegroundService();
+  //run foreground changes in order
+  private queueForeground(task: () => Promise<void>): Promise<void> {
+    const next = this.fgQueue.catch(() => {}).then(task);
+    this.fgQueue = next.then(() => {}, () => {});
+    return next;
+  }
+
+  //keep the content under the service id
+  private servicePayload(payload: NotificationPayload): NotificationPayload {
+    return { ...payload, id: FG_NOTIFICATION_ID };
+  }
+
+  //android may refuse the service once backgrounded
+  private async startService(id: string, payload: NotificationPayload): Promise<boolean> {
+    try {
+      await notifee.displayNotification({
+        ...this.servicePayload(payload),
+        android: { ...payload.android, asForegroundService: true },
+      });
+      this.serviceActive = true;
+      return true;
+    } catch (error) {
+      console.warn('[notifications] foreground service refused:', error);
+      this.fgDenied.add(id);
+      return false;
+    }
+  }
+
+  //start the service, never a second foreground id
+  private acquire(id: string, payload: NotificationPayload): Promise<void> {
+    return this.queueForeground(async () => {
+      if (!this.owners.has(id)) return;
+      if (this.fgDenied.has(id)) {
+        await notifee.displayNotification(payload).catch(() => {});
+        return;
+      }
+      //another task holds the service, show plain
+      if (this.fgOwner !== null && this.fgOwner !== id) {
+        await notifee.displayNotification(payload).catch(() => {});
+        return;
+      }
+      //updates keep the service notification
+      if (this.fgOwner === id) {
+        await notifee.displayNotification(this.servicePayload(payload)).catch(() => {});
+        return;
+      }
+      if (await this.startService(id, payload)) this.fgOwner = id;
+      else await notifee.displayNotification(payload).catch(() => {});
+    });
+  }
+
+  //swap or stop the foreground notification
+  private releaseForegroundService(id: string): Promise<void> {
+    this.owners.delete(id);
+    this.payloads.delete(id);
+    this.lastDrawn.delete(id);
+    return this.queueForeground(async () => {
+      if (this.fgOwner !== id) return;
+      this.fgOwner = null;
+      //next owner takes over the service notification
+      for (const next of this.owners) {
+        if (this.fgDenied.has(next)) continue;
+        const payload = this.payloads.get(next);
+        if (!payload) continue;
+        await notifee.displayNotification(this.servicePayload(payload)).catch(() => {});
+        //one entry per task, drop the plain copy
+        await notifee.cancelNotification(next).catch(() => {});
+        this.fgOwner = next;
+        return;
+      }
+      if (this.serviceActive) {
+        await notifee.stopForegroundService().catch(() => {});
+        this.serviceActive = false;
+      }
+      await notifee.cancelNotification(FG_NOTIFICATION_ID).catch(() => {});
+    });
   }
 
   private downloadDetails(etaSeconds?: number, speedStr?: string, sizeStr?: string) {
@@ -117,19 +203,19 @@ class NotificationServiceImpl {
     if (Platform.OS === 'ios') return this.updateDownloadActivity(id, modelName, progress, details);
     //only holds the android service
     if (Platform.OS !== 'android') return;
+    this.owners.add(id);
     const channelId = await this.ensureChannel('downloads', 'Model Downloads', AndroidImportance.LOW);
+    //cancelled while the channel opened
+    if (!this.owners.has(id)) return;
 
     const detailText = details.length > 0 ? `\n${details.join(' • ')}` : '';
-
-    this.fgOwners.add(id);
-    await notifee.displayNotification({
+    const payload: NotificationPayload = {
       id,
       title: `Downloading ${modelName}`,
       body: `${Math.round(progress * 100)}% downloaded${detailText}`,
       android: {
         channelId: channelId || 'default',
         onlyAlertOnce: true,
-        asForegroundService: true, //keep app alive in background
         smallIcon: 'ic_launcher',
         color: getColors().primary,
         progress: {
@@ -137,7 +223,14 @@ class NotificationServiceImpl {
           current: Math.round(progress * 100),
         },
       },
-    });
+    };
+    this.payloads.set(id, payload);
+    const now = Date.now();
+    const last = this.lastDrawn.get(id) ?? 0;
+    //first draw claims the service, updates wait a second
+    if (this.fgOwner !== null && now - last < 1000) return;
+    this.lastDrawn.set(id, now);
+    await this.acquire(id, payload);
   }
 
   async displayDownloadFinished(id: string, modelName: string) {
@@ -152,14 +245,17 @@ class NotificationServiceImpl {
       android: {
         channelId: channelId || 'default',
       },
-    });
+    }).catch(() => {});
   }
 
   //silent ongoing while overlay closed
   async displayGenerationProgress(convId: string, prompt: string, step: string) {
-    const channelId = await this.ensureChannel('generation', 'Background generation', AndroidImportance.LOW);
     const id = progressId(convId);
-    const notification = {
+    this.owners.add(id);
+    const channelId = await this.ensureChannel('generation', 'Background generation', AndroidImportance.LOW);
+    //cancelled while the channel opened
+    if (!this.owners.has(id)) return;
+    const payload: NotificationPayload = {
       id,
       title: asTitle(prompt),
       body: step,
@@ -175,19 +271,8 @@ class NotificationServiceImpl {
         pressAction: { id: 'default', launchActivity: 'default' },
       },
     };
-    if (!this.fgDenied.has(id)) {
-      this.fgOwners.add(id);
-      try {
-        //keep the stream alive in background
-        await notifee.displayNotification({ ...notification, android: { ...notification.android, asForegroundService: true } });
-        return;
-      } catch {
-        //android refuses it once backgrounded
-        this.fgOwners.delete(id);
-        this.fgDenied.add(id);
-      }
-    }
-    await notifee.displayNotification(notification);
+    this.payloads.set(id, payload);
+    await this.acquire(id, payload);
   }
 
   async displayGenerationFinished(convId: string, prompt: string, failed = false) {
@@ -211,13 +296,13 @@ class NotificationServiceImpl {
     const id = progressId(convId);
     this.fgDenied.delete(id);
     await this.releaseForegroundService(id);
-    await notifee.cancelNotification(id);
+    await notifee.cancelNotification(id).catch(() => {});
   }
 
   async cancelNotification(id: string) {
     await this.endDownloadActivity(id);
     await this.releaseForegroundService(id);
-    await notifee.cancelNotification(id);
+    await notifee.cancelNotification(id).catch(() => {});
   }
 }
 

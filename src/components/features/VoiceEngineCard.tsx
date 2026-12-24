@@ -4,9 +4,11 @@ import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constan
 import { useThemedStyles } from "../../hooks/useTheme";
 import { useVoicePackInstalled } from "../../hooks/useVoicePackInstalled";
 import { useT } from "../../i18n";
+import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
 import { Settings } from "../../services/settings/SettingsService";
 import {
   InstallSnapshot,
+  NEURAL_ENGINES,
   getInstallSnapshot,
   install,
   InstallCancelled,
@@ -16,6 +18,7 @@ import {
 } from "../../services/speech/engines";
 import ActionButton from "../ui/ActionButton";
 import Group from "../ui/Group";
+import NotificationModal from "../ui/NotificationModal";
 
 import downloadIcon from "../../../assets/icons/import2.svg";
 
@@ -29,6 +32,7 @@ export default function VoiceEngineCard({ onOpenDownload }: { onOpenDownload: ()
   const t = useT();
   const packId = supportedEngineIds()[0];
   const installed = useVoicePackInstalled();
+  const [confirmVisible, setConfirmVisible] = useState(false);
   //download may have started in chat
   const [download, setDownload] = useState<{ id: string; snapshot: InstallSnapshot } | null>(() => {
     const id = supportedEngineIds().find(isInstalling);
@@ -49,6 +53,9 @@ export default function VoiceEngineCard({ onOpenDownload }: { onOpenDownload: ()
 
   if (!packId || installed) return null;
 
+  const sizeStr = formatBytes(NEURAL_ENGINES[packId]?.sizeBytes ?? 0);
+  const engine = t(TTS_ENGINE_KEYS[packId as keyof typeof TTS_ENGINE_KEYS]);
+
   return (
     <View style={styles.contentCard}>
       <Text style={styles.settingLabel}>{t("settings.tts.pack.title")}</Text>
@@ -67,9 +74,35 @@ export default function VoiceEngineCard({ onOpenDownload }: { onOpenDownload: ()
             onPress={onOpenDownload}
           />
         ) : (
-          <ActionButton icon={downloadIcon} label={t("settings.tts.pack.download")} onPress={handleDownloadPack} />
+          <ActionButton
+            icon={downloadIcon}
+            label={t("settings.tts.pack.download")}
+            rightElement={<Text style={styles.sizeMeta}>{sizeStr}</Text>}
+            onPress={() => setConfirmVisible(true)}
+          />
         )}
       </Group>
+      <NotificationModal
+        visible={confirmVisible}
+        title={t("settings.tts.download.title", { engine })}
+        message={t("settings.tts.download.message", { engine, size: sizeStr })}
+        onClose={() => setConfirmVisible(false)}
+        buttons={[
+          {
+            text: t("settings.tts.download.confirm"),
+            style: "primary",
+            onPress: () => {
+              setConfirmVisible(false);
+              handleDownloadPack();
+            },
+          },
+          {
+            text: t("common.cancel"),
+            style: "secondary",
+            onPress: () => setConfirmVisible(false),
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -106,5 +139,10 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.mono,
       fontSize: FontSizes.label,
       color: Colors.textPrimary,
+    },
+    sizeMeta: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.micro,
+      color: Colors.textMuted,
     },
   });

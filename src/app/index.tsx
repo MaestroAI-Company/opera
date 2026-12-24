@@ -3329,6 +3329,7 @@ export default function Index() {
                   ? () => setSidebarOpen((prev) => !prev)
                   : undefined
               }
+              hideWhileEditing={inSampler}
             />
           </Animated.View>
         </View>

@@ -395,7 +395,7 @@ export const fr: Translations = {
   "update.upToDate": "Opera est à jour (version {version}).",
   "update.checkFailed":
     "La recherche de mise à jour a échoué. Vérifie ta connexion.",
-  "update.checkTitle": "Informations sur la mise à jour des logiciels",
+  "update.checkTitle": "Informations sur le logiciel",
   "settings.update.checkNow": "Vérifier maintenant",
 
   "settings.nav.search.title": "Rechercher",

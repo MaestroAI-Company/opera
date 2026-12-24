@@ -1,4 +1,3 @@
-import samplerHubClient from "../../../sampler-hub-client.json";
 import { invoke } from "@tauri-apps/api/core";
 import * as Calendar from "expo-calendar";
 import Constants from "expo-constants";
@@ -293,7 +292,6 @@ import {
   getAvailableUpdate,
   getBetaChannel,
   getCurrentReleaseNotes,
-  getSamplerReleaseNotes,
   getUpdateChecks,
   setBetaChannel,
   setUpdateChecks,
@@ -464,9 +462,6 @@ function shortDescription(text: string) {
 }
 
 const appVersion = Constants.expoConfig?.version ?? "1.0.0";
-const samplerVersion = samplerHubClient.version.startsWith("v")
-  ? samplerHubClient.version
-  : `v${samplerHubClient.version}`;
 
 const MOBILE_TOOL_NAMES = new Set([
   "contact",
@@ -1694,19 +1689,6 @@ export default function SettingsDrawer({
   const openChangelog = async () => {
     try {
       const notes = await getCurrentReleaseNotes();
-      if (notes) {
-        setChangelogFromUpdate(false);
-        setChangelog(notes);
-      } else
-        showAlert(t("common.error"), t("settings.info.changelogUnavailable"));
-    } catch {
-      showAlert(t("common.error"), t("settings.info.changelogUnavailable"));
-    }
-  };
-
-  const openSamplerChangelog = async () => {
-    try {
-      const notes = await getSamplerReleaseNotes(samplerVersion);
       if (notes) {
         setChangelogFromUpdate(false);
         setChangelog(notes);
@@ -4742,7 +4724,7 @@ export default function SettingsDrawer({
       <Group style={styles.groupSpacing}>
         {renderToolsNavRow(
           "updates",
-          t("settings.info.version"),
+          t("update.checkTitle"),
           `Opera v${appVersion}`,
         )}
       </Group>
@@ -4830,23 +4812,6 @@ export default function SettingsDrawer({
         </View>
       )}
 
-      <View style={styles.versionRow}>
-        <Pressable
-          style={pressStyle(styles.versionCard, styles.versionCardPressed)}
-          onPress={openChangelog}
-        >
-          <Text style={styles.versionTitle}>Opera</Text>
-          <Text style={styles.versionNumber}>v{appVersion}</Text>
-        </Pressable>
-        <Pressable
-          style={pressStyle(styles.versionCard, styles.versionCardPressed)}
-          onPress={openSamplerChangelog}
-        >
-          <Text style={styles.versionTitle}>Sampler</Text>
-          <Text style={styles.versionNumber}>{samplerVersion}</Text>
-        </Pressable>
-      </View>
-
       {isTauri && (
         <View style={styles.contentCard}>
           <View
@@ -4890,9 +4855,14 @@ export default function SettingsDrawer({
       )}
 
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Text style={[styles.helpText, { textAlign: "center" }]}>
-          Opera v{appVersion}
-        </Text>
+        <Pressable
+          onPress={openChangelog}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={[styles.helpText, { textAlign: "center" }]}>
+            Opera v{appVersion}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -11372,33 +11342,6 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     updateBannerAction: {
       marginBottom: Spacing.md,
-    },
-    versionRow: {
-      flexDirection: "row",
-      gap: Spacing.xxl,
-      marginBottom: Spacing.xxl2,
-    },
-    versionCard: {
-      flex: 1,
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.xxl + Spacing.md,
-      paddingHorizontal: Spacing.xl2,
-      paddingVertical: Spacing.lg2,
-      alignItems: "flex-start",
-      gap: Spacing.xs,
-    },
-    versionCardPressed: {
-      backgroundColor: Colors.surfacePressed,
-    },
-    versionTitle: {
-      fontFamily: Fonts.mono,
-      fontSize: FontSizes.body,
-      color: Colors.textPrimary,
-    },
-    versionNumber: {
-      fontFamily: Fonts.body,
-      fontSize: FontSizes.caption,
-      color: Colors.textMuted,
     },
     highlightGroupDisabled: {
       opacity: 0.5,

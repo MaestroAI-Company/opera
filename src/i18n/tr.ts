@@ -375,7 +375,7 @@ export const tr = {
   "update.later": "Daha sonra",
   "update.upToDate": "Opera güncel (sürüm {version}).",
   "update.checkFailed": "Güncelleme denetimi başarısız oldu. Bağlantınızı kontrol edin.",
-  "update.checkTitle": "Yazılım güncelleme bilgileri",
+  "update.checkTitle": "Yazılım bilgileri",
   "settings.update.checkNow": "Şimdi denetle",
 
   "settings.nav.search.title": "Ara",

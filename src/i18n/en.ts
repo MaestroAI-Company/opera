@@ -388,7 +388,7 @@ export const en = {
   "update.later": "Later",
   "update.upToDate": "Opera is up to date (version {version}).",
   "update.checkFailed": "The update check failed. Check your connection.",
-  "update.checkTitle": "Softwares update information",
+  "update.checkTitle": "Software information",
   "settings.update.checkNow": "Check now",
 
   "settings.nav.search.title": "Search",

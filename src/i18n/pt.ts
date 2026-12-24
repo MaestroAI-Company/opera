@@ -494,7 +494,7 @@ export const pt: Translations = {
   "update.upToDate": "O Opera está atualizado (versão {version}).",
   "update.checkFailed":
     "A procura de atualizações falhou. Verifica a tua ligação.",
-  "update.checkTitle": "Informações de atualização de software",
+  "update.checkTitle": "Informações do software",
   "settings.update.checkNow": "Verificar agora",
   "hubUpdate.upToDate": "O Sampler está atualizado em {hub}.",
   "hubUpdate.checkFailed": "A procura de atualizações falhou: {error}",

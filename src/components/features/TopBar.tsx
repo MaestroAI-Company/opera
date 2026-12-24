@@ -1,7 +1,8 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import {
   Animated,
   ImageStyle,
+  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
+import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useShadowShift } from "../../hooks/useShadowShift";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
@@ -20,6 +22,7 @@ import addIcon from "../../../assets/icons/add.svg";
 import sidebarIcon from "../../../assets/icons/sidebar.svg";
 import incognitoOffIcon from "../../../assets/icons/operaicon.svg";
 import { buzzPress } from "../ui/buzzPress";
+import { useHomeEditing } from "./homeEditing";
 
 const incognitoOnIcon = require("../../../assets/icons/operaiconEgg.png");
 
@@ -41,6 +44,8 @@ type TopBarProps = {
   onIncognitoPress?: () => void;
   //desktop, shown while the sidebar is closed
   onSidebarPress?: () => void;
+  //hide during sampler home edit mode
+  hideWhileEditing?: boolean;
 };
 
 export default function TopBar({
@@ -57,10 +62,22 @@ export default function TopBar({
   incognito = false,
   onIncognitoPress,
   onSidebarPress,
+  hideWhileEditing = false,
 }: TopBarProps) {
   const styles = useThemedStyles(makeStyles);
   const shadowShift = useShadowShift();
   const t = useT();
+  const homeEditing = useHomeEditing();
+  const hidden = hideWhileEditing && homeEditing;
+  const opacity = useAnimatedValue(hidden ? 0 : 1);
+
+  useEffect(() => {
+    Animated.timing(opacity, {
+      toValue: hidden ? 0 : 1,
+      duration: 220,
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [hidden, opacity]);
 
   const menuButton = docked ? (
     onSidebarPress && (
@@ -83,7 +100,10 @@ export default function TopBar({
   );
 
   return (
-    <View style={styles.topBar}>
+    <Animated.View
+      style={[styles.topBar, { opacity }]}
+      pointerEvents={hidden ? "none" : "box-none"}
+    >
       <View style={styles.leftSection}>
         {isDesktop && menuButton && (
           <Pill shift={shadowShift}>{menuButton}</Pill>
@@ -118,7 +138,7 @@ export default function TopBar({
         )}
         {rightElement}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

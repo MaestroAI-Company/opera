@@ -504,7 +504,7 @@ export const de: Translations = {
   "update.upToDate": "Opera ist auf dem neuesten Stand (Version {version}).",
   "update.checkFailed":
     "Die Suche nach Updates ist fehlgeschlagen. Prüfe deine Verbindung.",
-  "update.checkTitle": "Informationen zu Software-Updates",
+  "update.checkTitle": "Software-Informationen",
   "settings.update.checkNow": "Jetzt prüfen",
   "hubUpdate.upToDate": "Sampler ist auf {hub} auf dem neuesten Stand.",
   "hubUpdate.checkFailed": "Die Suche nach Updates ist fehlgeschlagen: {error}",

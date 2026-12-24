@@ -493,7 +493,7 @@ export const es: Translations = {
   "update.upToDate": "Opera está actualizado (versión {version}).",
   "update.checkFailed":
     "La búsqueda de actualizaciones ha fallado. Comprueba tu conexión.",
-  "update.checkTitle": "Información de actualización de software",
+  "update.checkTitle": "Información del software",
   "settings.update.checkNow": "Comprobar ahora",
   "hubUpdate.upToDate": "Sampler está actualizado en {hub}.",
   "hubUpdate.checkFailed": "La búsqueda de actualizaciones ha fallado: {error}",

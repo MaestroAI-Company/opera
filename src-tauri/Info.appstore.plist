@@ -4,6 +4,12 @@
 <dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>Opera uses the microphone to turn what you say to Maestro into text.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Opera uses the camera so Maestro can see what you show during live sessions.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Opera uses your location so Maestro can answer local questions like weather and nearby places.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>Opera uses your location so Maestro can answer local questions like weather and nearby places.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Opera connects to your Sampler on this network.</string>
     <key>ITSAppUsesNonExemptEncryption</key>

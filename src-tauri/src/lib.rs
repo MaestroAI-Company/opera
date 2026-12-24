@@ -2,6 +2,8 @@
 mod ai;
 #[cfg(target_os = "macos")]
 mod apple_fm;
+#[cfg(target_os = "macos")]
+mod macos_location;
 #[cfg(desktop)]
 mod hub;
 //sandbox allows only this login api
@@ -282,6 +284,12 @@ pub fn run() {
             apple_fm::afm_generate,
             #[cfg(target_os = "macos")]
             apple_fm::afm_abort,
+            #[cfg(target_os = "macos")]
+            macos_location::macos_location_has_permission,
+            #[cfg(target_os = "macos")]
+            macos_location::macos_location_request_permission,
+            #[cfg(target_os = "macos")]
+            macos_location::macos_location_get_position,
             #[cfg(all(desktop, feature = "direct"))]
             updater::app_update_install,
             #[cfg(all(target_os = "macos", not(feature = "direct")))]

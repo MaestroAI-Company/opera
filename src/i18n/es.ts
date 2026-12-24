@@ -1279,6 +1279,10 @@ export const es: Translations = {
   "settings.llama.legacySearch": "Buscar",
   "settings.llama.legacyError":
     "Opera cambió de motor local. Vuelve a descargar este modelo desde los ajustes.",
+  "settings.llama.installing": "Instalando llama.cpp…",
+  "settings.llama.ready": "llama.cpp listo ({backend}).",
+  "settings.llama.externalHub":
+    "Sampler Hub se está ejecutando externamente; vincúlalo o detenlo para usar modelos independientes.",
   "generation.error.contextLength":
     "Esta conversación es demasiado larga para el modelo. Empieza un chat nuevo o aumenta la longitud de contexto en los ajustes.",
   "generation.error.memory":

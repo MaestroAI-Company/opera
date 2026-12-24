@@ -76,6 +76,8 @@ import { useRetainedValue } from "../../hooks/useRetainedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { getLocale, useT } from "../../i18n";
 import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
+import { refreshInstalledLlamaModels } from "../../services/ai/providers/LlamaDesktopProvider";
+import { getInstalledLlamaModels } from "../../services/ai/providers/LlamaProvider";
 import {
   HUB_PROVIDER_ID,
   getEnabledProviders,
@@ -653,6 +655,34 @@ export default function SamplerScreen({
             homeSections.includes("hub")) &&
           !homePaused)),
   );
+  const syncLocalLlamaModels = useCallback(() => {
+    if (!isTauri || !hostedHere) return;
+    const prev = getInstalledLlamaModels()
+      .map((m) => m.id)
+      .join("\0");
+    refreshInstalledLlamaModels()
+      .then((next) => {
+        if (next.map((m) => m.id).join("\0") !== prev) {
+          DeviceEventEmitter.emit(AppEvents.settingsChanged);
+          import("@tauri-apps/api/event")
+            .then(({ emit }) => emit("llama-models-changed"))
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [hostedHere]);
+  const installedFilesKey = modelsStatus?.installed
+    ? modelsStatus.installed.map((m) => m.file).sort().join("\0")
+    : null;
+  const prevInstalledFilesKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isTauri || !hostedHere || installedFilesKey === null) return;
+    const prev = prevInstalledFilesKeyRef.current;
+    prevInstalledFilesKeyRef.current = installedFilesKey;
+    if (prev !== installedFilesKey) {
+      syncLocalLlamaModels();
+    }
+  }, [hostedHere, installedFilesKey, syncLocalLlamaModels]);
   const runningServers = overview?.filter(
     (server) => server.state === "running",
   );
@@ -3095,7 +3125,10 @@ export default function SamplerScreen({
         {shownDetail && (
           <HubModelPage
             selection={shownDetail}
-            onDeleted={() => setDetail(null)}
+            onDeleted={() => {
+              setDetail(null);
+              syncLocalLlamaModels();
+            }}
           />
         )}
       </SheetScrollView>
@@ -3523,7 +3556,10 @@ export default function SamplerScreen({
       />
       <HubModelsSheet
         visible={modelsSheetVisible}
-        onClose={() => setModelsSheetVisible(false)}
+        onClose={() => {
+          setModelsSheetVisible(false);
+          syncLocalLlamaModels();
+        }}
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
       />

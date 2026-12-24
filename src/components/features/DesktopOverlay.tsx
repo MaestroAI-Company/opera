@@ -15,6 +15,8 @@ import { pressStyle } from '../ui/pressStyle';
 import { AIModule } from '../../services/ai/AIModule';
 import { buildSystemPrompt } from '../../services/ai/generation/chatGeneration';
 import { GenerationService } from '../../services/ai/generation/GenerationService';
+import { hydrateLlamaCatalog } from '../../services/ai/providers/huggingFaceCatalog';
+import { hydrateLegacyLiteRTModels } from '../../services/ai/providers/LlamaProvider';
 import { getOllamaTuning, migrateModelSources } from '../../services/ai/providers/sources';
 import { resolveQuickFlow } from '../../services/ai/quickFlow';
 import { arrayBufferToBase64 } from '../../services/ai/utils/base64';
@@ -112,7 +114,7 @@ export default function DesktopOverlay() {
     }
     const s = migrateModelSources(loaded);
     instructionRef.current = s.instruction;
-    if (s.ollamaModel) {
+    if (s.ollamaModel || s.aiService === 'llama') {
       setSelectedModel(s.ollamaModel);
       selectedModelRef.current = s.ollamaModel;
     }
@@ -136,6 +138,7 @@ export default function DesktopOverlay() {
         applySettings(s);
         //native side boots with defaults
         pushDesktopOverlayConfig(s);
+        return Promise.all([hydrateLlamaCatalog(), hydrateLegacyLiteRTModels()]);
       })
       .catch(e => console.warn('Failed to load settings in DesktopOverlay', e));
     PluginRegistry.init().then(() => PluginRegistry.loadAll()).catch(() => { });
@@ -144,7 +147,11 @@ export default function DesktopOverlay() {
 
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener(AppEvents.settingsChanged, reloadSettings);
-    return () => sub.remove();
+    const syncedSub = DeviceEventEmitter.addListener(AppEvents.settingsSynced, reloadSettings);
+    return () => {
+      sub.remove();
+      syncedSub.remove();
+    };
   }, [reloadSettings]);
 
   useEffect(() => {

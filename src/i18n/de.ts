@@ -1297,6 +1297,10 @@ export const de: Translations = {
   "settings.llama.legacySearch": "Suchen",
   "settings.llama.legacyError":
     "Opera nutzt eine neue lokale Engine. Lade dieses Modell in den Einstellungen erneut herunter.",
+  "settings.llama.installing": "llama.cpp wird installiert…",
+  "settings.llama.ready": "llama.cpp bereit ({backend}).",
+  "settings.llama.externalHub":
+    "Sampler Hub läuft extern; kopple ihn oder stoppe ihn, um eigenständige Modelle auszuführen.",
   "generation.error.contextLength":
     "Diese Unterhaltung ist für das Modell zu lang. Starte einen neuen Chat oder erhöhe die Kontextlänge in den Einstellungen.",
   "generation.error.memory":

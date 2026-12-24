@@ -77,6 +77,7 @@ import {
   getCachedFamilies,
   getCatalogEntry,
   hydrateLlamaCatalog,
+  inferModelFamily,
   MIN_SEARCH_LENGTH,
   modelAvatarUrl,
   ModelFamily,
@@ -85,6 +86,13 @@ import {
   searchModels,
   similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
+import {
+  configureLlamaDesktop,
+  deleteLlamaModelAsync,
+  getLlamaDeviceInfo,
+  type LlamaDeviceInfo,
+  refreshInstalledLlamaModels,
+} from "../../services/ai/providers/LlamaDesktopProvider";
 import {
   cancelLlamaDownload,
   deleteLlamaModel,
@@ -321,6 +329,7 @@ import PageStack from "./PageStack";
 import addIcon from "../../../assets/icons/add.svg";
 import add2Icon from "../../../assets/icons/add2.svg";
 import arrowIcon from "../../../assets/icons/arrow2.svg";
+import bot2Icon from "../../../assets/icons/bot2.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import reportsIcon from "../../../assets/icons/bug.svg";
 import calendarIcon from "../../../assets/icons/calendar2.svg";
@@ -1656,6 +1665,10 @@ export default function SettingsDrawer({
     useState<LlamaDownloadSnapshot | null>(null);
   //families browse as carousels
   const [llamaFamilies, setLlamaFamilies] = useState<ModelFamily[]>([]);
+  const [llamaDeviceInfo, setLlamaDeviceInfo] =
+    useState<LlamaDeviceInfo | null>(null);
+  const [externalHubPaired, setExternalHubPaired] = useState(false);
+  const [deletingLlama, setDeletingLlama] = useState(false);
   const [llamaSearchResults, setLlamaSearchResults] = useState<
     CatalogEntry[]
   >([]);
@@ -1959,12 +1972,23 @@ export default function SettingsDrawer({
     ];
   };
 
-  const llamaContextLengthOptions = withContextFloor("llama", [
-    { id: "1024", label: "1k" },
-    { id: "2048", label: "2k" },
-    { id: "4096", label: "4k" },
-    { id: "8192", label: "8k" },
-  ]);
+  const llamaContextLengthOptions = withContextFloor(
+    "llama",
+    isTauri
+      ? [
+          { id: "2048", label: "2k" },
+          { id: "4096", label: "4k" },
+          { id: "8192", label: "8k" },
+          { id: "16384", label: "16k" },
+          { id: "32768", label: "32k" },
+        ]
+      : [
+          { id: "1024", label: "1k" },
+          { id: "2048", label: "2k" },
+          { id: "4096", label: "4k" },
+          { id: "8192", label: "8k" },
+        ],
+  );
 
   const ollamaContextLengthOptions = withContextFloor("ollama", [
     { id: "8192", label: "8k" },
@@ -3174,7 +3198,36 @@ export default function SettingsDrawer({
     );
   };
 
-  const refreshLlamaModels = useCallback(() => {
+  const refreshLlamaDeviceInfo = useCallback(async () => {
+    if (!isTauri) return;
+    const [info, paired, host] = await Promise.all([
+      getLlamaDeviceInfo(),
+      SamplerHub.getPairedHub().catch(() => null),
+      SamplerHub.canHost()
+        ? SamplerHub.hostStatus().catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    setLlamaDeviceInfo(info);
+    setExternalHubPaired(
+      Boolean(
+        info?.externalHubRunning &&
+        paired?.id &&
+        host?.id &&
+        paired.id === host.id &&
+        !host.embedded,
+      ),
+    );
+  }, []);
+
+  const refreshLlamaModels = useCallback(async () => {
+    if (isTauri) {
+      try {
+        setInstalledLlamaModels(await refreshInstalledLlamaModels());
+        return;
+      } catch {
+        //fall back to cached list
+      }
+    }
     setInstalledLlamaModels(getInstalledLlamaModels());
   }, []);
 
@@ -3186,7 +3239,14 @@ export default function SettingsDrawer({
   const setLlamaContextLength = (v: string) => {
     setLlamaContextLengthState(v);
     const parsed = parseInt(v, 10);
-    if (!isNaN(parsed)) Settings.set("llamaContextLength", parsed);
+    if (!isNaN(parsed)) {
+      Settings.set("llamaContextLength", parsed);
+      if (isTauri) {
+        configureLlamaDesktop(enabledProviders.includes("llama"), parsed)
+          .then(() => refreshLlamaDeviceInfo())
+          .catch((e) => console.warn("Could not configure desktop llama:", e));
+      }
+    }
   };
 
   const saveOnDeviceDisabledModels = (next: string[]) => {
@@ -3286,20 +3346,32 @@ export default function SettingsDrawer({
         {
           text: t("common.delete"),
           style: "danger",
-          onPress: () => {
+          onPress: async () => {
             setAlertModalVisible(false);
+            setDeletingLlama(true);
             try {
-              deleteLlamaModel(model.id);
+              if (isTauri) {
+                await deleteLlamaModelAsync(model.id);
+              } else {
+                deleteLlamaModel(model.id);
+              }
+              if (onDeviceDisabledModels.includes(model.id)) {
+                saveOnDeviceDisabledModels(
+                  onDeviceDisabledModels.filter((m) => m !== model.id),
+                );
+              }
+              setInstalledModel(null);
             } catch (e) {
               console.warn("Could not delete the model:", e);
-            }
-            refreshLlamaModels();
-            if (onDeviceDisabledModels.includes(model.id)) {
-              saveOnDeviceDisabledModels(
-                onDeviceDisabledModels.filter((m) => m !== model.id),
+              showAlert(
+                t("common.error"),
+                e instanceof Error ? e.message : String(e),
               );
+            } finally {
+              setDeletingLlama(false);
+              await refreshLlamaModels();
+              await refreshLlamaDeviceInfo();
             }
-            setInstalledModel(null);
           },
         },
         {
@@ -3358,7 +3430,8 @@ export default function SettingsDrawer({
   };
 
   const openLlamaSheet = () => {
-    refreshLlamaModels();
+    void refreshLlamaModels();
+    void refreshLlamaDeviceInfo();
     setLlamaSearchHandoff(false);
     setLlamaBrowseVisible(false);
     setLlamaSearchVisible(false);
@@ -3494,11 +3567,17 @@ export default function SettingsDrawer({
   const openInstalledLlama = (repoId: string) => {
     Keyboard.dismiss();
     setInstalledModel({ id: repoId });
-    fetchModelDescription(repoId).then((description) =>
+    if (repoId.includes("/")) {
+      fetchModelDescription(repoId).then((description) =>
+        setInstalledModel((prev) =>
+          prev?.id === repoId ? { ...prev, description } : prev,
+        ),
+      );
+    } else {
       setInstalledModel((prev) =>
-        prev?.id === repoId ? { ...prev, description } : prev,
-      ),
-    );
+        prev?.id === repoId ? { ...prev, description: null } : prev,
+      );
+    }
   };
 
   const openLocalModel = (modelId: string) => {
@@ -3522,6 +3601,15 @@ export default function SettingsDrawer({
     const next = enabled ? [...rest, ...list] : rest;
     setEnabledProvidersState(next);
     Settings.set("enabledProviders", serializeProviders(next));
+    if (isTauri && list.includes("llama")) {
+      const parsedCtx = parseInt(llamaContextLength, 10);
+      configureLlamaDesktop(
+        next.includes("llama"),
+        !isNaN(parsedCtx) ? parsedCtx : 8192,
+      )
+        .then(() => refreshLlamaDeviceInfo())
+        .catch((e) => console.warn("Could not configure desktop llama:", e));
+    }
     //the active service has to stay on an enabled provider
     if (!enabled && list.includes(aiService) && next.length > 0) {
       setAiService(next[0]);
@@ -3629,10 +3717,54 @@ export default function SettingsDrawer({
         );
         setLlamaDownloadProgress(null);
         setLlamaDownloadVisible(false);
-        refreshLlamaModels();
+        void refreshLlamaModels();
+        void refreshLlamaDeviceInfo();
       }
     });
-  }, [refreshLlamaModels]);
+  }, [refreshLlamaModels, refreshLlamaDeviceInfo]);
+
+  //keep desktop llama state live
+  useEffect(() => {
+    if (!isTauri || !(visible || sheetOnly || llamaSheetVisible)) return;
+    const syncDesktopState = () => {
+      refreshInstalledLlamaModels()
+        .then(setInstalledLlamaModels)
+        .catch(() => {});
+      void refreshLlamaDeviceInfo();
+    };
+    if (llamaSheetVisible) syncDesktopState();
+    let stopped = false;
+    let unlisten: (() => void) | undefined;
+    const syncedSub = DeviceEventEmitter.addListener(
+      AppEvents.settingsSynced,
+      syncDesktopState,
+    );
+    import("@tauri-apps/api/event")
+      .then(({ listen }) => listen("llama-models-changed", syncDesktopState))
+      .then((fn) => {
+        if (stopped) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      stopped = true;
+      syncedSub.remove();
+      unlisten?.();
+    };
+  }, [visible, sheetOnly, llamaSheetVisible, refreshLlamaDeviceInfo]);
+
+  useEffect(() => {
+    if (
+      !isTauri ||
+      !llamaSheetVisible ||
+      llamaDeviceInfo?.state !== "installing"
+    )
+      return;
+    const timer = setInterval(() => {
+      void refreshLlamaDeviceInfo();
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [llamaSheetVisible, llamaDeviceInfo?.state, refreshLlamaDeviceInfo]);
 
   const setWhisperModel = (v: string) => {
     setWhisperModelState(v);
@@ -6490,6 +6622,33 @@ export default function SettingsDrawer({
         installedLlamaModels.length +
         (downloadingLlama ? 1 : 0) || DEFAULT_SKELETON_COUNT;
 
+    const desktopStatus = (() => {
+      if (!isTauri || !llamaDeviceInfo) return null;
+      if (llamaDeviceInfo.externalHubRunning && !externalHubPaired) {
+        return { text: t("settings.llama.externalHub"), error: true };
+      }
+      if (llamaDeviceInfo.state === "installing") {
+        return { text: t("settings.llama.installing"), error: false };
+      }
+      if (llamaDeviceInfo.state === "failed") {
+        return {
+          text: t("hubModels.startFailed", {
+            error: llamaDeviceInfo.message ?? "",
+          }),
+          error: true,
+        };
+      }
+      if (llamaDeviceInfo.state === "running" || llamaDeviceInfo.build) {
+        return {
+          text: t("settings.llama.ready", {
+            backend: llamaDeviceInfo.backend ?? "cpu",
+          }),
+          error: false,
+        };
+      }
+      return null;
+    })();
+
     return (
       <>
         {renderProviderToggle(
@@ -6502,6 +6661,20 @@ export default function SettingsDrawer({
           ),
           undefined,
           styles.sheetCard,
+        )}
+
+        {desktopStatus && (
+          <View style={styles.sheetCard}>
+            <Text
+              style={[
+                styles.helpText,
+                { marginTop: 0 },
+                desktopStatus.error && { color: Colors.error },
+              ]}
+            >
+              {desktopStatus.text}
+            </Text>
+          </View>
         )}
 
         <View style={styles.sheetCard}>
@@ -6560,16 +6733,20 @@ export default function SettingsDrawer({
                     avatarUri: undefined,
                     onPress: () => openLocalModel(model.id),
                   })),
-                  ...runnableLlamaModels.map((model) => ({
-                    id: model.id,
-                    label: model.label,
-                    avatar: undefined,
-                    avatarUri: modelAvatarUrl(
-                      getCatalogEntry(model.id),
-                      model.id,
-                    ),
-                    onPress: () => openInstalledLlama(model.id),
-                  })),
+                  ...runnableLlamaModels.map((model) => {
+                    const entry = getCatalogEntry(model.id);
+                    const hasRepo =
+                      model.id.includes("/") || !!entry?.baseModel;
+                    return {
+                      id: model.id,
+                      label: model.label,
+                      avatar: undefined,
+                      avatarUri: hasRepo
+                        ? modelAvatarUrl(entry, model.id)
+                        : undefined,
+                      onPress: () => openInstalledLlama(model.id),
+                    };
+                  }),
                 ].map((model) => {
                   const on = !disabledSet.has(model.id);
                   return {
@@ -7700,19 +7877,29 @@ export default function SettingsDrawer({
   //installed model detail adapted to the provider model sheet
   const renderInstalledLlamaDetail = () => {
     if (!shownInstalledModel) return null;
-    const entry = getCatalogEntry(shownInstalledModel.id);
-    if (!entry) return null;
-    const publisher = familyPublisher(entry.family);
-    const enabled = !onDeviceDisabledModels.includes(entry.repoId);
+    const modelId = shownInstalledModel.id;
+    const entry = getCatalogEntry(modelId);
+    const installedInfo = installedLlamaModels.find((m) => m.id === modelId);
+    const label =
+      entry?.label ?? installedInfo?.label ?? getLlamaModelLabel(modelId);
+    const family = entry?.family ?? inferModelFamily(modelId);
+    const publisher = familyPublisher(family);
+    const sizeLabel =
+      entry && entry.sizeBytes > 0
+        ? formatBytes(entry.sizeBytes)
+        : (installedInfo?.sizeStr ?? "");
+    const hasRepo = modelId.includes("/") || !!entry?.baseModel;
+    const enabled = !onDeviceDisabledModels.includes(modelId);
 
     return (
       <>
         <ModelToggleHeaderCard
-          title={entry.label}
-          meta={[publisher, formatBytes(entry.sizeBytes)]}
+          title={label}
+          meta={[publisher, sizeLabel]}
           enabled={enabled}
-          onToggle={(on) => toggleOnDeviceModel(entry.repoId, on)}
-          avatarUri={modelAvatarUrl(entry, entry.repoId)}
+          onToggle={(on) => toggleOnDeviceModel(modelId, on)}
+          avatarUri={hasRepo ? modelAvatarUrl(entry, modelId) : undefined}
+          fallbackIcon={hasRepo ? undefined : bot2Icon}
         >
           {shownInstalledModel.description !== null &&
             shownInstalledModel.description !== "" && (
@@ -7732,8 +7919,8 @@ export default function SettingsDrawer({
         </ModelToggleHeaderCard>
 
         <ModelCapabilityToggles
-          key={entry.repoId}
-          model={entry.repoId}
+          key={modelId}
+          model={modelId}
           service="llama"
           url=""
           rows={LLAMA_CAPABILITY_IDS}
@@ -7743,8 +7930,8 @@ export default function SettingsDrawer({
 
         <View style={styles.sheetCard}>
           <PromptTierSelector
-            key={entry.repoId}
-            model={entry.repoId}
+            key={modelId}
+            model={modelId}
             service="llama"
             url=""
             first
@@ -7754,16 +7941,22 @@ export default function SettingsDrawer({
 
         <View style={styles.sheetCard}>
           <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-            <Group style={styles.highlightGroup}>
+            <Group
+              style={[
+                styles.highlightGroup,
+                deletingLlama && styles.highlightGroupDisabled,
+              ]}
+            >
               <ActionButton
                 icon={deleteIcon}
                 label={t("settings.llama.deleteModel")}
                 variant="highlight"
+                disabled={deletingLlama}
                 onPress={() =>
                   handleDeleteLlama({
-                    id: entry.repoId,
-                    label: entry.label,
-                    sizeStr: formatBytes(entry.sizeBytes),
+                    id: modelId,
+                    label,
+                    sizeStr: sizeLabel,
                   })
                 }
               />

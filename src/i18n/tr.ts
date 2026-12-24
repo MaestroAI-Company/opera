@@ -1149,6 +1149,10 @@ export const tr = {
   "settings.llama.legacySearch": "Ara",
   "settings.llama.legacyError":
     "Opera yeni bir yerel motora geçti. Bu modeli Ayarlar'dan yeniden indirin.",
+  "settings.llama.installing": "llama.cpp yükleniyor…",
+  "settings.llama.ready": "llama.cpp hazır ({backend}).",
+  "settings.llama.externalHub":
+    "Sampler Hub harici olarak çalışıyor; bağımsız modelleri çalıştırmak için eşleştirin veya durdurun.",
   "generation.error.contextLength":
     "Bu sohbet model için çok uzun. Yeni bir sohbet başlatın veya ayarlardan bağlam uzunluğunu artırın.",
   "generation.error.memory":

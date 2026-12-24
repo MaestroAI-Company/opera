@@ -930,6 +930,10 @@ export default function Index() {
     setAlwaysWhisper(cached.alwaysWhisper);
     setShowTechnicalDetails(cached.showTechnicalDetails);
     setEditAiEnabled(cached.editAiMessages);
+    const tuning = getOllamaTuning(cached.ollamaUrl);
+    AIModule.configure(cached.ollamaUrl, tuning.contextLength, tuning.keepAlive);
+    AIModule.setMode(cached.aiService);
+    setCapsRevision((r) => r + 1);
   }, []);
 
   useEffect(() => {
@@ -1664,22 +1668,33 @@ export default function Index() {
       },
     );
     //sync ai service on change
+    const applyCachedSettings = () => {
+      const cached = Settings.getCached();
+      //another device may switch the model
+      if (cached.ollamaModel || cached.aiService === "llama") {
+        setSelectedModel(cached.ollamaModel);
+      }
+      setSpeakerEnabled(cached.speaker);
+      setAlwaysWhisper(cached.alwaysWhisper);
+      setAiService(cached.aiService);
+      setOllamaUrl(cached.ollamaUrl);
+      setUserName(cached.name);
+      setShowTechnicalDetails(cached.showTechnicalDetails);
+      setEditAiEnabled(cached.editAiMessages);
+      setCapsRevision((r) => r + 1);
+    };
     const settingsSub = DeviceEventEmitter.addListener(
       AppEvents.settingsChanged,
+      applyCachedSettings,
+    );
+    const settingsSyncedSub = DeviceEventEmitter.addListener(
+      AppEvents.settingsSynced,
       () => {
+        applyCachedSettings();
         const cached = Settings.getCached();
-        //another device may switch the model
-        if (cached.ollamaModel || cached.aiService === "llama") {
-          setSelectedModel(cached.ollamaModel);
-        }
-        setSpeakerEnabled(cached.speaker);
-        setAlwaysWhisper(cached.alwaysWhisper);
-        setAiService(Settings.getCached().aiService);
-        setOllamaUrl(Settings.getCached().ollamaUrl);
-        setUserName(Settings.getCached().name);
-        setShowTechnicalDetails(Settings.getCached().showTechnicalDetails);
-        setEditAiEnabled(Settings.getCached().editAiMessages);
-        setCapsRevision((r) => r + 1);
+        const tuning = getOllamaTuning(cached.ollamaUrl);
+        AIModule.configure(cached.ollamaUrl, tuning.contextLength, tuning.keepAlive);
+        AIModule.setMode(cached.aiService);
       },
     );
     const modelSelectorSub = DeviceEventEmitter.addListener(
@@ -1713,6 +1728,7 @@ export default function Index() {
       conversationsSub.remove();
       overlaySub.remove();
       settingsSub.remove();
+      settingsSyncedSub.remove();
       modelSelectorSub.remove();
       codePreviewSub.remove();
       imagePreviewSub.remove();

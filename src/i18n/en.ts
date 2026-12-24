@@ -1290,6 +1290,10 @@ export const en = {
   "settings.llama.legacySearch": "Search",
   "settings.llama.legacyError":
     "Opera switched to a new on-device engine. Re-download this model from Settings.",
+  "settings.llama.installing": "Installing llama.cpp…",
+  "settings.llama.ready": "llama.cpp ready ({backend}).",
+  "settings.llama.externalHub":
+    "Sampler Hub is running externally; pair with it or stop it to run standalone models.",
   "generation.error.contextLength":
     "This conversation is too long for the model. Start a new chat, or raise the context length in the settings.",
   "generation.error.memory":

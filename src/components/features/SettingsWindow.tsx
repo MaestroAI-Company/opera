@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { DeviceEventEmitter, View } from "react-native";
 import { useColors } from "../../hooks/useTheme";
+import { AIModule } from "../../services/ai/AIModule";
+import { hydrateLlamaCatalog } from "../../services/ai/providers/huggingFaceCatalog";
+import { hydrateLegacyLiteRTModels } from "../../services/ai/providers/LlamaProvider";
+import { getOllamaTuning } from "../../services/ai/providers/sources";
 import { CloudSync } from "../../services/CloudSyncService";
 import { DB } from "../../services/db/DatabaseService";
 import { AppEvents } from "../../services/events";
@@ -19,12 +23,16 @@ import SettingsDrawer, { SubPage } from "./SettingsDrawer";
 async function startServices() {
   await DB.init();
   await Settings.init();
-  await Settings.load();
+  const s = await Settings.load();
   await PluginRegistry.init();
   await McpService.init();
   //background sync stays with the main window
   await CloudSync.init({ passive: true });
   await HubSync.readCached();
+  await Promise.all([hydrateLlamaCatalog(), hydrateLegacyLiteRTModels()]);
+  const tuning = getOllamaTuning(s.ollamaUrl);
+  AIModule.configure(s.ollamaUrl, tuning.contextLength, tuning.keepAlive);
+  AIModule.setMode(s.aiService);
   McpService.connectAll().catch((e) => console.warn("Could not connect MCP servers:", e));
 }
 
@@ -59,6 +67,16 @@ export default function SettingsWindow() {
       stop = unlisten;
     });
     return () => stop?.();
+  }, []);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(AppEvents.settingsSynced, () => {
+      const s = Settings.getCached();
+      const tuning = getOllamaTuning(s.ollamaUrl);
+      AIModule.configure(s.ollamaUrl, tuning.contextLength, tuning.keepAlive);
+      AIModule.setMode(s.aiService);
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {

@@ -764,7 +764,10 @@ async fn wait_running(data_dir: &std::path::Path, running: bool) -> bool {
 
 //stops when the app quits
 #[tauri::command]
-pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
+pub async fn hub_host_start(
+    state: State<'_, HubState>,
+    llama_state: State<'_, crate::ai::llama::LlamaState>,
+) -> Result<(), String> {
     let data_dir = config::default_data_dir().map_err(host_error)?;
     let mut hosted = state.hosted.lock().await;
     if hosted.as_ref().is_some_and(|h| !h.thread.is_finished()) {
@@ -778,6 +781,7 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
         return Ok(());
     }
     let (stop, stop_rx) = tokio::sync::oneshot::channel::<()>();
+    let llama = llama_state.llama().clone();
     let thread = std::thread::spawn({
         let data_dir = data_dir.clone();
         move || {
@@ -787,12 +791,12 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
             };
             //hosted hub lines stay readable
             hub::init_embedded_logging();
-            let result = runtime.block_on(hub::run_with_llama(
+            let result = runtime.block_on(hub::run_with_shared_llama(
                 &data_dir,
                 async {
                     let _ = stop_rx.await;
                 },
-                bundled_llama(),
+                llama,
             ));
             if let Err(e) = result {
                 log::error!("hub stopped: {e:#}");
@@ -808,9 +812,20 @@ pub async fn hub_host_start(state: State<'_, HubState>) -> Result<(), String> {
     }
 }
 
+//external process owns hub lock
+pub(crate) async fn is_external_hub_running(state: &HubState, data_dir: &std::path::Path) -> bool {
+    let embedded = state
+        .hosted
+        .lock()
+        .await
+        .as_ref()
+        .is_some_and(|h| !h.thread.is_finished());
+    !embedded && hub::is_running(data_dir)
+}
+
 //sandbox refuses downloaded executables
 #[cfg(all(target_os = "macos", not(feature = "direct")))]
-fn bundled_llama() -> Option<llama::Bundled> {
+pub(crate) fn bundled_llama() -> Option<llama::Bundled> {
     let exe = std::env::current_exe().ok()?.with_file_name("llama-server");
     if !exe.exists() {
         log::warn!("no bundled llama-server at {}", exe.display());
@@ -825,7 +840,7 @@ fn bundled_llama() -> Option<llama::Bundled> {
 }
 
 #[cfg(not(all(target_os = "macos", not(feature = "direct"))))]
-fn bundled_llama() -> Option<llama::Bundled> {
+pub(crate) fn bundled_llama() -> Option<llama::Bundled> {
     None
 }
 

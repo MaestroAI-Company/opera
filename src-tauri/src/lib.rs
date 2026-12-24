@@ -136,6 +136,22 @@ pub fn run() {
             ai::whisper::whisper_release,
             #[cfg(desktop)]
             ai::whisper::whisper_transcribe,
+            #[cfg(desktop)]
+            ai::llama::llama_device_info,
+            #[cfg(desktop)]
+            ai::llama::llama_installed,
+            #[cfg(desktop)]
+            ai::llama::llama_status,
+            #[cfg(desktop)]
+            ai::llama::llama_download,
+            #[cfg(desktop)]
+            ai::llama::llama_cancel,
+            #[cfg(desktop)]
+            ai::llama::llama_delete,
+            #[cfg(desktop)]
+            ai::llama::llama_configure,
+            #[cfg(desktop)]
+            ai::llama::llama_ensure_running,
             #[cfg(all(desktop, feature = "direct"))]
             overlay_stage::stage_screen_access,
             #[cfg(all(desktop, feature = "direct"))]
@@ -274,6 +290,11 @@ pub fn run() {
             login_item::login_item_set,
         ])
         .setup(|app| {
+            #[cfg(desktop)]
+            {
+                use tauri::Manager;
+                app.manage(ai::llama::LlamaState::new()?);
+            }
             //built here to choose where its data lives
             let config = app
                 .config()
@@ -403,6 +424,19 @@ pub fn run() {
         });
 
     builder
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, _event| {
+            #[cfg(desktop)]
+            if matches!(_event, tauri::RunEvent::Exit) {
+                use tauri::Manager;
+                tauri::async_runtime::block_on(hub::stop_hosted(
+                    &_app_handle.state::<hub::HubState>(),
+                ));
+                _app_handle
+                    .state::<ai::llama::LlamaState>()
+                    .llama()
+                    .stop_server();
+            }
+        });
 }

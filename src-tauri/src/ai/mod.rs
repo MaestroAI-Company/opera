@@ -2,6 +2,7 @@ pub mod bridge;
 #[cfg(feature = "direct")]
 pub mod detector;
 pub mod files;
+pub mod llama;
 mod model;
 pub mod whisper;
 

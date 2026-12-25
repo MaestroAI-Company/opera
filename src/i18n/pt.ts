@@ -698,8 +698,6 @@ export const pt: Translations = {
   "sampler.noProfile": "Sem perfil",
   "sampler.failed": "O Sampler Hub recusou",
   "sampler.stopped": "O Sampler Hub está parado",
-  "sampler.stoppedHelp":
-    "Os teus dispositivos deixam de sincronizar com o Sampler Hub e de usar os seus modelos e ferramentas. Inicia o Sampler Hub para os recuperar.",
   "sampler.stop": "Parar o Sampler Hub",
   "sampler.stopTitle": "Parar o Sampler Hub?",
   "sampler.stopMessage":
@@ -1318,8 +1316,6 @@ export const pt: Translations = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "A transferir o Whisper {model}...",
-  "settings.whisper.downloadSuccess":
-    "Modelo Whisper {model} transferido com sucesso.",
   "settings.whisper.downloadFailed":
     "Não foi possível transferir o modelo Whisper.",
   "settings.whisper.loadFailed":
@@ -1361,7 +1357,6 @@ export const pt: Translations = {
     "Para uma melhor experiência, instala o pacote de vozes naturais offline ({size}). Caso contrário, o Maestro usa a voz do sistema.",
   "settings.tts.voicePack.install": "Instalar",
   "settings.tts.voicePack.system": "Voz do sistema",
-  "settings.tts.voicePack.installed": "Pacote de vozes instalado",
   "settings.tts.voicePack.failed":
     "Não foi possível transferir o pacote de vozes",
   "settings.tts.preview.1":
@@ -1579,4 +1574,14 @@ export const pt: Translations = {
   "settings.general.liveTranscriptionHelp":
     "Escreve suas palavras no chat. Usa uma segunda sessão no servidor com modelos locais e um modelo de transcrição pago com a OpenAI. O Gemini sempre transcreve.",
   "settings.model.capLive": "Voz ao vivo",
+  "notifications.modelDownloaded": "{name} transferido",
+  "notifications.voiceDownloaded": "Voz do Maestro transferida",
+  "notifications.deviceConnected": "Novo dispositivo ligado",
+  "notifications.deviceConnectedDesc": "{device} ligou-se a {profile} às {time}",
+  "notifications.deviceConnectedNoProfile": "{device} ligou-se às {time}",
+  "notifications.replyReady": "O Maestro terminou de responder",
+  "notifications.replyFailed": "A resposta falhou",
+  "notifications.conversationDeleted": "Conversa eliminada",
+  "notifications.providerAdded": "Fornecedor de IA adicionado",
+  "notifications.mcpAdded": "Servidor MCP adicionado",
 };

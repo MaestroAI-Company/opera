@@ -50,6 +50,7 @@ import profilIcon from "../../../assets/icons/profile.svg";
 import quickIcon from "../../../assets/icons/quick.svg";
 import quick2Icon from "../../../assets/icons/quick2.svg";
 import reconnectIcon from "../../../assets/icons/reload2.svg";
+import samplerIcon from "../../../assets/icons/sampler.svg";
 import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
 import settingsIcon from "../../../assets/icons/settings.svg";
@@ -86,6 +87,7 @@ import {
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
 import { HubSync } from "../../services/hub/HubSync";
+import { showInAppNotification } from "../../services/notifications/InAppNotifications";
 import {
   HostStatus,
   HubDevice,
@@ -702,6 +704,22 @@ export default function SamplerScreen({
   const canManageMcp = SamplerHub.canManageMcp();
   const showMcp = showMcpOverview || canManageMcp;
 
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(
+      AppEvents.openSampler,
+      (target?: Page) => {
+        if (!target) return;
+        setSelectedProfile(null);
+        setSelectedDeviceId(null);
+        setPage(target);
+        setHomeEditing(false);
+        setScrolled(false);
+        refresh();
+      },
+    );
+    return () => sub.remove();
+  }, [refresh]);
+
   //the home orbit shows who is connected now
   useEffect(() => {
     if (!visible || page !== "home" || !online || !pairedHub || homePaused)
@@ -1139,17 +1157,10 @@ export default function SamplerScreen({
                 },
             );
             await setHosting(false);
-            //told once, not on every return to the screen
-            setModal({
+            closeModal();
+            showInAppNotification({
+              icon: samplerIcon,
               title: t("sampler.stopped"),
-              message: t("sampler.stoppedHelp"),
-              buttons: [
-                {
-                  text: t("common.ok"),
-                  style: "secondary",
-                  onPress: closeModal,
-                },
-              ],
             });
           },
         },
@@ -1178,18 +1189,12 @@ export default function SamplerScreen({
       checking: t("settings.hub.offline"),
       online: "",
     }[next];
-    setModal((shown) =>
-      shown?.loading
-        ? {
-            title,
-            message: failedMessage,
-            messageAlign: "center",
-            buttons: [
-              { text: t("common.ok"), style: "secondary", onPress: closeModal },
-            ],
-          }
-        : shown,
-    );
+    setModal((shown) => (shown?.loading ? null : shown));
+    showInAppNotification({
+      icon: samplerIcon,
+      title,
+      description: failedMessage,
+    });
   };
 
   //hub out of reach, a page of its own

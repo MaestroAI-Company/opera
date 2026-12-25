@@ -16,6 +16,7 @@ import SiteHead from "../components/SiteHead";
 import CodeDownloadHost from "../components/features/CodeDownloadHost";
 import DesktopOverlay from "../components/features/DesktopOverlay";
 import DesktopStage from "../components/features/DesktopStage";
+import InAppNotificationHost from "../components/features/InAppNotificationHost";
 import OverlayNoticeHost from "../components/features/OverlayNoticeHost";
 import CrashScreen from "../components/features/CrashScreen";
 import SettingsWindow from "../components/features/SettingsWindow";
@@ -217,6 +218,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
                   {isTauri && <OverlayNoticeHost />}
                 </>
               )}
+              <InAppNotificationHost />
               <StatusBar style={isDark ? "light" : "dark"} />
             </IconLabelProvider>
           </LiftOverlayHost>

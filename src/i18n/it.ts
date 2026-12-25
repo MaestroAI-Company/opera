@@ -701,8 +701,6 @@ export const it: Translations = {
   "sampler.noProfile": "Nessun profilo",
   "sampler.failed": "Sampler Hub ha rifiutato",
   "sampler.stopped": "Sampler Hub è fermo",
-  "sampler.stoppedHelp":
-    "I tuoi dispositivi non si sincronizzano più con Sampler Hub né usano i suoi modelli e strumenti. Avvia Sampler Hub per ripristinarli.",
   "sampler.stop": "Ferma Sampler Hub",
   "sampler.stopTitle": "Fermare Sampler Hub?",
   "sampler.stopMessage":
@@ -1325,8 +1323,6 @@ export const it: Translations = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "Download di Whisper {model}...",
-  "settings.whisper.downloadSuccess":
-    "Modello Whisper {model} scaricato correttamente.",
   "settings.whisper.downloadFailed":
     "Impossibile scaricare il modello Whisper.",
   "settings.whisper.loadFailed":
@@ -1368,7 +1364,6 @@ export const it: Translations = {
     "Per un'esperienza migliore, installa il pacchetto di voci naturali offline ({size}). Altrimenti Maestro userà la voce di sistema.",
   "settings.tts.voicePack.install": "Installa",
   "settings.tts.voicePack.system": "Voce di sistema",
-  "settings.tts.voicePack.installed": "Pacchetto di voci installato",
   "settings.tts.voicePack.failed": "Impossibile scaricare il pacchetto di voci",
   "settings.tts.preview.1":
     "Ciao, sono Maestro, il tuo assistente. Sarò qui ad aiutarti ogni giorno, quindi scegli la voce che preferisci.",
@@ -1588,4 +1583,14 @@ export const it: Translations = {
   "settings.general.liveTranscriptionHelp":
     "Scrive le tue parole nella chat. Usa una seconda sessione sul server con i modelli locali e un modello di trascrizione a pagamento con OpenAI. Gemini trascrive sempre.",
   "settings.model.capLive": "Voce live",
+  "notifications.modelDownloaded": "{name} scaricato",
+  "notifications.voiceDownloaded": "Voce Maestro scaricata",
+  "notifications.deviceConnected": "Nuovo dispositivo connesso",
+  "notifications.deviceConnectedDesc": "{device} connesso a {profile} alle {time}",
+  "notifications.deviceConnectedNoProfile": "{device} connesso alle {time}",
+  "notifications.replyReady": "Maestro ha finito di rispondere",
+  "notifications.replyFailed": "Risposta non riuscita",
+  "notifications.conversationDeleted": "Conversazione eliminata",
+  "notifications.providerAdded": "Provider IA aggiunto",
+  "notifications.mcpAdded": "Server MCP aggiunto",
 };

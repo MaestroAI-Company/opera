@@ -32,7 +32,9 @@ import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import addIcon from "../../assets/icons/add2.svg";
 import nextIcon from "../../assets/icons/arrow2.svg";
+import deleteIcon from "../../assets/icons/delete.svg";
 import chatIcon from "../../assets/icons/message.svg";
+import returnIcon from "../../assets/icons/return2.svg";
 import samplerIcon from "../../assets/icons/sampler.svg";
 import settingsIcon from "../../assets/icons/settings.svg";
 import HeadlessWebView from "../../components/HeadlessWebView";
@@ -89,7 +91,7 @@ import {
 } from "../components/features/ModelSelector";
 import SamplerScreen from "../components/features/SamplerScreen";
 import { isHomeEditing } from "../components/features/homeEditing";
-import SettingsDrawer, { SubPage } from "../components/features/SettingsDrawer";
+import SettingsDrawer, { SettingsTarget } from "../components/features/SettingsDrawer";
 import TopBar from "../components/features/TopBar";
 import WhatsNewSheet from "../components/features/WhatsNewSheet";
 import ActionButton from "../components/ui/ActionButton";
@@ -168,6 +170,7 @@ import {
 } from "../services/logging/CrashReporter";
 import { captureScreen } from "../services/logging/ReportScreenshot";
 import { McpService } from "../services/mcp/McpService";
+import { showInAppNotification } from "../services/notifications/InAppNotifications";
 import {
   subscribeToNotificationPress,
   takePendingNotificationConvId,
@@ -534,7 +537,7 @@ export default function Index() {
   //shared with the panResponder below so the swipe-up gesture can drag it live
   const modelSelectorProgress = useAnimatedValue(0);
   const [settingsInitialSubPage, setSettingsInitialSubPage] =
-    useState<SubPage>("main");
+    useState<SettingsTarget>("main");
   const [settingsInitialSheet, setSettingsInitialSheet] = useState<{
     service: string;
     url: string;
@@ -1418,10 +1421,52 @@ export default function Index() {
   );
 
   const streamRafRef = useRef<number | null>(null);
+  const selectConversationRef = useRef<((conv: Conversation) => Promise<void>) | null>(null);
 
   //follow any run, whichever surface started it
   useEffect(() => {
     return GenerationService.subscribe((run) => {
+      const isViewingRun =
+        activeConversationRef.current?.id === run.convId &&
+        !inSamplerRef.current &&
+        !settingsDrawerVisibleRef.current;
+
+      //notify when reply finishes off-screen
+      if (
+        (run.status === "done" || run.status === "error") &&
+        AppState.currentState === "active" &&
+        !isViewingRun
+      ) {
+        const description =
+          run.prompt.trim().replace(/\s+/g, " ") || undefined;
+        const canOpen =
+          run.persist || activeConversationRef.current?.id === run.convId;
+        showInAppNotification({
+          icon: chatIcon,
+          title:
+            run.status === "error"
+              ? t("notifications.replyFailed")
+              : t("notifications.replyReady"),
+          description,
+          ...(canOpen
+            ? {
+                actionIcon: nextIcon,
+                onPress: () => {
+                  closeOverlays();
+                  if (settingsDrawerVisibleRef.current) closeSettings();
+                  setSamplerMode(false);
+                  if (activeConversationRef.current?.id === run.convId) return;
+                  if (!run.persist) return;
+                  DB.getConversations().then((convs) => {
+                    const target = convs.find((c) => c.id === run.convId);
+                    if (target) selectConversationRef.current?.(target);
+                  });
+                },
+              }
+            : {}),
+        });
+      }
+
       if (activeConversationRef.current?.id !== run.convId) return;
 
       if (run.status === "streaming") {
@@ -1464,12 +1509,28 @@ export default function Index() {
       //incognito runs have no db row to read back
       if (run.persist) DB.getMessages(run.convId).then(setMessages);
     });
-  }, [setStreamingMessageId]);
+  }, [setStreamingMessageId, closeOverlays, closeSettings, t]);
+
+  const pendingDeletesRef = useRef<Map<string, () => Promise<void>>>(new Map());
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") return;
+      const commits = Array.from(pendingDeletesRef.current.values());
+      pendingDeletesRef.current.clear();
+      commits.forEach((commit) => {
+        commit().catch((e) => console.warn("Pending delete failed", e));
+      });
+    });
+    return () => sub.remove();
+  }, []);
 
   const loadConversations = useCallback(async () => {
     try {
       const convs = await DB.getConversations();
-      setConversations(convs);
+      const pending = pendingDeletesRef.current;
+      setConversations(
+        pending.size > 0 ? convs.filter((c) => !pending.has(c.id)) : convs,
+      );
     } catch (e) {
       //read failure never aborts task
       console.warn("Failed to load conversations", e);
@@ -1703,6 +1764,21 @@ export default function Index() {
         openDrawerSafely(() => setModelSelectorVisible(true));
       },
     );
+    const openSettingsSub = DeviceEventEmitter.addListener(
+      AppEvents.openSettings,
+      (subPage?: SettingsTarget) => {
+        setSettingsInitialSubPage(subPage ?? "main");
+        openDrawerSafely(() => setSettingsDrawerVisible(true));
+      },
+    );
+    const openSamplerSub = DeviceEventEmitter.addListener(
+      AppEvents.openSampler,
+      () => {
+        closeOverlays();
+        if (settingsDrawerVisibleRef.current) closeSettings();
+        setSamplerMode(true);
+      },
+    );
     const codePreviewSub = DeviceEventEmitter.addListener(
       AppEvents.openCodePreview,
       setPreviewCode,
@@ -1730,11 +1806,13 @@ export default function Index() {
       settingsSub.remove();
       settingsSyncedSub.remove();
       modelSelectorSub.remove();
+      openSettingsSub.remove();
+      openSamplerSub.remove();
       codePreviewSub.remove();
       imagePreviewSub.remove();
       hubUpdateSub.remove();
     };
-  }, [dbReady, loadConversations, openDrawerSafely]);
+  }, [dbReady, loadConversations, openDrawerSafely, closeOverlays, closeSettings]);
 
   //load messages when a conversation is selected
   const selectConversation = useCallback(async (conv: Conversation) => {
@@ -1767,6 +1845,10 @@ export default function Index() {
       setMessages(msgs);
     }
   }, []);
+
+  useEffect(() => {
+    selectConversationRef.current = selectConversation;
+  }, [selectConversation]);
 
   //start new empty conversation
   const startNewConversation = useCallback(() => {
@@ -2079,16 +2161,53 @@ export default function Index() {
     [activeConversation],
   );
 
-  //delete conversation
+  //delete conversation with undo window before committing
   const deleteConversation = useCallback(
     async (convId: string) => {
-      await DB.deleteConversation(convId);
-      setConversations((prev) => prev.filter((c) => c.id !== convId));
-      if (activeConversation?.id === convId) {
-        startNewConversation();
+      if (pendingDeletesRef.current.has(convId)) return;
+      const target = conversations.find((c) => c.id === convId);
+      const wasActive = activeConversation?.id === convId;
+      if (!target) {
+        await DB.deleteConversation(convId);
+        setConversations((prev) => prev.filter((c) => c.id !== convId));
+        if (wasActive) startNewConversation();
+        showInAppNotification({
+          icon: deleteIcon,
+          title: t("notifications.conversationDeleted"),
+        });
+        return;
       }
+      setConversations((prev) => prev.filter((c) => c.id !== convId));
+      if (wasActive) startNewConversation();
+      const commit = async () => {
+        await DB.deleteConversation(convId);
+      };
+      pendingDeletesRef.current.set(convId, commit);
+      showInAppNotification({
+        icon: deleteIcon,
+        title: t("notifications.conversationDeleted"),
+        description: target.name || undefined,
+        actionIcon: returnIcon,
+        onPress: () => {
+          if (!pendingDeletesRef.current.delete(convId)) return;
+          setConversations((prev) =>
+            prev.some((c) => c.id === convId)
+              ? prev
+              : [...prev, target].sort(
+                  (a, b) =>
+                    Number(!!b.pinned) - Number(!!a.pinned) ||
+                    b.updatedAt - a.updatedAt,
+                ),
+          );
+          if (wasActive) selectConversationRef.current?.(target);
+        },
+        onDismiss: () => {
+          if (!pendingDeletesRef.current.delete(convId)) return;
+          commit().catch((e) => console.warn("Failed to delete conversation", e));
+        },
+      });
     },
-    [activeConversation, startNewConversation],
+    [activeConversation, conversations, startNewConversation, t],
   );
 
   //generate title from first message

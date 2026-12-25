@@ -1,7 +1,14 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { DeviceEventEmitter } from "react-native";
+import arrowIcon from "../../assets/icons/arrow2.svg";
+import downloadedIcon from "../../assets/icons/downloaded.svg";
 import { useHomeEditing } from "../components/features/homeEditing";
+import { t } from "../i18n";
 import { modelAvatarUrl } from "../services/ai/providers/huggingFaceCatalog";
+import { getSamplerLabel } from "../services/ai/providers/sources";
+import { AppEvents } from "../services/events";
 import { CatalogModel, HubModels, LlamaStatus, SamplerHub } from "../services/hub/SamplerHubService";
+import { showInAppNotification } from "../services/notifications/InAppNotifications";
 
 //fast while something moves, idle otherwise
 const BUSY_POLL_MS = 1500;
@@ -32,27 +39,78 @@ let snapshot = EMPTY;
 let loading = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
+//in-flight downloads watched for completion
+const trackedDownloads = new Set<string>();
+let bgFailures = 0;
 
 function busy(status: LlamaStatus | null): boolean {
   return !!status && (status.state === "installing" || status.downloads.some((d) => !d.error));
 }
 
+async function notifyDownloaded(files: string[], catalog: CatalogModel[]) {
+  //only admins manage hub models
+  const profile = await SamplerHub.getProfile().catch(() => null);
+  if (profile?.role !== "admin") return;
+  for (const file of files) {
+    showInAppNotification({
+      icon: downloadedIcon,
+      title: t("notifications.modelDownloaded", {
+        name: hubModelName(file, catalog),
+      }),
+      description: getSamplerLabel(),
+      actionIcon: arrowIcon,
+      onPress: () => DeviceEventEmitter.emit(AppEvents.openSampler, "models"),
+    });
+  }
+}
+
+function syncTrackedDownloads(status: LlamaStatus | null, catalog: CatalogModel[]) {
+  if (!status) return;
+  const active = new Set(status.downloads.filter((d) => !d.error).map((d) => d.file));
+  const installed = new Set(status.installed.map((m) => m.file));
+  const finished: string[] = [];
+  for (const file of trackedDownloads) {
+    if (!active.has(file)) {
+      trackedDownloads.delete(file);
+      if (installed.has(file)) finished.push(file);
+    }
+  }
+  for (const file of active) {
+    trackedDownloads.add(file);
+  }
+  if (finished.length > 0) {
+    void notifyDownloaded(finished, catalog);
+  }
+}
+
 function publish(patch: Partial<HubModelsSnapshot>) {
   snapshot = { ...snapshot, ...patch };
+  if (patch.status !== undefined) {
+    syncTrackedDownloads(snapshot.status, snapshot.catalog);
+  }
   listeners.forEach((listener) => listener());
   schedule();
 }
 
 function schedule() {
   clearTimeout(timer);
-  if (listeners.size === 0 || !snapshot.api) return;
+  if (!snapshot.api) return;
+  //keep polling active downloads off-screen
+  if (listeners.size === 0 && trackedDownloads.size === 0) return;
   timer = setTimeout(poll, busy(snapshot.status) ? BUSY_POLL_MS : IDLE_POLL_MS);
 }
 
 async function poll() {
   try {
-    publish({ status: await snapshot.api!.status() });
+    const status = await snapshot.api!.status();
+    bgFailures = 0;
+    publish({ status });
   } catch {
+    if (listeners.size === 0 && ++bgFailures >= 5) {
+      trackedDownloads.clear();
+      bgFailures = 0;
+      return;
+    }
     schedule();
   }
 }
@@ -63,6 +121,7 @@ async function load() {
   try {
     const api = await SamplerHub.models();
     const [status, catalog] = await Promise.all([api.status(), api.catalog()]);
+    bgFailures = 0;
     publish({ api, status, catalog, error: null });
   } catch (error) {
     publish({ error });
@@ -81,7 +140,7 @@ function subscribe(listener: () => void) {
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) clearTimeout(timer);
+    if (listeners.size === 0 && trackedDownloads.size === 0) clearTimeout(timer);
   };
 }
 

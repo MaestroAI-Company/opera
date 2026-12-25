@@ -708,8 +708,6 @@ export const de: Translations = {
   "sampler.noProfile": "Kein Profil",
   "sampler.failed": "Sampler Hub hat abgelehnt",
   "sampler.stopped": "Sampler Hub ist gestoppt",
-  "sampler.stoppedHelp":
-    "Deine Geräte synchronisieren sich nicht mehr mit Sampler Hub und nutzen weder seine Modelle noch seine Werkzeuge. Starte Sampler Hub, um sie zurückzubekommen.",
   "sampler.stop": "Sampler Hub stoppen",
   "sampler.stopTitle": "Sampler Hub stoppen?",
   "sampler.stopMessage":
@@ -1331,8 +1329,6 @@ export const de: Translations = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "Whisper {model} wird heruntergeladen...",
-  "settings.whisper.downloadSuccess":
-    "Whisper-Modell {model} erfolgreich heruntergeladen.",
   "settings.whisper.downloadFailed":
     "Das Whisper-Modell konnte nicht heruntergeladen werden.",
   "settings.whisper.loadFailed":
@@ -1376,7 +1372,6 @@ export const de: Translations = {
     "Für ein besseres Erlebnis installiere das natürliche Offline-Stimmpaket ({size}). Sonst nutzt Maestro die Systemstimme.",
   "settings.tts.voicePack.install": "Installieren",
   "settings.tts.voicePack.system": "Systemstimme",
-  "settings.tts.voicePack.installed": "Stimmpaket installiert",
   "settings.tts.voicePack.failed":
     "Das Stimmpaket konnte nicht heruntergeladen werden",
   "settings.tts.preview.1":
@@ -1597,4 +1592,14 @@ export const de: Translations = {
   "settings.general.liveTranscriptionHelp":
     "Schreibt deine Worte im Chat. Nutzt bei lokalen Modellen eine zweite Sitzung auf dem Server und bei OpenAI ein kostenpflichtiges Transkriptionsmodell. Gemini transkribiert immer.",
   "settings.model.capLive": "Live-Stimme",
+  "notifications.modelDownloaded": "{name} heruntergeladen",
+  "notifications.voiceDownloaded": "Maestro-Stimme heruntergeladen",
+  "notifications.deviceConnected": "Neues Gerät verbunden",
+  "notifications.deviceConnectedDesc": "{device} mit {profile} um {time} verbunden",
+  "notifications.deviceConnectedNoProfile": "{device} um {time} verbunden",
+  "notifications.replyReady": "Maestro hat geantwortet",
+  "notifications.replyFailed": "Antwort fehlgeschlagen",
+  "notifications.conversationDeleted": "Unterhaltung gelöscht",
+  "notifications.providerAdded": "KI-Anbieter hinzugefügt",
+  "notifications.mcpAdded": "MCP-Server hinzugefügt",
 };

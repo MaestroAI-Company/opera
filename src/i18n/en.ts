@@ -696,8 +696,6 @@ export const en = {
   "sampler.noProfile": "No profile",
   "sampler.failed": "Sampler Hub refused",
   "sampler.stopped": "Sampler Hub is stopped",
-  "sampler.stoppedHelp":
-    "Your devices no longer sync with Sampler Hub nor use its models and tools. Start Sampler Hub to bring them back.",
   "sampler.stop": "Stop Sampler Hub",
   "sampler.stopTitle": "Stop Sampler Hub?",
   "sampler.stopMessage":
@@ -1322,8 +1320,6 @@ export const en = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "Downloading Whisper {model}...",
-  "settings.whisper.downloadSuccess":
-    "Whisper {model} model downloaded successfully.",
   "settings.whisper.downloadFailed": "Failed to download Whisper model.",
   "settings.whisper.loadFailed":
     "Failed to load Whisper model {model}. It might be corrupted.",
@@ -1364,7 +1360,6 @@ export const en = {
     "For a better experience, install the offline natural voice pack ({size}). Otherwise Maestro will use the system voice.",
   "settings.tts.voicePack.install": "Install",
   "settings.tts.voicePack.system": "System voice",
-  "settings.tts.voicePack.installed": "Voice pack installed",
   "settings.tts.voicePack.failed": "Failed to download the voice pack",
   "settings.tts.preview.1":
     "Hi, I'm Maestro, your assistant. I'll be here to help you every day, so pick the voice that suits you best.",
@@ -1550,6 +1545,17 @@ export const en = {
 
   "settings.mcp.signInInfo":
     "Opera needs you to sign in to this server before it can use its tools.\n\nSome servers, GitHub among them, do not offer a sign-in to apps like Opera. For those, add an access token under Settings instead.",
+
+  "notifications.modelDownloaded": "{name} is downloaded",
+  "notifications.voiceDownloaded": "Maestro voice downloaded",
+  "notifications.deviceConnected": "New device connected",
+  "notifications.deviceConnectedDesc": "{device} connected to {profile} at {time}",
+  "notifications.deviceConnectedNoProfile": "{device} connected at {time}",
+  "notifications.replyReady": "Maestro finished answering",
+  "notifications.replyFailed": "Reply failed",
+  "notifications.conversationDeleted": "Conversation deleted",
+  "notifications.providerAdded": "AI provider added",
+  "notifications.mcpAdded": "MCP server added",
 };
 
 export type Translations = typeof en;

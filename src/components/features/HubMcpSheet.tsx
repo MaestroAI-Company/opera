@@ -43,6 +43,8 @@ import {
   McpListing,
   McpSource,
 } from "../../services/hub/SamplerHubService";
+import { showInAppNotification } from "../../services/notifications/InAppNotifications";
+import toolIcon from "../../../assets/icons/tool.svg";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
 import FloatingSearchBar, {
@@ -300,6 +302,11 @@ export default function HubMcpSheet({
       await runHubMcp((hub) => hub.install(listing, drafts));
       setServerVisible(false);
       onClose();
+      showInAppNotification({
+        icon: toolIcon,
+        title: t("notifications.mcpAdded"),
+        description: listing.title || listing.id,
+      });
     } catch (e) {
       setError(t("hubMcp.failed", { error: message(e) }));
     } finally {

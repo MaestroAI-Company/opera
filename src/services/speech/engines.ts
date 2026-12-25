@@ -1,8 +1,14 @@
+import { DeviceEventEmitter } from 'react-native';
+import { t } from '../../i18n';
 import { formatBytes } from '../ai/providers/huggingFaceCatalog';
+import { AppEvents } from '../events';
+import { showInAppNotification } from '../notifications/InAppNotifications';
 import { parseTtsVoices } from '../settings/schema';
 import { Settings } from '../settings/SettingsService';
 import { NeuralTTSEngine } from './NeuralEngine';
 import { Supertonic } from './SupertonicTTS';
+import downloadedIcon from '../../../assets/icons/downloaded.svg';
+import arrowIcon from '../../../assets/icons/arrow2.svg';
 
 export const NEURAL_ENGINES: Record<string, NeuralTTSEngine> = {
   supertonic: Supertonic,
@@ -67,6 +73,12 @@ async function download(id: string): Promise<void> {
   report(0);
   try {
     await engine.download(report);
+    showInAppNotification({
+      icon: downloadedIcon,
+      title: t('notifications.voiceDownloaded'),
+      actionIcon: arrowIcon,
+      onPress: () => DeviceEventEmitter.emit(AppEvents.openSettings, 'maestro'),
+    });
   } catch (e) {
     if (cancelled.has(id)) throw new InstallCancelled();
     throw e;

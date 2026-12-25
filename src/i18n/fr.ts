@@ -708,8 +708,6 @@ export const fr: Translations = {
   "sampler.noProfile": "Sans profil",
   "sampler.failed": "Sampler Hub a refusé",
   "sampler.stopped": "Sampler Hub est arrêté",
-  "sampler.stoppedHelp":
-    "Tes appareils ne se synchronisent plus avec Sampler Hub et n'utilisent plus ses modèles ni ses outils. Démarre Sampler Hub pour les retrouver.",
   "sampler.stop": "Arrêter Sampler Hub",
   "sampler.stopTitle": "Arrêter Sampler Hub ?",
   "sampler.stopMessage":
@@ -1353,8 +1351,6 @@ export const fr: Translations = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "Téléchargement de Whisper {model}...",
-  "settings.whisper.downloadSuccess":
-    "Modèle Whisper {model} téléchargé avec succès.",
   "settings.whisper.downloadFailed":
     "Échec du téléchargement du modèle Whisper.",
   "settings.whisper.loadFailed":
@@ -1396,7 +1392,6 @@ export const fr: Translations = {
     "Pour une meilleure expérience, installe le pack de voix naturelles hors ligne ({size}). Sinon, Maestro utilisera la voix du système.",
   "settings.tts.voicePack.install": "Installer",
   "settings.tts.voicePack.system": "Voix système",
-  "settings.tts.voicePack.installed": "Pack de voix installé",
   "settings.tts.voicePack.failed": "Échec du téléchargement du pack de voix",
   "settings.tts.preview.1":
     "Salut, je suis Maestro ton assistant. Je serai là pour t'accompagner au quotidien, alors choisis la voix qui te convient le mieux.",
@@ -1587,4 +1582,15 @@ export const fr: Translations = {
 
   "settings.mcp.signInInfo":
     "Opera a besoin que tu te connectes à ce serveur avant de pouvoir utiliser ses outils.\n\nCertains serveurs, dont GitHub, ne proposent pas de connexion aux applications comme Opera. Pour ceux-là, ajoute plutôt un jeton d'accès sous Réglages.",
+
+  "notifications.modelDownloaded": "{name} est téléchargé",
+  "notifications.voiceDownloaded": "Voix Maestro téléchargée",
+  "notifications.deviceConnected": "Nouvel appareil connecté",
+  "notifications.deviceConnectedDesc": "{device} s'est connecté à {profile} à {time}",
+  "notifications.deviceConnectedNoProfile": "{device} s'est connecté à {time}",
+  "notifications.replyReady": "Maestro a fini de répondre",
+  "notifications.replyFailed": "La réponse a échoué",
+  "notifications.conversationDeleted": "Conversation supprimée",
+  "notifications.providerAdded": "Fournisseur IA ajouté",
+  "notifications.mcpAdded": "Serveur MCP ajouté",
 };

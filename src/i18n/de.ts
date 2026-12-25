@@ -412,6 +412,8 @@ export const de: Translations = {
   "settings.hub.unpairTitle": "Kopplung mit diesem Gerät trennen?",
   "settings.hub.unpairMessage":
     "Opera hört auf, sich mit {name} zu synchronisieren.",
+  "settings.hub.unpairMessageWeb":
+    "Opera hört auf, sich mit {name} zu synchronisieren und löscht die in diesem Browser gespeicherten Unterhaltungen.",
   "hubPairing.scan": "QR-Code scannen",
   "hubPairing.pairing": "Koppelt...",
   "hubPairing.allowCamera": "Kamera erlauben",
@@ -660,9 +662,45 @@ export const de: Translations = {
   "settings.hub.chooseProfile": "Profil auswählen",
   "settings.hub.changePassword": "Passwort ändern",
   "settings.hub.addMyDevice": "Eines meiner Geräte hinzufügen",
+  "settings.hub.passkeyLogin": "Mit Passkeys anmelden",
+  "settings.hub.passkeyLoginHelp":
+    "Erlaube Profilen, sich von jedem Netzwerk aus mit einem Passkey bei {hub} anzumelden.",
+  "hubPasskey.title": "Passkeys",
+  "hubPasskey.help":
+    "Melde dich auf einem neuen Gerät ohne Kopplungscode oder Passwort bei deinem Profil an.",
+  "hubPasskey.empty": "Noch keine Passkeys.",
+  "hubPasskey.add": "Passkey hinzufügen",
+  "hubPasskey.signIn": "Mit Passkey anmelden",
+  "hubPasskey.removeTitle": "Diesen Passkey entfernen?",
+  "hubPasskey.removeMessage":
+    "Neue Geräte können sich nicht mehr mit {label} anmelden.",
+  "hubPasskey.noPrf": "Passwort auf diesem Gerät erforderlich",
+  "hubPasskey.alreadyExists":
+    "Auf diesem Gerät ist bereits ein Passkey gespeichert.",
+  "hubPasskey.name": "Name",
+  "hubPasskey.transportPhone": "Telefon",
+  "hubPasskey.transportSecurityKey": "Sicherheitsschlüssel",
+  "hubPasskey.ceremonyCreateHelp":
+    "Bestätige auf deinem Gerät, um einen Passkey zu speichern und zu Opera zurückzukehren.",
+  "hubPasskey.ceremonyGetHelp":
+    "Bestätige mit deinem Passkey, um dich anzumelden und zu Opera zurückzukehren.",
+  "hubPasskey.ceremonyContinue": "Weiter",
+  "hubPasskey.ceremonyWaiting": "Warten auf dein Gerät...",
+  "hubPasskey.ceremonyClosing":
+    "Fertig. Dieser Tab wird in {seconds}s geschlossen...",
+  "hubPasskey.ceremonyDone":
+    "Fertig. Du kannst diesen Tab schließen und zu Opera zurückkehren.",
+  "hubPasskey.ceremonyInvalid":
+    "Dieser Passkey-Link ist ungültig oder abgelaufen. Starte erneut aus Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Abgebrochen. Du kannst diesen Tab schließen und es erneut aus Opera versuchen.",
+  "hubPasskey.ceremonyFailed":
+    "Passkey-Prüfung fehlgeschlagen. Du kannst diesen Tab schließen und es erneut aus Opera versuchen.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Willkommen bei Sampler.",
+  "sampler.webRequired":
+    "Verbinde dich mit deinem Sampler Hub, um Opera im Web zu nutzen.",
   "sampler.startHosting": "Hosting starten",
   "sampler.linkHub": "Mit einem Sampler Hub verbinden",
   "sampler.helpIntro":

@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ai.maestro.opera",
+      "sha256_cert_fingerprints": [
+        "61:93:37:35:40:35:5F:F1:69:73:1A:2E:1C:22:81:72:AA:ED:B3:74:E3:AA:5D:4B:C4:F6:7B:2C:94:E7:4F:07",
+        "7D:16:35:7D:B9:E5:12:BC:1B:23:95:A7:56:66:08:FF:BA:53:0F:F5:59:7E:79:4A:27:A2:61:A6:8A:16:2D:7D",
+        "2E:EE:6F:B3:74:21:83:5C:FC:E6:F1:32:E1:3C:AE:58:04:A3:00:DF:23:EF:13:E3:F0:F0:0C:C8:EA:CC:82:51"
+      ]
+    }
+  }
+]

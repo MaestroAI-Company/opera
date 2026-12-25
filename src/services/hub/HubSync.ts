@@ -33,6 +33,7 @@ import { HUB_URL_SCHEME, hubErrorCode, HubProvider, SamplerHub, PairedHub, SyncR
 const STATE_KEYS = { providers: 'sampler_hub_sync_state', settings: 'sampler_hub_sync_state_settings' } as const;
 const CHANGE_DEBOUNCE_MS = 3000;
 const WATCH_RETRY_MS = 10000;
+const PROVIDER_REFRESH_MS = 60000;
 //survives restarts while offline
 const PROVIDERS_KEY = 'hubProviders';
 //server lists travel with their keys in providers
@@ -238,6 +239,7 @@ class HubSyncImpl {
     if (this.watching) return;
     this.watching = true;
     let since = 0;
+    let lastProviders = 0;
     try {
       while (AppState.currentState === 'active') {
         const hub = await SamplerHub.getPairedHub();
@@ -245,10 +247,14 @@ class HubSyncImpl {
         if (!hub || !(await SamplerHub.getProfile())) break;
         try {
           const cursor = await SamplerHub.watch(hub, since);
-          if (since > 0 && cursor > since) this.request(0);
+          const changed = since > 0 && cursor > since;
+          if (changed) this.request(0);
           since = Math.max(since, cursor);
-          //servers started elsewhere show up within a watch
-          await this.refreshProviders().catch(() => {});
+          if (changed || Date.now() - lastProviders >= PROVIDER_REFRESH_MS) {
+            lastProviders = Date.now();
+            //servers started elsewhere show up periodically
+            await this.refreshProviders().catch(() => {});
+          }
         } catch (e) {
           //offline networks may still reach a hub nearby
           if (hubErrorCode(e) === 'Unreachable' && SamplerHub.canDiscover()) {

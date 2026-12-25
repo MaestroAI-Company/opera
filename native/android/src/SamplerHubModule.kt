@@ -5,6 +5,17 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.provider.Settings
+import android.util.Base64
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.domerrors.InvalidStateError
+import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -18,6 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
 import uniffi.sampler_hub_client.HubClient
 import uniffi.sampler_hub_client.HubException
 import uniffi.sampler_hub_client.HubProfile
@@ -25,10 +39,14 @@ import uniffi.sampler_hub_client.HubSettings
 import uniffi.sampler_hub_client.LlamaStatus
 import uniffi.sampler_hub_client.ModelFile
 import uniffi.sampler_hub_client.NearbyHub
+import uniffi.sampler_hub_client.NewPasskey
 import uniffi.sampler_hub_client.PairedHub
+import uniffi.sampler_hub_client.PasskeyAssertion
+import uniffi.sampler_hub_client.PasskeyInfo
 import uniffi.sampler_hub_client.ProfileLock
 //aliased so the bridge methods keep their js names
 import uniffi.sampler_hub_client.openLockedKey as reopenLockedKey
+import uniffi.sampler_hub_client.passkeyPublicKeyFromAttestation
 import uniffi.sampler_hub_client.profileBackupKey as deriveBackupKey
 import uniffi.sampler_hub_client.UnlockedProfile
 import uniffi.sampler_hub_client.SyncRecord
@@ -113,6 +131,7 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
         settings.getInt("keepAlive").toUInt(),
         settings.getInt("parallel").toUInt(),
         settings.getBoolean("updateChecks"),
+        if (settings.hasKey("passkeyLogin") && !settings.isNull("passkeyLogin")) settings.getBoolean("passkeyLogin") else true,
       )
       settingsToMap(client(deviceKey).setHubSettings(hubFromMap(hub), wanted))
     }
@@ -536,6 +555,243 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
     }
   }
 
+  @ReactMethod
+  fun passkeyPrepareAdd(deviceKey: String, hub: ReadableMap, promise: Promise) =
+    launchPromise(promise) {
+      val params = client(deviceKey).passkeyPrepareAdd(hubFromMap(hub))
+      Arguments.createMap().apply {
+        putString("userHandle", params.userHandle)
+        putString("prfSalt", params.prfSalt)
+      }
+    }
+
+  @ReactMethod
+  fun passkeyAdd(deviceKey: String, hub: ReadableMap, input: ReadableMap, promise: Promise) =
+    launchPromise(promise) {
+      val item = NewPasskey(
+        credentialId = input.getString("credentialId") ?: "",
+        label = input.getString("label") ?: "",
+        alg = input.getInt("alg"),
+        publicKey = input.getString("publicKey") ?: "",
+        rpId = input.getString("rpId") ?: "",
+        origin = input.getString("origin") ?: "",
+        prfOutput = if (input.hasKey("prfOutput") && !input.isNull("prfOutput")) input.getString("prfOutput") else null,
+      )
+      passkeyToMap(client(deviceKey).passkeyAdd(hubFromMap(hub), item))
+    }
+
+  @ReactMethod
+  fun passkeys(deviceKey: String, hub: ReadableMap, promise: Promise) =
+    launchPromise(promise) {
+      Arguments.createArray().apply {
+        for (item in client(deviceKey).passkeys(hubFromMap(hub))) pushMap(passkeyToMap(item))
+      }
+    }
+
+  @ReactMethod
+  fun removePasskey(deviceKey: String, hub: ReadableMap, id: String, promise: Promise) =
+    launchPromise(promise) {
+      client(deviceKey).removePasskey(hubFromMap(hub), id)
+      null
+    }
+
+  @ReactMethod
+  fun passkeyPrepareLogin(deviceKey: String, promise: Promise) =
+    launchPromise(promise) {
+      val params = client(deviceKey).passkeyPrepareLogin()
+      Arguments.createMap().apply {
+        putString("challenge", params.challenge)
+        putDouble("timestamp", params.timestamp.toDouble())
+        putString("nonce", params.nonce)
+        putString("prfSalt", params.prfSalt)
+      }
+    }
+
+  @ReactMethod
+  fun passkeySignIn(
+    deviceKey: String,
+    assertion: ReadableMap,
+    deviceName: String,
+    kind: String,
+    relayOverride: String?,
+    promise: Promise,
+  ) =
+    launchPromise(promise) {
+      val payload = PasskeyAssertion(
+        credentialId = assertion.getString("credentialId") ?: "",
+        userHandle = assertion.getString("userHandle") ?: "",
+        authenticatorData = assertion.getString("authenticatorData") ?: "",
+        clientDataJson = assertion.getString("clientDataJson") ?: "",
+        signature = assertion.getString("signature") ?: "",
+        timestamp = if (assertion.hasKey("timestamp") && !assertion.isNull("timestamp")) assertion.getDouble("timestamp").toULong() else null,
+        nonce = if (assertion.hasKey("nonce") && !assertion.isNull("nonce")) assertion.getString("nonce") else null,
+        prfOutput = if (assertion.hasKey("prfOutput") && !assertion.isNull("prfOutput")) assertion.getString("prfOutput") else null,
+      )
+      val res = client(deviceKey).passkeySignIn(payload, deviceName, kind, machineId(), relayOverride)
+      Arguments.createMap().apply {
+        res.hub?.let { putMap("hub", hubToMap(it)) } ?: putNull("hub")
+        res.profile?.let { putMap("profile", unlockedToMap(it)) } ?: putNull("profile")
+        res.lockedProfile?.let { putMap("lockedProfile", profileToMap(it)) } ?: putNull("lockedProfile")
+        res.retryChallenge?.let { putString("retryChallenge", it) } ?: putNull("retryChallenge")
+      }
+    }
+
+  @ReactMethod
+  fun passkeyCreate(
+    rpId: String,
+    userHandle: String,
+    userName: String,
+    prfSalt: String,
+    excludeIds: ReadableArray?,
+    promise: Promise,
+  ) {
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject("Internal", "no active activity")
+      return
+    }
+    val challengeBytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+    val excluded = JSONArray().apply {
+      if (excludeIds != null) {
+        for (i in 0 until excludeIds.size()) {
+          val id = excludeIds.getString(i) ?: continue
+          put(JSONObject().put("type", "public-key").put("id", id))
+        }
+      }
+    }
+    val requestJson = JSONObject()
+      .put("rp", JSONObject().put("name", "Opera").put("id", rpId))
+      .put(
+        "user",
+        JSONObject()
+          .put("id", userHandle)
+          .put("name", userName)
+          .put("displayName", userName),
+      )
+      .put("challenge", toBase64Url(challengeBytes))
+      .put(
+        "pubKeyCredParams",
+        JSONArray()
+          .put(JSONObject().put("type", "public-key").put("alg", -7))
+          .put(JSONObject().put("type", "public-key").put("alg", -8))
+          .put(JSONObject().put("type", "public-key").put("alg", -257)),
+      )
+      .put("excludeCredentials", excluded)
+      .put(
+        "authenticatorSelection",
+        JSONObject()
+          .put("residentKey", "required")
+          .put("requireResidentKey", true)
+          .put("userVerification", "required"),
+      )
+      .put("attestation", "none")
+      .put(
+        "extensions",
+        JSONObject().put("prf", JSONObject().put("eval", JSONObject().put("first", prfSalt))),
+      )
+      .toString()
+
+    scope.launch(Dispatchers.Main) {
+      try {
+        val response = CredentialManager.create(activity)
+          .createCredential(activity, CreatePublicKeyCredentialRequest(requestJson))
+        val created = response as CreatePublicKeyCredentialResponse
+        val root = JSONObject(created.registrationResponseJson)
+        val resp = root.getJSONObject("response")
+        val clientDataB64 = resp.getString("clientDataJSON")
+        val origin = JSONObject(String(fromBase64Url(clientDataB64))).optString("origin", "https://$rpId")
+        val publicKeyB64 = resp.optString("publicKey", "")
+        val (alg, publicKey) = if (publicKeyB64.isNotEmpty()) {
+          Pair(resp.optInt("publicKeyAlgorithm", -7), publicKeyB64)
+        } else {
+          val parsed = passkeyPublicKeyFromAttestation(resp.getString("attestationObject"))
+          Pair(parsed.alg, parsed.publicKey)
+        }
+        val prfOutput = root.optJSONObject("clientExtensionResults")
+          ?.optJSONObject("prf")
+          ?.optJSONObject("results")
+          ?.optString("first", "")
+          ?.takeIf { it.isNotEmpty() }
+        val transports = Arguments.createArray().apply {
+          val arr = resp.optJSONArray("transports")
+          if (arr != null) {
+            for (i in 0 until arr.length()) pushString(arr.getString(i))
+          }
+        }
+        promise.resolve(Arguments.createMap().apply {
+          putString("credentialId", root.getString("id"))
+          putInt("alg", alg)
+          putString("publicKey", publicKey)
+          putString("rpId", rpId)
+          putString("origin", origin)
+          prfOutput?.let { putString("prfOutput", it) } ?: putNull("prfOutput")
+          putArray("transports", transports)
+        })
+      } catch (e: CreateCredentialCancellationException) {
+        promise.reject("NotAllowedError", "passkey creation cancelled", e)
+      } catch (e: CreatePublicKeyCredentialDomException) {
+        if (e.domError is InvalidStateError) {
+          promise.reject("InvalidStateError", "passkey already registered", e)
+        } else {
+          promise.reject("Internal", e.message, e)
+        }
+      } catch (e: Throwable) {
+        promise.reject("Internal", e.message, e)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun passkeyGet(rpId: String, challenge: String, prfSalt: String, promise: Promise) {
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject("Internal", "no active activity")
+      return
+    }
+    val requestJson = JSONObject()
+      .put("challenge", challenge)
+      .put("rpId", rpId)
+      .put("userVerification", "required")
+      .put(
+        "extensions",
+        JSONObject().put("prf", JSONObject().put("eval", JSONObject().put("first", prfSalt))),
+      )
+      .toString()
+
+    scope.launch(Dispatchers.Main) {
+      try {
+        val option = GetPublicKeyCredentialOption(requestJson)
+        val response = CredentialManager.create(activity)
+          .getCredential(activity, GetCredentialRequest(listOf(option)))
+        val cred = response.credential as? PublicKeyCredential
+          ?: throw IllegalStateException("unexpected credential type")
+        val root = JSONObject(cred.authenticationResponseJson)
+        val resp = root.getJSONObject("response")
+        val userHandle = resp.optString("userHandle", "")
+        if (userHandle.isEmpty()) {
+          throw IllegalStateException("passkey is missing hub info")
+        }
+        val prfOutput = root.optJSONObject("clientExtensionResults")
+          ?.optJSONObject("prf")
+          ?.optJSONObject("results")
+          ?.optString("first", "")
+          ?.takeIf { it.isNotEmpty() }
+        promise.resolve(Arguments.createMap().apply {
+          putString("credentialId", root.getString("id"))
+          putString("userHandle", userHandle)
+          putString("authenticatorData", resp.getString("authenticatorData"))
+          putString("clientDataJson", resp.getString("clientDataJSON"))
+          putString("signature", resp.getString("signature"))
+          prfOutput?.let { putString("prfOutput", it) } ?: putNull("prfOutput")
+        })
+      } catch (e: GetCredentialCancellationException) {
+        promise.reject("NotAllowedError", "passkey sign-in cancelled", e)
+      } catch (e: Throwable) {
+        promise.reject("Internal", e.message, e)
+      }
+    }
+  }
+
   //stable across reinstalls of this app, hashed by the client
   private fun machineId(): String? =
     Settings.Secure.getString(reactApplicationContext.contentResolver, Settings.Secure.ANDROID_ID)
@@ -614,7 +870,24 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
       putDouble("keepAlive", settings.keepAlive.toDouble())
       putDouble("parallel", settings.parallel.toDouble())
       putBoolean("updateChecks", settings.updateChecks)
+      putBoolean("passkeyLogin", settings.passkeyLogin)
     }
+
+  private fun passkeyToMap(item: PasskeyInfo): WritableMap =
+    Arguments.createMap().apply {
+      putString("id", item.id)
+      putString("label", item.label)
+      putString("rpId", item.rpId)
+      putBoolean("hasPrf", item.hasPrf)
+      putDouble("createdAt", item.createdAt.toDouble())
+      item.lastUsed?.let { putDouble("lastUsed", it.toDouble()) } ?: putNull("lastUsed")
+    }
+
+  private fun toBase64Url(bytes: ByteArray): String =
+    Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+
+  private fun fromBase64Url(value: String): ByteArray =
+    Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
 
   private fun hubToMap(hub: PairedHub): WritableMap =
     Arguments.createMap().apply {

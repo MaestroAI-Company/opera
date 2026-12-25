@@ -22,7 +22,10 @@
         "CADisableMinimumFrameDurationOnPhone": true
       },
       "entitlements": {
-        "com.apple.developer.kernel.extended-virtual-addressing": true
+        "com.apple.developer.kernel.extended-virtual-addressing": true,
+        "com.apple.developer.associated-domains": [
+          "webcredentials:chat.maestroai.company"
+        ]
       }
     },
     "android": {

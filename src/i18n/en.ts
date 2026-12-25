@@ -427,6 +427,8 @@ export const en = {
   "settings.hub.unpair": "Unpair",
   "settings.hub.unpairTitle": "Unpair this device?",
   "settings.hub.unpairMessage": "Opera stops syncing with {name}.",
+  "settings.hub.unpairMessageWeb":
+    "Opera stops syncing with {name} and clears conversations stored in this browser.",
   "hubPairing.scan": "Scan the QR code",
   "hubPairing.pairing": "Pairing...",
   "hubPairing.allowCamera": "Allow camera",
@@ -649,9 +651,42 @@ export const en = {
   "settings.hub.chooseProfile": "Choose a profile",
   "settings.hub.changePassword": "Change the password",
   "settings.hub.addMyDevice": "Add one of my devices",
+  "settings.hub.passkeyLogin": "Sign in with passkeys",
+  "settings.hub.passkeyLoginHelp":
+    "Allow profiles to sign in to {hub} with a passkey from any network.",
+  "hubPasskey.title": "Passkeys",
+  "hubPasskey.help":
+    "Sign in to your profile on a new device without a pairing code or password.",
+  "hubPasskey.empty": "No passkeys yet.",
+  "hubPasskey.add": "Add a passkey",
+  "hubPasskey.signIn": "Sign in with a passkey",
+  "hubPasskey.removeTitle": "Remove this passkey?",
+  "hubPasskey.removeMessage":
+    "New devices will no longer sign in with {label}.",
+  "hubPasskey.noPrf": "Password needed on this device",
+  "hubPasskey.alreadyExists": "A passkey is already saved on this device.",
+  "hubPasskey.name": "Name",
+  "hubPasskey.transportPhone": "Phone",
+  "hubPasskey.transportSecurityKey": "Security key",
+  "hubPasskey.ceremonyCreateHelp":
+    "Confirm with your device to save a passkey and return to Opera.",
+  "hubPasskey.ceremonyGetHelp":
+    "Confirm with your passkey to sign in and return to Opera.",
+  "hubPasskey.ceremonyContinue": "Continue",
+  "hubPasskey.ceremonyWaiting": "Waiting for your device...",
+  "hubPasskey.ceremonyClosing": "Done. Closing this tab in {seconds}s...",
+  "hubPasskey.ceremonyDone": "Done. You can close this tab and return to Opera.",
+  "hubPasskey.ceremonyInvalid":
+    "This passkey link is invalid or expired. Start again from Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Cancelled. You can close this tab and try again from Opera.",
+  "hubPasskey.ceremonyFailed":
+    "Passkey verification failed. You can close this tab and try again from Opera.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Welcome to Sampler.",
+  "sampler.webRequired":
+    "Connect to your Sampler Hub to use Opera on the web.",
   "sampler.startHosting": "Start hosting",
   "sampler.linkHub": "Link to a Sampler Hub",
   "sampler.helpIntro":

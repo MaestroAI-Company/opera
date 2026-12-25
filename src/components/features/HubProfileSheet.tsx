@@ -1,6 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
+  DeviceEventEmitter,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,12 +24,21 @@ import { useT } from "../../i18n";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import {
   HubDevice,
+  HubPasskey,
   HubProfile,
   hubErrorCode,
   NearbyHub,
   SamplerHub,
   PairedHub,
 } from "../../services/hub/SamplerHubService";
+import {
+  PasskeyService,
+  PasskeyTransportKind,
+  isPasskeyAlreadyRegistered,
+  isPasskeyCancelled,
+} from "../../services/hub/PasskeyService";
+import { AppEvents } from "../../services/events";
+import { Settings } from "../../services/settings/SettingsService";
 import ActionButton from "../ui/ActionButton";
 import { type IconSource } from "../ui/AppIcon";
 import CardGrid, { GridCard } from "../ui/CardGrid";
@@ -305,6 +316,347 @@ export function HubPasswordSheet({
       <NotificationModal
         visible={visible && (busy || error !== null)}
         title={error ? t("hubProfile.changeMyPassword") : undefined}
+        message={busy ? t("hubProfile.saving") : (error ?? undefined)}
+        messageAlign="center"
+        loading={busy}
+        buttons={[
+          {
+            text: t("common.ok"),
+            style: "secondary",
+            onPress: () => setError(null),
+          },
+        ]}
+        onClose={() => !busy && setError(null)}
+      />
+    </>
+  );
+}
+
+type PasskeyIconId = "key" | "laptop" | "phone";
+
+type PasskeyMeta = {
+  label?: string;
+  icon?: PasskeyIconId;
+};
+
+const PASSKEY_ICONS: Record<PasskeyIconId, IconSource> = {
+  key: keyIcon,
+  laptop: laptopIcon,
+  phone: phoneIcon,
+};
+
+function parsePasskeyMeta(raw: string): Record<string, PasskeyMeta> {
+  try {
+    const parsed = JSON.parse(raw || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function iconForTransport(transport: PasskeyTransportKind): PasskeyIconId {
+  if (transport === "phone") return "phone";
+  if (transport === "securityKey") return "key";
+  return Platform.OS === "android" || Platform.OS === "ios"
+    ? "phone"
+    : "laptop";
+}
+
+type HubPasskeysSheetProps = {
+  visible: boolean;
+  hub: PairedHub | null;
+  profile: HubProfile | null;
+  onClose: () => void;
+  isLargeScreen?: boolean;
+  isDesktop?: boolean;
+};
+
+//passkey management sheet over profile
+export function HubPasskeysSheet({
+  visible,
+  hub,
+  profile,
+  onClose,
+  isLargeScreen = false,
+  isDesktop = false,
+}: HubPasskeysSheetProps) {
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [items, setItems] = useState<HubPasskey[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<HubPasskey | null>(null);
+  const [editing, setEditing] = useState<HubPasskey | null>(null);
+  const [draftLabel, setDraftLabel] = useState("");
+  const [metaMap, setMetaMap] = useState<Record<string, PasskeyMeta>>(() =>
+    parsePasskeyMeta(Settings.getCached().passkeyMeta),
+  );
+
+  //reopened sheet resets to list
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setEditing(null);
+      setDraftLabel("");
+    }
+  }
+
+  useEffect(() => {
+    const sync = () =>
+      setMetaMap(parsePasskeyMeta(Settings.getCached().passkeyMeta));
+    if (visible) {
+      Settings.load().then(sync).catch(() => {});
+    }
+    const sub = DeviceEventEmitter.addListener(AppEvents.settingsChanged, sync);
+    return () => sub.remove();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || !hub) return;
+    let live = true;
+    SamplerHub.passkeys(hub)
+      .then((list) => live && setItems(list))
+      .catch((e) => live && setError(formatHubFailure(e, t)));
+    return () => {
+      live = false;
+    };
+  }, [visible, hub, t]);
+
+  const reload = async () => {
+    if (!hub) return;
+    setItems(await SamplerHub.passkeys(hub));
+  };
+
+  const labelOf = (pk: HubPasskey) =>
+    metaMap[pk.id]?.label?.trim() || pk.label;
+
+  const iconOf = (pk: HubPasskey) => {
+    const iconId = metaMap[pk.id]?.icon;
+    return iconId && iconId in PASSKEY_ICONS ? PASSKEY_ICONS[iconId] : keyIcon;
+  };
+
+  const saveMeta = async (id: string, patch: PasskeyMeta) => {
+    const next = { ...metaMap, [id]: { ...metaMap[id], ...patch } };
+    setMetaMap(next);
+    await Settings.set("passkeyMeta", JSON.stringify(next)).catch(() => {});
+  };
+
+  const dropMeta = async (id: string) => {
+    if (!(id in metaMap)) return;
+    const next = { ...metaMap };
+    delete next[id];
+    setMetaMap(next);
+    await Settings.set("passkeyMeta", JSON.stringify(next)).catch(() => {});
+  };
+
+  const addPasskey = async () => {
+    if (busy || !hub || !profile) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { passkey, transport } = await PasskeyService.register(
+        hub,
+        profile,
+        {
+          existing: items ?? undefined,
+          fallbackLabels: {
+            phone: t("hubPasskey.transportPhone"),
+            securityKey: t("hubPasskey.transportSecurityKey"),
+          },
+        },
+      );
+      await saveMeta(passkey.id, { icon: iconForTransport(transport) });
+      await reload();
+      if (!passkey.hasPrf) setError(t("hubPasskey.noPrf"));
+    } catch (e) {
+      if (isPasskeyAlreadyRegistered(e)) {
+        setError(t("hubPasskey.alreadyExists"));
+      } else if (!isPasskeyCancelled(e)) {
+        setError(formatHubFailure(e, t));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renameDisabled =
+    !editing ||
+    busy ||
+    !draftLabel.trim() ||
+    draftLabel.trim() === labelOf(editing);
+
+  const saveRename = async () => {
+    if (!editing || renameDisabled) return;
+    await saveMeta(editing.id, { label: draftLabel.trim() });
+    setEditing(null);
+  };
+
+  const confirmRemove = async () => {
+    if (!hub || !pendingRemove) return;
+    const target = pendingRemove;
+    setPendingRemove(null);
+    setBusy(true);
+    setError(null);
+    try {
+      await SamplerHub.removePasskey(hub, target.id);
+      await dropMeta(target.id);
+      await reload();
+      setEditing(null);
+    } catch (e) {
+      setError(formatHubFailure(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <DrawerSheet
+        visible={visible}
+        onClose={onClose}
+        onBack={editing ? () => setEditing(null) : undefined}
+        title={editing ? labelOf(editing) : t("hubPasskey.title")}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard={editing !== null}
+        sheetStyle={[
+          styles.sheet,
+          { maxHeight: windowHeight - insets.top - Spacing.xl2 },
+        ]}
+        desktopStyle={styles.desktopCardNarrow}
+      >
+        <SheetScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.contentCard}>
+            <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+              {!editing ? (
+                <>
+                  <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                    {t("hubPasskey.help")}
+                  </Text>
+                  {items && items.length > 0 ? (
+                    <Group style={styles.groupSpacingTight}>
+                      {items.map((pk) => (
+                        <ActionButton
+                          key={pk.id}
+                          icon={iconOf(pk)}
+                          label={labelOf(pk)}
+                          rightElement={
+                            <Text style={styles.passkeyMeta} numberOfLines={1}>
+                              {pk.rpId}
+                            </Text>
+                          }
+                          onPress={() => {
+                            setEditing(pk);
+                            setDraftLabel(labelOf(pk));
+                          }}
+                        />
+                      ))}
+                    </Group>
+                  ) : items ? (
+                    <Text
+                      style={[styles.helpText, { marginBottom: Spacing.md }]}
+                    >
+                      {t("hubPasskey.empty")}
+                    </Text>
+                  ) : null}
+                  <Group
+                    style={[
+                      styles.highlightGroup,
+                      busy && styles.highlightGroupDisabled,
+                    ]}
+                  >
+                    <ActionButton
+                      icon={newIcon}
+                      label={t("hubPasskey.add")}
+                      variant="highlight"
+                      disabled={busy}
+                      onPress={addPasskey}
+                    />
+                  </Group>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                    {editing.hasPrf
+                      ? editing.rpId
+                      : `${editing.rpId} · ${t("hubPasskey.noPrf")}`}
+                  </Text>
+                  <Text
+                    style={[styles.settingLabel, { marginBottom: Spacing.md }]}
+                  >
+                    {t("hubPasskey.name")}
+                  </Text>
+                  <Group style={styles.groupSpacingTight}>
+                    <TextInputField
+                      icon={penIcon}
+                      value={draftLabel}
+                      onChangeText={setDraftLabel}
+                      clearable
+                      onSubmitEditing={saveRename}
+                    />
+                  </Group>
+                  <Group
+                    style={[
+                      styles.highlightGroup,
+                      styles.groupSpacingTight,
+                      renameDisabled && styles.highlightGroupDisabled,
+                    ]}
+                  >
+                    <ActionButton
+                      icon={checkIcon}
+                      label={t("hubDevice.rename")}
+                      variant="highlight"
+                      disabled={renameDisabled}
+                      onPress={saveRename}
+                    />
+                  </Group>
+                  <Group>
+                    <ActionButton
+                      icon={binIcon}
+                      label={t("common.remove")}
+                      disabled={busy}
+                      onPress={() => setPendingRemove(editing)}
+                    />
+                  </Group>
+                </>
+              )}
+            </View>
+          </View>
+        </SheetScrollView>
+      </DrawerSheet>
+      <NotificationModal
+        visible={visible && pendingRemove !== null}
+        title={t("hubPasskey.removeTitle")}
+        message={
+          pendingRemove
+            ? t("hubPasskey.removeMessage", { label: labelOf(pendingRemove) })
+            : undefined
+        }
+        buttons={[
+          {
+            text: t("common.cancel"),
+            style: "secondary",
+            onPress: () => setPendingRemove(null),
+          },
+          {
+            text: t("common.remove"),
+            style: "danger",
+            onPress: confirmRemove,
+          },
+        ]}
+        onClose={() => setPendingRemove(null)}
+      />
+      <NotificationModal
+        visible={visible && (busy || error !== null)}
+        title={t("hubPasskey.title")}
         message={busy ? t("hubProfile.saving") : (error ?? undefined)}
         messageAlign="center"
         loading={busy}
@@ -1099,5 +1451,11 @@ const makeStyles = (Colors: ThemeColors) =>
       textAlign: "center",
       letterSpacing: Spacing.sm,
       paddingVertical: Spacing.xl2,
+    },
+    passkeyMeta: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.label,
+      color: Colors.textMuted,
+      maxWidth: "50%",
     },
   });

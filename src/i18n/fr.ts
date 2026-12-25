@@ -434,6 +434,8 @@ export const fr: Translations = {
   "settings.hub.unpair": "Désappairer",
   "settings.hub.unpairTitle": "Désappairer cet appareil ?",
   "settings.hub.unpairMessage": "Opera arrête de se synchroniser avec {name}.",
+  "settings.hub.unpairMessageWeb":
+    "Opera arrête de se synchroniser avec {name} et efface les conversations gardées dans ce navigateur.",
   "hubPairing.scan": "Scanner le QR code",
   "hubPairing.pairing": "Appairage...",
   "hubPairing.allowCamera": "Autoriser la caméra",
@@ -660,9 +662,45 @@ export const fr: Translations = {
   "settings.hub.chooseProfile": "Choisir un profil",
   "settings.hub.changePassword": "Changer le mot de passe",
   "settings.hub.addMyDevice": "Ajouter un de mes appareils",
+  "settings.hub.passkeyLogin": "Connexion par clé d'accès",
+  "settings.hub.passkeyLoginHelp":
+    "Autoriser les profils à se connecter à {hub} avec une clé d'accès depuis n'importe quel réseau.",
+  "hubPasskey.title": "Clés d'accès",
+  "hubPasskey.help":
+    "Connecte-toi à ton profil sur un nouvel appareil sans code ni mot de passe.",
+  "hubPasskey.empty": "Aucune clé d'accès.",
+  "hubPasskey.add": "Ajouter une clé d'accès",
+  "hubPasskey.signIn": "Se connecter avec une clé d'accès",
+  "hubPasskey.removeTitle": "Supprimer cette clé d'accès ?",
+  "hubPasskey.removeMessage":
+    "Les nouveaux appareils ne pourront plus se connecter avec {label}.",
+  "hubPasskey.noPrf": "Mot de passe requis sur cet appareil",
+  "hubPasskey.alreadyExists":
+    "Une clé d'accès est déjà enregistrée sur cet appareil.",
+  "hubPasskey.name": "Nom",
+  "hubPasskey.transportPhone": "Téléphone",
+  "hubPasskey.transportSecurityKey": "Clé de sécurité",
+  "hubPasskey.ceremonyCreateHelp":
+    "Confirme sur ton appareil pour enregistrer une clé d'accès et revenir dans Opera.",
+  "hubPasskey.ceremonyGetHelp":
+    "Confirme avec ta clé d'accès pour te connecter et revenir dans Opera.",
+  "hubPasskey.ceremonyContinue": "Continuer",
+  "hubPasskey.ceremonyWaiting": "En attente de ton appareil...",
+  "hubPasskey.ceremonyClosing":
+    "C'est bon. Fermeture de cet onglet dans {seconds}s...",
+  "hubPasskey.ceremonyDone":
+    "C'est bon. Tu peux fermer cet onglet et revenir dans Opera.",
+  "hubPasskey.ceremonyInvalid":
+    "Ce lien de clé d'accès est invalide ou expiré. Réessaie depuis Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Annulé. Tu peux fermer cet onglet et réessayer depuis Opera.",
+  "hubPasskey.ceremonyFailed":
+    "Échec de la vérification. Tu peux fermer cet onglet et réessayer depuis Opera.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Bienvenue dans Sampler.",
+  "sampler.webRequired":
+    "Connecte-toi à ton Sampler Hub pour utiliser Opera sur le web.",
   "sampler.startHosting": "Lancer l'hébergement",
   "sampler.linkHub": "Se lier à un Sampler Hub",
   "sampler.helpIntro":

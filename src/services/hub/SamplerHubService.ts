@@ -71,6 +71,51 @@ export type HubSettings = {
   parallel: number;
   //hub and llama.cpp auto checks
   updateChecks: boolean;
+  //optional on older hubs
+  passkeyLogin?: boolean;
+};
+export type HubPasskey = {
+  id: string;
+  label: string;
+  rpId: string;
+  hasPrf: boolean;
+  createdAt: number;
+  lastUsed?: number | null;
+};
+export type PasskeyAddParams = {
+  userHandle: string;
+  prfSalt: string;
+};
+export type NewPasskey = {
+  credentialId: string;
+  label: string;
+  alg: number;
+  publicKey: string;
+  rpId: string;
+  origin: string;
+  prfOutput?: string | null;
+};
+export type PasskeyLoginParams = {
+  challenge: string;
+  timestamp: number;
+  nonce: string;
+  prfSalt: string;
+};
+export type PasskeyAssertion = {
+  credentialId: string;
+  userHandle: string;
+  authenticatorData: string;
+  clientDataJson: string;
+  signature: string;
+  timestamp?: number | null;
+  nonce?: string | null;
+  prfOutput?: string | null;
+};
+export type PasskeySignedIn = {
+  hub?: PairedHub | null;
+  profile?: UnlockedProfile | null;
+  lockedProfile?: HubProfile | null;
+  retryChallenge?: string | null;
 };
 export type NearbyHub = { id: string; name: string; addrs: string[] };
 //llama.cpp models on the hub
@@ -171,6 +216,18 @@ type NativeHub = {
   //admin only, desktop for now
   removeProfile?(deviceKey: string, hub: PairedHub, id: string): Promise<void>;
   setProfileRole?(deviceKey: string, hub: PairedHub, id: string, role: HubProfile['role']): Promise<void>;
+  passkeyPrepareAdd?(deviceKey: string, hub: PairedHub): Promise<PasskeyAddParams>;
+  passkeyAdd?(deviceKey: string, hub: PairedHub, input: NewPasskey): Promise<HubPasskey>;
+  passkeys?(deviceKey: string, hub: PairedHub): Promise<HubPasskey[]>;
+  removePasskey?(deviceKey: string, hub: PairedHub, id: string): Promise<void>;
+  passkeyPrepareLogin?(deviceKey: string): Promise<PasskeyLoginParams>;
+  passkeySignIn?(
+    deviceKey: string,
+    assertion: PasskeyAssertion,
+    deviceName: string,
+    kind: string,
+    relayOverride: string | null,
+  ): Promise<PasskeySignedIn>;
   createProfile(deviceKey: string, hub: PairedHub, name: string, password: string): Promise<UnlockedProfile>;
   unlockProfile(deviceKey: string, hub: PairedHub, profileId: string, password: string): Promise<UnlockedProfile>;
   changePassword(deviceKey: string, hub: PairedHub, current: string, next: string): Promise<void>;
@@ -341,6 +398,13 @@ const tauriHub: NativeHub = {
   profiles: (deviceKey, hub) => invoke('hub_profiles', { deviceKey, hub }),
   removeProfile: (deviceKey, hub, id) => invoke('hub_remove_profile', { deviceKey, hub, id }),
   setProfileRole: (deviceKey, hub, id, role) => invoke('hub_set_profile_role', { deviceKey, hub, id, role }),
+  passkeyPrepareAdd: (deviceKey, hub) => invoke('hub_passkey_prepare_add', { deviceKey, hub }),
+  passkeyAdd: (deviceKey, hub, input) => invoke('hub_passkey_add', { deviceKey, hub, input }),
+  passkeys: (deviceKey, hub) => invoke('hub_passkeys', { deviceKey, hub }),
+  removePasskey: (deviceKey, hub, id) => invoke('hub_remove_passkey', { deviceKey, hub, id }),
+  passkeyPrepareLogin: (deviceKey) => invoke('hub_passkey_prepare_login', { deviceKey }),
+  passkeySignIn: (deviceKey, assertion, deviceName, kind, relayOverride) =>
+    invoke('hub_passkey_sign_in', { deviceKey, assertion, deviceName, kind, relayOverride }),
   createProfile: (deviceKey, hub, name, password) => invoke('hub_create_profile', { deviceKey, hub, name, password }),
   unlockProfile: (deviceKey, hub, profileId, password) =>
     invoke('hub_unlock_profile', { deviceKey, hub, profileId, password }),
@@ -396,6 +460,17 @@ type WebClient = {
   checkHubUpdate(hub: PairedHub): Promise<string | null>;
   removeProfile(hub: PairedHub, id: string): Promise<void>;
   setProfileRole(hub: PairedHub, id: string, role: string): Promise<void>;
+  passkeyPrepareAdd?(hub: PairedHub): PasskeyAddParams;
+  passkeyAdd?(hub: PairedHub, input: NewPasskey): Promise<HubPasskey>;
+  passkeys?(hub: PairedHub): Promise<HubPasskey[]>;
+  removePasskey?(hub: PairedHub, id: string): Promise<void>;
+  passkeyPrepareLogin?(): PasskeyLoginParams;
+  passkeySignIn?(
+    assertion: PasskeyAssertion,
+    deviceName: string,
+    kind: string,
+    relayOverride: string | null,
+  ): Promise<PasskeySignedIn>;
   mcpOverview(hub: PairedHub): Promise<McpServerSummary[]>;
   mcpManage(hub: PairedHub, id: string, action: McpAction): Promise<McpServerSummary[]>;
   modelsCatalog(hub: PairedHub, refresh: boolean): Promise<CatalogModel[]>;
@@ -564,6 +639,36 @@ const webHub: NativeHub = {
   checkHubUpdate: async (deviceKey, hub) => (await loadWebClient(deviceKey)).checkHubUpdate(hub),
   removeProfile: async (deviceKey, hub, id) => (await loadWebClient(deviceKey)).removeProfile(hub, id),
   setProfileRole: async (deviceKey, hub, id, role) => (await loadWebClient(deviceKey)).setProfileRole(hub, id, role),
+  passkeyPrepareAdd: async (deviceKey, hub) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.passkeyPrepareAdd) throw Object.assign(new Error('Hub client too old'), { code: 'Outdated' });
+    return client.passkeyPrepareAdd(hub);
+  },
+  passkeyAdd: async (deviceKey, hub, input) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.passkeyAdd) throw Object.assign(new Error('Hub client too old'), { code: 'Outdated' });
+    return client.passkeyAdd(hub, input);
+  },
+  passkeys: async (deviceKey, hub) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.passkeys) throw Object.assign(new Error('Hub client too old'), { code: 'Outdated' });
+    return client.passkeys(hub);
+  },
+  removePasskey: async (deviceKey, hub, id) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.removePasskey) throw Object.assign(new Error('Hub client too old'), { code: 'Outdated' });
+    return client.removePasskey(hub, id);
+  },
+  passkeyPrepareLogin: async (deviceKey) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.passkeyPrepareLogin) throw Object.assign(new Error('Hub client too old'), { code: 'Outdated' });
+    return client.passkeyPrepareLogin();
+  },
+  passkeySignIn: async (deviceKey, assertion, deviceName, kind, relayOverride) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.passkeySignIn) throw Object.assign(new Error('Hub client too old'), { code: 'Outdated' });
+    return client.passkeySignIn(assertion, deviceName, kind, relayOverride);
+  },
   mcpOverview: async (deviceKey, hub) => (await loadWebClient(deviceKey)).mcpOverview(hub),
   mcpManage: async (deviceKey, hub, id, action) => (await loadWebClient(deviceKey)).mcpManage(hub, id, action),
   modelsCatalog: async (deviceKey, hub, refresh) => (await loadWebClient(deviceKey)).modelsCatalog(hub, refresh),
@@ -690,6 +795,61 @@ class SamplerHubServiceImpl {
 
   canManageProfiles(): boolean {
     return !!native?.removeProfile;
+  }
+
+  canUsePasskeys(): boolean {
+    return !!native?.passkeySignIn;
+  }
+
+  async passkeyPrepareAdd(hub: PairedHub): Promise<PasskeyAddParams> {
+    const fn = this.native().passkeyPrepareAdd;
+    if (!fn) throw Object.assign(new Error('Passkeys need an updated client'), { code: 'Outdated' });
+    return fn(await this.deviceKey(), hub);
+  }
+
+  async passkeyAdd(hub: PairedHub, input: NewPasskey): Promise<HubPasskey> {
+    const fn = this.native().passkeyAdd;
+    if (!fn) throw Object.assign(new Error('Passkeys need an updated client'), { code: 'Outdated' });
+    await this.ensureProfile();
+    return fn(await this.deviceKey(), hub, input);
+  }
+
+  async passkeys(hub: PairedHub): Promise<HubPasskey[]> {
+    const fn = this.native().passkeys;
+    if (!fn) throw Object.assign(new Error('Passkeys need an updated client'), { code: 'Outdated' });
+    await this.ensureProfile();
+    return fn(await this.deviceKey(), hub);
+  }
+
+  async removePasskey(hub: PairedHub, id: string): Promise<void> {
+    const fn = this.native().removePasskey;
+    if (!fn) throw Object.assign(new Error('Passkeys need an updated client'), { code: 'Outdated' });
+    await this.ensureProfile();
+    return fn(await this.deviceKey(), hub, id);
+  }
+
+  async passkeyPrepareLogin(): Promise<PasskeyLoginParams> {
+    const fn = this.native().passkeyPrepareLogin;
+    if (!fn) throw Object.assign(new Error('Passkeys need an updated client'), { code: 'Outdated' });
+    return fn(await this.deviceKey());
+  }
+
+  async passkeySignIn(
+    assertion: PasskeyAssertion,
+    relayOverride?: string | null,
+  ): Promise<{ hub?: PairedHub; profile?: HubProfile; lockedProfile?: HubProfile | null; retryChallenge?: string }> {
+    const fn = this.native().passkeySignIn;
+    if (!fn) throw Object.assign(new Error('Passkeys need an updated client'), { code: 'Outdated' });
+    const { name, kind } = await this.identity();
+    const res = await fn(await this.deviceKey(), assertion, name, kind, relayOverride ?? null);
+    if (res.retryChallenge) return { retryChallenge: res.retryChallenge };
+    if (!res.hub) throw Object.assign(new Error('Invalid passkey response'), { code: 'Internal' });
+    await setSecret(PAIRED_HUB_KEY, JSON.stringify(res.hub));
+    if (res.profile) {
+      return { hub: res.hub, profile: await this.keepProfile(res.hub, res.profile) };
+    }
+    await this.forgetProfile();
+    return { hub: res.hub, lockedProfile: res.lockedProfile ?? null };
   }
 
   //its data, devices and mcp servers go too

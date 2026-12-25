@@ -65,6 +65,7 @@ import { AIModule } from "../../services/ai/AIModule";
 import { estimateContextTokens } from "../../services/ai/generation/chatGeneration";
 import { modelContextCap } from "../../services/ai/providers/huggingFaceCatalog";
 import {
+  getInstalledLlamaModels,
   getLlamaModelLabel,
   isLlamaModel,
   subscribeLlamaDownload,
@@ -82,7 +83,9 @@ import {
 } from "../../services/ai/providers/modelCache";
 import {
   buildSources,
+  getDisabledModels,
   getOllamaTuning,
+  getOnDeviceDisabledModels,
   getSamplerLabel,
   HUB_PROVIDER_ID,
   hubModelKeyOf,
@@ -421,6 +424,7 @@ export function ModelSelectorDrawer({
   const [localAvailable, setLocalAvailable] = useState(false);
   //settings own the source list, this forces a rebuild when they change
   const [sourcesRevision, setSourcesRevision] = useState(0);
+  const [modelsRevision, setModelsRevision] = useState(0);
   const [browsedKey, setBrowsedKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -432,7 +436,10 @@ export function ModelSelectorDrawer({
     );
     //downloaded models must appear here too
     const unsubscribe = subscribeLlamaDownload((_, snapshot) => {
-      if (!snapshot) setSourcesRevision((r) => r + 1);
+      if (!snapshot) {
+        setSourcesRevision((r) => r + 1);
+        setModelsRevision((r) => r + 1);
+      }
     });
     return () => {
       sub.remove();
@@ -629,14 +636,31 @@ export function ModelSelectorDrawer({
     }
   }, []);
 
+  const sourceRefreshKey = useMemo(() => {
+    if (!browsedSource) return "";
+    if (isDevice(browsedSource) || browsedSource.service === "llama") {
+      const installed = getInstalledLlamaModels()
+        .map((m) => m.id)
+        .join("\0");
+      return `${modelsRevision}|${getOnDeviceDisabledModels().join("\0")}|${installed}`;
+    }
+    if (isHub(browsedSource)) {
+      return hubUrls
+        .map((url) => `${url}:${getDisabledModels(browsedSource.service, url).join(",")}`)
+        .join("|");
+    }
+    return getDisabledModels(browsedSource.service, browsedSource.url).join("\0");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sourcesRevision tracks settings and llama list updates
+  }, [browsedSource?.key, hubUrls, sourcesRevision, modelsRevision]);
+
   //picking a model must not refetch
   const needsModel = !selectedModel;
   useEffect(() => {
     //refetch on open and source change
     //picks a model without opening
     if (visible || needsModel) fetchModels(browsedSource);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the source key should trigger a refetch
-  }, [visible, needsModel, fetchModels, browsedSource?.key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the source key and model-list state should trigger a refetch
+  }, [visible, needsModel, fetchModels, browsedSource?.key, sourceRefreshKey]);
 
   useEffect(() => {
     //cache may be from offline server

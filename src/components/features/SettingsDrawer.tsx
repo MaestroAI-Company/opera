@@ -136,6 +136,7 @@ import {
   hubModelKeyOf,
   hubProviderKind,
   isLocalUrl,
+  isOnDeviceEnabled,
   isProviderSupported,
   newOpenAIServerId,
   OllamaServer,
@@ -3224,7 +3225,7 @@ export default function SettingsDrawer({
     if (!isNaN(parsed)) {
       Settings.set("llamaContextLength", parsed);
       if (isTauri) {
-        configureLlamaDesktop(enabledProviders.includes("llama"), parsed)
+        configureLlamaDesktop(isOnDeviceEnabled(enabledProviders), parsed)
           .then(() => refreshLlamaDeviceInfo())
           .catch((e) => console.warn("Could not configure desktop llama:", e));
       }

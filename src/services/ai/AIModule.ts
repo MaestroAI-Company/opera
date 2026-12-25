@@ -16,7 +16,7 @@ import { LocationService } from '../location/LocationService';
 import { Settings } from '../settings/SettingsService';
 import { DEFAULT_OLLAMA_URL, imageToBase64 } from './utils/imageToBase64';
 import { resolveQuickFlow, QuickFlowTarget } from './quickFlow';
-import { activeSourceKey, buildSources, getCapabilityOverride, getDisabledModels, getEnabledProviders, getOllamaTuning, hubProviderKind, OPENAI_PROVIDER_ID, ModelSource } from './providers/sources';
+import { activeSourceKey, buildSources, getCapabilityOverride, getDisabledModels, getOllamaTuning, hubProviderKind, isOnDeviceEnabled, OPENAI_PROVIDER_ID, ModelSource } from './providers/sources';
 import { OpenAIProvider } from './providers/OpenAIProvider';
 import { getCachedModels, hydrateModelCache } from './providers/modelCache';
 
@@ -76,7 +76,7 @@ class CentralAIModule {
 
   private syncDesktopLlama(): void {
     if (!isTauri) return;
-    const enabled = getEnabledProviders().includes('llama');
+    const enabled = isOnDeviceEnabled();
     const contextLength = Settings.getCached().llamaContextLength;
     if (
       this.lastDesktopLlamaConfig

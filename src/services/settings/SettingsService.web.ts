@@ -36,6 +36,33 @@ class SettingsService {
       const stored = localStorage.getItem('opera_settings');
       const parsed = stored ? JSON.parse(stored) : {};
 
+      let migrated = false;
+      const keyRenames: [string, string][] = [
+        ['litertForceLoad', 'llamaForceLoad'],
+        ['litertContextLength', 'llamaContextLength'],
+        ['litertPromptTiers', 'llamaPromptTiers'],
+      ];
+      for (const [oldKey, newKey] of keyRenames) {
+        if (parsed[oldKey] !== undefined) {
+          if (parsed[newKey] === undefined) parsed[newKey] = parsed[oldKey];
+          delete parsed[oldKey];
+          migrated = true;
+        }
+      }
+      for (const key of ['aiService', 'quickFlowService'] as const) {
+        if (parsed[key] === 'litert') {
+          parsed[key] = 'llama';
+          migrated = true;
+        }
+      }
+      if (typeof parsed.enabledProviders === 'string' && parsed.enabledProviders.length > 0) {
+        const items = parsed.enabledProviders.split(',').map((p: string) => p.trim()).filter(Boolean);
+        if (items.includes('litert')) {
+          parsed.enabledProviders = Array.from(new Set(items.map((p: string) => (p === 'litert' ? 'llama' : p)))).join(',');
+          migrated = true;
+        }
+      }
+
       //one reader rule for all keys
       const settings = { ...DEFAULTS };
       for (const key of Object.keys(DEFAULTS) as (keyof AppSettings)[]) {
@@ -46,6 +73,7 @@ class SettingsService {
       }
 
       this.cache = settings;
+      if (migrated) this.save();
       return settings;
     } catch (e) {
       console.error('failed to load settings', e);

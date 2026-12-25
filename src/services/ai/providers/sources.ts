@@ -343,6 +343,10 @@ export function getEnabledProviders(): string[] {
   return Settings.getCached().enabledProviders.split(',').map((p) => p.trim()).filter(Boolean);
 }
 
+export function isOnDeviceEnabled(enabled: string[] = getEnabledProviders()): boolean {
+  return enabled.includes('local') || enabled.includes('llama');
+}
+
 export function serializeProviders(ids: string[]): string {
   return ids.join(',');
 }
@@ -396,11 +400,12 @@ function serverSources(service: string, servers: OllamaServer[], fallback: strin
 //one entry per provider and server
 export function buildSources(localAvailable: boolean): ModelSource[] {
   const enabled = getEnabledProviders();
+  const onDevice = isOnDeviceEnabled(enabled);
   const sources: ModelSource[] = [];
-  if (localAvailable && isProviderSupported('local') && enabled.includes('local')) {
+  if (localAvailable && isProviderSupported('local') && onDevice) {
     sources.push({ key: 'local', service: 'local', label: t('settings.service.local'), url: '' });
   }
-  if (isProviderSupported('llama') && enabled.includes('llama')) {
+  if (isProviderSupported('llama') && onDevice) {
     sources.push({ key: 'llama', service: 'llama', label: t('settings.service.llama'), url: '' });
   }
   if (isProviderSupported('ollama') && enabled.includes('ollama')) {

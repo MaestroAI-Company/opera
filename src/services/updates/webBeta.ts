@@ -65,7 +65,12 @@ export function resolveWebBetaRedirect(
 }
 
 export function applyWebBetaRedirect(): boolean {
-  if (typeof window === "undefined" || "__TAURI_INTERNALS__" in window) {
+  if (
+    typeof window === "undefined" ||
+    typeof document === "undefined" ||
+    !window.location?.href ||
+    "__TAURI_INTERNALS__" in window
+  ) {
     return false;
   }
   const target = resolveWebBetaRedirect(window.location.href, document.cookie);
@@ -76,7 +81,13 @@ export function applyWebBetaRedirect(): boolean {
 
 export function switchWebBetaChannel(enabled: boolean): void {
   writeWebBetaCookie(enabled);
-  if (typeof window === "undefined" || "__TAURI_INTERNALS__" in window) return;
+  if (
+    typeof window === "undefined" ||
+    !window.location?.href ||
+    "__TAURI_INTERNALS__" in window
+  ) {
+    return;
+  }
   const targetHost = enabled ? BETA_WEB_HOST : PROD_WEB_HOST;
   if (window.location.hostname.toLowerCase() === targetHost) return;
   const url = new URL(window.location.href);

@@ -156,7 +156,7 @@ export function canToggleBetaChannel(): boolean {
   return (
     Platform.OS === 'web' &&
     typeof window !== 'undefined' &&
-    isOfficialWebHost(window.location.hostname)
+    isOfficialWebHost(window.location?.hostname)
   );
 }
 
@@ -165,11 +165,11 @@ export async function getBetaChannel(): Promise<boolean> {
   if (
     Platform.OS === 'web' &&
     typeof window !== 'undefined' &&
-    isOfficialWebHost(window.location.hostname)
+    isOfficialWebHost(window.location?.hostname)
   ) {
     return (
       readWebBetaCookie(document.cookie) ??
-      isBetaWebHost(window.location.hostname)
+      isBetaWebHost(window.location?.hostname)
     );
   }
   return false;
@@ -180,7 +180,7 @@ export async function setBetaChannel(enabled: boolean): Promise<void> {
     !isTauri &&
     Platform.OS === 'web' &&
     typeof window !== 'undefined' &&
-    isOfficialWebHost(window.location.hostname)
+    isOfficialWebHost(window.location?.hostname)
   ) {
     switchWebBetaChannel(enabled);
     return;

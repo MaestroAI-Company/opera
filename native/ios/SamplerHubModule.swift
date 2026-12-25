@@ -570,7 +570,7 @@ class SamplerHubModule: NSObject {
         reject("NotAllowedError", "passkey cancelled", error)
         return
       }
-      if #available(iOS 17.4, *), authError.code == .matchedExcludedCredential {
+      if #available(iOS 18.0, *), authError.code == .matchedExcludedCredential {
         reject("InvalidStateError", "passkey already registered", error)
         return
       }

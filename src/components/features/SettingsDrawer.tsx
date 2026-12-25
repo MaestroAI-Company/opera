@@ -351,6 +351,7 @@ import cloudIcon from "../../../assets/icons/cloud.svg";
 import providerCloudIcon from "../../../assets/icons/cloud2.svg";
 import codepinIcon from "../../../assets/icons/codepin2.svg";
 import confidentialityIcon from "../../../assets/icons/confidentiality.svg";
+import deleteMaestroIcon from "../../../assets/icons/delete.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import downloadedIcon from "../../../assets/icons/downloaded.svg";
 import edit2Icon from "../../../assets/icons/edit2.svg";
@@ -379,6 +380,7 @@ import plugOutIcon from "../../../assets/icons/plug-out2.svg";
 import profilIcon from "../../../assets/icons/profile.svg";
 import reconnectIcon from "../../../assets/icons/reload2.svg";
 import reportIcon from "../../../assets/icons/report2.svg";
+import returnIcon from "../../../assets/icons/return2.svg";
 import samplerNavIcon from "../../../assets/icons/sampler.svg";
 import sampler2Icon from "../../../assets/icons/sampler2.svg";
 import server2Icon from "../../../assets/icons/server2.svg";
@@ -1305,6 +1307,9 @@ export default function SettingsDrawer({
   const [activeSubPage, setActiveSubPage] = useState<SubPage>(
     subPageOf(initialSubPage),
   );
+  const [llamaSheetVisible, setLlamaSheetVisible] = useState(
+    visible && initialSubPage === "service:llama",
+  );
 
   //entry page swaps in before paint, never while sliding out
   const [prevVisible, setPrevVisible] = useState(visible);
@@ -1312,7 +1317,10 @@ export default function SettingsDrawer({
   if (visible !== prevVisible || initialSubPage !== prevInitialSubPage) {
     setPrevVisible(visible);
     setPrevInitialSubPage(initialSubPage);
-    if (visible) setActiveSubPage(subPageOf(initialSubPage));
+    if (visible) {
+      setActiveSubPage(subPageOf(initialSubPage));
+      if (initialSubPage === "service:llama") setLlamaSheetVisible(true);
+    }
   }
 
   useEffect(() => {
@@ -1474,7 +1482,6 @@ export default function SettingsDrawer({
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
   const [lastSyncSize, setLastSyncSize] = useState<number | null>(null);
 
-  const [llamaSheetVisible, setLlamaSheetVisible] = useState(false);
   const [capabilitySheet, setCapabilitySheet] = useState<{
     capability: ModelCapabilityId;
     enabled: boolean;
@@ -2124,7 +2131,10 @@ export default function SettingsDrawer({
         includeConversations,
       });
       if (ok)
-        showAlert(t("settings.data.export"), t("settings.data.exportSuccess"));
+        showInAppNotification({
+          icon: downloadedIcon,
+          title: t("settings.data.exportSuccess"),
+        });
     } catch {
       showAlert(t("common.error"), t("settings.data.exportFailed"));
     }
@@ -2135,10 +2145,14 @@ export default function SettingsDrawer({
       const result = await BackupService.importData();
       if (result.success) {
         onDataChanged?.();
-        showAlert(
-          t("settings.data.import"),
-          result.warning ?? t("settings.data.importSuccess"),
-        );
+        if (result.warning) {
+          showAlert(t("settings.data.import"), result.warning);
+        } else {
+          showInAppNotification({
+            icon: downloadedIcon,
+            title: t("settings.data.importSuccess"),
+          });
+        }
       }
     } catch (e) {
       const message =
@@ -2149,6 +2163,22 @@ export default function SettingsDrawer({
     }
   };
 
+  const pendingDeleteAllRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    const flush = () => {
+      const commit = pendingDeleteAllRef.current;
+      pendingDeleteAllRef.current = null;
+      if (commit) commit().catch(() => {});
+    };
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") flush();
+    });
+    return () => {
+      sub.remove();
+      flush();
+    };
+  }, []);
+
   const handleDeleteAllConversations = () => {
     showAlert(
       t("settings.data.deleteAll.title"),
@@ -2157,15 +2187,32 @@ export default function SettingsDrawer({
         {
           text: t("settings.data.deleteAll.confirm"),
           style: "danger",
-          onPress: async () => {
+          onPress: () => {
             setAlertModalVisible(false);
-            try {
-              await BackupService.deleteAllConversations();
-              onDataChanged?.();
-              showAlert(t("common.done"), t("settings.data.deleteAll.success"));
-            } catch {
-              showAlert(t("common.error"), t("settings.data.deleteAll.failed"));
-            }
+            if (pendingDeleteAllRef.current) return;
+            const commit = async () => {
+              try {
+                await BackupService.deleteAllConversations();
+                onDataChanged?.();
+              } catch {
+                showAlert(t("common.error"), t("settings.data.deleteAll.failed"));
+              }
+            };
+            pendingDeleteAllRef.current = commit;
+            showInAppNotification({
+              icon: deleteMaestroIcon,
+              title: t("common.done"),
+              description: t("settings.data.deleteAll.success"),
+              actionIcon: returnIcon,
+              onPress: () => {
+                pendingDeleteAllRef.current = null;
+              },
+              onDismiss: () => {
+                if (pendingDeleteAllRef.current !== commit) return;
+                pendingDeleteAllRef.current = null;
+                commit();
+              },
+            });
           },
         },
         {
@@ -2652,6 +2699,11 @@ export default function SettingsDrawer({
       setMcpServers([...McpService.getServers()]);
       await refreshMcpHeaders();
       setMcpAddVisible(false);
+      showInAppNotification({
+        icon: toolIcon,
+        title: t("notifications.mcpAdded"),
+        description: serverDraft.name.trim() || url,
+      });
     } catch (e: any) {
       showAlert(
         t("settings.server.addFailed"),
@@ -2697,6 +2749,11 @@ export default function SettingsDrawer({
         ]);
         setServerErrors((prev) => ({ ...prev, [url]: false }));
         setOpenAIAddVisible(false);
+        showInAppNotification({
+          icon: ollamaIcon,
+          title: t("notifications.providerAdded"),
+          description: serverDraft.name.trim() || "Ollama",
+        });
         return;
       }
       //unsaved key probes with the draft
@@ -2718,6 +2775,11 @@ export default function SettingsDrawer({
       //skip waiting for the next sweep
       setServerErrors((prev) => ({ ...prev, [url]: false }));
       setOpenAIAddVisible(false);
+      showInAppNotification({
+        icon: cloudIcon,
+        title: t("notifications.providerAdded"),
+        description: serverDraft.name.trim() || url,
+      });
     } finally {
       setServerDraftBusy(false);
     }
@@ -4210,7 +4272,11 @@ export default function SettingsDrawer({
     if (result.success) {
       onDataChanged?.();
       await refreshLastSync();
-      showAlert(t("common.success"), t("settings.cloud.syncSuccess"));
+      setAlertModalVisible(false);
+      showInAppNotification({
+        icon: cloudIcon,
+        title: t("settings.cloud.syncSuccess"),
+      });
     } else {
       showAlert(
         t("settings.cloud.syncError"),

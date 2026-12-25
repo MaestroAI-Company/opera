@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { MODEL_CAPABILITY_KEYS } from "../../../constants/modelCapabilities";
 import {
   fileStem,
   hubModelAvatar,
@@ -9,10 +10,15 @@ import {
   useHubModels,
 } from "../../hooks/useHubModels";
 import { useT } from "../../i18n";
-import { formatBytes } from "../../services/ai/providers/huggingFaceCatalog";
+import {
+  fetchCatalogEntry,
+  formatBytes,
+  inferCatalogCapabilities,
+} from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import { CatalogModel } from "../../services/hub/SamplerHubService";
 import ModelCatalogSheet, {
+  type CatalogCapability,
   type CatalogCardModel,
   type CatalogConfirmConfig,
   type CatalogDetailResult,
@@ -21,6 +27,25 @@ import ModelCatalogSheet, {
   type PendingCatalogDownload,
   recommendedCatalogFile,
 } from "./ModelCatalogSheet";
+
+import brainIcon from "../../../assets/icons/brain2.svg";
+import micIcon from "../../../assets/icons/microphone2.svg";
+import tool2Icon from "../../../assets/icons/tool2.svg";
+import visionIcon from "../../../assets/icons/visibility2.svg";
+
+type HubCapabilityId = "tools" | "vision" | "audio" | "thinking";
+const CAPABILITY_IDS: readonly HubCapabilityId[] = [
+  "tools",
+  "vision",
+  "audio",
+  "thinking",
+];
+const CAPABILITY_ICONS: Record<HubCapabilityId, typeof tool2Icon> = {
+  tools: tool2Icon,
+  vision: visionIcon,
+  audio: micIcon,
+  thinking: brainIcon,
+};
 
 const OTHER_FAMILY = "other";
 
@@ -138,12 +163,27 @@ export default function HubModelsSheet({
   const handleLoadDetail = useCallback(
     async (repo: string, preferredFile?: string): Promise<CatalogDetailResult> => {
       if (!api) return { files: [] };
-      const files = await api.files(repo);
+      const [files, entry] = await Promise.all([
+        api.files(repo),
+        fetchCatalogEntry(repo).catch(() => null),
+      ]);
+      const rawCaps =
+        entry?.capabilities ?? inferCatalogCapabilities(repo, false);
+      const capabilities: CatalogCapability[] = rawCaps
+        .filter((c): c is HubCapabilityId =>
+          CAPABILITY_IDS.includes(c as HubCapabilityId),
+        )
+        .map((c) => ({
+          id: c,
+          label: t(MODEL_CAPABILITY_KEYS[c]),
+          icon: CAPABILITY_ICONS[c],
+        }));
       const others = catalog.filter((m) => m.repo !== repo).map(toCardModel);
       return {
         files,
         file: preferredFile,
         recommendedFile: recommendedCatalogFile(files)?.file,
+        capabilities,
         relatedSections:
           others.length > 0
             ? [{ title: t("settings.llama.otherModels"), models: others }]

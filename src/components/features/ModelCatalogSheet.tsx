@@ -656,16 +656,6 @@ export default function ModelCatalogSheet({
               {!!chosen && (
                 <Text style={styles.detailMeta}>{fileStem(chosen.file)}</Text>
               )}
-              {capabilities?.map((capability) => (
-                <View key={capability.id} style={styles.capabilityRow}>
-                  <AppIcon
-                    source={capability.icon}
-                    style={styles.capabilityIcon}
-                    tintColor={Colors.textSecondary}
-                  />
-                  <Text style={styles.detailMeta}>{capability.label}</Text>
-                </View>
-              ))}
             </View>
           </View>
 
@@ -710,6 +700,26 @@ export default function ModelCatalogSheet({
             <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
               {error}
             </Text>
+          )}
+
+          {!!capabilities?.length && (
+            <>
+              <Text style={[styles.settingLabel, styles.detailSection]}>
+                {t("settings.ollama.capabilities")}
+              </Text>
+              <View style={styles.capabilitiesRow}>
+                {capabilities.map((capability) => (
+                  <View key={capability.id} style={styles.capabilityRow}>
+                    <AppIcon
+                      source={capability.icon}
+                      style={styles.capabilityIcon}
+                      tintColor={Colors.textSecondary}
+                    />
+                    <Text style={styles.detailMeta}>{capability.label}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
           )}
 
           {description !== "" && (
@@ -1163,6 +1173,13 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.caption,
       color: Colors.textSecondary,
       lineHeight: 20,
+    },
+    capabilitiesRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: Spacing.lg2,
+      marginTop: Spacing.xs,
+      paddingHorizontal: Spacing.md,
     },
     capabilityRow: {
       flexDirection: "row",

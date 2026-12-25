@@ -590,6 +590,23 @@ export const tr = {
   "settings.hub.chooseProfile": "Bir profil seçin",
   "settings.hub.changePassword": "Şifreyi değiştir",
   "settings.hub.addMyDevice": "Cihazlarımdan birini ekle",
+  "settings.hub.passkeyLogin": "Passkey ile oturum aç",
+  "settings.hub.passkeyLoginHelp":
+    "Profillerin herhangi bir ağdan passkey ile {hub} oturumu açmasına izin ver.",
+  "hubPasskey.title": "Passkey'ler",
+  "hubPasskey.help":
+    "Eşleştirme kodu veya şifre gerekmeden yeni bir cihazda profilinizde oturum açın.",
+  "hubPasskey.empty": "Henüz passkey yok.",
+  "hubPasskey.add": "Passkey ekle",
+  "hubPasskey.signIn": "Passkey ile oturum aç",
+  "hubPasskey.removeTitle": "Bu passkey kaldırılsın mı?",
+  "hubPasskey.removeMessage":
+    "Yeni cihazlar artık {label} ile oturum açamayacak.",
+  "hubPasskey.noPrf": "Bu cihazda şifre gerekli",
+  "hubPasskey.alreadyExists": "Bu cihazda zaten kayıtlı bir passkey var.",
+  "hubPasskey.name": "Ad",
+  "hubPasskey.transportPhone": "Telefon",
+  "hubPasskey.transportSecurityKey": "Güvenlik anahtarı",
   "sampler.switch.chat": "Sohbet",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Sampler'a hoş geldiniz.",

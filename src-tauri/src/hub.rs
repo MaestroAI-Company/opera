@@ -5,7 +5,9 @@ use sampler_hub::{config, hub, llama, service};
 use sampler_hub_client::{
     CatalogModel, HubClient, HubDevice, HubError, HubInvite, HubProfile, HubProvider, HubSettings,
     HubStatus, LinkJoining, LinkProgress, LlamaStatus, McpServerSummary, ModelFile, ModelRepo,
-    NearbyHub, PairedHub, ProfileLock, ProxyInfo, PullPage, SignedIn, SyncRecord, UnlockedProfile,
+    NearbyHub, NewPasskey, PairedHub, PasskeyAddParams, PasskeyAssertion, PasskeyInfo,
+    PasskeyLoginParams, PasskeySignedIn, ProfileLock, ProxyInfo, PullPage, SignedIn, SyncRecord,
+    UnlockedProfile,
 };
 use serde::Serialize;
 use tauri::State;
@@ -872,4 +874,184 @@ pub async fn hub_host_pairing_link() -> Result<String, String> {
 #[tauri::command]
 pub fn hub_computer_name() -> String {
     sampler_hub::name::hostname()
+}
+
+#[tauri::command]
+pub async fn hub_passkey_prepare_add(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+) -> Result<PasskeyAddParams, HubError> {
+    state.client(&device_key).await?.passkey_prepare_add(hub)
+}
+
+#[tauri::command]
+pub async fn hub_passkey_add(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+    input: NewPasskey,
+) -> Result<PasskeyInfo, HubError> {
+    state.client(&device_key).await?.passkey_add(hub, input).await
+}
+
+#[tauri::command]
+pub async fn hub_passkeys(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+) -> Result<Vec<PasskeyInfo>, HubError> {
+    state.client(&device_key).await?.passkeys(hub).await
+}
+
+#[tauri::command]
+pub async fn hub_remove_passkey(
+    state: State<'_, HubState>,
+    device_key: String,
+    hub: PairedHub,
+    id: String,
+) -> Result<(), HubError> {
+    state.client(&device_key).await?.remove_passkey(hub, id).await
+}
+
+#[tauri::command]
+pub async fn hub_passkey_prepare_login(
+    state: State<'_, HubState>,
+    device_key: String,
+) -> Result<PasskeyLoginParams, HubError> {
+    state.client(&device_key).await?.passkey_prepare_login()
+}
+
+#[tauri::command]
+pub async fn hub_passkey_sign_in(
+    state: State<'_, HubState>,
+    device_key: String,
+    assertion: PasskeyAssertion,
+    device_name: String,
+    kind: String,
+    relay_override: Option<String>,
+) -> Result<PasskeySignedIn, HubError> {
+    let client = state.client(&device_key).await?;
+    client
+        .passkey_sign_in(assertion, device_name, kind, machine_id(), relay_override)
+        .await
+}
+
+//runs webauthn in system browser over loopback
+#[tauri::command]
+pub async fn hub_passkey_ceremony(
+    app: tauri::AppHandle,
+    mode: String,
+    base_url: String,
+    options: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use tauri_plugin_opener::OpenerExt;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    if mode != "create" && mode != "get" {
+        return Err("invalid passkey mode".into());
+    }
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(host_error)?;
+    let port = listener.local_addr().map_err(host_error)?.port();
+    let mut nonce = [0u8; 16];
+    getrandom::fill(&mut nonce).map_err(host_error)?;
+    let state_token: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+    let payload = serde_json::json!({
+        "mode": mode,
+        "port": port,
+        "state": state_token,
+        "options": options,
+    });
+    let encoded = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).map_err(host_error)?);
+    let url = format!("{}/passkey.html#{encoded}", base_url.trim_end_matches('/'));
+    app.opener()
+        .open_url(&url, None::<&str>)
+        .map_err(host_error)?;
+
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(180);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Err("passkey ceremony timed out".into());
+        }
+        let Ok(Ok((mut stream, _))) = tokio::time::timeout(remaining, listener.accept()).await
+        else {
+            return Err("passkey ceremony timed out".into());
+        };
+        let mut buf = vec![0u8; 64 * 1024];
+        let mut read = 0usize;
+        let header_end = loop {
+            if read >= buf.len() {
+                break None;
+            }
+            let Ok(n) = stream.read(&mut buf[read..]).await else {
+                break None;
+            };
+            if n == 0 {
+                break None;
+            }
+            read += n;
+            if let Some(pos) = buf[..read].windows(4).position(|w| w == b"\r\n\r\n") {
+                break Some(pos + 4);
+            }
+        };
+        let Some(head_len) = header_end else {
+            continue;
+        };
+        let head = String::from_utf8_lossy(&buf[..head_len]);
+        let first_line = head.lines().next().unwrap_or("");
+        if first_line.starts_with("OPTIONS ") {
+            let resp = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nContent-Length: 0\r\n\r\n";
+            let _ = stream.write_all(resp.as_bytes()).await;
+            continue;
+        }
+        if !first_line.starts_with("POST /callback") {
+            let _ = stream
+                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+                .await;
+            continue;
+        }
+        let content_len = head
+            .lines()
+            .find_map(|line| {
+                let (k, v) = line.split_once(':')?;
+                k.eq_ignore_ascii_case("content-length")
+                    .then(|| v.trim().parse::<usize>().ok())
+                    .flatten()
+            })
+            .unwrap_or(0)
+            .min(64 * 1024);
+        let mut body = buf[head_len..read].to_vec();
+        while body.len() < content_len {
+            let mut chunk = [0u8; 4096];
+            let Ok(n) = stream.read(&mut chunk).await else {
+                break;
+            };
+            if n == 0 {
+                break;
+            }
+            body.extend_from_slice(&chunk[..n]);
+        }
+        let Ok(json) = serde_json::from_slice::<serde_json::Value>(&body[..body.len().min(content_len)])
+        else {
+            continue;
+        };
+        if json.get("state").and_then(|v| v.as_str()) != Some(state_token.as_str()) {
+            continue;
+        }
+        let resp = "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{\"ok\":true}";
+        let _ = stream.write_all(resp.as_bytes()).await;
+        if json.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+            return Ok(json.get("data").cloned().unwrap_or(serde_json::Value::Null));
+        }
+        return Err(json
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("passkey failed")
+            .to_string());
+    }
 }

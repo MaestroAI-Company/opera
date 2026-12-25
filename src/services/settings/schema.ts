@@ -28,6 +28,8 @@ export type AppSettings = {
   maestroButterfly: string;
   //sampler home cards as a json list
   samplerHomeSections: string;
+  //passkey id to label and icon json
+  passkeyMeta: string;
   //primary color follows the maestro voice
   applyMaestroColor: boolean;
   maestroMood: string;
@@ -103,6 +105,8 @@ export const BASE_DEFAULTS: AppSettings = {
   maestroButterfly: '',
   //empty means the default cards
   samplerHomeSections: '',
+  //empty means default key labels and icons
+  passkeyMeta: '{}',
   applyMaestroColor: false,
   maestroMood: 'neutral',
   maestroStyle: 'common',

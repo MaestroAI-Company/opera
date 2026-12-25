@@ -27,6 +27,7 @@ import {
   PairedHub,
   NearbyHub,
 } from "../../services/hub/SamplerHubService";
+import { PasskeyService } from "../../services/hub/PasskeyService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
 import Group from "../ui/Group";
@@ -76,6 +77,7 @@ type HubPairingSheetProps = {
   //new profile skips the search
   startWithCode?: boolean;
   onNearby?: (hub: NearbyHub) => void;
+  onPasskey?: () => void;
   isLargeScreen?: boolean;
   isDesktop?: boolean;
 };
@@ -89,6 +91,7 @@ export default function HubPairingSheet({
   discover = false,
   startWithCode = false,
   onNearby,
+  onPasskey,
   isLargeScreen = false,
   isDesktop = false,
 }: HubPairingSheetProps) {
@@ -405,6 +408,15 @@ export default function HubPairingSheet({
         (v) => SamplerHub.pairWithCode(v),
         codeReady,
       )}
+      {!pairedHub && !startWithCode && onPasskey && PasskeyService.isSupported() && (
+        <Group style={{ marginTop: Spacing.lg2 }}>
+          <ActionButton
+            icon={keyIcon}
+            label={t("hubPasskey.signIn")}
+            onPress={onPasskey}
+          />
+        </Group>
+      )}
     </View>
   );
 
@@ -464,11 +476,7 @@ export default function HubPairingSheet({
       );
     }
     if (mode === "code") {
-      return (
-        <>
-          {renderCodeRow()}
-        </>
-      );
+      return renderCodeRow();
     }
     if (paged && codeMode) {
       return <>{renderCodeRow()}</>;

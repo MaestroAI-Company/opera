@@ -278,6 +278,20 @@ pub fn run() {
             hub::hub_install_update,
             #[cfg(desktop)]
             hub::hub_computer_name,
+            #[cfg(desktop)]
+            hub::hub_passkey_prepare_add,
+            #[cfg(desktop)]
+            hub::hub_passkey_add,
+            #[cfg(desktop)]
+            hub::hub_passkeys,
+            #[cfg(desktop)]
+            hub::hub_remove_passkey,
+            #[cfg(desktop)]
+            hub::hub_passkey_prepare_login,
+            #[cfg(desktop)]
+            hub::hub_passkey_sign_in,
+            #[cfg(desktop)]
+            hub::hub_passkey_ceremony,
             #[cfg(target_os = "macos")]
             apple_fm::afm_info,
             #[cfg(target_os = "macos")]

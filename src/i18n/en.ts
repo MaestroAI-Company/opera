@@ -651,6 +651,23 @@ export const en = {
   "settings.hub.chooseProfile": "Choose a profile",
   "settings.hub.changePassword": "Change the password",
   "settings.hub.addMyDevice": "Add one of my devices",
+  "settings.hub.passkeyLogin": "Sign in with passkeys",
+  "settings.hub.passkeyLoginHelp":
+    "Allow profiles to sign in to {hub} with a passkey from any network.",
+  "hubPasskey.title": "Passkeys",
+  "hubPasskey.help":
+    "Sign in to your profile on a new device without a pairing code or password.",
+  "hubPasskey.empty": "No passkeys yet.",
+  "hubPasskey.add": "Add a passkey",
+  "hubPasskey.signIn": "Sign in with a passkey",
+  "hubPasskey.removeTitle": "Remove this passkey?",
+  "hubPasskey.removeMessage":
+    "New devices will no longer sign in with {label}.",
+  "hubPasskey.noPrf": "Password needed on this device",
+  "hubPasskey.alreadyExists": "A passkey is already saved on this device.",
+  "hubPasskey.name": "Name",
+  "hubPasskey.transportPhone": "Phone",
+  "hubPasskey.transportSecurityKey": "Security key",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Welcome to Sampler.",

@@ -662,6 +662,24 @@ export const fr: Translations = {
   "settings.hub.chooseProfile": "Choisir un profil",
   "settings.hub.changePassword": "Changer le mot de passe",
   "settings.hub.addMyDevice": "Ajouter un de mes appareils",
+  "settings.hub.passkeyLogin": "Connexion par clé d'accès",
+  "settings.hub.passkeyLoginHelp":
+    "Autoriser les profils à se connecter à {hub} avec une clé d'accès depuis n'importe quel réseau.",
+  "hubPasskey.title": "Clés d'accès",
+  "hubPasskey.help":
+    "Connecte-toi à ton profil sur un nouvel appareil sans code ni mot de passe.",
+  "hubPasskey.empty": "Aucune clé d'accès.",
+  "hubPasskey.add": "Ajouter une clé d'accès",
+  "hubPasskey.signIn": "Se connecter avec une clé d'accès",
+  "hubPasskey.removeTitle": "Supprimer cette clé d'accès ?",
+  "hubPasskey.removeMessage":
+    "Les nouveaux appareils ne pourront plus se connecter avec {label}.",
+  "hubPasskey.noPrf": "Mot de passe requis sur cet appareil",
+  "hubPasskey.alreadyExists":
+    "Une clé d'accès est déjà enregistrée sur cet appareil.",
+  "hubPasskey.name": "Nom",
+  "hubPasskey.transportPhone": "Téléphone",
+  "hubPasskey.transportSecurityKey": "Clé de sécurité",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Bienvenue dans Sampler.",

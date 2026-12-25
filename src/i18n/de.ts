@@ -662,6 +662,24 @@ export const de: Translations = {
   "settings.hub.chooseProfile": "Profil auswählen",
   "settings.hub.changePassword": "Passwort ändern",
   "settings.hub.addMyDevice": "Eines meiner Geräte hinzufügen",
+  "settings.hub.passkeyLogin": "Mit Passkeys anmelden",
+  "settings.hub.passkeyLoginHelp":
+    "Erlaube Profilen, sich von jedem Netzwerk aus mit einem Passkey bei {hub} anzumelden.",
+  "hubPasskey.title": "Passkeys",
+  "hubPasskey.help":
+    "Melde dich auf einem neuen Gerät ohne Kopplungscode oder Passwort bei deinem Profil an.",
+  "hubPasskey.empty": "Noch keine Passkeys.",
+  "hubPasskey.add": "Passkey hinzufügen",
+  "hubPasskey.signIn": "Mit Passkey anmelden",
+  "hubPasskey.removeTitle": "Diesen Passkey entfernen?",
+  "hubPasskey.removeMessage":
+    "Neue Geräte können sich nicht mehr mit {label} anmelden.",
+  "hubPasskey.noPrf": "Passwort auf diesem Gerät erforderlich",
+  "hubPasskey.alreadyExists":
+    "Auf diesem Gerät ist bereits ein Passkey gespeichert.",
+  "hubPasskey.name": "Name",
+  "hubPasskey.transportPhone": "Telefon",
+  "hubPasskey.transportSecurityKey": "Sicherheitsschlüssel",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Willkommen bei Sampler.",

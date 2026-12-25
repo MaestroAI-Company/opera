@@ -53,6 +53,7 @@ import { CLOUD_PROVIDERS, getCloudProviderDefinition } from "../services/cloud/r
 import { LocationService } from "../services/location/LocationService";
 import { Settings } from "../services/settings/SettingsService";
 import { HubSync } from "../services/hub/HubSync";
+import { isPasskeyCancelled, PasskeyService } from "../services/hub/PasskeyService";
 import { HubProfile, SamplerHub, PairedHub, NearbyHub } from "../services/hub/SamplerHubService";
 import { TTS_SPEEDS, supportedEngineIds } from "../services/speech/engines";
 import { STT } from "../services/speech/STTService";
@@ -451,6 +452,28 @@ export default function OnboardingPage() {
       await completeRestore();
     } catch (e) {
       showAlert(t("common.error"), e instanceof Error && e.message ? e.message : t("settings.cloud.unknownError"));
+    }
+  };
+
+  const handlePasskeyRestore = async () => {
+    setHubPairingVisible(false);
+    showAlert("Sampler", t("settings.cloud.progress.connecting"), undefined, { loading: true, messageAlign: "center" });
+    try {
+      const res = await PasskeyService.signIn();
+      if (res.profile) {
+        await restoreFromHub(res.profile);
+      } else if (res.hub) {
+        setAlertVisible(false);
+        setProfileHub(res.hub);
+      } else {
+        setAlertVisible(false);
+      }
+    } catch (e) {
+      if (isPasskeyCancelled(e)) {
+        setAlertVisible(false);
+      } else {
+        showAlert(t("common.error"), e instanceof Error && e.message ? e.message : t("settings.cloud.unknownError"));
+      }
     }
   };
 
@@ -1063,6 +1086,7 @@ export default function OnboardingPage() {
           setHubPairingVisible(false);
           setNearbyHub(hub);
         }}
+        onPasskey={handlePasskeyRestore}
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
       />

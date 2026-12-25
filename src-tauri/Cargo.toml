@@ -36,7 +36,7 @@ tauri-plugin-oauth = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
-tokio = { version = "1", features = ["sync", "time", "rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["sync", "time", "rt-multi-thread", "macros", "net", "io-util"] }
 
 #desktop only, the hub client is native code
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -50,6 +50,7 @@ tauri-plugin-autostart = { version = "2", optional = true }
 xcap = { version = "0.7", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"] }
 base64 = "0.22"
+getrandom = "0.4"
 #onnx runtime prebuilt and statically linked
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-native", "api-24", "half"] }
 half = { version = "2", features = ["bytemuck"] }

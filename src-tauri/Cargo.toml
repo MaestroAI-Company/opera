@@ -64,6 +64,8 @@ windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse",
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
 #login item for app store build
 objc2-service-management = { version = "0.3.2", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
+#trackpad haptic feedback
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSHapticFeedback"] }
 
 #dawn webgpu build only exists for x86_64
 [target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]

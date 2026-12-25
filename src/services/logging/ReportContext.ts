@@ -1,4 +1,6 @@
+import * as Device from 'expo-device';
 import { Platform } from 'react-native';
+import { isAppStore, isTauri } from '../platform';
 import { Settings } from '../settings/SettingsService';
 import { getBuildVersion } from '../updates/UpdateService';
 
@@ -25,11 +27,34 @@ function deviceLocale(): string {
   }
 }
 
+function desktopOs(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (ua.includes('Mac')) return 'macOS';
+  if (ua.includes('Windows')) return 'Windows';
+  if (ua.includes('Linux') && !ua.includes('Android')) return 'Linux';
+  return 'desktop';
+}
+
+function platformLabel(): string {
+  if (isTauri) {
+    const os = desktopOs();
+    if (isAppStore) return `${os} (App Store)`;
+    return os === 'macOS' ? `${os} (direct)` : os;
+  }
+  if (Platform.OS === 'web') return 'web';
+  if (Platform.OS === 'ios') return `iOS ${Platform.Version}`;
+  if (Platform.OS === 'android') {
+    const version = Device.osVersion ? `${Device.osVersion} (API ${Platform.Version})` : String(Platform.Version);
+    return `Android ${version}`;
+  }
+  return `${Platform.OS} ${Platform.Version}`;
+}
+
 //area settings only never addresses
 export function getReportContext(area: ReportArea): string[] {
   const s = Settings.getCached();
   const lines = [
-    `Opera ${getBuildVersion()} · ${Platform.OS} ${Platform.Version}`,
+    `Opera ${getBuildVersion()} · ${platformLabel()}`,
     `App language ${s.language} · Device locale ${deviceLocale()}`,
   ];
   if (area === 'voice') {

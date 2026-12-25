@@ -15,7 +15,7 @@ Pod::Spec.new do |s|
   s.public_header_files = 'vendor/sampler_hub_clientFFI.h'
   s.vendored_frameworks = 'vendor/SamplerHubClient.xcframework'
   #iroh reads network state through these
-  s.frameworks = 'Security', 'SystemConfiguration'
+  s.frameworks = 'Security', 'SystemConfiguration', 'AuthenticationServices'
 
   s.dependency 'React-Core'
 end

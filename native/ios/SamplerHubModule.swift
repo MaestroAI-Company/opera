@@ -1,3 +1,5 @@
+import AuthenticationServices
+import CryptoKit
 import Foundation
 import Network
 import React
@@ -73,7 +75,8 @@ class SamplerHubModule: NSObject {
         ctxSize: UInt32(settings["ctxSize"] as? Double ?? 0),
         keepAlive: UInt32(settings["keepAlive"] as? Double ?? 0),
         parallel: UInt32(settings["parallel"] as? Double ?? 0),
-        updateChecks: settings["updateChecks"] as? Bool ?? false
+        updateChecks: settings["updateChecks"] as? Bool ?? false,
+        passkeyLogin: settings["passkeyLogin"] as? Bool ?? true
       )
       return self.settingsToMap(try await self.client(deviceKey).setHubSettings(hub: self.hubFromMap(hub), settings: wanted))
     }
@@ -383,6 +386,198 @@ class SamplerHubModule: NSObject {
     }
   }
 
+  @objc func passkeyPrepareAdd(_ deviceKey: String, hub: [String: Any], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) {
+      let params = try self.client(deviceKey).passkeyPrepareAdd(hub: self.hubFromMap(hub))
+      return ["userHandle": params.userHandle, "prfSalt": params.prfSalt]
+    }
+  }
+
+  @objc func passkeyAdd(_ deviceKey: String, hub: [String: Any], input: [String: Any], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) {
+      let item = NewPasskey(
+        credentialId: input["credentialId"] as? String ?? "",
+        label: input["label"] as? String ?? "",
+        alg: Int32(input["alg"] as? Double ?? -7),
+        publicKey: input["publicKey"] as? String ?? "",
+        rpId: input["rpId"] as? String ?? "",
+        origin: input["origin"] as? String ?? "",
+        prfOutput: input["prfOutput"] as? String
+      )
+      return self.passkeyToMap(try await self.client(deviceKey).passkeyAdd(hub: self.hubFromMap(hub), input: item))
+    }
+  }
+
+  @objc func passkeys(_ deviceKey: String, hub: [String: Any], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) {
+      try await self.client(deviceKey).passkeys(hub: self.hubFromMap(hub)).map(self.passkeyToMap)
+    }
+  }
+
+  @objc func removePasskey(_ deviceKey: String, hub: [String: Any], id: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) {
+      try await self.client(deviceKey).removePasskey(hub: self.hubFromMap(hub), id: id)
+      return nil
+    }
+  }
+
+  @objc func passkeyPrepareLogin(_ deviceKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) {
+      let params = try self.client(deviceKey).passkeyPrepareLogin()
+      return [
+        "challenge": params.challenge,
+        "timestamp": Double(params.timestamp),
+        "nonce": params.nonce,
+        "prfSalt": params.prfSalt,
+      ] as [String: Any]
+    }
+  }
+
+  @objc func passkeySignIn(_ deviceKey: String, assertion: [String: Any], deviceName: String, kind: String, relayOverride: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    run(resolve, reject) {
+      let payload = PasskeyAssertion(
+        credentialId: assertion["credentialId"] as? String ?? "",
+        userHandle: assertion["userHandle"] as? String ?? "",
+        authenticatorData: assertion["authenticatorData"] as? String ?? "",
+        clientDataJson: assertion["clientDataJson"] as? String ?? "",
+        signature: assertion["signature"] as? String ?? "",
+        timestamp: (assertion["timestamp"] as? Double).map { UInt64($0) },
+        nonce: assertion["nonce"] as? String,
+        prfOutput: assertion["prfOutput"] as? String
+      )
+      let res = try await self.client(deviceKey).passkeySignIn(
+        assertion: payload,
+        deviceName: deviceName,
+        kind: kind,
+        machine: await self.machineId(),
+        relayOverride: relayOverride
+      )
+      return [
+        "hub": self.opt(res.hub.map(self.hubToMap)),
+        "profile": self.opt(res.profile.map(self.unlockedToMap)),
+        "lockedProfile": self.opt(res.lockedProfile.map(self.profileToMap)),
+        "retryChallenge": self.opt(res.retryChallenge),
+      ] as [String: Any]
+    }
+  }
+
+  @objc func passkeyCreate(_ rpId: String, userHandle: String, userName: String, prfSalt: String, excludeIds: [String]?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    guard let handleData = Data.fromBase64Url(userHandle) else {
+      reject("Internal", "invalid user handle", nil)
+      return
+    }
+    var challengeBytes = [UInt8](repeating: 0, count: 32)
+    _ = SecRandomCopyBytes(kSecRandomDefault, challengeBytes.count, &challengeBytes)
+    let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: rpId)
+    let request = provider.createCredentialRegistrationRequest(challenge: Data(challengeBytes), name: userName, userID: handleData)
+    request.userVerificationPreference = .required
+    if #available(iOS 17.4, *), let excludeIds, !excludeIds.isEmpty {
+      request.excludedCredentials = excludeIds.compactMap { Data.fromBase64Url($0) }.map {
+        ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
+      }
+    }
+    if #available(iOS 18.0, *), let saltData = Data.fromBase64Url(prfSalt) {
+      request.prf = .inputValues(.init(saltInput1: saltData))
+    }
+    Task { @MainActor in
+      let controller = PasskeyController(requests: [request]) { result in
+        switch result {
+        case .success(let auth):
+          guard let reg = auth.credential as? ASAuthorizationPlatformPublicKeyCredentialRegistration,
+                let attestation = reg.rawAttestationObject else {
+            reject("Internal", "missing attestation object", nil)
+            return
+          }
+          do {
+            let parsed = try SamplerHubClient.passkeyPublicKeyFromAttestation(attestationObject: attestation.toBase64Url())
+            let origin = Self.originFromClientData(reg.rawClientDataJSON, fallback: "https://\(rpId)")
+            var prfOutput: String? = nil
+            if #available(iOS 18.0, *), let first = reg.prf?.first {
+              prfOutput = first.withUnsafeBytes { Data($0) }.toBase64Url()
+            }
+            resolve([
+              "credentialId": reg.credentialID.toBase64Url(),
+              "alg": Int(parsed.alg),
+              "publicKey": parsed.publicKey,
+              "rpId": rpId,
+              "origin": origin,
+              "prfOutput": self.opt(prfOutput),
+              "transports": ["internal"],
+            ] as [String: Any])
+          } catch {
+            reject("Internal", String(describing: error), error)
+          }
+        case .failure(let error):
+          Self.rejectPasskeyError(error, reject: reject)
+        }
+      }
+      controller.start()
+    }
+  }
+
+  @objc func passkeyGet(_ rpId: String, challenge: String, prfSalt: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    guard let challengeData = Data.fromBase64Url(challenge) else {
+      reject("Internal", "invalid challenge", nil)
+      return
+    }
+    let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: rpId)
+    let request = provider.createCredentialAssertionRequest(challenge: challengeData)
+    request.userVerificationPreference = .required
+    if #available(iOS 18.0, *), let saltData = Data.fromBase64Url(prfSalt) {
+      request.prf = .inputValues(.init(saltInput1: saltData))
+    }
+    Task { @MainActor in
+      let controller = PasskeyController(requests: [request]) { result in
+        switch result {
+        case .success(let auth):
+          guard let assertion = auth.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion,
+                let userID = assertion.userID, !userID.isEmpty else {
+            reject("Internal", "passkey is missing hub info", nil)
+            return
+          }
+          var prfOutput: String? = nil
+          if #available(iOS 18.0, *), let first = assertion.prf?.first {
+            prfOutput = first.withUnsafeBytes { Data($0) }.toBase64Url()
+          }
+          resolve([
+            "credentialId": assertion.credentialID.toBase64Url(),
+            "userHandle": userID.toBase64Url(),
+            "authenticatorData": assertion.rawAuthenticatorData.toBase64Url(),
+            "clientDataJson": assertion.rawClientDataJSON.toBase64Url(),
+            "signature": assertion.signature.toBase64Url(),
+            "prfOutput": self.opt(prfOutput),
+          ] as [String: Any])
+        case .failure(let error):
+          Self.rejectPasskeyError(error, reject: reject)
+        }
+      }
+      controller.start()
+    }
+  }
+
+  private static func originFromClientData(_ data: Data?, fallback: String) -> String {
+    guard let data,
+          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let origin = obj["origin"] as? String else {
+      return fallback
+    }
+    return origin
+  }
+
+  private static func rejectPasskeyError(_ error: Error, reject: RCTPromiseRejectBlock) {
+    if let authError = error as? ASAuthorizationError {
+      if authError.code == .canceled {
+        reject("NotAllowedError", "passkey cancelled", error)
+        return
+      }
+      if #available(iOS 17.4, *), authError.code == .matchedExcludedCredential {
+        reject("InvalidStateError", "passkey already registered", error)
+        return
+      }
+    }
+    reject("Internal", error.localizedDescription, error)
+  }
+
   //one client owns the iroh endpoint
   private func client(_ deviceKey: String) throws -> HubClient {
     lock.lock()
@@ -530,6 +725,18 @@ class SamplerHubModule: NSObject {
       "keepAlive": Double(settings.keepAlive),
       "parallel": Double(settings.parallel),
       "updateChecks": settings.updateChecks,
+      "passkeyLogin": settings.passkeyLogin,
+    ]
+  }
+
+  private func passkeyToMap(_ item: PasskeyInfo) -> [String: Any] {
+    [
+      "id": item.id,
+      "label": item.label,
+      "rpId": item.rpId,
+      "hasPrf": item.hasPrf,
+      "createdAt": Double(item.createdAt),
+      "lastUsed": opt(item.lastUsed.map(Double.init)),
     ]
   }
 
@@ -551,5 +758,63 @@ class SamplerHubModule: NSObject {
       name: map["name"] as? String ?? "",
       addrs: (map["addrs"] as? [Any] ?? []).map { "\($0)" }
     )
+  }
+}
+
+private extension Data {
+  static func fromBase64Url(_ text: String) -> Data? {
+    var base64 = text
+      .replacingOccurrences(of: "-", with: "+")
+      .replacingOccurrences(of: "_", with: "/")
+    let rem = base64.count % 4
+    if rem > 0 { base64.append(String(repeating: "=", count: 4 - rem)) }
+    return Data(base64Encoded: base64)
+  }
+
+  func toBase64Url() -> String {
+    base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-")
+      .replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+  }
+}
+
+//keeps itself alive until delegate fires
+@MainActor
+private final class PasskeyController: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+  private var retained: PasskeyController?
+  private let controller: ASAuthorizationController
+  private let done: (Result<ASAuthorization, Error>) -> Void
+
+  init(requests: [ASAuthorizationRequest], done: @escaping (Result<ASAuthorization, Error>) -> Void) {
+    self.controller = ASAuthorizationController(authorizationRequests: requests)
+    self.done = done
+    super.init()
+    self.controller.delegate = self
+    self.controller.presentationContextProvider = self
+  }
+
+  func start() {
+    retained = self
+    controller.performRequests()
+  }
+
+  private func finish(_ result: Result<ASAuthorization, Error>) {
+    retained = nil
+    done(result)
+  }
+
+  func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.flatMap(\.windows).first
+    return window ?? ASPresentationAnchor()
+  }
+
+  nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+    Task { @MainActor in self.finish(.success(authorization)) }
+  }
+
+  nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+    Task { @MainActor in self.finish(.failure(error)) }
   }
 }

@@ -409,7 +409,12 @@ function withNativeAndroid(config) {
       'com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1',
       //needed by the uniffi bindings
       ...(HAS_HUB_CLIENT
-        ? ['net.java.dev.jna:jna:5.17.0@aar', 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2']
+        ? [
+            'net.java.dev.jna:jna:5.17.0@aar',
+            'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2',
+            'androidx.credentials:credentials:1.5.0',
+            'androidx.credentials:credentials-play-services-auth:1.5.0',
+          ]
         : []),
     ];
     const missing = mlkit.filter(dep => !contents.includes(dep.split(':').slice(0, 2).join(':')));

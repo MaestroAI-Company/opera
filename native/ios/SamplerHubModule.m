@@ -52,5 +52,13 @@ RCT_EXTERN_METHOD(lease:(NSString *)deviceKey hub:(NSDictionary *)hub name:(NSSt
 RCT_EXTERN_METHOD(release:(NSString *)deviceKey hub:(NSDictionary *)hub name:(NSString *)name resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(providers:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(startProxy:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeyPrepareAdd:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeyAdd:(NSString *)deviceKey hub:(NSDictionary *)hub input:(NSDictionary *)input resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeys:(NSString *)deviceKey hub:(NSDictionary *)hub resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(removePasskey:(NSString *)deviceKey hub:(NSDictionary *)hub id:(NSString *)id resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeyPrepareLogin:(NSString *)deviceKey resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeySignIn:(NSString *)deviceKey assertion:(NSDictionary *)assertion deviceName:(NSString *)deviceName kind:(NSString *)kind relayOverride:(NSString *)relayOverride resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeyCreate:(NSString *)rpId userHandle:(NSString *)userHandle userName:(NSString *)userName prfSalt:(NSString *)prfSalt excludeIds:(NSArray *)excludeIds resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(passkeyGet:(NSString *)rpId challenge:(NSString *)challenge prfSalt:(NSString *)prfSalt resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 
 @end

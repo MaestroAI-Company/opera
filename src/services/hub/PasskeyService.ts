@@ -14,6 +14,15 @@ export const DEFAULT_PASSKEY_ORIGIN = `https://${DEFAULT_PASSKEY_RP_ID}`;
 const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const isBrowser = Platform.OS === "web" && !isTauri;
+//tauri dev serves passkey page locally
+const isTauriDev =
+  isTauri &&
+  typeof window !== "undefined" &&
+  window.location.hostname === "localhost";
+const tauriRpId = isTauriDev ? "localhost" : DEFAULT_PASSKEY_RP_ID;
+const tauriOrigin = isTauriDev
+  ? window.location.origin
+  : DEFAULT_PASSKEY_ORIGIN;
 
 export type PasskeyTransportKind = "device" | "phone" | "securityKey";
 
@@ -85,7 +94,7 @@ async function tauriCeremony<T>(
   const core = await import("@tauri-apps/api/core");
   return core.invoke<T>("hub_passkey_ceremony", {
     mode,
-    baseUrl: DEFAULT_PASSKEY_ORIGIN,
+    baseUrl: tauriOrigin,
     options,
   });
 }
@@ -241,7 +250,11 @@ class PasskeyServiceImpl {
     },
   ): Promise<{ passkey: HubPasskey; transport: PasskeyTransportKind }> {
     const prep = await SamplerHub.passkeyPrepareAdd(hub);
-    const rpId = isBrowser ? window.location.hostname : DEFAULT_PASSKEY_RP_ID;
+    const rpId = isBrowser
+      ? window.location.hostname
+      : isTauri
+        ? tauriRpId
+        : DEFAULT_PASSKEY_RP_ID;
     const known =
       options?.existing ?? (await SamplerHub.passkeys(hub).catch(() => []));
     const excludeIds = known.filter((pk) => pk.rpId === rpId).map((pk) => pk.id);
@@ -256,7 +269,7 @@ class PasskeyServiceImpl {
       );
     } else if (isTauri) {
       result = await tauriCeremony<CreateCeremonyResult>("create", {
-        rpId: DEFAULT_PASSKEY_RP_ID,
+        rpId: tauriRpId,
         userHandle: prep.userHandle,
         userName: `${profile.name} · ${hub.name}`,
         prfSalt: prep.prfSalt,
@@ -268,6 +281,7 @@ class PasskeyServiceImpl {
         prep.userHandle,
         `${profile.name} · ${hub.name}`,
         prep.prfSalt,
+        excludeIds,
       );
     }
     const transport = classifyTransport(result.transports);
@@ -302,7 +316,7 @@ class PasskeyServiceImpl {
       if (isBrowser) return browserGet(challenge, prep.prfSalt);
       if (isTauri) {
         return tauriCeremony<GetCeremonyResult>("get", {
-          rpId: DEFAULT_PASSKEY_RP_ID,
+          rpId: tauriRpId,
           challenge,
           prfSalt: prep.prfSalt,
         });

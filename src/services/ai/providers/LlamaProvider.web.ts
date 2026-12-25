@@ -5,12 +5,14 @@ import {
   cancelLlamaDownload as desktopCancelLlamaDownload,
   deleteLlamaModel as desktopDeleteLlamaModel,
   downloadLlamaModel as desktopDownloadLlamaModel,
+  getInstalledLlamaFiles as desktopGetInstalledLlamaFiles,
   getInstalledLlamaModels as desktopGetInstalledLlamaModels,
   getLlamaDownloadSnapshot as desktopGetLlamaDownloadSnapshot,
   getLlamaModelLabel as desktopGetLlamaModelLabel,
   getPendingLlamaDownload as desktopGetPendingLlamaDownload,
   hydrateLegacyLiteRTModels as desktopHydrateLegacyLiteRTModels,
   isLegacyLiteRTModel as desktopIsLegacyLiteRTModel,
+  isLlamaFileDownloaded as desktopIsLlamaFileDownloaded,
   isLlamaModel as desktopIsLlamaModel,
   isLlamaModelDownloaded as desktopIsLlamaModelDownloaded,
   legacySearchQuery as desktopLegacySearchQuery,
@@ -50,6 +52,14 @@ export function getInstalledLlamaModels(): LlamaModelInfo[] {
   return isTauri ? desktopGetInstalledLlamaModels() : [];
 }
 
+export function getInstalledLlamaFiles(repoId: string): Set<string> {
+  return isTauri ? desktopGetInstalledLlamaFiles(repoId) : new Set();
+}
+
+export function isLlamaFileDownloaded(repoId: string, file: string): boolean {
+  return isTauri ? desktopIsLlamaFileDownloaded(repoId, file) : false;
+}
+
 export function isLlamaModel(modelName: string): boolean {
   return isTauri ? desktopIsLlamaModel(modelName) : false;
 }
@@ -70,9 +80,13 @@ export function cancelLlamaDownload(modelName: string): void {
   if (isTauri) desktopCancelLlamaDownload(modelName);
 }
 
-export async function downloadLlamaModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
+export async function downloadLlamaModel(
+  modelName: string,
+  onProgress?: ProgressCallback,
+  file?: string,
+): Promise<void> {
   if (!isTauri) throw new Error('Local inference is not available on this platform');
-  await desktopDownloadLlamaModel(modelName, onProgress);
+  await desktopDownloadLlamaModel(modelName, onProgress, file);
 }
 
 export function subscribeLlamaDownload(listener: LlamaDownloadListener): () => void {

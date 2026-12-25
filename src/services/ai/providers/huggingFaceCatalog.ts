@@ -58,6 +58,11 @@ const COMMUNITY_QUANTIZERS = new Set([
   'second-state',
 ]);
 
+export type CatalogVariant = {
+  file: string;
+  size: number;
+};
+
 export type CatalogEntry = {
   repoId: string;
   label: string;
@@ -66,6 +71,7 @@ export type CatalogEntry = {
   url: string;
   sizeBytes: number;
   modelSizeBytes?: number;
+  files?: CatalogVariant[];
   mmprojFile?: string;
   mmprojUrl?: string;
   mmprojSizeBytes?: number;
@@ -453,6 +459,7 @@ function quantRank(filename: string): number {
 type PickedFiles = {
   file: string;
   modelSizeBytes: number;
+  files: CatalogVariant[];
   mmprojFile?: string;
   mmprojSizeBytes?: number;
 };
@@ -479,6 +486,7 @@ function pickFiles(siblings: HFSibling[]): PickedFiles | null {
   return {
     file: model.rfilename,
     modelSizeBytes: model.size!,
+    files: fitting.map((s) => ({ file: s.rfilename, size: s.size! })),
     ...(mmproj ? { mmprojFile: mmproj.rfilename, mmprojSizeBytes: mmproj.size! } : {}),
   };
 }
@@ -507,6 +515,7 @@ async function resolveEntry(repoId: string): Promise<CatalogEntry | null> {
       url: `https://huggingface.co/${repoId}/resolve/main/${encodeHfPath(picked.file)}`,
       sizeBytes: modelSize + mmprojSize,
       modelSizeBytes: modelSize,
+      files: picked.files,
       ...(picked.mmprojFile
         ? {
             mmprojFile: picked.mmprojFile,
@@ -574,10 +583,46 @@ export function sameFamilyModels(repoId: string): string[] {
 //sizes resolve on pick not listing
 export async function fetchCatalogEntry(repoId: string): Promise<CatalogEntry | null> {
   const known = store.entries[repoId];
-  if (known?.url) return known;
+  if (known?.url && Array.isArray(known.files)) return known;
   const entry = await resolveEntry(repoId);
   persist();
   return entry;
+}
+
+export function formatMultiQuantLabel(repoId: string, file: string): string {
+  const baseLabel = inferModelLabel(repoId);
+  const stem = (file.split('/').pop() ?? file).replace(/\.gguf$/i, '');
+  const stemLabel = inferModelLabel(stem);
+  const baseLower = baseLabel.toLowerCase();
+  const stemLower = stemLabel.toLowerCase();
+  if (stemLower.startsWith(baseLower)) {
+    const suffix = stemLabel.slice(baseLabel.length).replace(/^[-_.\s]+/, '');
+    if (suffix) return `${baseLabel} (${suffix})`;
+  }
+  if (stemLabel && stemLower !== baseLower) return `${baseLabel} (${stemLabel})`;
+  return stemLabel || baseLabel;
+}
+
+export function resolveCatalogVariant(entry: CatalogEntry, file?: string): CatalogEntry {
+  if (!file) return entry;
+  const picked = entry.files?.find((f) => f.file === file);
+  if (!picked) return entry;
+  const mmprojSize = entry.mmprojSizeBytes ?? 0;
+  return {
+    ...entry,
+    file: picked.file,
+    url: `https://huggingface.co/${entry.repoId}/resolve/main/${encodeHfPath(picked.file)}`,
+    modelSizeBytes: picked.size,
+    sizeBytes: picked.size + mmprojSize,
+  };
+}
+
+export function selectCatalogFile(repoId: string, file: string): CatalogEntry | null {
+  const entry = store.entries[repoId];
+  if (!entry) return null;
+  const updated = resolveCatalogVariant(entry, file);
+  if (updated !== entry) upsertCatalogEntry(updated);
+  return updated;
 }
 
 //short cards are link lines

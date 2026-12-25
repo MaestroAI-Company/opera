@@ -20,9 +20,11 @@ import {
   CatalogEntry,
   fetchCatalogEntry,
   formatBytes,
+  formatMultiQuantLabel,
   getCatalogEntry,
   hydrateLlamaCatalog,
   listCatalogEntries,
+  resolveCatalogVariant,
   setModelContextCap,
 } from './huggingFaceCatalog';
 import { IAIProvider } from './IAIProvider';
@@ -208,16 +210,51 @@ function localSize(file: File): number {
   }
 }
 
+//multiple quants of one repo encode repoId::file
+function parseModelKey(modelName: string): { repoId: string; file?: string } {
+  const sep = modelName.indexOf('::');
+  if (sep < 0) return { repoId: modelName };
+  return { repoId: modelName.slice(0, sep), file: modelName.slice(sep + 2) || undefined };
+}
+
 export function getLlamaModelLabel(modelName: string): string {
-  return getCatalogEntry(modelName)?.label ?? legacyModels.find((m) => m.id === modelName)?.label ?? modelName;
+  const { repoId, file } = parseModelKey(modelName);
+  if (file) return formatMultiQuantLabel(repoId, file);
+  return getCatalogEntry(repoId)?.label ?? legacyModels.find((m) => m.id === modelName)?.label ?? modelName;
 }
 
 export type LlamaModelInfo = { id: string; label: string; sizeStr: string; legacy?: boolean };
 
+function installedVariantsFor(entry: CatalogEntry): { file: string; size: number }[] {
+  const candidates = entry.files?.length
+    ? entry.files
+    : [{ file: entry.file, size: mainExpectedSize(entry) }];
+  return candidates.filter((v) => isLlamaFileDownloaded(entry.repoId, v.file));
+}
+
 export function getInstalledLlamaModels(): LlamaModelInfo[] {
-  const installed: LlamaModelInfo[] = listCatalogEntries()
-    .filter((entry) => isLlamaModelDownloaded(entry.repoId))
-    .map((entry) => ({ id: entry.repoId, label: entry.label, sizeStr: formatBytes(entry.sizeBytes) }));
+  const installed: LlamaModelInfo[] = [];
+  for (const entry of listCatalogEntries()) {
+    const found = installedVariantsFor(entry);
+    if (found.length === 0) continue;
+    const mmprojSize = entry.mmprojSizeBytes ?? 0;
+    if (found.length === 1) {
+      const only = found[0];
+      installed.push({
+        id: entry.repoId,
+        label: entry.label,
+        sizeStr: formatBytes(only.size + mmprojSize),
+      });
+    } else {
+      for (const variant of found) {
+        installed.push({
+          id: `${entry.repoId}::${variant.file}`,
+          label: formatMultiQuantLabel(entry.repoId, variant.file),
+          sizeStr: formatBytes(variant.size + mmprojSize),
+        });
+      }
+    }
+  }
   const downloadedIds = new Set(installed.map((m) => m.id));
   const downloadedLabels = new Set(installed.map((m) => normalizeModelLabel(m.label)));
   for (const legacy of legacyModels) {
@@ -229,18 +266,36 @@ export function getInstalledLlamaModels(): LlamaModelInfo[] {
 }
 
 export function isLlamaModel(modelName: string): boolean {
-  return !!getCatalogEntry(modelName) || isLegacyLiteRTModel(modelName);
+  return !!getCatalogEntry(parseModelKey(modelName).repoId) || isLegacyLiteRTModel(modelName);
 }
 
 //filesystem read safe while rendering
-export function isLlamaModelDownloaded(modelName: string): boolean {
-  const entry = getCatalogEntry(modelName);
+export function isLlamaFileDownloaded(repoId: string, file: string): boolean {
+  const entry = getCatalogEntry(repoId);
   if (!entry?.url || !isProviderSupported('llama')) return false;
-  if (localSize(localFileFor(entry.repoId, entry.file)) !== mainExpectedSize(entry)) return false;
-  if (entry.mmprojFile && entry.mmprojSizeBytes) {
-    return localSize(localFileFor(entry.repoId, entry.mmprojFile)) === entry.mmprojSizeBytes;
+  const resolved = resolveCatalogVariant(entry, file);
+  if (localSize(localFileFor(repoId, resolved.file)) !== mainExpectedSize(resolved)) return false;
+  if (resolved.mmprojFile && resolved.mmprojSizeBytes) {
+    return localSize(localFileFor(repoId, resolved.mmprojFile)) === resolved.mmprojSizeBytes;
   }
   return true;
+}
+
+export function getInstalledLlamaFiles(repoId: string): Set<string> {
+  const files = new Set<string>();
+  const entry = getCatalogEntry(repoId);
+  if (!entry?.url || !isProviderSupported('llama')) return files;
+  const candidates = entry.files?.length ? entry.files : [{ file: entry.file, size: mainExpectedSize(entry) }];
+  for (const variant of candidates) {
+    if (isLlamaFileDownloaded(repoId, variant.file)) files.add(variant.file);
+  }
+  return files;
+}
+
+export function isLlamaModelDownloaded(modelName: string): boolean {
+  const { repoId, file } = parseModelKey(modelName);
+  if (file) return isLlamaFileDownloaded(repoId, file);
+  return getInstalledLlamaFiles(repoId).size > 0;
 }
 
 export function deleteLlamaModel(modelName: string): void {
@@ -249,13 +304,15 @@ export function deleteLlamaModel(modelName: string): void {
     legacyModels = legacyModels.filter((m) => m.id !== modelName);
     persistLegacyModels();
   }
-  const entry = getCatalogEntry(modelName);
+  const { repoId, file } = parseModelKey(modelName);
+  const entry = getCatalogEntry(repoId);
   if (!entry?.url && !wasLegacy) throw new Error('Unknown model: ' + modelName);
   if (entry?.url) {
     unloadActiveModelIf(modelName);
-    const mainFile = localFileFor(entry.repoId, entry.file);
+    const resolved = resolveCatalogVariant(entry, file);
+    const mainFile = localFileFor(entry.repoId, resolved.file);
     if (mainFile.exists) mainFile.delete();
-    if (entry.mmprojFile) {
+    if (entry.mmprojFile && getInstalledLlamaFiles(repoId).size === 0) {
       const mmproj = localFileFor(entry.repoId, entry.mmprojFile);
       if (mmproj.exists) mmproj.delete();
     }
@@ -366,8 +423,9 @@ export async function getPendingLlamaDownload(): Promise<string | null> {
   try {
     const stored = (await Settings.getLocal(PENDING_KEY))?.trim();
     if (!stored) return null;
-    const entry = getCatalogEntry(stored);
-    if (!entry?.url || isLlamaModelDownloaded(stored)) return null;
+    const { repoId, file } = parseModelKey(stored);
+    const entry = getCatalogEntry(repoId);
+    if (!entry?.url || (file ? isLlamaFileDownloaded(repoId, file) : isLlamaModelDownloaded(repoId))) return null;
     return stored;
   } catch {
     return null;
@@ -378,11 +436,17 @@ export function cancelLlamaDownload(modelName: string): void {
   activeTasks.get(modelName)?.cancel();
 }
 
-export async function downloadLlamaModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
-  const model = getCatalogEntry(modelName);
-  if (!model?.url) throw new Error(`Unknown model: ${modelName}`);
+export async function downloadLlamaModel(
+  modelName: string,
+  onProgress?: ProgressCallback,
+  file?: string,
+): Promise<void> {
+  const parsed = parseModelKey(modelName);
+  const base = getCatalogEntry(parsed.repoId);
+  if (!base?.url) throw new Error(`Unknown model: ${modelName}`);
   if (!isProviderSupported('llama')) throw new Error('Local inference is not available on this platform');
-  if (isLlamaModelDownloaded(modelName)) return;
+  const model = resolveCatalogVariant(base, file ?? parsed.file);
+  if (isLlamaFileDownloaded(model.repoId, model.file)) return;
 
   //second callers ride same transfer
   const existing = activeDownloads.get(modelName);
@@ -680,7 +744,7 @@ export class LlamaProvider implements IAIProvider {
 
   async getModelCapabilities(modelName: string): Promise<string[]> {
     if (!isProviderSupported('llama')) return [];
-    return getCatalogEntry(modelName)?.capabilities ?? [];
+    return getCatalogEntry(parseModelKey(modelName).repoId)?.capabilities ?? [];
   }
 
   async preloadModel(modelName: string): Promise<void> {
@@ -726,7 +790,7 @@ export class LlamaProvider implements IAIProvider {
 
     const tools = options?.tools ?? [];
     const hasMedia = messages.some((m) => (m.images?.length ?? 0) > 0);
-    const modelCaps = getCapabilityOverride('llama', '', modelName) ?? getCatalogEntry(modelName)?.capabilities ?? [];
+    const modelCaps = getCapabilityOverride('llama', '', modelName) ?? getCatalogEntry(parseModelKey(modelName).repoId)?.capabilities ?? [];
     const wantThinking = Boolean(options?.think && options.think !== 'none' && modelCaps.includes('thinking'));
     const thinkingBudget = options?.think === 'low' ? 512 : 2048;
 
@@ -945,11 +1009,13 @@ export class LlamaProvider implements IAIProvider {
     if (!isProviderSupported('llama')) throw new Error('Local inference is not available on this platform');
     await hydrateLegacyLiteRTModels();
     if (isLegacyLiteRTModel(modelName)) throw new Error('LEGACY_LITERT_MODEL');
-    let model = getCatalogEntry(modelName);
+    const { repoId, file } = parseModelKey(modelName);
+    let model = getCatalogEntry(repoId);
     if (model?.url && model.contextLength === undefined) {
-      model = (await fetchCatalogEntry(modelName).catch(() => null)) ?? model;
+      model = (await fetchCatalogEntry(repoId).catch(() => null)) ?? model;
     }
     if (!model?.url) throw new Error(`Unknown model: ${modelName}`);
+    model = resolveCatalogVariant(model, file);
 
     const settings = Settings.getCached();
     const needMultimodal = multimodal && !!model.mmprojFile;
@@ -960,7 +1026,7 @@ export class LlamaProvider implements IAIProvider {
 
     if (this.ctx) await this.unload();
 
-    await downloadLlamaModel(modelName, onProgress);
+    await downloadLlamaModel(repoId, onProgress, model.file);
 
     const mainFile = localFileFor(model.repoId, model.file);
     try {
@@ -972,7 +1038,7 @@ export class LlamaProvider implements IAIProvider {
             if (Number.isFinite(n) && n > 0) {
               if (n !== model.contextLength) {
                 model.contextLength = n;
-                setModelContextCap(modelName, n);
+                setModelContextCap(repoId, n);
               }
               break;
             }

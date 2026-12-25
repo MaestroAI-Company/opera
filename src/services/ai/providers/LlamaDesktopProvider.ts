@@ -13,11 +13,13 @@ import {
   CatalogEntry,
   fetchCatalogEntry,
   formatBytes,
+  formatMultiQuantLabel,
   getCatalogEntry,
   hydrateLlamaCatalog,
   inferCatalogCapabilities,
   inferModelFamily,
   inferModelLabel,
+  resolveCatalogVariant,
   setHostTotalMemory,
   upsertCatalogEntry,
 } from './huggingFaceCatalog';
@@ -179,19 +181,6 @@ function mergeCapabilities(base: string[], inferred: string[]): string[] {
   return Array.from(merged);
 }
 
-function multiQuantLabel(repo: string, stem: string): string {
-  const baseLabel = inferModelLabel(repo);
-  const stemLabel = inferModelLabel(stem);
-  const baseLower = baseLabel.toLowerCase();
-  const stemLower = stemLabel.toLowerCase();
-  if (stemLower.startsWith(baseLower)) {
-    const suffix = stemLabel.slice(baseLabel.length).replace(/^[-_.\s]+/, '');
-    if (suffix) return `${baseLabel} (${suffix})`;
-  }
-  if (stemLabel && stemLower !== baseLower) return `${baseLabel} (${stemLabel})`;
-  return stemLabel || baseLabel;
-}
-
 function buildDesktopModels(rows: DesktopLlamaModel[]): void {
   const repoCounts = new Map<string, number>();
   for (const row of rows) {
@@ -222,7 +211,7 @@ function buildDesktopModels(rows: DesktopLlamaModel[]): void {
         : inferredCaps;
 
     const baseLabel = inferModelLabel(hint);
-    const computedLabel = !useRepo && repo ? multiQuantLabel(repo, row.stem) : baseLabel;
+    const computedLabel = !useRepo && repo ? formatMultiQuantLabel(repo, row.stem) : baseLabel;
     const label =
       !useRepo && repo && (!existing?.label || existing.label === baseLabel)
         ? computedLabel
@@ -370,6 +359,29 @@ export function isLlamaModelDownloaded(modelName: string): boolean {
   if (installedById.has(modelName)) return true;
   for (const entry of installedById.values()) {
     if (entry.repo === modelName) return true;
+  }
+  return false;
+}
+
+export function getInstalledLlamaFiles(repoId: string): Set<string> {
+  const files = new Set<string>();
+  if (!isProviderSupported('llama')) return files;
+  for (const [id, entry] of installedById.entries()) {
+    if (entry.repo === repoId || id === repoId) {
+      files.add(entry.file);
+      files.add(normalizeShardBasename(entry.file));
+    }
+  }
+  return files;
+}
+
+export function isLlamaFileDownloaded(repoId: string, file: string): boolean {
+  if (!isProviderSupported('llama')) return false;
+  const target = normalizeShardBasename(localBasename(file));
+  for (const [id, entry] of installedById.entries()) {
+    if (entry.repo === repoId || id === repoId || normalizeShardBasename(entry.file) === target) {
+      if (normalizeShardBasename(entry.file) === target) return true;
+    }
   }
   return false;
 }
@@ -531,10 +543,13 @@ function sleepOrCancel(modelName: string, ms: number): Promise<void> {
   });
 }
 
-export async function downloadLlamaModel(modelName: string, onProgress?: ProgressCallback): Promise<void> {
+export async function downloadLlamaModel(
+  modelName: string,
+  onProgress?: ProgressCallback,
+  file?: string,
+): Promise<void> {
   if (!isProviderSupported('llama')) throw new Error('Local inference is not available on this platform');
   await ensureHydrated();
-  if (isLlamaModelDownloaded(modelName)) return;
 
   const existing = activeDownloads.get(modelName);
   if (existing) {
@@ -558,7 +573,8 @@ export async function downloadLlamaModel(modelName: string, onProgress?: Progres
   }
   if (!model?.url) throw new Error(`Unknown model: ${modelName}`);
 
-  const resolvedModel = model;
+  const resolvedModel = file ? resolveCatalogVariant(model, file) : model;
+  if (isLlamaFileDownloaded(resolvedModel.repoId, resolvedModel.file)) return;
   const localFile = localBasename(resolvedModel.file);
   const joinedFile = normalizeShardBasename(localFile);
   const matchesModelFile = (file: string | undefined | null): boolean => {

@@ -1,9 +1,16 @@
-![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.4/distribution/updatebanner.png)
+![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.5/distribution/updatebanner.png)
 
-Everything from the previous betas still applies, see [v1.2.0-beta.3](https://github.com/MaestroAI-Company/opera/releases/tag/v1.2.0-beta.3).
+Everything from the previous betas still applies, see [v1.2.0-beta.4](https://github.com/MaestroAI-Company/opera/releases/tag/v1.2.0-beta.4).
 
-## Desktop On-Device (`llama.cpp`)
+## Third-party apps & scoped authorization
 
-- Added **On-Device (`llama.cpp`)** as an integrated local provider on Opera Desktop, matching mobile on-device capabilities: browse and download Hugging Face GGUF models, stream responses, toggle thinking, run tools, attach images/audio on multimodal (`mmproj`) models, and configure context length.
-- **Shared models and runner with Sampler-Hub**: when the embedded Sampler-Hub is enabled, Opera Desktop and Sampler-Hub share the same installed GGUF models and a single `llama-server` process without duplicating files. Turning off or stopping the embedded hub keeps desktop on-device chat running.
-- **Multi-window sync**: model installations, deletions, and `llama.cpp` settings stay synchronized across the main window, Settings window, Desktop Overlay, and Sampler screen.
+- **Browser `/authorize` consent screen**: authorize third-party CLI and web apps directly from Opera Web (supporting both localhost callbacks and popup `postMessage`), with admin-only checks, isolated `app_key` derivation for `app`-only clients, and toggleable scope checkboxes.
+- **`pair/2` scope approval in `HubQrSheet`**: review and narrow requested permissions right after a client pairs, with a 5-second grace window and safe handling when no scopes are selected.
+- **Validated inline app icons & anti-spoofing warnings**: third-party app icons (inline PNG/WebP up to 16 KiB) render in neutral frames across `/authorize`, `HubQrSheet`, `HubDeviceSheet`, and `HubOrbit`, with origin-mismatch and duplicate `app_id` warnings.
+
+## Beta web channel & self-hosting
+
+- **Opera Web beta channel (`beta.chat.maestroai.company`)**: added a beta toggle on official web hosts backed by a shared `.chat.maestroai.company` cookie and automatic redirects across all routes (including `/authorize` and `/passkey`).
+- **Shared passkeys & custom instance URL**: `chat.maestroai.company` and `beta.chat.maestroai.company` now share the same passkey `rpId`, beta builds default to the beta instance URL, and desktop/Android honor the configured Opera instance URL for passkeys and share links.
+- **Docker & runtime config**: added an `opera-web` Docker image, runtime `config.json` loading, and a unified `build-web.yml` workflow deploying stable and beta releases automatically.
+- **Hardware security key icon**: passkeys using physical security keys now display a USB icon.

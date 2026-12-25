@@ -655,10 +655,11 @@ export function HubPasskeysSheet({
         onClose={() => setPendingRemove(null)}
       />
       <NotificationModal
-        visible={visible && error !== null}
+        visible={visible && (busy || error !== null)}
         title={t("hubPasskey.title")}
-        message={error ?? undefined}
+        message={busy ? t("hubProfile.saving") : (error ?? undefined)}
         messageAlign="center"
+        loading={busy}
         buttons={[
           {
             text: t("common.ok"),
@@ -666,7 +667,7 @@ export function HubPasskeysSheet({
             onPress: () => setError(null),
           },
         ]}
-        onClose={() => setError(null)}
+        onClose={() => !busy && setError(null)}
       />
     </>
   );

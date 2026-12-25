@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fonts, FontSizes, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { getHubLabel } from "../../services/ai/providers/sources";
+import { isSafeAppIcon } from "../../services/hub/appIdentity";
 import { HubDevice, SamplerHub, PairedHub } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
@@ -152,6 +153,7 @@ export default function HubDeviceSheet({
           label: t("hubDevice.lastSeen"),
           value: activeIsSelf ? t("settings.hub.thisDevice") : date(activeDevice.lastSeen),
         },
+        ...(activeDevice.appId ? [{ label: t("hubDevice.appId"), value: activeDevice.appId }] : []),
       ]
     : [];
   const unchanged = !device || !name.trim() || name.trim() === device.name;
@@ -227,7 +229,17 @@ export default function HubDeviceSheet({
         {/* device header */}
         <View style={styles.header}>
           {editing && error && <Text style={styles.headerError}>{error}</Text>}
-          <AppIcon source={KIND_ICONS[kind]} style={styles.headerIcon} tintColor={Colors.textPrimary} />
+          {isSafeAppIcon(activeDevice?.icon) ? (
+            <View style={styles.appIconTile}>
+              <Image
+                source={{ uri: activeDevice.icon }}
+                style={styles.appIconImage}
+                resizeMode="contain"
+              />
+            </View>
+          ) : (
+            <AppIcon source={KIND_ICONS[kind]} style={styles.headerIcon} tintColor={Colors.textPrimary} />
+          )}
         </View>
 
         {/* details */}
@@ -395,6 +407,19 @@ const makeStyles = (Colors: ThemeColors) =>
     headerIcon: {
       width: 96,
       height: 96,
+    },
+    appIconTile: {
+      width: 96,
+      height: 96,
+      borderRadius: Radius.xxl,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      backgroundColor: Colors.surface,
+      overflow: "hidden",
+    },
+    appIconImage: {
+      width: "100%",
+      height: "100%",
     },
     infoGroup: {
       borderWidth: 0,

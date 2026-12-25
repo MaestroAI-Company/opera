@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleProp, StyleSheet, Text, TextStyle, View } from "react-native";
+import { Image, Pressable, StyleProp, StyleSheet, Text, TextStyle, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import {
   Fonts,
@@ -12,10 +12,13 @@ import {
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { getHubLabel } from "../../services/ai/providers/sources";
+import { isSafeAppIcon } from "../../services/hub/appIdentity";
 import {
+  HubDevice,
   HubInvite,
   LinkJoining,
   PairedHub,
+  PendingPair,
   SamplerHub,
 } from "../../services/hub/SamplerHubService";
 import ActionButton from "../ui/ActionButton";
@@ -31,6 +34,7 @@ import reloadIcon from "../../../assets/icons/reload2.svg";
 const DESKTOP_CARD_WIDTH = 720;
 const HORIZONTAL_QR_WIDTH = 300;
 const COPIED_NOTICE_MS = 2000;
+const PAIR_WATCH_GRACE_MS = 5000;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const DEFAULT_CODE_MASK = "XXXX-XXXX";
 const CODE_SCRAMBLE_MS = 60;
@@ -46,6 +50,27 @@ function scrambleTemplate(template: string): string {
         : CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
   }
   return out;
+}
+
+const SENSITIVE_SCOPES = new Set(["sync", "secrets", "mcp"]);
+
+function scopeLabelKey(scope: string): string {
+  switch (scope) {
+    case "providers":
+      return "hubQr.scope.providers";
+    case "mcp_use":
+      return "hubQr.scope.mcp_use";
+    case "app":
+      return "hubQr.scope.app";
+    case "sync":
+      return "hubQr.scope.sync";
+    case "secrets":
+      return "hubQr.scope.secrets";
+    case "mcp":
+      return "hubQr.scope.mcp";
+    default:
+      return scope;
+  }
 }
 
 //cycles characters while loading then reveals the code left to right
@@ -192,14 +217,23 @@ export function HubQrContent({
   const [copied, setCopied] = useState(false);
   //a device typed the link code
   const [joining, setJoining] = useState<LinkJoining | null>(null);
+  //a pair/2 client waiting for scope approval
+  const [pendingPair, setPendingPair] = useState<PendingPair | null>(null);
+  const [duplicateDevice, setDuplicateDevice] = useState<HubDevice | null>(null);
+  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [answering, setAnswering] = useState(false);
+  const [inviteSeq, setInviteSeq] = useState(0);
 
   //a new hub object keeps the code
   const hubRef = useRef(hub);
   const colorsRef = useRef(colors);
+  const onCloseRef = useRef(onClose);
+  const pendingPairRef = useRef<PendingPair | null>(null);
   useEffect(() => {
     hubRef.current = hub;
     colorsRef.current = colors;
+    onCloseRef.current = onClose;
+    pendingPairRef.current = pendingPair;
   });
   const hasHub = !!hub;
 
@@ -211,8 +245,13 @@ export function HubQrContent({
     //a stale code never shows while reloading
     setInvite(null);
     setSvg(null);
+    setInviteSeq(0);
+    pendingPairRef.current = null;
     try {
       setJoining(null);
+      setPendingPair(null);
+      setDuplicateDevice(null);
+      setSelectedScopes([]);
       const fresh =
         mode === "link"
           ? await SamplerHub.linkStart(hub)
@@ -221,6 +260,7 @@ export function HubQrContent({
         await SamplerHub.qrSvg(fresh.link, colors.textPrimary, colors.surface),
       );
       setInvite(fresh);
+      setInviteSeq((n) => n + 1);
       setFailed(false);
     } catch (e) {
       console.warn("[SamplerHub] no pairing code:", e);
@@ -238,7 +278,11 @@ export function HubQrContent({
     if (active) {
       setInvite(null);
       setSvg(null);
+      setInviteSeq(0);
       setJoining(null);
+      setPendingPair(null);
+      setDuplicateDevice(null);
+      setSelectedScopes([]);
       setFailed(false);
       setLoading(true);
     }
@@ -247,6 +291,7 @@ export function HubQrContent({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the hub for a code
     if (active) refresh();
+    else pendingPairRef.current = null;
   }, [active, refresh]);
 
   //waits for the device that types the link code
@@ -284,7 +329,7 @@ export function HubQrContent({
 
   //closes once another device used the invite
   useEffect(() => {
-    if (!active || !hasHub || mode !== "invite" || !invite) return;
+    if (!active || !hasHub || mode !== "invite" || inviteSeq === 0 || pendingPair) return;
     let stopped = false;
     (async () => {
       while (!stopped) {
@@ -296,7 +341,12 @@ export function HubQrContent({
             //the code is spent
             setInvite(null);
             setSvg(null);
-            return onClose();
+            //wait briefly for pair/2 request after code exchange
+            if (SamplerHub.canApproveScopes()) {
+              await new Promise((r) => setTimeout(r, PAIR_WATCH_GRACE_MS));
+              if (stopped || pendingPairRef.current) return;
+            }
+            return onCloseRef.current();
           }
         } catch (e) {
           console.warn("[SamplerHub] invite watch failed:", e);
@@ -310,7 +360,95 @@ export function HubQrContent({
     return () => {
       stopped = true;
     };
-  }, [active, hasHub, mode, invite, onClose]);
+  }, [active, hasHub, mode, inviteSeq, pendingPair]);
+
+  useEffect(() => {
+    if (!active || !hasHub || !pendingPair?.appId) return;
+    let stopped = false;
+    const appId = pendingPair.appId;
+    const pairId = pendingPair.id;
+    SamplerHub.devices(hubRef.current!)
+      .catch(() => [] as HubDevice[])
+      .then((devices) => {
+        if (stopped) return;
+        setDuplicateDevice(
+          devices.find((d) => d.appId === appId && d.id !== pairId) ?? null,
+        );
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [active, hasHub, pendingPair?.appId, pendingPair?.id]);
+
+  //waits for pair/2 clients asking for scopes
+  useEffect(() => {
+    if (!active || !hasHub || mode !== "invite" || inviteSeq === 0 || pendingPair) return;
+    if (!SamplerHub.canApproveScopes()) return;
+    let stopped = false;
+    (async () => {
+      while (!stopped) {
+        const hub = hubRef.current;
+        if (!hub) return;
+        try {
+          const req = await SamplerHub.pairWatch(hub);
+          if (req && !stopped) {
+            pendingPairRef.current = req;
+            setPendingPair(req);
+            setSelectedScopes(req.scopes);
+            return;
+          }
+        } catch (e) {
+          console.warn("[SamplerHub] pair watch failed:", e);
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+    })();
+    return () => {
+      stopped = true;
+    };
+  }, [active, hasHub, mode, inviteSeq, pendingPair]);
+
+  useEffect(() => {
+    if (!active || !hasHub || !pendingPair?.appId) return;
+    let stopped = false;
+    const appId = pendingPair.appId;
+    const pairId = pendingPair.id;
+    SamplerHub.devices(hubRef.current!)
+      .catch(() => [] as HubDevice[])
+      .then((devices) => {
+        if (stopped) return;
+        setDuplicateDevice(
+          devices.find((d) => d.appId === appId && d.id !== pairId) ?? null,
+        );
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [active, hasHub, pendingPair?.appId, pendingPair?.id]);
+
+  const toggleScope = (scope: string) => {
+    setSelectedScopes((prev) =>
+      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
+    );
+  };
+
+  const answerPair = async (approve: boolean) => {
+    if (!hub || !pendingPair || answering) return;
+    setAnswering(true);
+    try {
+      if (approve) {
+        await SamplerHub.pairApprove(hub, pendingPair.id, selectedScopes);
+      } else {
+        await SamplerHub.pairDeny(hub, pendingPair.id);
+      }
+      onClose();
+    } catch (e) {
+      console.warn("[SamplerHub] pair answer failed:", e);
+      setFailed(true);
+    } finally {
+      setAnswering(false);
+    }
+  };
 
   const answer = async (approve: boolean) => {
     if (!hub || answering) return;
@@ -410,7 +548,97 @@ export function HubQrContent({
 
   return (
     <>
-      {joining ? (
+      {pendingPair ? (
+        <View style={styles.contentCard}>
+          {isSafeAppIcon(pendingPair.icon) && (
+            <View style={styles.appIconWrap}>
+              <View style={styles.appIconTile}>
+                <Image
+                  source={{ uri: pendingPair.icon }}
+                  style={styles.appIconImage}
+                  resizeMode="contain"
+                />
+              </View>
+            </View>
+          )}
+          <Text style={styles.settingLabel}>
+            {t("hubQr.pairTitle", { device: pendingPair.name })}
+          </Text>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {failed
+              ? t("hubQr.failed", { hub: hub?.name || getHubLabel() })
+              : t("hubQr.pairHelp", {
+                  kind: pendingPair.kind,
+                  appId: pendingPair.appId ?? pendingPair.kind,
+                })}
+          </Text>
+          {duplicateDevice && pendingPair.appId && (
+            <View style={styles.warningCard}>
+              <Text style={styles.warningText}>
+                {t("hubAuth.duplicateAppId", {
+                  device: duplicateDevice.name,
+                  appId: pendingPair.appId,
+                })}
+              </Text>
+            </View>
+          )}
+          <View style={[styles.scopeList, styles.groupSpacingTight]}>
+            {pendingPair.scopes.map((scope) => {
+              const checked = selectedScopes.includes(scope);
+              const sensitive = SENSITIVE_SCOPES.has(scope);
+              const labelKey = scopeLabelKey(scope);
+              const label = labelKey === scope ? scope : t(labelKey as Parameters<typeof t>[0]);
+              return (
+                <Pressable
+                  key={scope}
+                  onPress={() => toggleScope(scope)}
+                  style={[
+                    styles.scopeRow,
+                    checked && styles.scopeRowChecked,
+                    sensitive && checked && styles.scopeRowSensitive,
+                  ]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                >
+                  <View
+                    style={[
+                      styles.scopeCheck,
+                      checked && styles.scopeCheckActive,
+                    ]}
+                  />
+                  <View style={styles.scopeText}>
+                    <Text style={styles.scopeName}>{scope}</Text>
+                    <Text style={styles.scopeDesc}>{label}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Group style={styles.groupSpacingTight}>
+            <ActionButton
+              icon={cancelIcon}
+              label={t("hubQr.deny")}
+              disabled={answering}
+              onPress={() => answerPair(false)}
+            />
+          </Group>
+          <Group
+            style={[
+              styles.highlightGroup,
+              (answering || selectedScopes.length === 0) &&
+                styles.highlightGroupDisabled,
+            ]}
+          >
+            <ActionButton
+              icon={checkIcon}
+              label={t("hubQr.confirm")}
+              variant="highlight"
+              disabled={answering || selectedScopes.length === 0}
+              onPress={() => answerPair(true)}
+            />
+          </Group>
+        </View>
+      ) : joining ? (
         //the user compares the digits on both screens
         <View style={styles.contentCard}>
           <Text style={styles.settingLabel}>
@@ -588,5 +816,84 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     codeLoading: {
       color: Colors.textMuted,
+    },
+    scopeList: {
+      gap: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+    },
+    scopeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      padding: Spacing.md,
+      borderRadius: Radius.xxl,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      backgroundColor: Colors.surfaceSubtle,
+    },
+    scopeRowChecked: {
+      borderColor: Colors.textPrimary,
+      backgroundColor: Colors.surface,
+    },
+    scopeRowSensitive: {
+      borderColor: Colors.error,
+    },
+    scopeCheck: {
+      width: Spacing.xl2,
+      height: Spacing.xl2,
+      borderRadius: Radius.sm,
+      borderWidth: 2,
+      borderColor: Colors.textMuted,
+    },
+    scopeCheckActive: {
+      borderColor: Colors.primary,
+      backgroundColor: Colors.primary,
+    },
+    scopeText: {
+      flex: 1,
+    },
+    scopeName: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textPrimary,
+    },
+    scopeDesc: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textMuted,
+    },
+    appIconWrap: {
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.sm,
+    },
+    appIconTile: {
+      width: 48,
+      height: 48,
+      borderRadius: Radius.xxl,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      backgroundColor: Colors.surface,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    appIconImage: {
+      width: "100%",
+      height: "100%",
+    },
+    warningCard: {
+      borderWidth: 2,
+      borderColor: Colors.error,
+      backgroundColor: Colors.surfaceSubtle,
+      borderRadius: Radius.xxl,
+      padding: Spacing.md,
+      marginHorizontal: Spacing.md,
+      marginBottom: Spacing.md,
+    },
+    warningText: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textPrimary,
+      lineHeight: 20,
     },
   });

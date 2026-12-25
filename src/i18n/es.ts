@@ -573,6 +573,18 @@ export const es: Translations = {
     "Comprueba que el otro dispositivo muestra los mismos dígitos antes de confirmar.",
   "hubQr.confirm": "Confirmar",
   "hubQr.deny": "Rechazar",
+  "hubQr.pairTitle": "{device} solicita acceso",
+  "hubQr.pairHelp": "Elige qué permisos conceder a {appId} ({kind}).",
+  "hubQr.scope.providers": "Ejecutar modelos de IA locales en el hub",
+  "hubQr.scope.mcp_use": "Usar las herramientas MCP de tu perfil",
+  "hubQr.scope.app":
+    "Guardar datos de aplicación aislados y cifrados (50 MB máx.)",
+  "hubQr.scope.sync":
+    "Leer y escribir tus conversaciones y ajustes de Opera",
+  "hubQr.scope.secrets": "Acceder a tus claves de API en la nube guardadas",
+  "hubAuth.duplicateAppId":
+    "\"{device}\" ya usa {appId}. Aprueba solo si estás instalando la misma aplicación en un dispositivo nuevo.",
+  "hubQr.scope.mcp": "Instalar y gestionar servidores MCP en el hub",
   "settings.hub.renameLabel": "Nombre del Sampler Hub",
   "settings.hub.rename": "Renombrar",
   "settings.hub.renameHelp":
@@ -929,6 +941,7 @@ export const es: Translations = {
   "hubDevice.name": "Nombre del dispositivo",
   "hubDevice.nameHelp": "El nombre que ven tus otros dispositivos en la lista.",
   "hubDevice.rename": "Renombrar",
+  "hubDevice.appId": "ID de la app",
   "hubDevice.kind": "Tipo",
   "hubDevice.profile": "Perfil",
   "hubDevice.kinds.phone": "Teléfono",

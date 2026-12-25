@@ -28,6 +28,8 @@ export type HubDevice = {
   pairedBy: string | null;
   lastSeen?: number;
   profile?: string | null;
+  appId?: string | null;
+  icon?: string | null;
 };
 //one person on the hub
 //butterfly stays empty on hubs before 0.12
@@ -56,6 +58,15 @@ export type HubProvider = { id: string; name: string; kind: 'ollama' | 'openai' 
 export type HostStatus = { running: boolean; installed: boolean; embedded: boolean; id: string | null };
 //a one time code and the link its qr shows
 export type HubInvite = { code: string; link: string };
+//a third-party pair/2 client waiting for scope approval
+export type PendingPair = {
+  id: string;
+  name: string;
+  kind: string;
+  appId: string | null;
+  icon?: string | null;
+  scopes: string[];
+};
 export type HubSettings = {
   lanDiscovery: boolean;
   shareProviders: boolean;
@@ -163,6 +174,10 @@ type NativeHub = {
   pairWithCode(deviceKey: string, code: string, deviceName: string, kind: string): Promise<PairedHub>;
   invite(deviceKey: string, hub: PairedHub): Promise<HubInvite>;
   inviteWatch(deviceKey: string, hub: PairedHub): Promise<boolean>;
+  //optional on older pinned clients
+  pairWatch?(deviceKey: string, hub: PairedHub): Promise<PendingPair | null>;
+  pairApprove?(deviceKey: string, hub: PairedHub, id: string, scopes: string[]): Promise<void>;
+  pairDeny?(deviceKey: string, hub: PairedHub, id: string): Promise<void>;
   qrSvg(text: string, dark: string, light: string): Promise<string>;
   //admin profiles only, older clients lack it
   hubSettings?(deviceKey: string, hub: PairedHub): Promise<HubSettings>;
@@ -448,6 +463,9 @@ type WebClient = {
   pairWithCode(code: string, deviceName: string, kind: string): Promise<PairedHub>;
   invite(hub: PairedHub): Promise<HubInvite>;
   inviteWatch(hub: PairedHub): Promise<boolean>;
+  pairWatch?(hub: PairedHub): Promise<PendingPair | null>;
+  pairApprove?(hub: PairedHub, id: string, scopes: string[]): Promise<void>;
+  pairDeny?(hub: PairedHub, id: string): Promise<void>;
   status(hub: PairedHub): Promise<HubStatus>;
   unpair(hub: PairedHub): Promise<void>;
   devices(hub: PairedHub): Promise<HubDevice[]>;
@@ -625,6 +643,18 @@ const webHub: NativeHub = {
     (await loadWebClient(deviceKey)).pairWithCode(code, deviceName, kind),
   invite: async (deviceKey, hub) => (await loadWebClient(deviceKey)).invite(hub),
   inviteWatch: async (deviceKey, hub) => (await loadWebClient(deviceKey)).inviteWatch(hub),
+  pairWatch: async (deviceKey, hub) => {
+    const client = await loadWebClient(deviceKey);
+    return client.pairWatch ? client.pairWatch(hub) : null;
+  },
+  pairApprove: async (deviceKey, hub, id, scopes) => {
+    const client = await loadWebClient(deviceKey);
+    if (client.pairApprove) await client.pairApprove(hub, id, scopes);
+  },
+  pairDeny: async (deviceKey, hub, id) => {
+    const client = await loadWebClient(deviceKey);
+    if (client.pairDeny) await client.pairDeny(hub, id);
+  },
   qrSvg: async (text, dark, light) => (await loadWebModule()).qrSvg(text, dark, light),
   status: async (deviceKey, hub) => (await loadWebClient(deviceKey)).status(hub),
   unpair: async (deviceKey, hub) => (await loadWebClient(deviceKey)).unpair(hub),
@@ -1011,6 +1041,28 @@ class SamplerHubServiceImpl {
 
   async inviteWatch(hub: PairedHub): Promise<boolean> {
     return this.native().inviteWatch(await this.deviceKey(), hub);
+  }
+
+  canApproveScopes(): boolean {
+    return !!native?.pairWatch;
+  }
+
+  async pairWatch(hub: PairedHub): Promise<PendingPair | null> {
+    const watch = this.native().pairWatch;
+    if (!watch) return null;
+    return watch(await this.deviceKey(), hub);
+  }
+
+  async pairApprove(hub: PairedHub, id: string, scopes: string[]): Promise<void> {
+    const approve = this.native().pairApprove;
+    if (!approve) return;
+    await approve(await this.deviceKey(), hub, id, scopes);
+  }
+
+  async pairDeny(hub: PairedHub, id: string): Promise<void> {
+    const deny = this.native().pairDeny;
+    if (!deny) return;
+    await deny(await this.deviceKey(), hub, id);
   }
 
   async qrSvg(text: string, dark: string, light: string): Promise<string> {

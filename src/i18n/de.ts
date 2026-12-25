@@ -585,6 +585,20 @@ export const de: Translations = {
     "Prüfe vor dem Bestätigen, ob das andere Gerät dieselben Ziffern anzeigt.",
   "hubQr.confirm": "Bestätigen",
   "hubQr.deny": "Ablehnen",
+  "hubQr.pairTitle": "{device} fordert Zugriff an",
+  "hubQr.pairHelp":
+    "Wähle aus, welche Berechtigungen du {appId} ({kind}) erteilen möchtest.",
+  "hubQr.scope.providers": "Lokale KI-Modelle auf dem Hub ausführen",
+  "hubQr.scope.mcp_use": "MCP-Werkzeuge deines Profils verwenden",
+  "hubQr.scope.app":
+    "Isolierte, verschlüsselte App-Daten speichern (max. 50 MB)",
+  "hubQr.scope.sync":
+    "Deine Opera-Unterhaltungen und Einstellungen lesen und schreiben",
+  "hubQr.scope.secrets":
+    "Auf deine gespeicherten Cloud-API-Schlüssel zugreifen",
+  "hubAuth.duplicateAppId":
+    "„{device}“ verwendet bereits {appId}. Stimme nur zu, wenn du dieselbe App auf einem neuen Gerät installierst.",
+  "hubQr.scope.mcp": "MCP-Server auf dem Hub installieren und verwalten",
   "settings.hub.renameLabel": "Name des Sampler Hub",
   "settings.hub.rename": "Umbenennen",
   "settings.hub.renameHelp":
@@ -943,6 +957,7 @@ export const de: Translations = {
   "hubDevice.nameHelp":
     "Der Name, den deine anderen Geräte in der Liste sehen.",
   "hubDevice.rename": "Umbenennen",
+  "hubDevice.appId": "App-ID",
   "hubDevice.kind": "Typ",
   "hubDevice.profile": "Profil",
   "hubDevice.kinds.phone": "Telefon",

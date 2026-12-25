@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,9 +11,10 @@ import {
   View,
 } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Mask, RadialGradient, Stop } from "react-native-svg";
-import { FontSizes, Fonts, Spacing, ThemeColors } from "../../../constants/theme";
+import { FontSizes, Fonts, Radius, Spacing, ThemeColors } from "../../../constants/theme";
 import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
+import { isSafeAppIcon } from "../../services/hub/appIdentity";
 import { type IconSource } from "../ui/AppIcon";
 import AppIcon from "../ui/AppIcon";
 import desktopDeviceIcon from "../../../assets/icons/laptop2.svg";
@@ -87,12 +89,14 @@ export type OrbitDevice = {
   name: string;
   kind: string;
   lastSeen?: number;
+  icon?: string | null;
 };
 
 export type OrbitNode = {
   key: string;
   name: string;
   icon: IconSource;
+  appIcon?: string;
   //red and linked to the hub
   connected: boolean;
   onPress?: () => void;
@@ -109,6 +113,7 @@ export function hubDeviceNodes(
     key: device.id,
     name: device.name,
     icon: HUB_DEVICE_ICONS[device.kind] ?? operaIcon,
+    appIcon: isSafeAppIcon(device.icon) ? device.icon : undefined,
     connected:
       device.id === thisDeviceId ||
       (!!device.lastSeen && devicesAt - device.lastSeen <= HUB_CONNECTED_WITHIN_S),
@@ -461,16 +466,26 @@ function OrbitItem({
                 styles.circle,
                 styles.nodeCircle,
                 { width: nodeSize, height: nodeSize, borderRadius: nodeSize / 2 },
-                node.connected && styles.nodeConnected,
+                node.appIcon
+                  ? styles.nodeAppIcon
+                  : node.connected && styles.nodeConnected,
               ],
-              node.connected ? "primary" : "surface",
+              node.connected && !node.appIcon ? "primary" : "surface",
             )({ pressed, hovered: false })}
           >
-            <AppIcon
-              source={node.icon}
-              style={{ width: ICON_SIZE * scale, height: ICON_SIZE * scale }}
-              tintColor={node.connected ? Colors.textOnPrimary : Colors.textPrimary}
-            />
+            {node.appIcon ? (
+              <Image
+                source={{ uri: node.appIcon }}
+                style={{ width: ICON_SIZE, height: ICON_SIZE, borderRadius: Radius.sm }}
+                resizeMode="contain"
+              />
+            ) : (
+              <AppIcon
+                source={node.icon}
+                style={{ width: ICON_SIZE * scale, height: ICON_SIZE * scale }}
+                tintColor={node.connected ? Colors.textOnPrimary : Colors.textPrimary}
+              />
+            )}
           </View>
         </Animated.View>
         <OrbitLabel
@@ -765,6 +780,11 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     nodeConnected: {
       backgroundColor: Colors.primary,
+    },
+    nodeAppIcon: {
+      backgroundColor: Colors.surface,
+      borderWidth: 2,
+      borderColor: Colors.border,
     },
     nodeIcon: {
       width: ICON_SIZE,

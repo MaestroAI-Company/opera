@@ -7783,18 +7783,6 @@ export default function SettingsDrawer({
                     : t("settings.llama.unavailable")}
                 </Text>
               )}
-              {capabilities.map((capability) => (
-                <View key={capability.id} style={styles.llamaCapability}>
-                  <AppIcon
-                    source={capability.icon}
-                    style={styles.llamaCapabilityIcon}
-                    tintColor={Colors.textSecondary}
-                  />
-                  <Text style={styles.llamaDetailMeta}>
-                    {capability.label}
-                  </Text>
-                </View>
-              ))}
             </View>
           </View>
 
@@ -7817,6 +7805,28 @@ export default function SettingsDrawer({
               onPress={() => resolved && confirmDownloadLlama(resolved)}
             />
           </Group>
+
+          {capabilities.length > 0 && (
+            <>
+              <Text style={[styles.settingLabel, styles.llamaDetailSection]}>
+                {t("settings.ollama.capabilities")}
+              </Text>
+              <View style={styles.llamaCapabilitiesRow}>
+                {capabilities.map((capability) => (
+                  <View key={capability.id} style={styles.llamaCapability}>
+                    <AppIcon
+                      source={capability.icon}
+                      style={styles.llamaCapabilityIcon}
+                      tintColor={Colors.textSecondary}
+                    />
+                    <Text style={styles.llamaDetailMeta}>
+                      {capability.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
 
           {description !== null && description !== "" && (
             <>
@@ -8343,6 +8353,9 @@ export default function SettingsDrawer({
     </DrawerSheet>
   );
 
+  const llamaAddModelTitle = (p: LlamaAddModelPage) =>
+    p === "search" ? t("settings.nav.search.title") : "Hugging Face";
+
   //add-model browser sheet over on-device sheet
   const llamaAddModelSheet = (
     <DrawerSheet
@@ -8357,7 +8370,7 @@ export default function SettingsDrawer({
         llamaAddModelPage !== "browse" ? handleLlamaAddModelBack : undefined
       }
       backPulseKey={llamaAddModelPage}
-      title={t("settings.llama.addModel")}
+      title={llamaAddModelTitle(llamaAddModelPage)}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8370,7 +8383,7 @@ export default function SettingsDrawer({
           height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.searchSheetDesktop}
+      desktopStyle={styles.llamaStoreSheetDesktop}
     >
       <SheetBody
         style={styles.llamaSheetBody}
@@ -8383,6 +8396,7 @@ export default function SettingsDrawer({
           page={llamaAddModelPage}
           parentOf={(p) => (p === "search" ? "browse" : null)}
           onBack={handleLlamaAddModelBack}
+          titleOf={llamaAddModelTitle}
           renderPage={(page) => (
             <SheetScrollView
               contentContainerStyle={styles.addModelSheetContent}
@@ -8421,7 +8435,7 @@ export default function SettingsDrawer({
     <DrawerSheet
       visible={llamaDetail !== null}
       onClose={() => setLlamaDetail(null)}
-      title={shownLlamaDetail?.repoId ?? t("settings.llama.addModel")}
+      title={shownLlamaDetail?.repoId ?? "Hugging Face"}
       mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
@@ -8432,7 +8446,7 @@ export default function SettingsDrawer({
           height: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.searchSheetDesktop}
+      desktopStyle={styles.llamaStoreSheetDesktop}
     >
       <SheetScrollView
         ref={addModelScrollRef}
@@ -11175,6 +11189,11 @@ const makeStyles = (Colors: ThemeColors) =>
       width: DESKTOP_SHEET_WIDTH,
       height: 560,
     },
+    //match sampler hub model store dimensions
+    llamaStoreSheetDesktop: {
+      width: 840,
+      height: "100%",
+    },
     serverSheetDesktop: {
       width: DESKTOP_SHEET_WIDTH,
     },
@@ -11208,6 +11227,13 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.caption,
       color: Colors.textSecondary,
       lineHeight: 20,
+    },
+    llamaCapabilitiesRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: Spacing.lg2,
+      marginTop: Spacing.xs,
+      paddingHorizontal: Spacing.md,
     },
     llamaCapability: {
       flexDirection: "row",

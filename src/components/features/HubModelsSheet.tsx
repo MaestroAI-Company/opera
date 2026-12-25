@@ -32,6 +32,7 @@ import Reanimated, {
     withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MODEL_CAPABILITY_KEYS } from "../../../constants/modelCapabilities";
 import {
     Fonts,
     FontSizes,
@@ -51,8 +52,10 @@ import {
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import {
+    fetchCatalogEntry,
     fetchModelDescription,
     formatBytes,
+    inferCatalogCapabilities,
     MIN_SEARCH_LENGTH,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
@@ -78,7 +81,25 @@ import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
 import PageStack from "./PageStack";
 
 import arrowIcon from "../../../assets/icons/arrow2.svg";
+import brainIcon from "../../../assets/icons/brain2.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
+import micIcon from "../../../assets/icons/microphone2.svg";
+import tool2Icon from "../../../assets/icons/tool2.svg";
+import visionIcon from "../../../assets/icons/visibility2.svg";
+
+type HubCapabilityId = "tools" | "vision" | "audio" | "thinking";
+const CAPABILITY_IDS: readonly HubCapabilityId[] = [
+  "tools",
+  "vision",
+  "audio",
+  "thinking",
+];
+const CAPABILITY_ICONS: Record<HubCapabilityId, typeof tool2Icon> = {
+  tools: tool2Icon,
+  vision: visionIcon,
+  audio: micIcon,
+  thinking: brainIcon,
+};
 
 const DESKTOP_CARD_WIDTH = 840;
 const DESKTOP_VERSIONS_WIDTH = 560;
@@ -106,6 +127,7 @@ type Detail = {
   file?: string;
   files: ModelFile[] | null;
   description?: string | null;
+  capabilities?: string[];
 };
 type Pending = { repo: string; file: string; size: number };
 
@@ -710,6 +732,13 @@ export default function HubModelsSheet({
         prev?.repo === repo ? { ...prev, description } : prev,
       ),
     );
+    fetchCatalogEntry(repo).then((entry) => {
+      const capabilities =
+        entry?.capabilities ?? inferCatalogCapabilities(repo, false);
+      setDetail((prev) =>
+        prev?.repo === repo ? { ...prev, capabilities } : prev,
+      );
+    });
     try {
       const files = await api.files(repo);
       setDetail((prev) =>
@@ -986,6 +1015,15 @@ export default function HubModelsSheet({
     if (!detail) return null;
     const { repo, name, files, description } = detail;
     const publisher = hubModelPublisher(name)?.publisher;
+    const capabilities = (detail.capabilities ?? [])
+      .filter((c): c is HubCapabilityId =>
+        CAPABILITY_IDS.includes(c as HubCapabilityId),
+      )
+      .map((c) => ({
+        id: c,
+        label: t(MODEL_CAPABILITY_KEYS[c]),
+        icon: CAPABILITY_ICONS[c],
+      }));
     const allBusy = !files?.length || files.every((f) => isFileBusy(f.file));
     const allInstalled =
       !!files?.length && files.every((f) => installed.has(f.file));
@@ -1060,6 +1098,28 @@ export default function HubModelsSheet({
             <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
               {error}
             </Text>
+          )}
+
+          {capabilities.length > 0 && (
+            <>
+              <Text style={[styles.settingLabel, styles.detailSection]}>
+                {t("settings.ollama.capabilities")}
+              </Text>
+              <View style={styles.capabilitiesRow}>
+                {capabilities.map((capability) => (
+                  <View key={capability.id} style={styles.capability}>
+                    <AppIcon
+                      source={capability.icon}
+                      style={styles.capabilityIcon}
+                      tintColor={Colors.textSecondary}
+                    />
+                    <Text style={styles.capabilityLabel}>
+                      {capability.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
           )}
 
           <Text style={[styles.settingLabel, styles.detailSection]}>
@@ -1612,5 +1672,27 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     detailSection: {
       marginTop: Spacing.xxl,
+    },
+    capabilitiesRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: Spacing.lg2,
+      marginTop: Spacing.xs,
+      paddingHorizontal: Spacing.md,
+    },
+    capability: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xs2,
+    },
+    capabilityIcon: {
+      width: 14,
+      height: 14,
+    },
+    capabilityLabel: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textSecondary,
+      lineHeight: 20,
     },
   });

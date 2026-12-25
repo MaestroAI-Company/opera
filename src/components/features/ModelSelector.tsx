@@ -1339,10 +1339,10 @@ export function ModelSelectorDrawer({
 
       {showTokenWindow && (
         <View style={[styles.contentCard, styles.downloadProgressRow]}>
-          <ProgressBar progress={usedTokens / contextWindow} animated={false} />
           <Text style={styles.tokenMaxLabel}>
             {t("modelSelector.tokenWindow")} : {usedTokens} / {contextWindow}
           </Text>
+          <ProgressBar progress={usedTokens / contextWindow} animated={false} />
         </View>
       )}
     </>

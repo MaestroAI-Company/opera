@@ -596,9 +596,44 @@ export const de: Translations = {
     "Deine Opera-Unterhaltungen und Einstellungen lesen und schreiben",
   "hubQr.scope.secrets":
     "Auf deine gespeicherten Cloud-API-Schlüssel zugreifen",
+  "hubQr.scope.mcp": "MCP-Server auf dem Hub installieren und verwalten",
+  "hubAuth.title": "App autorisieren",
+  "hubAuth.loading": "Deine Verbindung zum Sampler Hub wird geprüft...",
+  "hubAuth.working": "Berechtigungen werden gespeichert...",
+  "hubAuth.help":
+    "Wähle aus, welche Berechtigungen {appId} auf {hub} erhält.",
+  "hubAuth.closing": "Autorisiert. Wird in {seconds}s geschlossen...",
+  "hubAuth.done": "Autorisiert. Du kannst diesen Tab schließen.",
+  "hubAuth.deniedClosing":
+    "Zugriff verweigert. Wird in {seconds}s geschlossen...",
+  "hubAuth.denied": "Zugriff verweigert. Du kannst diesen Tab schließen.",
+  "hubAuth.invalid":
+    "Dieser Autorisierungslink ist ungültig oder unvollständig.",
+  "hubAuth.unpaired":
+    "Verbinde diesen Browser zuerst in Opera mit einem Sampler Hub.",
+  "hubAuth.failed":
+    "Diese App konnte nicht autorisiert werden. Versuche es erneut.",
+  "hubAuth.unlockTitle": "Dein Profil entsperren",
+  "hubAuth.unlockHelp":
+    "Melde dich bei deinem Profil auf {hub} an, um fortzufahren.",
+  "hubAuth.passwordPlaceholder": "Profilpasswort",
+  "hubAuth.unlock": "Entsperren",
+  "hubAuth.unlockFailed":
+    "Falsches Passwort oder Profil konnte nicht entsperrt werden.",
+  "hubAuth.connectTitle": "Mit einem Sampler Hub verbinden",
+  "hubAuth.connectHelp":
+    "Gib einen Kopplungscode ein oder melde dich mit einem Passkey an, um fortzufahren.",
+  "hubAuth.codePlaceholder": "Kopplungscode oder opera://hub/pair-Link",
+  "hubAuth.connect": "Verbinden",
+  "hubAuth.connectPasskey": "Mit Passkey anmelden",
+  "hubAuth.connectFailed":
+    "Verbindung zum Hub nicht möglich. Prüfe den Code und versuche es erneut.",
+  "hubAuth.adminRequired":
+    "Zum Autorisieren von Drittanbieter-Apps ist ein Admin-Profil erforderlich.",
   "hubAuth.duplicateAppId":
     "„{device}“ verwendet bereits {appId}. Stimme nur zu, wenn du dieselbe App auf einem neuen Gerät installierst.",
-  "hubQr.scope.mcp": "MCP-Server auf dem Hub installieren und verwalten",
+  "hubAuth.originMismatch":
+    "Die Website {origin} stimmt nicht mit der App-Kennung {appId} überein.",
   "settings.hub.renameLabel": "Name des Sampler Hub",
   "settings.hub.rename": "Umbenennen",
   "settings.hub.renameHelp":
@@ -957,8 +992,8 @@ export const de: Translations = {
   "hubDevice.nameHelp":
     "Der Name, den deine anderen Geräte in der Liste sehen.",
   "hubDevice.rename": "Umbenennen",
-  "hubDevice.appId": "App-ID",
   "hubDevice.kind": "Typ",
+  "hubDevice.appId": "App-ID",
   "hubDevice.profile": "Profil",
   "hubDevice.kinds.phone": "Telefon",
   "hubDevice.kinds.desktop": "Computer",

@@ -64,8 +64,8 @@ export type PendingPair = {
   name: string;
   kind: string;
   appId: string | null;
-  icon?: string | null;
   scopes: string[];
+  icon?: string | null;
 };
 export type HubSettings = {
   lanDiscovery: boolean;
@@ -178,6 +178,16 @@ type NativeHub = {
   pairWatch?(deviceKey: string, hub: PairedHub): Promise<PendingPair | null>;
   pairApprove?(deviceKey: string, hub: PairedHub, id: string, scopes: string[]): Promise<void>;
   pairDeny?(deviceKey: string, hub: PairedHub, id: string): Promise<void>;
+  authorizeDevice?(
+    deviceKey: string,
+    hub: PairedHub,
+    id: string,
+    name: string,
+    kind: string,
+    appId: string | null,
+    scopes: string[],
+    icon?: string | null,
+  ): Promise<string[] | null>;
   qrSvg(text: string, dark: string, light: string): Promise<string>;
   //admin profiles only, older clients lack it
   hubSettings?(deviceKey: string, hub: PairedHub): Promise<HubSettings>;
@@ -466,6 +476,15 @@ type WebClient = {
   pairWatch?(hub: PairedHub): Promise<PendingPair | null>;
   pairApprove?(hub: PairedHub, id: string, scopes: string[]): Promise<void>;
   pairDeny?(hub: PairedHub, id: string): Promise<void>;
+  authorizeDevice?(
+    hub: PairedHub,
+    id: string,
+    name: string,
+    kind: string,
+    appId: string | null,
+    scopes: string[],
+    icon?: string | null,
+  ): Promise<string[]>;
   status(hub: PairedHub): Promise<HubStatus>;
   unpair(hub: PairedHub): Promise<void>;
   devices(hub: PairedHub): Promise<HubDevice[]>;
@@ -655,6 +674,11 @@ const webHub: NativeHub = {
     const client = await loadWebClient(deviceKey);
     if (client.pairDeny) await client.pairDeny(hub, id);
   },
+  authorizeDevice: async (deviceKey, hub, id, name, kind, appId, scopes, icon) => {
+    const client = await loadWebClient(deviceKey);
+    if (!client.authorizeDevice) return null;
+    return client.authorizeDevice(hub, id, name, kind, appId, scopes, icon ?? null);
+  },
   qrSvg: async (text, dark, light) => (await loadWebModule()).qrSvg(text, dark, light),
   status: async (deviceKey, hub) => (await loadWebClient(deviceKey)).status(hub),
   unpair: async (deviceKey, hub) => (await loadWebClient(deviceKey)).unpair(hub),
@@ -805,6 +829,23 @@ class SamplerHubServiceImpl {
   async getProfile(): Promise<HubProfile | null> {
     const stored = await this.storedProfile();
     return stored?.profile ?? null;
+  }
+
+  //profile credentials for oauth callbacks
+  async getProfileCredentials(): Promise<{
+    profileId: string;
+    profileName: string;
+    profileRole: 'admin' | 'member';
+    key: string;
+  } | null> {
+    const stored = await this.storedProfile();
+    if (!stored) return null;
+    return {
+      profileId: stored.profile.id,
+      profileName: stored.profile.name,
+      profileRole: stored.profile.role,
+      key: stored.key,
+    };
   }
 
   async profiles(hub: PairedHub): Promise<HubProfile[]> {
@@ -1063,6 +1104,24 @@ class SamplerHubServiceImpl {
     const deny = this.native().pairDeny;
     if (!deny) return;
     await deny(await this.deviceKey(), hub, id);
+  }
+
+  canAuthorizeDevice(): boolean {
+    return !!native?.authorizeDevice;
+  }
+
+  async authorizeDevice(
+    hub: PairedHub,
+    id: string,
+    name: string,
+    kind: string,
+    appId: string | null,
+    scopes: string[],
+    icon?: string | null,
+  ): Promise<string[] | null> {
+    const auth = this.native().authorizeDevice;
+    if (!auth) return null;
+    return auth(await this.deviceKey(), hub, id, name, kind, appId, scopes, icon);
   }
 
   async qrSvg(text: string, dark: string, light: string): Promise<string> {

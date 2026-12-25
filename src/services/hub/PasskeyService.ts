@@ -1,6 +1,7 @@
 import * as Device from "expo-device";
 import { NativeModules, Platform } from "react-native";
 import { Settings } from "../settings/SettingsService";
+import { isBetaBuild } from "../updates/webBeta";
 import {
   DEFAULT_PASSKEY_ORIGIN,
   DEFAULT_PASSKEY_RP_ID,
@@ -28,6 +29,7 @@ function currentTarget() {
     windowOrigin:
       typeof window !== "undefined" ? window.location.origin : undefined,
     configuredUrl: Settings.getCached().operaInstanceUrl,
+    isBeta: isBetaBuild(),
   });
 }
 
@@ -114,8 +116,7 @@ async function browserCreate(
   prfSalt: string,
   excludeIds: string[],
 ): Promise<CreateCeremonyResult> {
-  const rpId = window.location.hostname;
-  const origin = window.location.origin;
+  const { rpId, origin } = currentTarget();
   const credential = (await navigator.credentials.create({
     publicKey: {
       rp: { name: "Opera", id: rpId },
@@ -184,7 +185,7 @@ async function browserGet(
 ): Promise<GetCeremonyResult> {
   const credential = (await navigator.credentials.get({
     publicKey: {
-      rpId: window.location.hostname,
+      rpId: currentTarget().rpId,
       challenge: fromBase64Url(challenge),
       userVerification: "required",
       extensions: {

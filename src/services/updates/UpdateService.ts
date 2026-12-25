@@ -1,9 +1,16 @@
 import Constants from 'expo-constants';
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { Platform } from 'react-native';
 import { formatBytes } from '../ai/providers/huggingFaceCatalog';
 import { universalFetch } from '../ai/utils/universalFetch';
 import { Settings } from '../settings/SettingsService';
 import { isAppStore, isTauri } from '../platform';
+import {
+  isBetaWebHost,
+  isOfficialWebHost,
+  readWebBetaCookie,
+  switchWebBetaChannel,
+} from './webBeta';
 
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases/latest';
 const RELEASE_TAG_URL = 'https://api.github.com/repos/MaestroAI-Company/opera/releases/tags/';
@@ -144,11 +151,40 @@ export async function setUpdateChecks(enabled: boolean): Promise<void> {
   cachedRelease = null;
 }
 
+export function canToggleBetaChannel(): boolean {
+  if (isTauri) return true;
+  return (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    isOfficialWebHost(window.location.hostname)
+  );
+}
+
 export async function getBetaChannel(): Promise<boolean> {
-  return isTauri && (await Settings.getLocal(BETA_CHANNEL_KEY)) === 'true';
+  if (isTauri) return (await Settings.getLocal(BETA_CHANNEL_KEY)) === 'true';
+  if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    isOfficialWebHost(window.location.hostname)
+  ) {
+    return (
+      readWebBetaCookie(document.cookie) ??
+      isBetaWebHost(window.location.hostname)
+    );
+  }
+  return false;
 }
 
 export async function setBetaChannel(enabled: boolean): Promise<void> {
+  if (
+    !isTauri &&
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    isOfficialWebHost(window.location.hostname)
+  ) {
+    switchWebBetaChannel(enabled);
+    return;
+  }
   await Settings.setLocal(BETA_CHANNEL_KEY, String(enabled));
   //next check uses new channel
   cachedAt = 0;

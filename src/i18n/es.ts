@@ -582,9 +582,42 @@ export const es: Translations = {
   "hubQr.scope.sync":
     "Leer y escribir tus conversaciones y ajustes de Opera",
   "hubQr.scope.secrets": "Acceder a tus claves de API en la nube guardadas",
+  "hubQr.scope.mcp": "Instalar y gestionar servidores MCP en el hub",
+  "hubAuth.title": "Autorizar una aplicación",
+  "hubAuth.loading": "Comprobando tu conexión con Sampler Hub...",
+  "hubAuth.working": "Guardando permisos...",
+  "hubAuth.help": "Elige qué permisos recibe {appId} en {hub}.",
+  "hubAuth.closing": "Autorizado. Cerrando en {seconds}s...",
+  "hubAuth.done": "Autorizado. Puedes cerrar esta pestaña.",
+  "hubAuth.deniedClosing": "Acceso rechazado. Cerrando en {seconds}s...",
+  "hubAuth.denied": "Acceso rechazado. Puedes cerrar esta pestaña.",
+  "hubAuth.invalid":
+    "Este enlace de autorización no es válido o está incompleto.",
+  "hubAuth.unpaired":
+    "Conecta primero este navegador a un Sampler Hub en Opera.",
+  "hubAuth.failed":
+    "No se pudo autorizar esta aplicación. Inténtalo de nuevo.",
+  "hubAuth.unlockTitle": "Desbloquea tu perfil",
+  "hubAuth.unlockHelp":
+    "Inicia sesión en tu perfil en {hub} para continuar.",
+  "hubAuth.passwordPlaceholder": "Contraseña del perfil",
+  "hubAuth.unlock": "Desbloquear",
+  "hubAuth.unlockFailed":
+    "Contraseña incorrecta o no se pudo desbloquear el perfil.",
+  "hubAuth.connectTitle": "Conectar a un Sampler Hub",
+  "hubAuth.connectHelp":
+    "Introduce un código de vinculación o inicia sesión con una passkey para continuar.",
+  "hubAuth.codePlaceholder": "Código de vinculación o enlace opera://hub/pair",
+  "hubAuth.connect": "Conectar",
+  "hubAuth.connectPasskey": "Iniciar sesión con una passkey",
+  "hubAuth.connectFailed":
+    "No se pudo conectar con el hub. Comprueba el código e inténtalo de nuevo.",
+  "hubAuth.adminRequired":
+    "Se requiere un perfil de administrador para autorizar aplicaciones de terceros.",
   "hubAuth.duplicateAppId":
     "\"{device}\" ya usa {appId}. Aprueba solo si estás instalando la misma aplicación en un dispositivo nuevo.",
-  "hubQr.scope.mcp": "Instalar y gestionar servidores MCP en el hub",
+  "hubAuth.originMismatch":
+    "El sitio {origin} no coincide con el identificador de aplicación {appId}.",
   "settings.hub.renameLabel": "Nombre del Sampler Hub",
   "settings.hub.rename": "Renombrar",
   "settings.hub.renameHelp":
@@ -941,8 +974,8 @@ export const es: Translations = {
   "hubDevice.name": "Nombre del dispositivo",
   "hubDevice.nameHelp": "El nombre que ven tus otros dispositivos en la lista.",
   "hubDevice.rename": "Renombrar",
-  "hubDevice.appId": "ID de la app",
   "hubDevice.kind": "Tipo",
+  "hubDevice.appId": "ID de la app",
   "hubDevice.profile": "Perfil",
   "hubDevice.kinds.phone": "Teléfono",
   "hubDevice.kinds.desktop": "Ordenador",

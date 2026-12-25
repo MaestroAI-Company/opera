@@ -308,6 +308,7 @@ import {
 } from "../../services/desktop/launchAtStartup";
 import {
   BANNER_SIZE,
+  canToggleBetaChannel,
   getAvailableUpdate,
   getBetaChannel,
   getCurrentReleaseNotes,
@@ -4827,10 +4828,13 @@ export default function SettingsDrawer({
         </View>
       )}
 
-      {isTauri && (
+      {canToggleBetaChannel() && (
         <View style={styles.contentCard}>
           <View
-            style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
+            style={[
+              styles.settingRowVertical,
+              { marginBottom: isTauri ? Spacing.md : 0 },
+            ]}
           >
             <View style={styles.toggleGroupRow}>
               <View style={styles.toggleGroupContent}>
@@ -4844,28 +4848,35 @@ export default function SettingsDrawer({
               <Toggle checked={betaChannel} onToggle={setBetaChannelValue} />
             </View>
           </View>
-          <View
-            style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
-          >
-            <View style={styles.toggleGroupRow}>
-              <View style={styles.toggleGroupContent}>
-                <Text style={styles.settingLabel}>
-                  {t("settings.update.checks")}
-                </Text>
-                <Text style={styles.helpText}>
-                  {t("settings.update.checksHelp")}
-                </Text>
+          {isTauri && (
+            <>
+              <View
+                style={[styles.settingRowVertical, { marginBottom: Spacing.md }]}
+              >
+                <View style={styles.toggleGroupRow}>
+                  <View style={styles.toggleGroupContent}>
+                    <Text style={styles.settingLabel}>
+                      {t("settings.update.checks")}
+                    </Text>
+                    <Text style={styles.helpText}>
+                      {t("settings.update.checksHelp")}
+                    </Text>
+                  </View>
+                  <Toggle
+                    checked={updateChecks}
+                    onToggle={setUpdateChecksValue}
+                  />
+                </View>
               </View>
-              <Toggle checked={updateChecks} onToggle={setUpdateChecksValue} />
-            </View>
-          </View>
-          <Group>
-            <ActionButton
-              icon={reconnectIcon}
-              label={t("settings.update.checkNow")}
-              onPress={checkUpdateNow}
-            />
-          </Group>
+              <Group>
+                <ActionButton
+                  icon={reconnectIcon}
+                  label={t("settings.update.checkNow")}
+                  onPress={checkUpdateNow}
+                />
+              </Group>
+            </>
+          )}
         </View>
       )}
 

@@ -3,16 +3,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  BETA_PASSKEY_HOST,
+  BETA_PASSKEY_ORIGIN,
   DEFAULT_PASSKEY_ORIGIN,
   DEFAULT_PASSKEY_RP_ID,
   resolvePasskeyTarget,
   resolvePlatformPasskeyTarget,
 } from '../src/services/hub/passkeyTarget.ts';
+import { resolveWebBetaRedirect } from '../src/services/updates/webBeta.ts';
 
 const DEFAULT_TARGET = {
   rpId: DEFAULT_PASSKEY_RP_ID,
   origin: DEFAULT_PASSKEY_ORIGIN,
   baseUrl: DEFAULT_PASSKEY_ORIGIN,
+};
+
+const BETA_TARGET = {
+  rpId: DEFAULT_PASSKEY_RP_ID,
+  origin: BETA_PASSKEY_ORIGIN,
+  baseUrl: BETA_PASSKEY_ORIGIN,
 };
 
 test('resolvePasskeyTarget resolves valid configured URLs and normalizes output', () => {
@@ -140,4 +149,81 @@ test('static wiring connects PasskeyService to Settings and passkeyTarget', () =
   assert.match(passkeyService, /import\s+\{\s*Settings\s*\}\s+from\s+['"]\.\.\/settings\/SettingsService['"]/);
   assert.match(passkeyService, /resolvePlatformPasskeyTarget/);
   assert.match(passkeyService, /Settings\.getCached\(\)\.operaInstanceUrl/);
+});
+
+test('beta.chat.maestroai.company shares rpId with chat.maestroai.company', () => {
+  assert.deepEqual(resolvePasskeyTarget('', true), BETA_TARGET);
+  assert.deepEqual(resolvePasskeyTarget(BETA_PASSKEY_ORIGIN), BETA_TARGET);
+
+  assert.deepEqual(
+    resolvePlatformPasskeyTarget({
+      platform: 'web',
+      isTauri: false,
+      windowHostname: BETA_PASSKEY_HOST,
+      windowOrigin: BETA_PASSKEY_ORIGIN,
+    }),
+    BETA_TARGET,
+  );
+
+  assert.deepEqual(
+    resolvePlatformPasskeyTarget({
+      platform: 'android',
+      isTauri: false,
+      isBeta: true,
+    }),
+    BETA_TARGET,
+  );
+
+  assert.deepEqual(
+    resolvePlatformPasskeyTarget({
+      platform: 'web',
+      isTauri: true,
+      windowHostname: 'tauri.localhost',
+      windowOrigin: 'https://tauri.localhost',
+      isBeta: true,
+    }),
+    BETA_TARGET,
+  );
+});
+
+test('resolveWebBetaRedirect switches between prod and beta keeping path query and hash', () => {
+  assert.equal(
+    resolveWebBetaRedirect(
+      'https://chat.maestroai.company/authorize?foo=1#token=abc',
+      'opera_beta=true',
+    ),
+    'https://beta.chat.maestroai.company/authorize?foo=1#token=abc',
+  );
+
+  assert.equal(
+    resolveWebBetaRedirect(
+      'https://beta.chat.maestroai.company/passkey#payload=xyz',
+      'opera_beta=false',
+    ),
+    'https://chat.maestroai.company/passkey#payload=xyz',
+  );
+
+  assert.equal(
+    resolveWebBetaRedirect(
+      'https://beta.chat.maestroai.company/authorize#x',
+      'opera_beta=true',
+    ),
+    null,
+  );
+
+  assert.equal(
+    resolveWebBetaRedirect(
+      'https://chat.maestroai.company/authorize#x',
+      '',
+    ),
+    null,
+  );
+
+  assert.equal(
+    resolveWebBetaRedirect(
+      'https://opera.alice.fr/authorize#x',
+      'opera_beta=true',
+    ),
+    null,
+  );
 });

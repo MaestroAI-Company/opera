@@ -30,6 +30,7 @@ import { installCrashHandler } from "../services/logging/CrashReporter";
 import { installLogger } from "../services/logging/Logger";
 import { setupQuickActions } from "../services/quickActions/QuickActionsService";
 import { loadRuntimeConfig } from "../services/runtimeConfig";
+import { applyWebBetaRedirect } from "../services/updates/webBeta";
 import { initWidgets } from "../services/widgets/WidgetService";
 import "../services/widgets/registerWidgets";
 
@@ -45,6 +46,8 @@ SplashScreen.preventAutoHideAsync();
 
 //expo static analysis runs without window
 if (typeof window !== "undefined") {
+  applyWebBetaRedirect();
+
   //resolve palette before first paint
   initTheme();
 

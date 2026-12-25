@@ -5,6 +5,7 @@ import type { Conversation, Message } from '../db/DatabaseService';
 import { getRuntimeConfig, loadRuntimeConfig } from '../runtimeConfig';
 import { resolveOperaShareInstanceUrl, resolveSharePasteHost } from '../runtimeConfigParser';
 import { Settings } from '../settings/SettingsService';
+import { defaultOperaInstanceUrl } from '../updates/webBeta';
 import { base58Decode, base58Encode, base64ToBytes, base64UrlDecode, base64UrlEncode } from './encoding';
 import { PasteCryptoImpl } from './pasteCrypto';
 import { createPaste, readPaste, type Adata } from './privateBin';
@@ -29,7 +30,7 @@ export function resolveOperaInstanceUrl(): string {
   return resolveOperaShareInstanceUrl(
     Settings.getCached().operaInstanceUrl,
     browserHttpsOrigin(),
-    DEFAULT_OPERA_INSTANCE_URL,
+    defaultOperaInstanceUrl(),
   );
 }
 

@@ -1096,6 +1096,10 @@ export const es: Translations = {
   "settings.transcribeLocally.helpWeb":
     "Procesa las transcripciones de audio en tu dispositivo en lugar de usar el modelo seleccionado.",
 
+  "settings.operaInstance.label": "Instancia predeterminada de Opera",
+  "settings.operaInstance.help":
+    "Dirección web usada para los enlaces de conversaciones compartidas. Déjalo vacío para usar chat.maestroai.company, o escribe la dirección de tu propia instancia web de Opera autoalojada.",
+
   "settings.sharing.label": "Compartir conversaciones",
   "settings.sharing.help":
     "Las conversaciones compartidas se cifran en tu dispositivo antes de subirse, y la clave de descifrado viaja solo en el enlace, nunca al servidor.",

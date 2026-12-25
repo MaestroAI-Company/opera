@@ -1840,6 +1840,7 @@ export default function SettingsDrawer({
   const [closeToTray, setCloseToTrayState] = useState(true);
   const [overlayScreenSelection, setOverlayScreenSelectionState] =
     useState(false);
+  const [operaInstanceUrl, setOperaInstanceUrlState] = useState("");
   const [shareInstanceUrl, setShareInstanceUrlState] = useState("");
   const [showRemoteImages, setShowRemoteImagesState] = useState(false);
   const [lockScreenConsent, setLockScreenConsentState] = useState(true);
@@ -2289,6 +2290,7 @@ export default function SettingsDrawer({
       setCloseToTrayState(s.closeToTray);
       setOverlayScreenSelectionState(s.overlayScreenSelection);
       setModelFailoverState(s.modelFailover);
+      setOperaInstanceUrlState(s.operaInstanceUrl || "");
       setShareInstanceUrlState(s.shareInstanceUrl || "");
       setShowRemoteImagesState(s.showRemoteImages);
       setLockScreenConsentState(s.lockScreenConsent);
@@ -3658,6 +3660,11 @@ export default function SettingsDrawer({
   const setName = (v: string) => {
     setNameState(v);
     Settings.set("name", v);
+  };
+
+  const setOperaInstanceUrl = (v: string) => {
+    setOperaInstanceUrlState(v);
+    Settings.set("operaInstanceUrl", v.trim());
   };
 
   const setShareInstanceUrl = (v: string) => {
@@ -5273,6 +5280,30 @@ export default function SettingsDrawer({
             </View>
             <Toggle checked={llamaForceLoad} onToggle={setLlamaForceLoad} />
           </View>
+        </View>
+      </View>
+
+      {/* opera web instance card */}
+      <View style={styles.contentCard}>
+        <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
+          <Text style={styles.settingLabel}>
+            {t("settings.operaInstance.label")}
+          </Text>
+          <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+            {t("settings.operaInstance.help")}
+          </Text>
+
+          <Group>
+            <TextInputField
+              icon={hyperlinkIcon}
+              placeholder="https://chat.maestroai.company/"
+              value={operaInstanceUrl}
+              onChangeText={setOperaInstanceUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+            />
+          </Group>
         </View>
       </View>
 

@@ -1111,6 +1111,10 @@ export const de: Translations = {
   "settings.transcribeLocally.helpWeb":
     "Verarbeitet Audiotranskriptionen lokal auf deinem Gerät, statt das ausgewählte Modell zu nutzen.",
 
+  "settings.operaInstance.label": "Standard-Opera-Instanz",
+  "settings.operaInstance.help":
+    "Webadresse, die für Links zu geteilten Unterhaltungen verwendet wird. Lass das Feld leer, um chat.maestroai.company zu nutzen, oder gib die Adresse deiner eigenen selbst gehosteten Opera-Webinstanz ein.",
+
   "settings.sharing.label": "Unterhaltungen teilen",
   "settings.sharing.help":
     "Geteilte Unterhaltungen werden auf deinem Gerät verschlüsselt, bevor sie hochgeladen werden. Der Schlüssel zur Entschlüsselung wandert nur im Link mit, nie zum Server.",

@@ -55,6 +55,7 @@ export type AppSettings = {
   dreamWakeWord: boolean;
   assistantPromptDismissed: boolean;
   hasSeenAssistantOverlay: boolean;
+  operaInstanceUrl: string;
   shareInstanceUrl: string;
   llamaForceLoad: boolean;
   llamaContextLength: number;
@@ -134,6 +135,8 @@ export const BASE_DEFAULTS: AppSettings = {
   dreamWakeWord: true,
   assistantPromptDismissed: false,
   hasSeenAssistantOverlay: false,
+  //empty means the built-in opera web instance
+  operaInstanceUrl: '',
   //empty means the built-in privatebin instance
   shareInstanceUrl: '',
   llamaForceLoad: false,

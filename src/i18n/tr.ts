@@ -984,6 +984,10 @@ export const tr = {
   "settings.transcribeLocally.helpWeb":
     "Seçili model yerine ses dökümlerini yerel olarak cihazınızda işleyin.",
 
+  "settings.operaInstance.label": "Varsayılan Opera örneği",
+  "settings.operaInstance.help":
+    "Paylaşılan sohbet bağlantıları için kullanılan web adresi. chat.maestroai.company kullanmak için bunu boş bırakın veya kendi barındırdığınız Opera web örneğinin adresini girin.",
+
   "settings.sharing.label": "Sohbet paylaşımı",
   "settings.sharing.help":
     "Paylaşılan sohbetler yüklenmeden önce cihazınızda şifrelenir ve şifre çözme anahtarı yalnızca bağlantıda taşınır, asla sunucuya gönderilmez.",

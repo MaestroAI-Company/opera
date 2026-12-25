@@ -9,17 +9,42 @@ import { createPaste, readPaste, type Adata } from './privateBin';
 import { SHARE_QUERY_PARAM } from './shareLink';
 import type { SharedMessage, SharedPayload } from './types';
 
-const SHARE_BASE_URL = 'https://chat.maestroai.company/';
+export const DEFAULT_OPERA_INSTANCE_URL = 'https://chat.maestroai.company/';
 const DEFAULT_PASTE_HOST = 'https://privatebin.net/';
 const PASTE_EXPIRE = '3day';
 
 //a bare domain is still a usable instance
-function normalizePasteHost(url: string): string {
+function normalizeInstanceUrl(url: string, fallback: string): string {
   const trimmed = url.trim();
-  if (!trimmed) return DEFAULT_PASTE_HOST;
-  const hasScheme = trimmed.startsWith('http://') || trimmed.startsWith('https://');
+  if (!trimmed) return fallback;
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
   const withScheme = hasScheme ? trimmed : `https://${trimmed}`;
-  return withScheme.endsWith('/') ? withScheme : `${withScheme}/`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return fallback;
+    const base = `${parsed.origin}${parsed.pathname}`;
+    return base.endsWith('/') ? base : `${base}/`;
+  } catch {
+    return fallback;
+  }
+}
+
+function normalizePasteHost(url: string): string {
+  return normalizeInstanceUrl(url, DEFAULT_PASTE_HOST);
+}
+
+function defaultOperaInstanceUrl(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && !('__TAURI_INTERNALS__' in window)) {
+    try {
+      const current = new URL(window.location.href);
+      if (current.protocol === 'https:') return `${current.origin}/`;
+    } catch {}
+  }
+  return DEFAULT_OPERA_INSTANCE_URL;
+}
+
+export function resolveOperaInstanceUrl(): string {
+  return normalizeInstanceUrl(Settings.getCached().operaInstanceUrl, defaultOperaInstanceUrl());
 }
 
 export function resolvePasteHost(): string {
@@ -114,7 +139,7 @@ export async function shareConversation(
   const sealed = await PasteCryptoImpl.aesGcmEncrypt(key, iv, strToU8(JSON.stringify(adata)), compressed);
 
   const id = await createPaste(host, { v: 2, adata, ct: toBase64(sealed), meta: { expire: PASTE_EXPIRE } });
-  return `${SHARE_BASE_URL}?${SHARE_QUERY_PARAM}=${encodeURIComponent(id)}#${encodeSecret(keyBytes, host)}`;
+  return `${resolveOperaInstanceUrl()}?${SHARE_QUERY_PARAM}=${encodeURIComponent(id)}#${encodeSecret(keyBytes, host)}`;
 }
 
 //a receiver-owned data uri is safe to render, anything else can phone home on open

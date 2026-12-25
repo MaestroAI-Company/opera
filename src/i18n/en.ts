@@ -1105,6 +1105,10 @@ export const en = {
   "settings.transcribeLocally.helpWeb":
     "Process audio transcriptions locally on your device instead of using the selected model.",
 
+  "settings.operaInstance.label": "Default Opera instance",
+  "settings.operaInstance.help":
+    "Web address used for shared conversation links. Leave this empty to use chat.maestroai.company, or enter the address of your own self-hosted Opera web instance.",
+
   "settings.sharing.label": "Conversation sharing",
   "settings.sharing.help":
     "Shared conversations are encrypted on your device before they are uploaded, and the decryption key travels only in the link, never to the server.",

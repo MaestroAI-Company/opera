@@ -104,6 +104,7 @@
     "ios": "expo run:ios",
     "preweb": "node scripts/build-hub-client.mjs web",
     "web": "expo start --web",
+    "test": "node --test scripts/test-web-config.mjs",
     "lint": "expo lint",
     "tauri": "tauri",
     "desktop": "tauri dev",

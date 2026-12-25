@@ -29,6 +29,7 @@ import { initAppIcon } from "../services/appIcon";
 import { installCrashHandler } from "../services/logging/CrashReporter";
 import { installLogger } from "../services/logging/Logger";
 import { setupQuickActions } from "../services/quickActions/QuickActionsService";
+import { loadRuntimeConfig } from "../services/runtimeConfig";
 import { initWidgets } from "../services/widgets/WidgetService";
 import "../services/widgets/registerWidgets";
 
@@ -58,6 +59,9 @@ if (typeof window !== "undefined") {
 
   //crash reported on next launch
   installCrashHandler();
+
+  //self-hosted web config loads in background
+  loadRuntimeConfig();
 }
 
 //bug reports carry console output

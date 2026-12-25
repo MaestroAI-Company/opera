@@ -2,6 +2,8 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import { Platform } from 'react-native';
 import { arrayBufferToBase64 } from '../ai/utils/base64';
 import type { Conversation, Message } from '../db/DatabaseService';
+import { getRuntimeConfig, loadRuntimeConfig } from '../runtimeConfig';
+import { resolveOperaShareInstanceUrl, resolveSharePasteHost } from '../runtimeConfigParser';
 import { Settings } from '../settings/SettingsService';
 import { base58Decode, base58Encode, base64ToBytes, base64UrlDecode, base64UrlEncode } from './encoding';
 import { PasteCryptoImpl } from './pasteCrypto';
@@ -13,42 +15,30 @@ export const DEFAULT_OPERA_INSTANCE_URL = 'https://chat.maestroai.company/';
 const DEFAULT_PASTE_HOST = 'https://privatebin.net/';
 const PASTE_EXPIRE = '3day';
 
-//a bare domain is still a usable instance
-function normalizeInstanceUrl(url: string, fallback: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return fallback;
-  const hasScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
-  const withScheme = hasScheme ? trimmed : `https://${trimmed}`;
-  try {
-    const parsed = new URL(withScheme);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return fallback;
-    const base = `${parsed.origin}${parsed.pathname}`;
-    return base.endsWith('/') ? base : `${base}/`;
-  } catch {
-    return fallback;
-  }
-}
-
-function normalizePasteHost(url: string): string {
-  return normalizeInstanceUrl(url, DEFAULT_PASTE_HOST);
-}
-
-function defaultOperaInstanceUrl(): string {
+function browserHttpsOrigin(): string | undefined {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && !('__TAURI_INTERNALS__' in window)) {
     try {
       const current = new URL(window.location.href);
       if (current.protocol === 'https:') return `${current.origin}/`;
     } catch {}
   }
-  return DEFAULT_OPERA_INSTANCE_URL;
+  return undefined;
 }
 
 export function resolveOperaInstanceUrl(): string {
-  return normalizeInstanceUrl(Settings.getCached().operaInstanceUrl, defaultOperaInstanceUrl());
+  return resolveOperaShareInstanceUrl(
+    Settings.getCached().operaInstanceUrl,
+    browserHttpsOrigin(),
+    DEFAULT_OPERA_INSTANCE_URL,
+  );
 }
 
 export function resolvePasteHost(): string {
-  return normalizePasteHost(Settings.getCached().shareInstanceUrl);
+  return resolveSharePasteHost(
+    Settings.getCached().shareInstanceUrl,
+    getRuntimeConfig(),
+    DEFAULT_PASTE_HOST,
+  );
 }
 
 export function usesDefaultPasteHost(): boolean {
@@ -121,8 +111,10 @@ async function deriveKey(keyBytes: Uint8Array, salt: Uint8Array, iterations: num
 export async function shareConversation(
   conversation: Conversation,
   messages: Message[],
-  host: string = resolvePasteHost(),
+  host?: string,
 ): Promise<string> {
+  await loadRuntimeConfig();
+  const targetHost = host ?? resolvePasteHost();
   const keyBytes = await PasteCryptoImpl.randomBytes(KEY_BYTES);
   const iv = await PasteCryptoImpl.randomBytes(IV_BYTES);
   const salt = await PasteCryptoImpl.randomBytes(SALT_BYTES);
@@ -138,8 +130,8 @@ export async function shareConversation(
   const compressed = deflateSync(strToU8(JSON.stringify({ paste: JSON.stringify(buildPayload(conversation, messages)) })));
   const sealed = await PasteCryptoImpl.aesGcmEncrypt(key, iv, strToU8(JSON.stringify(adata)), compressed);
 
-  const id = await createPaste(host, { v: 2, adata, ct: toBase64(sealed), meta: { expire: PASTE_EXPIRE } });
-  return `${resolveOperaInstanceUrl()}?${SHARE_QUERY_PARAM}=${encodeURIComponent(id)}#${encodeSecret(keyBytes, host)}`;
+  const id = await createPaste(targetHost, { v: 2, adata, ct: toBase64(sealed), meta: { expire: PASTE_EXPIRE } });
+  return `${resolveOperaInstanceUrl()}?${SHARE_QUERY_PARAM}=${encodeURIComponent(id)}#${encodeSecret(keyBytes, targetHost)}`;
 }
 
 //a receiver-owned data uri is safe to render, anything else can phone home on open
@@ -200,6 +192,7 @@ export async function fetchSharedConversation(
   pasteId: string,
   fragment: string,
 ): Promise<{ conversation: Conversation; messages: Message[] }> {
+  await loadRuntimeConfig();
   const { keyBytes, host } = decodeSecret(fragment);
   const envelope = await readPaste(host, pasteId);
   const [[ivB64, saltB64, iterations, , , algo, mode, compression]] = envelope.adata;

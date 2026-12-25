@@ -2,6 +2,8 @@ import * as AuthSession from 'expo-auth-session';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { utf8Decode } from '../crypto/encoding';
+import { getRuntimeConfig, loadRuntimeConfig } from '../runtimeConfig';
+import { resolveGoogleWebClientId } from '../runtimeConfigParser';
 import { CloudDownload, CloudProvider, CloudUpload, CloudUserInfo } from './CloudProvider';
 
 const ANDROID_CLIENT_ID = '390321100520-3mi4mkdrdt8ke2nvl3ksbjef000ad5eg.apps.googleusercontent.com';
@@ -50,7 +52,7 @@ export class GoogleDriveProvider implements CloudProvider {
   private getClientId(): string {
     if (Platform.OS === 'android') return ANDROID_CLIENT_ID;
     if (Platform.OS === 'ios') return IOS_CLIENT_ID;
-    return WEB_CLIENT_ID;
+    return resolveGoogleWebClientId(getRuntimeConfig(), WEB_CLIENT_ID);
   }
 
   private getRedirectUri(): string {
@@ -113,6 +115,10 @@ export class GoogleDriveProvider implements CloudProvider {
       //tauri: open oauth in the default browser via a loopback server
       if (isTauri) {
         return this.authenticateInBrowser(forcePrompt);
+      }
+
+      if (isWeb && !isTauri) {
+        await loadRuntimeConfig();
       }
 
       this.currentRequest = new AuthSession.AuthRequest({

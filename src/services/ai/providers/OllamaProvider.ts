@@ -211,7 +211,7 @@ export class OllamaProvider implements IAIProvider {
       }
       //stream may end newline-less
       handleLine(pendingLine);
-      await NotificationService.displayDownloadFinished(downloadId, `Ollama ${modelName}`);
+      await NotificationService.displayDownloadFinished(downloadId, modelName, 'ollama');
     } catch (error) {
       console.error('Error pulling Ollama model:', error);
       await NotificationService.cancelNotification(`ollama-${modelName}`);

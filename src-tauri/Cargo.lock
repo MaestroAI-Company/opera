@@ -194,6 +194,7 @@ dependencies = [
  "image",
  "log",
  "machine-uid",
+ "objc2-app-kit",
  "objc2-service-management",
  "ort",
  "rustfft",

@@ -10,7 +10,7 @@ import { VoicePack } from '../../services/speech/VoicePack';
 export default function VoicePackHost() {
   const t = useT();
   const [resolve, setResolve] = useState<(() => void) | null>(null);
-  const [result, setResult] = useState<'installed' | 'failed' | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => VoicePack.attach((r) => setResolve(() => r)), []);
 
@@ -18,13 +18,11 @@ export default function VoicePackHost() {
     const engineId = Settings.getCached().ttsEngine;
     if (choice === 'system') Settings.set('ttsEngine', 'system');
     if (choice === 'install') {
-      install(engineId)
-        .then(() => setResult('installed'))
-        .catch((e) => {
-          if (e instanceof InstallCancelled) return;
-          console.error('Failed to download voice pack', e);
-          setResult('failed');
-        });
+      install(engineId).catch((e) => {
+        if (e instanceof InstallCancelled) return;
+        console.error('Failed to download voice pack', e);
+        setFailed(true);
+      });
     }
     //speech continues with system voice
     resolve?.();
@@ -46,10 +44,10 @@ export default function VoicePackHost() {
         onClose={() => answer(null)}
       />
       <NotificationModal
-        visible={!!result}
-        title={result === 'installed' ? t('common.success') : t('common.error')}
-        message={result === 'installed' ? t('settings.tts.voicePack.installed') : t('settings.tts.voicePack.failed')}
-        onClose={() => setResult(null)}
+        visible={failed}
+        title={t('common.error')}
+        message={t('settings.tts.voicePack.failed')}
+        onClose={() => setFailed(false)}
       />
     </>
   );

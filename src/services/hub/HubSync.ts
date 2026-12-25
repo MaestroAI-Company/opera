@@ -1,4 +1,7 @@
 import { AppState, DeviceEventEmitter } from 'react-native';
+import arrowIcon from '../../../assets/icons/arrow2.svg';
+import samplerIcon from '../../../assets/icons/sampler.svg';
+import { getLocale, t } from '../../i18n';
 import { AIModule } from '../ai/AIModule';
 import { CloudSync } from '../CloudSyncService';
 import {
@@ -23,6 +26,7 @@ import { McpAuth } from '../mcp/McpAuth';
 import { McpService } from '../mcp/McpService';
 import { getSecret, setSecret } from '../mcp/mcpStorage';
 import { McpServerConfig } from '../mcp/types';
+import { showInAppNotification } from '../notifications/InAppNotifications';
 import { BASE_DEFAULTS } from '../settings/schema';
 import { AppSettings, Settings } from '../settings/SettingsService';
 import { SyncPrefsStore } from '../SyncPrefs';
@@ -57,6 +61,8 @@ type CachedProviders = { hubName: string; providers: HubProvider[] };
 const PAUSED_KEY = 'hubSyncPaused';
 //a hub release the user put off
 const DECLINED_UPDATE_KEY = 'hubUpdateDeclined';
+//known devices to spot new pairings
+const KNOWN_DEVICES_KEY = 'hubKnownDevices';
 
 type ProviderEntry =
   | { kind: 'ollama'; server: OllamaServer }
@@ -115,6 +121,7 @@ class HubSyncImpl {
   private watching = false;
   private paused = false;
   private offeredUpdate: string | null = null;
+  private checkingDevices = false;
 
   //cache loads before the model is picked
   async init(): Promise<void> {
@@ -187,6 +194,7 @@ class HubSyncImpl {
   async forgetHub(): Promise<void> {
     await this.storeProviders([], '');
     for (const key of Object.values(STATE_KEYS)) await setSecret(key, null);
+    await Settings.setLocal(KNOWN_DEVICES_KEY, '');
     await resetDataSync();
     //a new hub syncs by default
     await this.setPaused(false);
@@ -225,6 +233,7 @@ class HubSyncImpl {
       DeviceEventEmitter.emit(AppEvents.settingsSynced);
     }
     for (const key of Object.values(STATE_KEYS)) await setSecret(key, null);
+    await Settings.setLocal(KNOWN_DEVICES_KEY, '');
     await resetDataSync();
     //an older build paused it for the cloud
     await this.setPaused(false);
@@ -255,6 +264,7 @@ class HubSyncImpl {
             //servers started elsewhere show up periodically
             await this.refreshProviders().catch(() => {});
           }
+          await this.checkNewDevices(hub).catch(() => {});
         } catch (e) {
           //offline networks may still reach a hub nearby
           if (hubErrorCode(e) === 'Unreachable' && SamplerHub.canDiscover()) {
@@ -277,6 +287,7 @@ class HubSyncImpl {
     await this.storeProviders(await SamplerHub.providers(hub), await this.hubName(hub));
     await this.offerUpdate(hub);
     await this.matchProfile(hub);
+    await this.checkNewDevices(hub);
     //a cloud sync account replaces sampler, a backup does not
     if (this.paused || (CloudSync.getProviderName() !== 'none' && !CloudSync.isBackupMode())) return;
     const prefs = SyncPrefsStore.get();
@@ -306,6 +317,71 @@ class HubSyncImpl {
 
   async declineUpdate(version: string): Promise<void> {
     await Settings.setLocal(DECLINED_UPDATE_KEY, version);
+  }
+
+  //hub filters devices by role
+  private async checkNewDevices(hub: PairedHub): Promise<void> {
+    if (this.checkingDevices) return;
+    this.checkingDevices = true;
+    try {
+      const devices = await SamplerHub.devices(hub).catch(() => null);
+      if (!devices) return;
+      const currentIds = devices.map((d) => d.id);
+      let stored: { hubId: string; ids: string[] } | null = null;
+      try {
+        const parsed = JSON.parse((await Settings.getLocal(KNOWN_DEVICES_KEY)) || 'null');
+        if (typeof parsed?.hubId === 'string' && Array.isArray(parsed.ids)) stored = parsed;
+      } catch {
+        //corrupt cache resets silently
+      }
+      const saveKnown = () =>
+        Settings.setLocal(KNOWN_DEVICES_KEY, JSON.stringify({ hubId: hub.id, ids: currentIds }));
+      //seed known list on first check
+      if (!stored || stored.hubId !== hub.id) {
+        await saveKnown();
+        return;
+      }
+      const known = new Set(stored.ids);
+      const selfId = await SamplerHub.deviceId().catch(() => null);
+      const added = devices.filter((d) => !known.has(d.id) && d.id !== selfId);
+      if (currentIds.length !== stored.ids.length || currentIds.some((id) => !known.has(id))) {
+        await saveKnown();
+      }
+      if (added.length === 0) return;
+
+      const [profiles, selfProfile] = await Promise.all([
+        SamplerHub.profiles(hub).catch(() => []),
+        SamplerHub.getProfile().catch(() => null),
+      ]);
+      const profileNameOf = (id?: string | null) => {
+        if (!id) return null;
+        if (selfProfile?.id === id) return selfProfile.name;
+        return profiles.find((p) => p.id === id)?.name ?? null;
+      };
+      const timeFmt = new Intl.DateTimeFormat(getLocale(), { hour: '2-digit', minute: '2-digit' });
+      for (const device of added) {
+        const time = timeFmt.format(device.pairedAt ? device.pairedAt * 1000 : Date.now());
+        const profileName = profileNameOf(device.profile);
+        showInAppNotification({
+          icon: samplerIcon,
+          title: t('notifications.deviceConnected'),
+          description: profileName
+            ? t('notifications.deviceConnectedDesc', {
+                device: device.name,
+                profile: profileName,
+                time,
+              })
+            : t('notifications.deviceConnectedNoProfile', {
+                device: device.name,
+                time,
+              }),
+          actionIcon: arrowIcon,
+          onPress: () => DeviceEventEmitter.emit(AppEvents.openSampler, 'profiles'),
+        });
+      }
+    } finally {
+      this.checkingDevices = false;
+    }
   }
 
   //what the hub serves now, mcp servers included

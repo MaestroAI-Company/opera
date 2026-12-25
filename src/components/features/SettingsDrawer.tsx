@@ -196,6 +196,7 @@ import { recentLogs } from "../../services/logging/Logger";
 import { getReportContext } from "../../services/logging/ReportContext";
 import { McpService } from "../../services/mcp/McpService";
 import { McpServerConfig } from "../../services/mcp/types";
+import { showInAppNotification } from "../../services/notifications/InAppNotifications";
 import {
   OVERLAY_SHORTCUTS,
   pushDesktopOverlayConfig,
@@ -351,6 +352,7 @@ import providerCloudIcon from "../../../assets/icons/cloud2.svg";
 import codepinIcon from "../../../assets/icons/codepin2.svg";
 import confidentialityIcon from "../../../assets/icons/confidentiality.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
+import downloadedIcon from "../../../assets/icons/downloaded.svg";
 import edit2Icon from "../../../assets/icons/edit2.svg";
 import errorIcon from "../../../assets/icons/error2.svg";
 import exportIcon from "../../../assets/icons/export2.svg";
@@ -502,7 +504,7 @@ type SettingsDrawerProps = {
   isDesktop?: boolean;
   //fills its own os window instead of floating over the app
   windowed?: boolean;
-  initialSubPage?: SubPage;
+  initialSubPage?: SettingsTarget;
   //provider whose sheet opens on show
   initialSheet?: { service: string; url: string; search?: string } | null;
   //opens the sheet alone, the drawer stays closed
@@ -535,6 +537,12 @@ export type SubPage =
   | "mcpserversettings"
   | "sociallinks"
   | "updates";
+
+//subpage with optional sheet target
+export type SettingsTarget = SubPage | "service:llama";
+
+const subPageOf = (target?: SettingsTarget): SubPage =>
+  target === "service:llama" ? "service" : (target ?? "main");
 
 type HelpTopic = "providers" | "cloud" | "syncchoices" | "tools" | "mcp";
 
@@ -1295,7 +1303,7 @@ export default function SettingsDrawer({
   );
 
   const [activeSubPage, setActiveSubPage] = useState<SubPage>(
-    initialSubPage ?? "main",
+    subPageOf(initialSubPage),
   );
 
   //entry page swaps in before paint, never while sliding out
@@ -1304,8 +1312,20 @@ export default function SettingsDrawer({
   if (visible !== prevVisible || initialSubPage !== prevInitialSubPage) {
     setPrevVisible(visible);
     setPrevInitialSubPage(initialSubPage);
-    if (visible) setActiveSubPage(initialSubPage ?? "main");
+    if (visible) setActiveSubPage(subPageOf(initialSubPage));
   }
+
+  useEffect(() => {
+    if (!visible) return;
+    const sub = DeviceEventEmitter.addListener(
+      AppEvents.openSettings,
+      (target?: SettingsTarget) => {
+        setActiveSubPage(subPageOf(target));
+        if (target === "service:llama") setLlamaSheetVisible(true);
+      },
+    );
+    return () => sub.remove();
+  }, [visible]);
 
   const wasVisibleRef = useRef(visible);
   useEffect(() => {
@@ -4295,10 +4315,12 @@ export default function SettingsDrawer({
       setWhisperInstalled(true);
       setInstalledWhisperModels((prev) => ({ ...prev, [model]: true }));
       setWhisperModel(model);
-      showAlert(
-        t("common.success"),
-        t("settings.whisper.downloadSuccess", { model }),
-      );
+      showInAppNotification({
+        icon: downloadedIcon,
+        title: t("notifications.modelDownloaded", { name: `Whisper ${model}` }),
+        actionIcon: arrowIcon,
+        onPress: () => DeviceEventEmitter.emit(AppEvents.openSettings, "maestro"),
+      });
     } catch (e) {
       console.error("Failed to download whisper model", e);
       showAlert(t("common.error"), t("settings.whisper.downloadFailed"));

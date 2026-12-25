@@ -5,6 +5,8 @@ mod apple_fm;
 #[cfg(target_os = "macos")]
 mod macos_location;
 #[cfg(desktop)]
+mod haptics;
+#[cfg(desktop)]
 mod hub;
 //sandbox allows only this login api
 #[cfg(all(target_os = "macos", not(feature = "direct")))]
@@ -86,6 +88,8 @@ pub fn run() {
             webview_task::webview_task,
             #[cfg(desktop)]
             settings_window::open_settings_window,
+            #[cfg(desktop)]
+            haptics::haptic_feedback,
             #[cfg(all(desktop, feature = "direct"))]
             overlay_window::overlay_resize,
             #[cfg(all(desktop, feature = "direct"))]

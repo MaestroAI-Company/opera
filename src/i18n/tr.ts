@@ -698,7 +698,6 @@ export const tr = {
   "sampler.noProfile": "Profil yok",
   "sampler.failed": "Sampler Hub reddetti",
   "sampler.stopped": "Sampler Hub durduruldu",
-  "sampler.stoppedHelp": "Cihazlarınız artık Sampler Hub ile senkronize edilmiyor ve modellerini veya araçlarını kullanamıyor. Geri getirmek için Sampler Hub'ı başlatın.",
   "sampler.stop": "Sampler Hub'ı Durdur",
   "sampler.stopTitle": "Sampler Hub durdurulsun mu?",
   "sampler.stopMessage": "Cihazlarınız Sampler Hub ile senkronizasyonu durdurur ve yeniden başlatılana kadar (sistem yeniden başlasa bile) modellerine ve araçlarına erişemez.",
@@ -1251,8 +1250,6 @@ export const tr = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "Whisper {model} indiriliyor...",
-  "settings.whisper.downloadSuccess":
-    "Whisper {model} modeli başarıyla indirildi.",
   "settings.whisper.downloadFailed": "Whisper modeli indirilemedi.",
   "settings.whisper.loadFailed":
     "Whisper {model} modeli yüklenemedi. Dosya bozulmuş olabilir.",
@@ -1292,7 +1289,6 @@ export const tr = {
     "Daha iyi bir deneyim için çevrimdışı doğal ses paketini ({size}) yükleyin. Aksi halde Maestro sistem sesini kullanır.",
   "settings.tts.voicePack.install": "Yükle",
   "settings.tts.voicePack.system": "Sistem sesi",
-  "settings.tts.voicePack.installed": "Ses paketi yüklendi",
   "settings.tts.voicePack.failed": "Ses paketi indirilemedi",
   "settings.tts.preview.1":
     "Merhaba, ben asistanınız Maestro. Her gün size yardımcı olmak için buradayım, bu yüzden size en uygun sesi seçin.",
@@ -1466,4 +1462,15 @@ export const tr = {
 
   "settings.mcp.signInInfo":
     "Opera'nın bu sunucunun araçlarını kullanabilmesi için oturum açmanız gerekir.\n\nGitHub dahil bazı sunucular Opera gibi uygulamalara oturum açma seçeneği sunmaz. Bunlar için bunun yerine Ayarlar altından bir erişim belirteci ekleyin.",
+
+  "notifications.modelDownloaded": "{name} indirildi",
+  "notifications.voiceDownloaded": "Maestro sesi indirildi",
+  "notifications.deviceConnected": "Yeni cihaz bağlandı",
+  "notifications.deviceConnectedDesc": "{device}, {time} saatinde {profile} profiline bağlandı",
+  "notifications.deviceConnectedNoProfile": "{device}, {time} saatinde bağlandı",
+  "notifications.replyReady": "Maestro yanıtlamayı bitirdi",
+  "notifications.replyFailed": "Yanıt başarısız oldu",
+  "notifications.conversationDeleted": "Sohbet silindi",
+  "notifications.providerAdded": "Yapay zekâ sağlayıcısı eklendi",
+  "notifications.mcpAdded": "MCP sunucusu eklendi",
 } as const satisfies Translations;

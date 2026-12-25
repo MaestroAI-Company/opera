@@ -17,7 +17,7 @@ import {
   notifyDataChanged,
   onSettingsNavigate,
 } from "../../services/settingsWindow";
-import SettingsDrawer, { SubPage } from "./SettingsDrawer";
+import SettingsDrawer, { SettingsTarget } from "./SettingsDrawer";
 
 //the main screen starts these, the settings window needs them to read and edit
 async function startServices() {
@@ -39,7 +39,7 @@ async function startServices() {
 function readTarget() {
   const query = new URLSearchParams(window.location.search);
   return {
-    page: (query.get("page") as SubPage | null) ?? undefined,
+    page: (query.get("page") as SettingsTarget | null) ?? undefined,
     pair: query.get("pair"),
   };
 }
@@ -58,7 +58,9 @@ export default function SettingsWindow() {
   useEffect(() => {
     let stop: (() => void) | undefined;
     onSettingsNavigate((page, pair) => {
-      setTarget({ page: (page as SubPage | null) ?? undefined, pair });
+      const next = (page as SettingsTarget | null) ?? undefined;
+      setTarget({ page: next, pair });
+      if (next) DeviceEventEmitter.emit(AppEvents.openSettings, next);
       //created before onboarding wrote settings
       Promise.all([Settings.load(), HubSync.readCached()])
         .then(() => DeviceEventEmitter.emit(AppEvents.settingsSynced))

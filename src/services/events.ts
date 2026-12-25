@@ -20,6 +20,10 @@ export const AppEvents = {
   //a screen text selection is being dragged
   textSelectionDrag: 'TEXT_SELECTION_DRAG',
   openModelSelector: 'OPEN_MODEL_SELECTOR',
+  //open settings at a given subpage
+  openSettings: 'OPEN_SETTINGS',
+  //open sampler at a given page
+  openSampler: 'OPEN_SAMPLER',
   openBugReport: 'OPEN_BUG_REPORT',
   //a chat code block was tapped
   openCodePreview: 'OPEN_CODE_PREVIEW',

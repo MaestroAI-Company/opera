@@ -433,6 +433,7 @@ Two families:
 | NotificationBanner | `ui/NotificationBanner.tsx` | self-framed         | page, above sections  |
 | IconButton         | `ui/IconButton.tsx`         | frameless           | toolbars, field icons |
 | NotificationModal  | `ui/NotificationModal.tsx`  | own window          | drawer or screen root |
+| InAppNotification  | `ui/InAppNotification.tsx`  | self-framed pill    | `InAppNotificationHost` (app root) |
 
 ### ActionButton
 
@@ -669,6 +670,49 @@ Model detail sheet (`ProviderModelDetail`, a DrawerSheet opened from a provider'
 - Buttons take `style: "primary" | "secondary" | "danger"`. One optional input (`showInput`, wrapped in a Group inside) and one optional checkbox list (`options`).
 - A destructive confirmation pairs a `secondary` cancel button with a `danger` button for the action, which the modal shows last, in red.
 - A form with more than one field is a DrawerSheet, not a modal.
+
+### InAppNotification
+
+Transient floating pill for in-app events (such as completed downloads), rendered by `InAppNotificationHost` in `src/app/_layout.tsx` (in-app only, never in the desktop overlay or stage windows). Multiple notifications stack vertically, with new ones appearing below existing ones.
+
+- **Placement:** top of the screen on mobile and tablet (below the safe area, centered, max 440 wide); bottom-right on desktop (380 wide, `Spacing.xl2` inset).
+- **Surface & shadow:** `Colors.surface` fill, no border, `Radius.window` (15px) corners, and a `-4px 4px` hard-offset sticker shadow (`Colors.shadowInk`), matching the floating `TopBar` pills. Pressing an actionable notification uses `Colors.surfacePressed`.
+- **Anatomy:**
+  - **Left icon (`icon`):** a 20×20 **Maestro icon** (pixel-art SVG without the `2` suffix, e.g. `downloaded.svg`), tinted `Colors.textPrimary`, representing the event that happened.
+  - **Text (`title` + optional `description`):** title in Fragment Mono `FontSizes.md` (`Colors.textPrimary`). When `title` is alone, it is **horizontally centered** (a matching right spacer keeps it balanced when there is no right icon). When `description` is provided (Figtree `FontSizes.bodyMd`, `Colors.textMuted`), both title and description are **left-aligned**.
+  - **Right icon (`actionIcon`, optional):** a 16×16 **Tabler icon** (`*2.svg`, e.g. `arrow2.svg`), tinted `Colors.textMuted`, indicating the action triggered on tap (`onPress`). Omit both `actionIcon` and `onPress` when there is no logical action.
+- **Dismissal:** closes automatically after 5 seconds (`durationMs` defaults to `5000`, paused while dragging), on horizontal swipe in either direction, or immediately after tapping an actionable notification.
+
+To create a new in-app notification:
+
+1. Add the translation key(s) to every locale file in `src/i18n/`.
+2. Pick a Maestro icon (`assets/icons/<name>.svg`, no `2` suffix) for the left slot.
+3. If tapping the notification should navigate or trigger an action (e.g. `DeviceEventEmitter.emit(AppEvents.openModelSelector)` or `DeviceEventEmitter.emit(AppEvents.openSettings, "maestro")`), pick a matching Tabler icon (`assets/icons/<name>2.svg`) for `actionIcon` and pass `onPress`. Otherwise leave both out.
+4. Call `showInAppNotification` from `src/services/notifications/InAppNotifications.ts`:
+
+```tsx
+import { DeviceEventEmitter } from "react-native";
+import { t } from "../../i18n";
+import { AppEvents } from "../events";
+import { showInAppNotification } from "../notifications/InAppNotifications";
+import downloadedIcon from "../../../assets/icons/downloaded.svg";
+import arrowIcon from "../../../assets/icons/arrow2.svg";
+
+//title only (centered) with navigation action
+showInAppNotification({
+  icon: downloadedIcon,
+  title: t("notifications.modelDownloaded", { name: modelName }),
+  actionIcon: arrowIcon,
+  onPress: () => DeviceEventEmitter.emit(AppEvents.openModelSelector),
+});
+
+//title + description (left-aligned), no action
+showInAppNotification({
+  icon: downloadedIcon,
+  title: t("notifications.voiceDownloaded"),
+  description: t("settings.tts.pack.help"),
+});
+```
 
 ### Other patterns
 

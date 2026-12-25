@@ -778,8 +778,6 @@ export const es: Translations = {
   "sampler.noProfile": "Sin perfil",
   "sampler.failed": "Sampler Hub lo rechazó",
   "sampler.stopped": "Sampler Hub está detenido",
-  "sampler.stoppedHelp":
-    "Tus dispositivos ya no se sincronizan con Sampler Hub ni usan sus modelos y herramientas. Inicia Sampler Hub para recuperarlos.",
   "sampler.stop": "Detener Sampler Hub",
   "sampler.stopTitle": "¿Detener Sampler Hub?",
   "sampler.stopMessage":
@@ -1398,8 +1396,6 @@ export const es: Translations = {
   "settings.whisper.base": "Base",
   "settings.whisper.small": "Small",
   "settings.whisper.downloading": "Descargando Whisper {model}...",
-  "settings.whisper.downloadSuccess":
-    "Modelo Whisper {model} descargado correctamente.",
   "settings.whisper.downloadFailed": "No se pudo descargar el modelo Whisper.",
   "settings.whisper.loadFailed":
     "No se pudo cargar el modelo Whisper {model}. Puede estar dañado.",
@@ -1440,7 +1436,6 @@ export const es: Translations = {
     "Para una mejor experiencia, instala el paquete de voces naturales sin conexión ({size}). Si no, Maestro usará la voz del sistema.",
   "settings.tts.voicePack.install": "Instalar",
   "settings.tts.voicePack.system": "Voz del sistema",
-  "settings.tts.voicePack.installed": "Paquete de voces instalado",
   "settings.tts.voicePack.failed": "No se pudo descargar el paquete de voces",
   "settings.tts.preview.1":
     "Hola, soy Maestro, tu asistente. Estaré aquí para ayudarte cada día, así que elige la voz que mejor te venga.",
@@ -1659,4 +1654,14 @@ export const es: Translations = {
   "settings.general.liveTranscriptionHelp":
     "Escribe tus palabras en el chat. Usa una segunda sesión en el servidor con modelos locales y un modelo de transcripción de pago con OpenAI. Gemini siempre transcribe.",
   "settings.model.capLive": "Voz en vivo",
+  "notifications.modelDownloaded": "{name} descargado",
+  "notifications.voiceDownloaded": "Voz de Maestro descargada",
+  "notifications.deviceConnected": "Nuevo dispositivo conectado",
+  "notifications.deviceConnectedDesc": "{device} se conectó a {profile} a las {time}",
+  "notifications.deviceConnectedNoProfile": "{device} se conectó a las {time}",
+  "notifications.replyReady": "Maestro terminó de responder",
+  "notifications.replyFailed": "La respuesta falló",
+  "notifications.conversationDeleted": "Conversación eliminada",
+  "notifications.providerAdded": "Proveedor de IA añadido",
+  "notifications.mcpAdded": "Servidor MCP añadido",
 };

@@ -1,9 +1,14 @@
 import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
-import { Platform } from 'react-native';
+import { DeviceEventEmitter, Platform } from 'react-native';
 import { getColors } from "../../hooks/useTheme";
+import { t } from '../../i18n';
 import type { LiveActivity } from 'expo-widgets';
 import { downloadActivity } from '../../widgets/LiveActivities';
 import { activityStyle, type DownloadActivityProps } from '../../widgets/liveActivityProps';
+import { AppEvents } from '../events';
+import { showInAppNotification } from './InAppNotifications';
+import downloadedIcon from '../../../assets/icons/downloaded.svg';
+import arrowIcon from '../../../assets/icons/arrow2.svg';
 
 const progressId = (convId: string) => `gen-${convId}`;
 const doneId = (convId: string) => `gen-done-${convId}`;
@@ -167,9 +172,20 @@ class NotificationServiceImpl {
     });
   }
 
-  async displayDownloadFinished(id: string, modelName: string) {
+  async displayDownloadFinished(id: string, modelName: string, source: 'local' | 'ollama' = 'local') {
     this.lastDownloadNotifAt.delete(id);
     this.fgDenied.delete(id);
+    showInAppNotification({
+      icon: downloadedIcon,
+      title: t('notifications.modelDownloaded', { name: modelName }),
+      description: source === 'ollama' ? 'Ollama' : t('settings.service.llama'),
+      actionIcon: arrowIcon,
+      onPress: () =>
+        DeviceEventEmitter.emit(
+          AppEvents.openSettings,
+          source === 'ollama' ? 'service' : 'service:llama',
+        ),
+    });
     if (Platform.OS === 'ios') return this.endDownloadActivity(id);
     if (Platform.OS !== 'android') return;
     const channelId = await this.ensureChannel('downloads', 'Model Downloads', AndroidImportance.LOW);

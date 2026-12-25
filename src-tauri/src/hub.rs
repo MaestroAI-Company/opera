@@ -967,7 +967,7 @@ pub async fn hub_passkey_ceremony(
         "options": options,
     });
     let encoded = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).map_err(host_error)?);
-    let url = format!("{}/passkey.html#{encoded}", base_url.trim_end_matches('/'));
+    let url = format!("{}/passkey#{encoded}", base_url.trim_end_matches('/'));
     app.opener()
         .open_url(&url, None::<&str>)
         .map_err(host_error)?;

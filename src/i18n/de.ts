@@ -680,6 +680,22 @@ export const de: Translations = {
   "hubPasskey.name": "Name",
   "hubPasskey.transportPhone": "Telefon",
   "hubPasskey.transportSecurityKey": "Sicherheitsschlüssel",
+  "hubPasskey.ceremonyCreateHelp":
+    "Bestätige auf deinem Gerät, um einen Passkey zu speichern und zu Opera zurückzukehren.",
+  "hubPasskey.ceremonyGetHelp":
+    "Bestätige mit deinem Passkey, um dich anzumelden und zu Opera zurückzukehren.",
+  "hubPasskey.ceremonyContinue": "Weiter",
+  "hubPasskey.ceremonyWaiting": "Warten auf dein Gerät...",
+  "hubPasskey.ceremonyClosing":
+    "Fertig. Dieser Tab wird in {seconds}s geschlossen...",
+  "hubPasskey.ceremonyDone":
+    "Fertig. Du kannst diesen Tab schließen und zu Opera zurückkehren.",
+  "hubPasskey.ceremonyInvalid":
+    "Dieser Passkey-Link ist ungültig oder abgelaufen. Starte erneut aus Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Abgebrochen. Du kannst diesen Tab schließen und es erneut aus Opera versuchen.",
+  "hubPasskey.ceremonyFailed":
+    "Passkey-Prüfung fehlgeschlagen. Du kannst diesen Tab schließen und es erneut aus Opera versuchen.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Willkommen bei Sampler.",

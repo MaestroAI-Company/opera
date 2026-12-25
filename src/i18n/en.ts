@@ -668,6 +668,20 @@ export const en = {
   "hubPasskey.name": "Name",
   "hubPasskey.transportPhone": "Phone",
   "hubPasskey.transportSecurityKey": "Security key",
+  "hubPasskey.ceremonyCreateHelp":
+    "Confirm with your device to save a passkey and return to Opera.",
+  "hubPasskey.ceremonyGetHelp":
+    "Confirm with your passkey to sign in and return to Opera.",
+  "hubPasskey.ceremonyContinue": "Continue",
+  "hubPasskey.ceremonyWaiting": "Waiting for your device...",
+  "hubPasskey.ceremonyClosing": "Done. Closing this tab in {seconds}s...",
+  "hubPasskey.ceremonyDone": "Done. You can close this tab and return to Opera.",
+  "hubPasskey.ceremonyInvalid":
+    "This passkey link is invalid or expired. Start again from Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Cancelled. You can close this tab and try again from Opera.",
+  "hubPasskey.ceremonyFailed":
+    "Passkey verification failed. You can close this tab and try again from Opera.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Welcome to Sampler.",

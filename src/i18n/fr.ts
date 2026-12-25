@@ -680,6 +680,22 @@ export const fr: Translations = {
   "hubPasskey.name": "Nom",
   "hubPasskey.transportPhone": "Téléphone",
   "hubPasskey.transportSecurityKey": "Clé de sécurité",
+  "hubPasskey.ceremonyCreateHelp":
+    "Confirme sur ton appareil pour enregistrer une clé d'accès et revenir dans Opera.",
+  "hubPasskey.ceremonyGetHelp":
+    "Confirme avec ta clé d'accès pour te connecter et revenir dans Opera.",
+  "hubPasskey.ceremonyContinue": "Continuer",
+  "hubPasskey.ceremonyWaiting": "En attente de ton appareil...",
+  "hubPasskey.ceremonyClosing":
+    "C'est bon. Fermeture de cet onglet dans {seconds}s...",
+  "hubPasskey.ceremonyDone":
+    "C'est bon. Tu peux fermer cet onglet et revenir dans Opera.",
+  "hubPasskey.ceremonyInvalid":
+    "Ce lien de clé d'accès est invalide ou expiré. Réessaie depuis Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Annulé. Tu peux fermer cet onglet et réessayer depuis Opera.",
+  "hubPasskey.ceremonyFailed":
+    "Échec de la vérification. Tu peux fermer cet onglet et réessayer depuis Opera.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Bienvenue dans Sampler.",

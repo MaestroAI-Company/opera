@@ -672,6 +672,22 @@ export const it: Translations = {
   "hubPasskey.name": "Nome",
   "hubPasskey.transportPhone": "Telefono",
   "hubPasskey.transportSecurityKey": "Chiave di sicurezza",
+  "hubPasskey.ceremonyCreateHelp":
+    "Conferma sul tuo dispositivo per salvare una passkey e tornare in Opera.",
+  "hubPasskey.ceremonyGetHelp":
+    "Conferma con la tua passkey per accedere e tornare in Opera.",
+  "hubPasskey.ceremonyContinue": "Continua",
+  "hubPasskey.ceremonyWaiting": "In attesa del dispositivo...",
+  "hubPasskey.ceremonyClosing":
+    "Fatto. Chiusura di questa scheda tra {seconds}s...",
+  "hubPasskey.ceremonyDone":
+    "Fatto. Puoi chiudere questa scheda e tornare in Opera.",
+  "hubPasskey.ceremonyInvalid":
+    "Questo link passkey non è valido o è scaduto. Riprova da Opera.",
+  "hubPasskey.ceremonyCancelled":
+    "Annullato. Puoi chiudere questa scheda e riprovare da Opera.",
+  "hubPasskey.ceremonyFailed":
+    "Verifica non riuscita. Puoi chiudere questa scheda e riprovare da Opera.",
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Benvenuto in Sampler.",

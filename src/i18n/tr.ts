@@ -607,6 +607,22 @@ export const tr = {
   "hubPasskey.name": "Ad",
   "hubPasskey.transportPhone": "Telefon",
   "hubPasskey.transportSecurityKey": "Güvenlik anahtarı",
+  "hubPasskey.ceremonyCreateHelp":
+    "Bir geçiş anahtarı kaydetmek ve Opera'ya dönmek için cihazında onayla.",
+  "hubPasskey.ceremonyGetHelp":
+    "Giriş yapmak ve Opera'ya dönmek için geçiş anahtarınla onayla.",
+  "hubPasskey.ceremonyContinue": "Devam et",
+  "hubPasskey.ceremonyWaiting": "Cihazın bekleniyor...",
+  "hubPasskey.ceremonyClosing":
+    "Tamamlandı. Bu sekme {seconds} sn içinde kapatılıyor...",
+  "hubPasskey.ceremonyDone":
+    "Tamamlandı. Bu sekmeyi kapatıp Opera'ya dönebilirsin.",
+  "hubPasskey.ceremonyInvalid":
+    "Bu geçiş anahtarı bağlantısı geçersiz veya süresi dolmuş. Opera'dan yeniden başla.",
+  "hubPasskey.ceremonyCancelled":
+    "İptal edildi. Bu sekmeyi kapatıp Opera'dan tekrar deneyebilirsin.",
+  "hubPasskey.ceremonyFailed":
+    "Doğrulama başarısız oldu. Bu sekmeyi kapatıp Opera'dan tekrar deneyebilirsin.",
   "sampler.switch.chat": "Sohbet",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Sampler'a hoş geldiniz.",

@@ -85,6 +85,7 @@ import {
   serializeProviders,
 } from "../../services/ai/providers/sources";
 import { AppEvents } from "../../services/events";
+import { DB } from "../../services/db/DatabaseService";
 import { HubSync } from "../../services/hub/HubSync";
 import {
   HostStatus,
@@ -260,6 +261,11 @@ type SamplerScreenProps = {
   onReadyChange?: (ready: boolean) => void;
   //desktop sidebar open state, 1 open
   collapseProgress?: Animated.Value;
+  //browser web requires an online hub
+  required?: boolean;
+  pairLink?: string | null;
+  onPairLinkHandled?: () => void;
+  onUnpaired?: () => void;
 };
 
 const message = hubErrorText;
@@ -292,6 +298,10 @@ export default function SamplerScreen({
   onHubChanged,
   onReadyChange,
   collapseProgress,
+  required = false,
+  pairLink = null,
+  onPairLinkHandled,
+  onUnpaired,
 }: SamplerScreenProps) {
   const styles = useThemedStyles(makeStyles);
   const Colors = useColors();
@@ -590,16 +600,28 @@ export default function SamplerScreen({
 
   //connections go stale in the background
   useEffect(() => {
-    if (!visible) return;
+    if (!visible && !required) return;
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();
     });
-    return () => subscription.remove();
-  }, [visible, refresh]);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    if (required && typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    return () => {
+      subscription.remove();
+      if (required && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
+  }, [visible, required, refresh]);
 
   //usage stays live while the screen shows
   useEffect(() => {
-    if (!visible || !pairedHub || hubState === "checking") return;
+    if ((!visible && !required) || !pairedHub || hubState === "checking")
+      return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const check = () => {
@@ -610,6 +632,13 @@ export default function SamplerScreen({
           .catch(() => {});
       }
       answerWithin(SamplerHub.status(pairedHub))
+        .catch((e) => {
+          //avoid kicking chat on transient hiccup
+          if (!visible && required && hubState === "online" && failedState(e) === "offline") {
+            return answerWithin(SamplerHub.status(pairedHub));
+          }
+          throw e;
+        })
         .then((next) => {
           if (!live) return;
           if (hubState === "online") return receiveStatus(next);
@@ -627,7 +656,7 @@ export default function SamplerScreen({
       live = false;
       clearTimeout(timer);
     };
-  }, [visible, pairedHub, hubState, refresh, receiveStatus]);
+  }, [visible, required, pairedHub, hubState, refresh, receiveStatus]);
 
   //the role may have changed since the profile was unlocked
   const role =
@@ -965,6 +994,11 @@ export default function SamplerScreen({
   const resetAfterUnpair = async (hub: PairedHub) => {
     await HubSync.forgetHub();
     await forgetHubOnboarding(hub.id);
+    if (required) {
+      //clear browser copy without recording sync tombstones
+      await DB.importBackup([], [], []);
+      onUnpaired?.();
+    }
     //stale revoked would unpair again
     setHubState("checking");
     setPage("home");
@@ -993,7 +1027,10 @@ export default function SamplerScreen({
     if (!pairedHub || (hostedHere && hubState !== "revoked")) return;
     setModal({
       title: t("settings.hub.unpairTitle"),
-      message: t("settings.hub.unpairMessage", { name: pairedHub.name }),
+      message: t(
+        required ? "settings.hub.unpairMessageWeb" : "settings.hub.unpairMessage",
+        { name: pairedHub.name },
+      ),
       buttons: [
         { text: t("common.cancel"), style: "secondary", onPress: closeModal },
         {
@@ -2855,7 +2892,9 @@ export default function SamplerScreen({
       return (
         <View style={styles.welcome}>
           <Text style={styles.welcomeText}>{t("sampler.welcome")}</Text>
-          <Text style={styles.welcomeHelp}>{t("settings.hub.help")}</Text>
+          <Text style={styles.welcomeHelp}>
+            {required ? t("sampler.webRequired") : t("settings.hub.help")}
+          </Text>
           <View style={styles.welcomeAction}>
             <Pressable
               style={pressStyle(styles.welcomePill, "surface")}
@@ -3419,10 +3458,15 @@ export default function SamplerScreen({
       />
 
       <HubPairingSheet
-        visible={pairingVisible}
-        onClose={() => setPairingVisible(false)}
+        visible={pairingVisible || !!pairLink}
+        link={pairLink}
+        onClose={() => {
+          setPairingVisible(false);
+          onPairLinkHandled?.();
+        }}
         onPaired={() => {
           setPairingVisible(false);
+          onPairLinkHandled?.();
           refresh();
           setCreateAfterPairing(pairingWithCode);
           setProfileSheet("pick");

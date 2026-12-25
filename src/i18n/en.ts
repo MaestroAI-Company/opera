@@ -427,6 +427,8 @@ export const en = {
   "settings.hub.unpair": "Unpair",
   "settings.hub.unpairTitle": "Unpair this device?",
   "settings.hub.unpairMessage": "Opera stops syncing with {name}.",
+  "settings.hub.unpairMessageWeb":
+    "Opera stops syncing with {name} and clears conversations stored in this browser.",
   "hubPairing.scan": "Scan the QR code",
   "hubPairing.pairing": "Pairing...",
   "hubPairing.allowCamera": "Allow camera",
@@ -652,6 +654,8 @@ export const en = {
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Welcome to Sampler.",
+  "sampler.webRequired":
+    "Connect to your Sampler Hub to use Opera on the web.",
   "sampler.startHosting": "Start hosting",
   "sampler.linkHub": "Link to a Sampler Hub",
   "sampler.helpIntro":

@@ -148,6 +148,7 @@ import {
 } from "../services/db/DatabaseService";
 import {
   getInitialDeepLink,
+  parseDeepLink,
   subscribeToDeepLinks,
   type DeepLinkRoute,
 } from "../services/deeplinks/DeepLinkService";
@@ -226,6 +227,7 @@ type ShareNotice =
 const WELCOME_LINE_HEIGHT = 40;
 const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const isBrowserWeb = Platform.OS === "web" && !isTauri;
 
 //time-of-day greeting shown on the home screen
 function getGreeting(t: TranslationFn): string {
@@ -444,15 +446,50 @@ export default function Index() {
   //sampler holds the hub settings for everyone
   const [samplerMode, setSamplerMode] = useState(false);
   const [samplerReady, setSamplerReady] = useState(false);
+  const [activeConversation, setActiveConversation] =
+    useState<Conversation | null>(null);
+  //held in memory until reader saves it
+  const [sharedPreviewId, setSharedPreviewId] = useState<string | null>(null);
+  const sharedPreviewIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    sharedPreviewIdRef.current = sharedPreviewId;
+  }, [sharedPreviewId]);
+  const [shareNotice, setShareNotice] = useState<ShareNotice | null>(null);
+  //avoids flashing sampler gate on shared links
+  const [pendingSharedLink, setPendingSharedLink] = useState(
+    () =>
+      isBrowserWeb &&
+      typeof window !== "undefined" &&
+      parseDeepLink(window.location.href).type === "shared",
+  );
   //a hub hosted here comes back with the app
   useEffect(() => {
     SamplerHub.startHostedHub().catch((e) =>
       console.warn("[Sampler] hub not started:", e),
     );
   }, []);
+  const isSharedPreview =
+    !!sharedPreviewId && activeConversation?.id === sharedPreviewId;
+  const viewingShared =
+    isSharedPreview || shareNotice?.kind === "opening" || pendingSharedLink;
+  //browser web stays on sampler until hub is online
+  const webGated = isBrowserWeb && !samplerReady && !viewingShared;
+  const webSharedOnly = isBrowserWeb && !samplerReady && viewingShared;
+  const prevWebGatedRef = useRef(webGated);
+  useEffect(() => {
+    const entered = webGated && !prevWebGatedRef.current;
+    prevWebGatedRef.current = webGated;
+    if (!entered) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- closes open drawers when gate returns
+    setDrawerVisible(false);
+    setSettingsDrawerVisible(false);
+    setModelSelectorVisible(false);
+    setSamplerDrawerVisible(false);
+  }, [webGated]);
   const showSamplerSwitch =
     !isDesktop || SamplerHub.canHost() || SamplerHub.isSupported();
-  const inSampler = samplerMode && (!isDesktop || showSamplerSwitch);
+  const inSampler =
+    webGated || (samplerMode && (!isDesktop || showSamplerSwitch));
   //slide between chat and sampler
   const samplerAnim = useAnimatedValue(inSampler ? 1 : 0);
 
@@ -618,8 +655,6 @@ export default function Index() {
 
   //conversation state
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeConversation, setActiveConversation] =
-    useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   //held in the chatbar until confirmed
   const [editSession, setEditSession] = useState<{
@@ -637,13 +672,6 @@ export default function Index() {
   const [suggestionsByConv, setSuggestionsByConv] = useState<
     Record<string, { msgId: string; items: Suggestion[] }>
   >({});
-  //held in memory until reader saves it
-  const [sharedPreviewId, setSharedPreviewId] = useState<string | null>(null);
-  const sharedPreviewIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    sharedPreviewIdRef.current = sharedPreviewId;
-  }, [sharedPreviewId]);
-  const [shareNotice, setShareNotice] = useState<ShareNotice | null>(null);
 
   const setSuggestions = useCallback(
     (convId: string, value: { msgId: string; items: Suggestion[] }) => {
@@ -1521,9 +1549,6 @@ export default function Index() {
           .catch((e) => console.warn("Could not connect MCP servers:", e));
 
         //onboarding flow is native/desktop only, browser web skips straight to the app
-        const isBrowserWeb =
-          Platform.OS === "web" &&
-          !(typeof window !== "undefined" && "__TAURI_INTERNALS__" in window);
         //before onboarding so fresh installs skip it
         takeReleaseNotes(!s.hasSeenOnboarding)
           .then(setReleaseNotes)
@@ -1874,6 +1899,8 @@ export default function Index() {
           kind: "error",
           message: e?.message || t("share.error.open"),
         });
+      } finally {
+        setPendingSharedLink(false);
       }
     },
     [t],
@@ -1924,16 +1951,15 @@ export default function Index() {
           setSettingsDrawerVisible(true);
         });
       } else if (route.type === "hub-pair") {
-        //the drawer asks before pairing
-        openDrawerSafely(() => {
-          setHubPairLink(route.link);
-          setSettingsInitialSubPage("main");
-          setSettingsDrawerVisible(true);
-        });
+        //sampler screen confirms the pairing link
+        setSamplerMode(true);
+        setHubPairLink(route.link);
       }
     };
     getInitialDeepLink().then((route) => {
-      if (cancelled || !route) return;
+      if (cancelled) return;
+      if (!route || route.type !== "shared") setPendingSharedLink(false);
+      if (!route) return;
       //cold link applies once across re-runs
       if (initialLinkHandledRef.current) return;
       initialLinkHandledRef.current = true;
@@ -2788,6 +2814,19 @@ export default function Index() {
     }
   }, [activeConversation, generatingConvId, pendingConvIds]);
 
+  const clearHubPairLink = useCallback(() => {
+    setHubPairLink(null);
+    if (
+      isBrowserWeb &&
+      typeof window !== "undefined" &&
+      window.location.pathname.endsWith("hub/pair")
+    ) {
+      try {
+        window.history.replaceState(null, "", "/");
+      } catch {}
+    }
+  }, []);
+
   if (dbFailed) {
     return (
       <View style={[styles.container, styles.centerContent]}>
@@ -2802,10 +2841,6 @@ export default function Index() {
   if (!dbReady) {
     return <View style={styles.container} />;
   }
-
-  //preview until saved or switched
-  const isSharedPreview =
-    !!sharedPreviewId && activeConversation?.id === sharedPreviewId;
 
   const shareNoticeButtons =
     shareNotice?.kind === "confirm"
@@ -2981,7 +3016,9 @@ export default function Index() {
           { backgroundColor: "transparent" },
           keyboardLiftStyle,
         ]}
-        {...(isDesktop ? {} : panResponder.panHandlers)}
+        {...(isDesktop || webGated || webSharedOnly
+          ? {}
+          : panResponder.panHandlers)}
       >
         <View style={styles.pagesContainer} pointerEvents="box-none">
           <View
@@ -2993,7 +3030,7 @@ export default function Index() {
           >
             {/* only the desktop panels take part in layout, the overlay ones live outside the
                 keyboard avoiding view or they get clipped to its shrunken height */}
-            {sidebarDocked ? conversationsDrawer : null}
+            {sidebarDocked && !webSharedOnly ? conversationsDrawer : null}
 
             <Animated.View
               style={{
@@ -3003,7 +3040,7 @@ export default function Index() {
               }}
               pointerEvents="box-none"
             >
-              {!isDesktop && (
+              {!isDesktop && !webSharedOnly && (
                 <Pressable
                   style={[
                     styles.modelInfoRow,
@@ -3164,10 +3201,22 @@ export default function Index() {
                       <View style={styles.addSharedWrapper}>
                         <Group style={styles.addSharedGroup}>
                           <ActionButton
-                            icon={addIcon}
-                            label={t("share.preview.add")}
+                            icon={webSharedOnly ? samplerIcon : addIcon}
+                            label={
+                              webSharedOnly
+                                ? t("sampler.linkHub")
+                                : t("share.preview.add")
+                            }
                             labelStyle={styles.addSharedLabel}
-                            onPress={saveSharedConversation}
+                            onPress={
+                              webSharedOnly
+                                ? () => {
+                                    setSharedPreviewId(null);
+                                    setActiveConversation(null);
+                                    setMessages([]);
+                                  }
+                                : saveSharedConversation
+                            }
                             style={styles.addSharedButton}
                           />
                         </Group>
@@ -3175,7 +3224,7 @@ export default function Index() {
                     </View>
                     <View style={{ width: "100%", height: insets.bottom }} />
                   </View>
-                ) : (
+                ) : webSharedOnly ? null : (
                   <ChatBar
                     ref={chatBarRef}
                     onFocus={
@@ -3298,6 +3347,14 @@ export default function Index() {
               onOpenChat={() => setSamplerMode(false)}
               onReadyChange={setSamplerReady}
               collapseProgress={sidebarAnim}
+              required={isBrowserWeb}
+              pairLink={hubPairLink}
+              onPairLinkHandled={clearHubPairLink}
+              onUnpaired={() => {
+                startNewConversation();
+                setSharedPreviewId(null);
+                loadConversations();
+              }}
             />
           )}
 
@@ -3329,8 +3386,14 @@ export default function Index() {
               showNewButton={!inSampler && !!activeConversation}
               isDesktop={isDesktop}
               docked={sidebarDocked}
-              middleElement={samplerSwitch}
-              middleOnly={inSampler && !isDesktop && !samplerReady}
+              middleElement={
+                webGated || webSharedOnly ? undefined : samplerSwitch
+              }
+              middleOnly={
+                webGated ||
+                webSharedOnly ||
+                (inSampler && !isDesktop && !samplerReady)
+              }
               rightElement={settingsButton}
               showIncognitoButton={
                 !isDesktop && !inSampler && !activeConversation
@@ -3341,9 +3404,11 @@ export default function Index() {
                 setIncognitoMode((prev) => !prev);
               }}
               onSidebarPress={
-                !inSampler || samplerReady
-                  ? () => setSidebarOpen((prev) => !prev)
-                  : undefined
+                webGated || webSharedOnly
+                  ? undefined
+                  : !inSampler || samplerReady
+                    ? () => setSidebarOpen((prev) => !prev)
+                    : undefined
               }
               hideWhileEditing={inSampler}
             />

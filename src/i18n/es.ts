@@ -402,6 +402,7 @@ export const es: Translations = {
   "settings.hub.unpair": "Desvincular",
   "settings.hub.unpairTitle": "¿Desvincular este dispositivo?",
   "settings.hub.unpairMessage": "Opera dejará de sincronizarse con {name}.",
+  "settings.hub.unpairMessageWeb": "Opera dejará de sincronizarse con {name} y borrará las conversaciones almacenadas en este navegador.",
   "hubPairing.scan": "Escanea el código QR",
   "hubPairing.pairing": "Vinculando...",
   "hubPairing.allowCamera": "Permitir la cámara",
@@ -652,6 +653,7 @@ export const es: Translations = {
   "sampler.switch.chat": "Chat",
   "sampler.switch.sampler": "Sampler",
   "sampler.welcome": "Te damos la bienvenida a Sampler.",
+  "sampler.webRequired": "Conéctate a tu Sampler Hub para usar Opera en la web.",
   "sampler.startHosting": "Empezar a alojar",
   "sampler.linkHub": "Vincular con un Sampler Hub",
   "sampler.helpIntro":

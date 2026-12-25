@@ -77,12 +77,12 @@ import {
   getCatalogEntry,
   hydrateLlamaCatalog,
   inferModelFamily,
-  MIN_SEARCH_LENGTH,
   modelAvatarUrl,
   ModelFamily,
   OTHER_FAMILY_ID,
   sameFamilyModels,
   searchModels,
+  selectCatalogFile,
   similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import {
@@ -96,10 +96,12 @@ import {
   cancelLlamaDownload,
   deleteLlamaModel,
   downloadLlamaModel,
+  getInstalledLlamaFiles,
   getInstalledLlamaModels,
   getLlamaModelLabel,
   getPendingLlamaDownload,
   hydrateLegacyLiteRTModels,
+  isLlamaFileDownloaded,
   isLlamaModelDownloaded,
   legacySearchQuery,
   LlamaDownloadCancelled,
@@ -258,6 +260,14 @@ import PersonalitySheet, {
   readPersonality,
   slotWord,
 } from "./PersonalitySheet";
+import ModelCatalogSheet, {
+  type CatalogCardModel,
+  type CatalogConfirmConfig,
+  type CatalogDetailResult,
+  type CatalogFamily,
+  type CatalogSearchModel,
+  type PendingCatalogDownload,
+} from "./ModelCatalogSheet";
 import ProfileCard from "./ProfileCard";
 import ProvidersAnimation from "./ProvidersAnimation";
 import ToolsAnimation from "./ToolsAnimation";
@@ -1516,27 +1526,17 @@ export default function SettingsDrawer({
   const [cloudSetupVisible, setCloudSetupVisible] = useState(false);
   const [cloudSetupId, setCloudSetupId] = useState("");
   const [llamaBrowseVisible, setLlamaBrowseVisible] = useState(false);
-  const [llamaSearchVisible, setLlamaSearchVisible] = useState(false);
+  const [llamaInitialSearchQuery, setLlamaInitialSearchQuery] = useState("");
   const [llamaDownloadVisible, setLlamaDownloadVisible] = useState(false);
-  const [llamaDetail, setLlamaDetail] = useState<{
-    repoId: string;
-    entry: CatalogEntry | null;
-    loading: boolean;
-    //undefined while the card loads
-    description?: string | null;
-  } | null>(null);
-  const shownLlamaDetail = useRetainedValue(llamaDetail);
   //installed model shown in detail sheet
   const [installedModel, setInstalledModel] = useState<{
     id: string;
     description?: string | null;
   } | null>(null);
   const shownInstalledModel = useRetainedValue(installedModel);
-  const addModelScrollRef = useRef<ScrollView>(null);
   const profileCardRef = useRef<View>(null);
   //measured width, the slide's push distance
   const [llamaBodyWidth, setLlamaBodyWidth] = useState(320);
-  const [addModelBodyWidth, setAddModelBodyWidth] = useState(320);
   const isLlamaSheetWide = wideAt(llamaBodyWidth);
 
   const hubSupported = SamplerHub.isSupported();
@@ -1632,7 +1632,6 @@ export default function SettingsDrawer({
     searchSheetVisible ||
     llamaSheetVisible ||
     llamaBrowseVisible ||
-    llamaSearchVisible ||
     llamaDownloadVisible ||
     ollamaDetailIndex !== null ||
     hubDetailUrl !== null ||
@@ -1645,9 +1644,6 @@ export default function SettingsDrawer({
     cloudSetupVisible ||
     cloudBackupPicking;
 
-  const [hfModelInput, setHfModelInput] = useState("");
-  //entry fields hand their focus to the search page
-  const [llamaSearchHandoff, setLlamaSearchHandoff] = useState(false);
   const [llamaForceLoad, setLlamaForceLoadState] = useState(false);
   const [llamaContextLength, setLlamaContextLengthState] = useState("8192");
   const [installedLlamaModels, setInstalledLlamaModels] = useState<
@@ -1665,14 +1661,8 @@ export default function SettingsDrawer({
     useState<LlamaDeviceInfo | null>(null);
   const [externalHubPaired, setExternalHubPaired] = useState(false);
   const [deletingLlama, setDeletingLlama] = useState(false);
-  const [llamaSearchResults, setLlamaSearchResults] = useState<
-    CatalogEntry[]
-  >([]);
   const [llamaBrowserLoading, setLlamaBrowserLoading] = useState(false);
   const [llamaBrowserFailed, setLlamaBrowserFailed] = useState(false);
-  //kept apart so the catalog never shows a search state
-  const [llamaSearchLoading, setLlamaSearchLoading] = useState(false);
-  const [llamaSearchFailed, setLlamaSearchFailed] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   //sheet may grow up to just under the status bar
@@ -3245,15 +3235,13 @@ export default function SettingsDrawer({
     );
   };
 
-  const handleDownloadLlama = async (entry: CatalogEntry) => {
-    setLlamaDetail(null);
-    setLlamaSearchVisible(false);
+  const handleDownloadLlama = async (entry: CatalogEntry, file?: string) => {
     setLlamaBrowseVisible(false);
     setDownloadingLlama(entry.repoId);
     setLlamaDownloadProgress(null);
     try {
       //progress arrives through the shared subscription below
-      await downloadLlamaModel(entry.repoId);
+      await downloadLlamaModel(entry.repoId, undefined, file);
     } catch (e) {
       //failures alert, cancels do not
       if (!(e instanceof LlamaDownloadCancelled)) {
@@ -3285,31 +3273,6 @@ export default function SettingsDrawer({
           onPress: () => {
             setAlertModalVisible(false);
             cancelLlamaDownload(target);
-          },
-        },
-        {
-          text: t("common.cancel"),
-          style: "secondary",
-          onPress: () => setAlertModalVisible(false),
-        },
-      ],
-    );
-  };
-
-  const confirmDownloadLlama = (entry: CatalogEntry) => {
-    showAlert(
-      t("settings.llama.downloadTitle", { name: entry.label }),
-      t("settings.llama.downloadMessage", {
-        name: entry.label,
-        size: formatBytes(entry.sizeBytes),
-      }),
-      [
-        {
-          text: t("settings.llama.downloadAction"),
-          style: "primary",
-          onPress: () => {
-            setAlertModalVisible(false);
-            handleDownloadLlama(entry);
           },
         },
         {
@@ -3415,10 +3378,8 @@ export default function SettingsDrawer({
   const openLlamaSheet = () => {
     void refreshLlamaModels();
     void refreshLlamaDeviceInfo();
-    setLlamaSearchHandoff(false);
     setLlamaBrowseVisible(false);
-    setLlamaSearchVisible(false);
-    setLlamaDetail(null);
+    setLlamaInitialSearchQuery("");
     setInstalledModel(null);
     setSelectedLocalModelId(null);
     setLlamaDownloadVisible(false);
@@ -3454,11 +3415,7 @@ export default function SettingsDrawer({
   };
 
   const openAddModelSheet = async () => {
-    setLlamaDetail(null);
-    setHfModelInput("");
-    setLlamaSearchVisible(false);
-    setLlamaSearchHandoff(false);
-    setLlamaSearchResults([]);
+    setLlamaInitialSearchQuery("");
     setLlamaBrowseVisible(true);
     //cache paints, hub refreshes behind
     const cached = getCachedFamilies();
@@ -3476,15 +3433,8 @@ export default function SettingsDrawer({
   };
 
   const openAddModelSearchWith = async (query: string) => {
-    const trimmed = query.trim();
-    setLlamaDetail(null);
-    setHfModelInput(trimmed);
-    setLlamaSearchHandoff(false);
-    setLlamaSearchResults([]);
-    setLlamaSearchFailed(false);
-    setLlamaSearchLoading(trimmed.length >= MIN_SEARCH_LENGTH);
+    setLlamaInitialSearchQuery(query.trim());
     setLlamaBrowseVisible(true);
-    setLlamaSearchVisible(true);
     setLlamaSheetVisible(true);
     const cached = getCachedFamilies();
     setLlamaFamilies(cached);
@@ -3498,53 +3448,6 @@ export default function SettingsDrawer({
     } finally {
       setLlamaBrowserLoading(false);
     }
-  };
-
-  //queries hit the hub, not families
-  const runLlamaSearch = useCallback(
-    async (query: string, signal: AbortSignal) => {
-      setLlamaSearchFailed(false);
-      setLlamaSearchLoading(true);
-      try {
-        const results = await searchModels(query, signal);
-        if (!signal.aborted) setLlamaSearchResults(results);
-      } catch (e) {
-        console.warn("Could not search the hugging face models:", e);
-        if (!signal.aborted) setLlamaSearchFailed(true);
-      } finally {
-        if (!signal.aborted) setLlamaSearchLoading(false);
-      }
-    },
-    [],
-  );
-
-  const openLlamaSearch = () => {
-    setHfModelInput("");
-    setLlamaSearchResults([]);
-    setLlamaSearchLoading(false);
-    setLlamaSearchFailed(false);
-    setLlamaSearchHandoff(true);
-    setLlamaSearchVisible(true);
-  };
-
-  //sizes resolve on open, not on listing
-  const openLlamaDetail = async (repoId: string) => {
-    //keyboard slides away with the push
-    Keyboard.dismiss();
-    if (llamaDetail !== null) {
-      //similar model swaps in place
-      addModelScrollRef.current?.scrollTo({ y: 0, animated: false });
-    }
-    setLlamaDetail({ repoId, entry: null, loading: true });
-    fetchModelDescription(repoId).then((description) =>
-      setLlamaDetail((prev) =>
-        prev?.repoId === repoId ? { ...prev, description } : prev,
-      ),
-    );
-    const entry = await fetchCatalogEntry(repoId);
-    setLlamaDetail((prev) =>
-      prev?.repoId === repoId ? { ...prev, entry, loading: false } : prev,
-    );
   };
 
   const openInstalledLlama = (repoId: string) => {
@@ -3659,33 +3562,6 @@ export default function SettingsDrawer({
     };
     //eslint-disable-next-line react-hooks/exhaustive-deps
   }, [llamaSheetVisible]);
-
-  //typing settles before a round trip
-  useEffect(() => {
-    const query = hfModelInput.trim();
-    if (
-      !llamaSheetVisible ||
-      !llamaBrowseVisible ||
-      !llamaSearchVisible ||
-      query.length < MIN_SEARCH_LENGTH
-    )
-      return;
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => runLlamaSearch(query, controller.signal),
-      400,
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    hfModelInput,
-    llamaSheetVisible,
-    llamaBrowseVisible,
-    llamaSearchVisible,
-    runLlamaSearch,
-  ]);
 
   //external downloads still drive this bar
   useEffect(() => {
@@ -4501,8 +4377,7 @@ export default function SettingsDrawer({
       if (sheetOnlyRef.current) return;
       setLlamaSheetVisible(false);
       setLlamaBrowseVisible(false);
-      setLlamaSearchVisible(false);
-      setLlamaDetail(null);
+      setLlamaInitialSearchQuery("");
       setInstalledModel(null);
       setSelectedLocalModelId(null);
       setLlamaDownloadVisible(false);
@@ -7486,363 +7361,158 @@ export default function SettingsDrawer({
     </>
   );
 
-  //the hub query waits for enough chars
-  const isLlamaQuerying = hfModelInput.trim().length >= MIN_SEARCH_LENGTH;
-
-  const isLlamaMobile = !isLargeScreen && !isDesktop;
-  const llamaColumns = isLlamaMobile ? 1 : isDesktop ? 3 : 2;
-  const llamaGridInnerWidth = Math.max(
-    0,
-    addModelBodyWidth - Spacing.lg2 * 2 - Spacing.md * 2,
+  //local hugging face catalog adapter
+  const toLlamaCardModel = useCallback(
+    (repoId: string): CatalogCardModel => {
+      const entry = getCatalogEntry(repoId);
+      return {
+        id: repoId,
+        repo: repoId,
+        name: entry?.label ?? repoId.split("/").pop() ?? repoId,
+        avatarUri: modelAvatarUrl(entry, repoId),
+        publisher: familyPublisher(entry?.family ?? "") || undefined,
+      };
+    },
+    [],
   );
-  //leave a peek of the next column on the right edge to hint horizontal scroll
-  const llamaCardWidth =
-    llamaGridInnerWidth > 0
-      ? Math.floor(
-          (llamaGridInnerWidth - Spacing.lg2 * llamaColumns - 28) /
-            llamaColumns,
-        )
-      : 280;
 
-  const renderLlamaCard = (repoId: string) => {
-    const entry = getCatalogEntry(repoId);
-    const uri = modelAvatarUrl(entry, repoId);
-    const meta = isLlamaModelDownloaded(repoId)
-      ? t("settings.llama.installed")
-      : familyPublisher(entry?.family ?? "");
-    return (
-      <Pressable
-        key={repoId}
-        onPress={() => openLlamaDetail(repoId)}
-        style={styles.llamaCard}
-      >
-        {({
-          pressed,
-          hovered,
-        }: PressableStateCallbackType & { hovered?: boolean }) => {
-          const active = pressed || hovered;
-          return (
-            <>
-              {active && (
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <Image
-                    source={{ uri }}
-                    blurRadius={100}
-                    style={styles.llamaCardBgImage}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.llamaCardBgTint} />
-                </View>
-              )}
-              <View style={styles.llamaCardLogoBox}>
-                <Image
-                  source={{ uri }}
-                  style={styles.llamaCardLogo}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.llamaCardInfo}>
-                <Text style={styles.llamaCardName} numberOfLines={2}>
-                  {entry?.label ?? repoId.split("/").pop()}
-                </Text>
-                <Text style={styles.llamaCardMeta} numberOfLines={1}>
-                  {meta}
-                </Text>
-              </View>
-            </>
-          );
-        }}
-      </Pressable>
-    );
-  };
+  const llamaCatalogFamilies = useMemo<CatalogFamily[]>(
+    () =>
+      llamaFamilies.map((family) => ({
+        id: family.id,
+        title: llamaFamilyName(family),
+        models: family.repoIds.map(toLlamaCardModel),
+      })),
+    //eslint-disable-next-line react-hooks/exhaustive-deps
+    [llamaFamilies, installedLlamaModels, toLlamaCardModel, t],
+  );
 
-  //pair models into two-row columns for horizontal scrolling
-  const renderLlamaCarousel = (repoIds: string[]) => {
-    const columnsList: string[][] = [];
-    for (let i = 0; i < repoIds.length; i += 2) {
-      columnsList.push(repoIds.slice(i, i + 2));
-    }
-    return (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.llamaCarousel}
-        snapToInterval={!isDesktop ? llamaCardWidth + Spacing.lg2 : undefined}
-        snapToAlignment="start"
-        decelerationRate={!isDesktop ? "fast" : "normal"}
-      >
-        {columnsList.map((col, colIndex) => (
-          <View
-            key={col[0] ?? colIndex}
-            style={[styles.llamaCarouselColumn, { width: llamaCardWidth }]}
-          >
-            {col.map(renderLlamaCard)}
-          </View>
-        ))}
-      </ScrollView>
-    );
-  };
+  const llamaCardMeta = useCallback(
+    (model: CatalogCardModel) =>
+      isLlamaModelDownloaded(model.repo)
+        ? t("settings.llama.installed")
+        : (model.publisher ?? ""),
+    //eslint-disable-next-line react-hooks/exhaustive-deps
+    [installedLlamaModels, t],
+  );
 
-  const renderLlamaSearchResult = (entry: CatalogEntry) => {
-    const uri = modelAvatarUrl(entry, entry.repoId);
-    return (
-      <Pressable
-        key={entry.repoId}
-        onPress={() => openLlamaDetail(entry.repoId)}
-        style={styles.llamaSearchResultRow}
-      >
-        {({
-          pressed,
-          hovered,
-        }: PressableStateCallbackType & { hovered?: boolean }) => {
-          const active = pressed || hovered;
-          return (
-            <>
-              {active && (
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <Image
-                    source={{ uri }}
-                    blurRadius={100}
-                    style={styles.llamaCardBgImage}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.llamaCardBgTint} />
-                </View>
-              )}
-              <View style={styles.llamaSearchResultLogoBox}>
-                <Image
-                  source={{ uri }}
-                  style={styles.llamaSearchResultLogo}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.llamaSearchResultInfo}>
-                <Text style={styles.llamaSearchResultName} numberOfLines={1}>
-                  {entry.label}
-                </Text>
-                <Text style={styles.llamaRowMeta} numberOfLines={1}>
-                  {isLlamaModelDownloaded(entry.repoId)
-                    ? t("settings.llama.installed")
-                    : formatBytes(entry.sizeBytes)}
-                </Text>
-              </View>
-              <AppIcon
-                source={arrowIcon}
-                style={styles.menuIcon}
-                tintColor={Colors.textMuted}
-              />
-            </>
-          );
-        }}
-      </Pressable>
-    );
-  };
+  const llamaInstalledFiles = useCallback(
+    (repo: string) => getInstalledLlamaFiles(repo),
+    //eslint-disable-next-line react-hooks/exhaustive-deps
+    [installedLlamaModels],
+  );
 
-  const renderLlamaDetail = () => {
-    if (!shownLlamaDetail) return null;
-    const { repoId, entry: resolved, loading, description } = shownLlamaDetail;
-    const entry = resolved ?? getCatalogEntry(repoId);
-    const installed = isLlamaModelDownloaded(repoId);
-    const canDownload = !!resolved && !installed && !downloadingLlama;
-    const publisher = familyPublisher(entry?.family ?? "");
-    const capabilities = (resolved?.capabilities ?? [])
-      .filter((c): c is ModelCapabilityId =>
-        LLAMA_CAPABILITY_IDS.includes(c as ModelCapabilityId),
-      )
-      .map((c) => ({
-        id: c,
-        label: t(MODEL_CAPABILITY_KEYS[c]),
-        icon: MODEL_CAPABILITY_ICONS[c],
+  const llamaDownloadingFiles = useCallback(
+    (repo: string) => {
+      const set = new Set<string>();
+      if (downloadingLlama === repo) {
+        const entry = getCatalogEntry(repo);
+        if (entry?.file) set.add(entry.file);
+      }
+      return set;
+    },
+    [downloadingLlama],
+  );
+
+  const llamaFileMeta = useCallback(
+    (repo: string, file: string, size: number) => {
+      if (isLlamaFileDownloaded(repo, file)) {
+        return t("settings.llama.installed");
+      }
+      if (downloadingLlama === repo && llamaDownloadProgress) {
+        return t("settings.llama.downloadingPercent", {
+          percent: Math.floor(llamaDownloadProgress.progress * 100),
+        });
+      }
+      return formatBytes(size);
+    },
+    //eslint-disable-next-line react-hooks/exhaustive-deps
+    [installedLlamaModels, downloadingLlama, llamaDownloadProgress, t],
+  );
+
+  const handleLlamaCatalogSearch = useCallback(
+    async (query: string, signal: AbortSignal): Promise<CatalogSearchModel[]> => {
+      const found = await searchModels(query, signal);
+      return found.map((entry) => ({
+        repo: entry.repoId,
+        name: entry.label,
+        avatarUri: modelAvatarUrl(entry, entry.repoId),
+        meta: isLlamaModelDownloaded(entry.repoId)
+          ? t("settings.llama.installed")
+          : formatBytes(entry.sizeBytes),
       }));
-    //both carousels share one card
-    const sections = [
-      {
-        title: t("settings.llama.otherModels"),
-        repoIds: similarModels(repoId),
-      },
-      {
-        title: t("settings.llama.sameFamily"),
-        repoIds: sameFamilyModels(repoId),
-      },
-    ].filter((section) => section.repoIds.length > 0);
-
-    const avatarUri = modelAvatarUrl(entry, repoId);
-
-    return (
-      <>
-        <View style={styles.sheetCard}>
-          <ModelHeaderBackdrop uri={avatarUri} />
-          <View style={styles.llamaDetailHeader}>
-            <ModelHeaderLogo uri={avatarUri} />
-            <View style={styles.llamaDetailInfo}>
-              <Text style={styles.llamaDetailName}>
-                {entry?.label ?? repoId.split("/").pop()}
-              </Text>
-              {!!publisher && (
-                <Text style={styles.llamaDetailMeta}>{publisher}</Text>
-              )}
-              {loading ? (
-                <Skeleton
-                  width={72}
-                  height={14}
-                  borderRadius={Radius.sm}
-                  style={{ marginTop: Spacing.xs2 }}
-                />
-              ) : (
-                <Text style={styles.llamaDetailMeta}>
-                  {resolved
-                    ? formatBytes(resolved.sizeBytes)
-                    : t("settings.llama.unavailable")}
-                </Text>
-              )}
-              {capabilities.map((capability) => (
-                <View key={capability.id} style={styles.llamaCapability}>
-                  <AppIcon
-                    source={capability.icon}
-                    style={styles.llamaCapabilityIcon}
-                    tintColor={Colors.textSecondary}
-                  />
-                  <Text style={styles.llamaDetailMeta}>
-                    {capability.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          <Group
-            style={[
-              styles.highlightGroup,
-              styles.llamaDetailDownload,
-              !canDownload && styles.highlightGroupDisabled,
-            ]}
-          >
-            <ActionButton
-              icon={download2Icon}
-              label={
-                installed
-                  ? t("settings.llama.installed")
-                  : t("settings.llama.downloadAction")
-              }
-              variant="highlight"
-              disabled={!canDownload}
-              onPress={() => resolved && confirmDownloadLlama(resolved)}
-            />
-          </Group>
-
-          {description !== null && description !== "" && (
-            <>
-              <Text style={[styles.settingLabel, styles.llamaDetailSection]}>
-                {t("settings.llama.description")}
-              </Text>
-              {description === undefined ? (
-                <DescriptionSkeleton />
-              ) : (
-                <Text style={styles.helpText}>{description}</Text>
-              )}
-            </>
-          )}
-        </View>
-
-        {sections.length > 0 && (
-          <View style={[styles.sheetCard, styles.llamaFamilies]}>
-            {sections.map((section) => (
-              <View key={section.title}>
-                <Text style={[styles.settingLabel, styles.llamaFamilyTitle]}>
-                  {section.title}
-                </Text>
-                {renderLlamaCarousel(section.repoIds)}
-              </View>
-            ))}
-          </View>
-        )}
-      </>
-    );
-  };
-
-  const llamaList = llamaBrowserLoading ? (
-    <View style={styles.llamaFamilies}>
-      {[0, 1].map((familyIndex) => (
-        <View key={familyIndex}>
-          <Skeleton
-            width={120}
-            height={18}
-            borderRadius={Radius.sm}
-            style={styles.llamaFamilyTitle}
-          />
-          <View style={styles.llamaCarouselSkeleton}>
-            {[0, 1].map((colIndex) => (
-              <View
-                key={colIndex}
-                style={[
-                  styles.llamaCarouselColumn,
-                  { width: llamaCardWidth },
-                ]}
-              >
-                <Skeleton height={88} borderRadius={Radius.huge} />
-                <Skeleton height={88} borderRadius={Radius.huge} />
-              </View>
-            ))}
-          </View>
-        </View>
-      ))}
-    </View>
-  ) : llamaBrowserFailed ? (
-    <Text style={styles.helpText}>{t("settings.llama.loadFailed")}</Text>
-  ) : (
-    <View style={styles.llamaFamilies}>
-      {llamaFamilies.map((family) => (
-        <View key={family.id}>
-          <Text style={[styles.settingLabel, styles.llamaFamilyTitle]}>
-            {llamaFamilyName(family)}
-          </Text>
-          {renderLlamaCarousel(family.repoIds)}
-        </View>
-      ))}
-    </View>
+    },
+    //eslint-disable-next-line react-hooks/exhaustive-deps
+    [installedLlamaModels, t],
   );
 
-  //nothing until a query goes out
-  const llamaSearchList = llamaSearchLoading ? (
-    <View style={[styles.sheetCard, styles.llamaSearchResultsCard]}>
-      {Array.from({ length: DEFAULT_SKELETON_COUNT }, (_, i) => (
-        <Skeleton key={i} height={72} borderRadius={Radius.huge} />
-      ))}
-    </View>
-  ) : llamaSearchFailed ? (
-    <Text style={[styles.helpText, { textAlign: "center" }]}>
-      {t("settings.llama.loadFailed")}
-    </Text>
-  ) : llamaSearchResults.length > 0 ? (
-    <>
-      <View style={styles.llamaSearchResultsHeader}>
-        <Text style={styles.llamaSearchResultsTitle}>
-          {t("conversations.search.results")}
-        </Text>
-      </View>
-      <View style={[styles.sheetCard, styles.llamaSearchResultsCard]}>
-        {llamaSearchResults.map(renderLlamaSearchResult)}
-      </View>
-    </>
-  ) : (
-    isLlamaQuerying && (
-      <Text style={[styles.helpText, { textAlign: "center" }]}>
-        {t("settings.llama.noResults")}
-      </Text>
-    )
+  const handleLlamaLoadDetail = useCallback(
+    async (repoId: string): Promise<CatalogDetailResult> => {
+      const entry = await fetchCatalogEntry(repoId);
+      if (!entry) {
+        return {
+          files: [],
+          unavailableText: t("settings.llama.unavailable"),
+        };
+      }
+      const mmprojSize = entry.mmprojSizeBytes ?? 0;
+      const variants = entry.files?.length
+        ? entry.files.map((v) => ({ file: v.file, size: v.size + mmprojSize }))
+        : [{ file: entry.file, size: entry.sizeBytes }];
+      const capabilities = (entry.capabilities ?? [])
+        .filter((c): c is ModelCapabilityId =>
+          LLAMA_CAPABILITY_IDS.includes(c as ModelCapabilityId),
+        )
+        .map((c) => ({
+          id: c,
+          label: t(MODEL_CAPABILITY_KEYS[c]),
+          icon: MODEL_CAPABILITY_ICONS[c],
+        }));
+      const relatedSections = [
+        {
+          title: t("settings.llama.otherModels"),
+          models: similarModels(repoId).map(toLlamaCardModel),
+        },
+        {
+          title: t("settings.llama.sameFamily"),
+          models: sameFamilyModels(repoId).map(toLlamaCardModel),
+        },
+      ].filter((section) => section.models.length > 0);
+      return {
+        files: variants,
+        file: entry.file,
+        recommendedFile: variants[0]?.file,
+        publisher: familyPublisher(entry.family) || undefined,
+        capabilities,
+        relatedSections,
+      };
+    },
+    [toLlamaCardModel, t],
   );
 
-  const renderLlamaSearchField = () => (
-    <Group>
-      <TextInputField
-        variant="search"
-        placeholder={t("settings.llama.addModelPlaceholder")}
-        value={hfModelInput}
-        onChangeText={setHfModelInput}
-        onFocus={() => setLlamaSearchHandoff(false)}
-        autoFocus={llamaSearchHandoff}
-      />
-    </Group>
+  const getLlamaConfirmModal = useCallback(
+    (pending: PendingCatalogDownload): CatalogConfirmConfig => ({
+      title: t("settings.llama.downloadTitle", { name: pending.name }),
+      message: t("settings.llama.downloadMessage", {
+        name: pending.name,
+        size: formatBytes(pending.size),
+      }),
+      confirmLabel: t("settings.llama.downloadAction"),
+      confirmDisabled: !!downloadingLlama,
+    }),
+    [downloadingLlama, t],
+  );
+
+  const handleLlamaCatalogDownload = useCallback(
+    async (pending: PendingCatalogDownload) => {
+      const entry =
+        selectCatalogFile(pending.repo, pending.file) ??
+        getCatalogEntry(pending.repo);
+      if (!entry) return;
+      void handleDownloadLlama(entry, pending.file);
+    },
+    //eslint-disable-next-line react-hooks/exhaustive-deps
+    [handleDownloadLlama],
   );
 
   //installed model detail adapted to the provider model sheet
@@ -8159,20 +7829,6 @@ export default function SettingsDrawer({
           : null;
   const shownLlamaModelKind = useRetainedValue(llamaModelKind);
 
-  type LlamaAddModelPage = "browse" | "search";
-
-  const llamaAddModelPage: LlamaAddModelPage = llamaSearchVisible
-    ? "search"
-    : "browse";
-
-  const handleLlamaAddModelBack = () => {
-    if (llamaAddModelPage === "browse") return false;
-    Keyboard.dismiss();
-    setLlamaSearchVisible(false);
-    setLlamaSearchHandoff(false);
-    return true;
-  };
-
   //on-device provider sheet
   const llamaSheet = (
     <DrawerSheet
@@ -8180,8 +7836,7 @@ export default function SettingsDrawer({
       onClose={() => {
         setLlamaSheetVisible(false);
         setLlamaBrowseVisible(false);
-        setLlamaSearchVisible(false);
-        setLlamaDetail(null);
+        setLlamaInitialSearchQuery("");
         setInstalledModel(null);
         setSelectedLocalModelId(null);
         setLlamaDownloadVisible(false);
@@ -8257,103 +7912,32 @@ export default function SettingsDrawer({
 
   //add-model browser sheet over on-device sheet
   const llamaAddModelSheet = (
-    <DrawerSheet
+    <ModelCatalogSheet
       visible={llamaBrowseVisible}
       onClose={() => {
         setLlamaBrowseVisible(false);
-        setLlamaSearchVisible(false);
-        setLlamaSearchHandoff(false);
-        setLlamaDetail(null);
+        setLlamaInitialSearchQuery("");
       }}
-      onBack={
-        llamaAddModelPage !== "browse" ? handleLlamaAddModelBack : undefined
-      }
-      backPulseKey={llamaAddModelPage}
-      title={t("settings.llama.addModel")}
-      mode="overlay"
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      avoidKeyboard
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          //stacked pages cannot size the sheet
-          height: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.searchSheetDesktop}
-    >
-      <SheetBody
-        style={styles.llamaSheetBody}
-        onLayout={(e) => {
-          const width = e.nativeEvent.layout.width;
-          setAddModelBodyWidth((prev) => (prev !== width ? width : prev));
-        }}
-      >
-        <PageStack
-          page={llamaAddModelPage}
-          parentOf={(p) => (p === "search" ? "browse" : null)}
-          onBack={handleLlamaAddModelBack}
-          renderPage={(page) => (
-            <SheetScrollView
-              contentContainerStyle={styles.addModelSheetContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {page === "browse" && (
-                <>
-                  <View style={styles.sheetCard}>{llamaList}</View>
-                  <View style={styles.floatingSearchSpacer} />
-                </>
-              )}
-              {page === "search" && (
-                <>
-                  <View style={styles.sheetCard}>
-                    {renderLlamaSearchField()}
-                  </View>
-                  {llamaSearchList}
-                </>
-              )}
-            </SheetScrollView>
-          )}
-        />
-        {llamaAddModelPage === "browse" && (
-          <FloatingSearchBar
-            label={t("settings.llama.addModelPlaceholder")}
-            onPress={openLlamaSearch}
-            bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
-          />
-        )}
-      </SheetBody>
-    </DrawerSheet>
-  );
-
-  //model detail sheet over the add-model browser
-  const llamaDetailSheet = (
-    <DrawerSheet
-      visible={llamaDetail !== null}
-      onClose={() => setLlamaDetail(null)}
-      title={shownLlamaDetail?.repoId ?? t("settings.llama.addModel")}
-      mode="overlay"
-      isLargeScreen={isLargeScreen}
-      isDesktop={isDesktop}
-      handleContainerStyle={styles.sheetHandleContainer}
-      sheetStyle={[
-        styles.addModelSheet,
-        {
-          height: sheetMaxHeight,
-        },
-      ]}
-      desktopStyle={styles.searchSheetDesktop}
-    >
-      <SheetScrollView
-        ref={addModelScrollRef}
-        contentContainerStyle={styles.addModelSheetContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {renderLlamaDetail()}
-      </SheetScrollView>
-    </DrawerSheet>
+      initialSearchQuery={llamaInitialSearchQuery}
+      browseTitle={t("settings.llama.addModel")}
+      searchPlaceholder={t("settings.llama.addModelPlaceholder")}
+      noResultsText={t("settings.llama.noResults")}
+      noFilesText={t("settings.llama.unavailable")}
+      families={llamaCatalogFamilies}
+      familiesLoading={llamaBrowserLoading}
+      familiesFailed={llamaBrowserFailed}
+      showSkeleton
+      search={handleLlamaCatalogSearch}
+      loadDetail={handleLlamaLoadDetail}
+      installedFiles={llamaInstalledFiles}
+      downloadingFiles={llamaDownloadingFiles}
+      fileMeta={llamaFileMeta}
+      cardMeta={llamaCardMeta}
+      getConfirmModal={getLlamaConfirmModal}
+      onDownload={handleLlamaCatalogDownload}
+    />
   );
 
   const helpCards: Record<
@@ -10637,7 +10221,6 @@ export default function SettingsDrawer({
       {llamaSheet}
       {llamaModelSheet}
       {llamaAddModelSheet}
-      {llamaDetailSheet}
       {helpSheet}
       {ollamaServerSheet}
       {hubServerSheet}
@@ -11121,15 +10704,6 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textSecondary,
       lineHeight: 20,
     },
-    llamaCapability: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: Spacing.xs2,
-    },
-    llamaCapabilityIcon: {
-      width: 14,
-      height: 14,
-    },
     llamaDetailDownload: {
       marginTop: Spacing.lg2,
     },
@@ -11140,76 +10714,6 @@ const makeStyles = (Colors: ThemeColors) =>
     modelServerLine: {
       marginTop: Spacing.xs,
       paddingHorizontal: Spacing.md,
-    },
-    llamaFamilies: {
-      gap: Spacing.xxl,
-    },
-    llamaFamilyTitle: {
-      marginBottom: Spacing.md,
-    },
-    llamaCarousel: {
-      gap: Spacing.lg2,
-    },
-    llamaCarouselSkeleton: {
-      flexDirection: "row",
-      gap: Spacing.lg2,
-      overflow: "hidden",
-    },
-    llamaCarouselColumn: {
-      gap: Spacing.lg2,
-    },
-    llamaCard: {
-      width: "100%",
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.huge,
-      padding: Spacing.lg2,
-      gap: Spacing.lg2,
-      overflow: "hidden",
-    },
-    llamaCardBgImage: {
-      ...StyleSheet.absoluteFill,
-      width: "100%",
-      height: "100%",
-    },
-    llamaCardBgTint: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: Colors.surfaceBlurTint,
-    },
-    llamaCardLogoBox: {
-      width: 64,
-      height: 64,
-      borderRadius: Radius.lg2,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-    },
-    llamaCardLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.lg2,
-    },
-    llamaCardInfo: {
-      flex: 1,
-      justifyContent: "center",
-      gap: Spacing.xs2,
-    },
-    llamaCardName: {
-      fontFamily: Fonts.mono,
-      fontSize: FontSizes.bodyMd,
-      lineHeight: 18,
-      color: Colors.textPrimary,
-    },
-    llamaCardMeta: {
-      fontFamily: Fonts.body,
-      fontSize: FontSizes.caption,
-      color: Colors.textMuted,
-    },
-    llamaRowMeta: {
-      fontFamily: Fonts.mono,
-      fontSize: FontSizes.micro,
-      color: Colors.textMuted,
     },
     llamaDownloadMeta: {
       fontFamily: Fonts.body,
@@ -11247,50 +10751,6 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     modelRowTag: {
       color: Colors.textMuted,
-    },
-    llamaSearchResultsHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingLeft: Spacing.md,
-    },
-    llamaSearchResultsTitle: {
-      fontSize: FontSizes.label,
-      fontFamily: Fonts.mono,
-      color: Colors.textMuted,
-      textTransform: "uppercase",
-    },
-    llamaSearchResultRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.huge,
-      padding: Spacing.lg2,
-      gap: Spacing.lg2,
-      overflow: "hidden",
-    },
-    llamaSearchResultsCard: {
-      gap: Spacing.md,
-    },
-    llamaSearchResultLogoBox: {
-      width: 48,
-      height: 48,
-      borderRadius: Radius.lg2,
-      overflow: "hidden",
-    },
-    llamaSearchResultLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.lg2,
-    },
-    llamaSearchResultInfo: {
-      flex: 1,
-      gap: Spacing.xs2,
-    },
-    llamaSearchResultName: {
-      fontFamily: Fonts.mono,
-      fontSize: FontSizes.body,
-      color: Colors.textPrimary,
     },
     llamaSheetBody: {
       flex: 1,

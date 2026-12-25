@@ -63,6 +63,7 @@ import binIcon from "../../../assets/icons/delete2.svg";
 import adminAddIcon from "../../../assets/icons/admin_add2.svg";
 import phoneIcon from "../../../assets/icons/phone2.svg";
 import laptopIcon from "../../../assets/icons/laptop2.svg";
+import usbIcon from "../../../assets/icons/usb2.svg";
 import webIcon from "../../../assets/icons/world2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import { buzzPress } from "../ui/buzzPress";
@@ -332,7 +333,7 @@ export function HubPasswordSheet({
   );
 }
 
-type PasskeyIconId = "key" | "laptop" | "phone";
+type PasskeyIconId = "key" | "laptop" | "phone" | "usb";
 
 type PasskeyMeta = {
   label?: string;
@@ -343,6 +344,7 @@ const PASSKEY_ICONS: Record<PasskeyIconId, IconSource> = {
   key: keyIcon,
   laptop: laptopIcon,
   phone: phoneIcon,
+  usb: usbIcon,
 };
 
 function parsePasskeyMeta(raw: string): Record<string, PasskeyMeta> {
@@ -356,7 +358,7 @@ function parsePasskeyMeta(raw: string): Record<string, PasskeyMeta> {
 
 function iconForTransport(transport: PasskeyTransportKind): PasskeyIconId {
   if (transport === "phone") return "phone";
-  if (transport === "securityKey") return "key";
+  if (transport === "securityKey") return "usb";
   return Platform.OS === "android" || Platform.OS === "ios"
     ? "phone"
     : "laptop";

@@ -1,5 +1,11 @@
 import * as Device from "expo-device";
 import { NativeModules, Platform } from "react-native";
+import { Settings } from "../settings/SettingsService";
+import {
+  DEFAULT_PASSKEY_ORIGIN,
+  DEFAULT_PASSKEY_RP_ID,
+  resolvePlatformPasskeyTarget,
+} from "./passkeyTarget";
 import {
   HubPasskey,
   HubProfile,
@@ -7,22 +13,23 @@ import {
   SamplerHub,
 } from "./SamplerHubService";
 
-//default opera url may become configurable
-export const DEFAULT_PASSKEY_RP_ID = "chat.maestroai.company";
-export const DEFAULT_PASSKEY_ORIGIN = `https://${DEFAULT_PASSKEY_RP_ID}`;
+export { DEFAULT_PASSKEY_ORIGIN, DEFAULT_PASSKEY_RP_ID };
 
 const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const isBrowser = Platform.OS === "web" && !isTauri;
-//tauri dev serves passkey page locally
-const isTauriDev =
-  isTauri &&
-  typeof window !== "undefined" &&
-  window.location.hostname === "localhost";
-const tauriRpId = isTauriDev ? "localhost" : DEFAULT_PASSKEY_RP_ID;
-const tauriOrigin = isTauriDev
-  ? window.location.origin
-  : DEFAULT_PASSKEY_ORIGIN;
+
+function currentTarget() {
+  return resolvePlatformPasskeyTarget({
+    platform: Platform.OS,
+    isTauri,
+    windowHostname:
+      typeof window !== "undefined" ? window.location.hostname : undefined,
+    windowOrigin:
+      typeof window !== "undefined" ? window.location.origin : undefined,
+    configuredUrl: Settings.getCached().operaInstanceUrl,
+  });
+}
 
 export type PasskeyTransportKind = "device" | "phone" | "securityKey";
 
@@ -89,12 +96,13 @@ async function defaultLabel(): Promise<string> {
 
 async function tauriCeremony<T>(
   mode: "create" | "get",
+  baseUrl: string,
   options: Record<string, unknown>,
 ): Promise<T> {
   const core = await import("@tauri-apps/api/core");
   return core.invoke<T>("hub_passkey_ceremony", {
     mode,
-    baseUrl: tauriOrigin,
+    baseUrl,
     options,
   });
 }
@@ -250,11 +258,8 @@ class PasskeyServiceImpl {
     },
   ): Promise<{ passkey: HubPasskey; transport: PasskeyTransportKind }> {
     const prep = await SamplerHub.passkeyPrepareAdd(hub);
-    const rpId = isBrowser
-      ? window.location.hostname
-      : isTauri
-        ? tauriRpId
-        : DEFAULT_PASSKEY_RP_ID;
+    const target = currentTarget();
+    const rpId = target.rpId;
     const known =
       options?.existing ?? (await SamplerHub.passkeys(hub).catch(() => []));
     const excludeIds = known.filter((pk) => pk.rpId === rpId).map((pk) => pk.id);
@@ -268,16 +273,20 @@ class PasskeyServiceImpl {
         excludeIds,
       );
     } else if (isTauri) {
-      result = await tauriCeremony<CreateCeremonyResult>("create", {
-        rpId: tauriRpId,
-        userHandle: prep.userHandle,
-        userName: `${profile.name} · ${hub.name}`,
-        prfSalt: prep.prfSalt,
-        excludeIds,
-      });
+      result = await tauriCeremony<CreateCeremonyResult>(
+        "create",
+        target.baseUrl,
+        {
+          rpId,
+          userHandle: prep.userHandle,
+          userName: `${profile.name} · ${hub.name}`,
+          prfSalt: prep.prfSalt,
+          excludeIds,
+        },
+      );
     } else {
       result = await NativeModules.SamplerHubModule.passkeyCreate(
-        DEFAULT_PASSKEY_RP_ID,
+        rpId,
         prep.userHandle,
         `${profile.name} · ${hub.name}`,
         prep.prfSalt,
@@ -312,17 +321,18 @@ class PasskeyServiceImpl {
     lockedProfile?: HubProfile | null;
   }> {
     const prep = await SamplerHub.passkeyPrepareLogin();
+    const target = currentTarget();
     const runGet = async (challenge: string): Promise<GetCeremonyResult> => {
       if (isBrowser) return browserGet(challenge, prep.prfSalt);
       if (isTauri) {
-        return tauriCeremony<GetCeremonyResult>("get", {
-          rpId: tauriRpId,
+        return tauriCeremony<GetCeremonyResult>("get", target.baseUrl, {
+          rpId: target.rpId,
           challenge,
           prfSalt: prep.prfSalt,
         });
       }
       return NativeModules.SamplerHubModule.passkeyGet(
-        DEFAULT_PASSKEY_RP_ID,
+        target.rpId,
         challenge,
         prep.prfSalt,
       );

@@ -5,11 +5,15 @@ import { universalFetch } from '../utils/universalFetch';
 const HF_API = 'https://huggingface.co/api/models';
 const HF_AVATARS = 'https://huggingface.co/api/avatars';
 const MODEL_EXT = '.gguf';
-const CACHE_KEY = 'gguf_catalog_v1';
-const LIST_LIMIT = 100;
-const SEARCH_LIMIT = 40;
+const CACHE_KEY = 'gguf_catalog_v2';
+const LIST_LIMIT = 300;
+const TRENDING_LIMIT = 200;
+const LIKED_LIMIT = 200;
+const FEATURED_LIMIT = 5;
+const POPULAR_LIMIT = 5;
+const SEARCH_LIMIT = 100;
 //resolving costs one blob call each
-const SEARCH_RESOLVE_MAX = 10;
+const SEARCH_RESOLVE_MAX = 30;
 export const MIN_SEARCH_LENGTH = 2;
 
 //file-backed mmap fits larger and moe models
@@ -78,9 +82,11 @@ export type CatalogEntry = {
   capabilities: string[];
   baseModel?: string;
   contextLength?: number;
+  downloads?: number;
 };
 
 export type ModelFamily = { id: string; label: string; repoIds: string[] };
+export type CatalogBrowse = { families: ModelFamily[]; featured: string[]; trending: string[]; liked: string[]; popular: string[] };
 
 //deepseek matches before qwen
 const FAMILIES: { id: string; label: string; publisher: string; org: string; match: RegExp }[] = [
@@ -155,11 +161,26 @@ function parseParamsB(name: string): number | null {
   return null;
 }
 
+//repos too large for this device
+const incompatibleRepos = new Set<string>();
+
 //heavy families stay off phones
-function plausibleOnDevice(repoId: string): boolean {
-  const paramsB = parseParamsB(repoLabel(repoId));
-  if (paramsB === null) return true;
-  return fitsInDeviceMemory(paramsB * BYTES_PER_PARAM_FLOOR);
+export function plausibleOnDevice(repoId: string, maxMemoryBytes?: number | null): boolean {
+  if (maxMemoryBytes === undefined) {
+    if (Settings.getCached().llamaForceLoad) return true;
+    if (incompatibleRepos.has(repoId)) return false;
+  }
+  const entry = store.entries[repoId];
+  //prefer resolved size over heuristic
+  let bytes: number | null = entry && entry.sizeBytes > 0 ? entry.sizeBytes : null;
+  if (bytes === null) {
+    const paramsB = parseParamsB(repoLabel(repoId));
+    if (paramsB === null) return true;
+    bytes = paramsB * BYTES_PER_PARAM_FLOOR;
+  }
+  if (maxMemoryBytes === undefined) return fitsInDeviceMemory(bytes);
+  if (!maxMemoryBytes || maxMemoryBytes <= 0) return true;
+  return maxMemoryBytes >= bytes * MIN_TOTAL_RAM_RATIO;
 }
 
 const MMPROJ_NAME = /(^|[/._-])mmproj([._-]|$)/i;
@@ -237,6 +258,9 @@ type HFModel = {
   id: string;
   gated?: boolean | string;
   downloads?: number;
+  likes?: number;
+  trendingScore?: number;
+  createdAt?: string;
   tags?: string[];
   pipeline_tag?: string;
   siblings?: HFSibling[];
@@ -254,11 +278,13 @@ export function inferCatalogCapabilities(repoId: string, hasMmproj: boolean): st
   return capabilitiesFromRepo(repoId, [], undefined, hasMmproj);
 }
 
-type Store = { families: ModelFamily[]; entries: Record<string, CatalogEntry> };
+type Store = CatalogBrowse & { entries: Record<string, CatalogEntry> };
 
-const EMPTY_STORE: Store = { families: [], entries: {} };
+export const EMPTY_BROWSE: CatalogBrowse = { families: [], featured: [], trending: [], liked: [], popular: [] };
+const EMPTY_STORE: Store = { ...EMPTY_BROWSE, entries: {} };
 
 let store: Store = EMPTY_STORE;
+let hubBrowseCache: { memory: number | null; browse: CatalogBrowse } | null = null;
 let hydrated = false;
 let hydrating: Promise<void> | null = null;
 let watchingStorage = false;
@@ -277,8 +303,12 @@ function watchStorage(): void {
   });
 }
 
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+}
+
 function sanitize(parsed: unknown): Store {
-  if (!parsed || typeof parsed !== 'object') return { families: [], entries: {} };
+  if (!parsed || typeof parsed !== 'object') return { ...EMPTY_STORE };
   const raw = parsed as Partial<Store>;
   const families = Array.isArray(raw.families)
     ? raw.families.filter((f) => f && typeof f.id === 'string' && Array.isArray(f.repoIds))
@@ -287,7 +317,14 @@ function sanitize(parsed: unknown): Store {
   for (const [key, value] of Object.entries(raw.entries ?? {})) {
     if (value && typeof value.url === 'string' && typeof value.sizeBytes === 'number') entries[key] = value;
   }
-  return { families, entries };
+  return {
+    families,
+    featured: stringList(raw.featured),
+    trending: stringList(raw.trending),
+    liked: stringList(raw.liked),
+    popular: stringList(raw.popular),
+    entries,
+  };
 }
 
 //retried because settings may be closed
@@ -339,8 +376,18 @@ export function listCatalogEntries(): CatalogEntry[] {
 }
 
 //cache lets the browser open offline
-export function getCachedFamilies(): ModelFamily[] {
-  return store.families;
+export function getCachedBrowse(): CatalogBrowse {
+  return {
+    families: store.families,
+    featured: store.featured,
+    trending: store.trending,
+    liked: store.liked,
+    popular: store.popular,
+  };
+}
+
+export function getCachedHubBrowse(maxMemoryBytes: number | null): CatalogBrowse | null {
+  return hubBrowseCache && hubBrowseCache.memory === maxMemoryBytes ? hubBrowseCache.browse : null;
 }
 
 async function getJson(url: string): Promise<any> {
@@ -354,7 +401,7 @@ function encodeHfPath(path: string): string {
 }
 
 //runnable judged on list metadata
-function usableRepo(model: HFModel): boolean {
+function usableRepo(model: HFModel, maxMemoryBytes?: number | null, checkMemory = true): boolean {
   if (model.gated !== false) return false;
   if (model.pipeline_tag && !CHAT_PIPELINES.includes(model.pipeline_tag)) return false;
   if (NON_CHAT_MODEL.test(model.id) || (model.tags ?? []).some((t) => NON_CHAT_MODEL.test(t))) {
@@ -369,29 +416,62 @@ function usableRepo(model: HFModel): boolean {
     );
     if (!hasMain) return false;
   }
-  return plausibleOnDevice(model.id);
+  return checkMemory ? plausibleOnDevice(model.id, maxMemoryBytes) : true;
 }
 
-export async function fetchFamilies(): Promise<ModelFamily[]> {
-  const [ggmlModels, topModels]: [HFModel[], HFModel[]] = await Promise.all([
+function recordListEntry(model: HFModel, family: string): void {
+  const known = store.entries[model.id];
+  const hasMmproj = (model.siblings ?? []).some(
+    (s) => MMPROJ_NAME.test(s.rfilename) && !isShardFile(s.rfilename),
+  );
+  store.entries[model.id] = {
+    repoId: model.id,
+    label: repoLabel(model.id),
+    family,
+    file: known?.file ?? '',
+    url: known?.url ?? '',
+    sizeBytes: known?.sizeBytes ?? 0,
+    modelSizeBytes: known?.modelSizeBytes,
+    mmprojFile: known?.mmprojFile,
+    mmprojUrl: known?.mmprojUrl,
+    mmprojSizeBytes: known?.mmprojSizeBytes,
+    capabilities: known?.url
+      ? known.capabilities
+      : capabilitiesFromRepo(model.id, model.tags ?? [], model.pipeline_tag, hasMmproj),
+    baseModel: baseModelFromTags(model.tags ?? []) ?? known?.baseModel,
+    contextLength: known?.contextLength,
+    downloads: model.downloads ?? known?.downloads,
+  };
+}
+
+export async function fetchCatalogBrowse(maxMemoryBytes?: number | null): Promise<CatalogBrowse> {
+  const [ggmlModels, topModels, trendingModels, likedModels]: [HFModel[], HFModel[], HFModel[], HFModel[]] = await Promise.all([
     getJson(`${HF_API}?author=ggml-org&filter=gguf&full=true&sort=downloads&direction=-1&limit=60`),
     getJson(`${HF_API}?filter=gguf&full=true&sort=downloads&direction=-1&limit=${LIST_LIMIT}`),
+    getJson(`${HF_API}?filter=gguf&full=true&sort=trendingScore&direction=-1&limit=${TRENDING_LIMIT}`).catch(
+      () => [] as HFModel[],
+    ),
+    getJson(`${HF_API}?filter=gguf&full=true&sort=likes&direction=-1&limit=${LIKED_LIMIT}`).catch(
+      () => [] as HFModel[],
+    ),
   ]);
 
   const seenIds = new Set<string>();
   const seenLabels = new Set<string>();
+  const labelToRepo = new Map<string, string>();
   const survivors: HFModel[] = [];
 
   for (const model of [...ggmlModels, ...topModels]) {
     const owner = model.id.split('/')[0];
     if (!TRUSTED_AUTHORS.has(owner)) continue;
-    if (!usableRepo(model)) continue;
+    if (!usableRepo(model, maxMemoryBytes)) continue;
     if (seenIds.has(model.id)) continue;
     const labelKey = repoLabel(model.id).toLowerCase();
     //dedupe mirrors keeping ggml-org first
     if (seenLabels.has(labelKey)) continue;
     seenIds.add(model.id);
     seenLabels.add(labelKey);
+    labelToRepo.set(labelKey, model.id);
     survivors.push(model);
   }
 
@@ -403,29 +483,34 @@ export async function fetchFamilies(): Promise<ModelFamily[]> {
     const repos = byFamily.get(family) ?? [];
     repos.push(model.id);
     byFamily.set(family, repos);
-
-    const known = store.entries[model.id];
-    const hasMmproj = (model.siblings ?? []).some(
-      (s) => MMPROJ_NAME.test(s.rfilename) && !isShardFile(s.rfilename),
-    );
-    store.entries[model.id] = {
-      repoId: model.id,
-      label: repoLabel(model.id),
-      family,
-      file: known?.file ?? '',
-      url: known?.url ?? '',
-      sizeBytes: known?.sizeBytes ?? 0,
-      modelSizeBytes: known?.modelSizeBytes,
-      mmprojFile: known?.mmprojFile,
-      mmprojUrl: known?.mmprojUrl,
-      mmprojSizeBytes: known?.mmprojSizeBytes,
-      capabilities: known?.url
-        ? known.capabilities
-        : capabilitiesFromRepo(model.id, model.tags ?? [], model.pipeline_tag, hasMmproj),
-      baseModel: baseModelFromTags(model.tags ?? []) ?? known?.baseModel,
-      contextLength: known?.contextLength,
-    };
+    recordListEntry(model, family);
   }
+
+  //dedupe and reuse canonical repo ids
+  const collectRanked = (models: HFModel[], score: (m: HFModel) => number): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const model of [...models].sort((a, b) => score(b) - score(a))) {
+      const owner = model.id.split('/')[0];
+      if (!TRUSTED_AUTHORS.has(owner)) continue;
+      if (!usableRepo(model, maxMemoryBytes, false)) continue;
+      const labelKey = repoLabel(model.id).toLowerCase();
+      if (seen.has(labelKey)) continue;
+      seen.add(labelKey);
+      const canonical = labelToRepo.get(labelKey);
+      const repoId = canonical ?? model.id;
+      if (!canonical) recordListEntry(model, familyOf(model.id));
+      out.push(repoId);
+    }
+    return out;
+  };
+
+  //trending list and memory-capped featured
+  const trending = collectRanked(trendingModels, (m) => m.trendingScore ?? 0);
+  const featured = trending
+    .filter((id) => plausibleOnDevice(id, maxMemoryBytes))
+    .slice(0, FEATURED_LIMIT);
+  const liked = collectRanked(likedModels, (m) => m.likes ?? 0);
 
   const families: ModelFamily[] = [];
   for (const [id, repoIds] of byFamily) {
@@ -433,9 +518,16 @@ export async function fetchFamilies(): Promise<ModelFamily[]> {
   }
   families.sort((a, b) => (a.id === OTHER_FAMILY_ID ? 1 : b.id === OTHER_FAMILY_ID ? -1 : 0));
 
-  store.families = families;
-  persist();
-  return families;
+  const popular = survivors.slice(0, POPULAR_LIMIT).map((model) => model.id);
+  const browse: CatalogBrowse = { families, featured, trending, liked, popular };
+
+  if (maxMemoryBytes === undefined) {
+    store = { ...store, ...browse };
+    persist();
+  } else {
+    hubBrowseCache = { memory: maxMemoryBytes, browse };
+  }
+  return browse;
 }
 
 function mmprojRank(filename: string): number {
@@ -475,18 +567,19 @@ function pickFiles(siblings: HFSibling[]): PickedFiles | null {
   const mmproj = projectors[0];
   const mmprojSize = mmproj?.size ?? 0;
 
-  const fitting = ggufs
+  const all = ggufs
     .filter((s) => !isCompanionFile(s.rfilename) && s.size! >= MIN_MODEL_BYTES)
-    .filter((s) => fitsInDeviceMemory(s.size! + mmprojSize))
     .sort((a, b) => quantRank(a.rfilename) - quantRank(b.rfilename) || a.size! - b.size!);
 
-  const model = fitting[0];
+  //default to fitting file list all
+  const fitting = all.filter((s) => fitsInDeviceMemory(s.size! + mmprojSize));
+  const model = fitting[0] ?? all[0];
   if (!model) return null;
 
   return {
     file: model.rfilename,
     modelSizeBytes: model.size!,
-    files: fitting.map((s) => ({ file: s.rfilename, size: s.size! })),
+    files: all.map((s) => ({ file: s.rfilename, size: s.size! })),
     ...(mmproj ? { mmprojFile: mmproj.rfilename, mmprojSizeBytes: mmproj.size! } : {}),
   };
 }
@@ -496,7 +589,11 @@ async function resolveEntry(repoId: string): Promise<CatalogEntry | null> {
   try {
     const model: HFModel = await getJson(`${HF_API}/${repoId}?blobs=true`);
     const picked = pickFiles(model.siblings ?? []);
-    if (!picked) return null;
+    if (!picked) {
+      incompatibleRepos.add(repoId);
+      return null;
+    }
+    incompatibleRepos.delete(repoId);
 
     const modelSize = picked.modelSizeBytes;
     const mmprojSize = picked.mmprojSizeBytes ?? 0;
@@ -526,6 +623,7 @@ async function resolveEntry(repoId: string): Promise<CatalogEntry | null> {
       capabilities,
       baseModel: baseModelFromTags(model.tags ?? []),
       contextLength: store.entries[repoId]?.contextLength,
+      downloads: model.downloads ?? store.entries[repoId]?.downloads,
     };
     store.entries[repoId] = entry;
     return entry;
@@ -534,8 +632,6 @@ async function resolveEntry(repoId: string): Promise<CatalogEntry | null> {
     return null;
   }
 }
-
-const bySize = (a: CatalogEntry, b: CatalogEntry) => a.sizeBytes - b.sizeBytes;
 
 //real size when resolved else guess
 function estimatedBytes(entry: CatalogEntry | undefined): number | null {
@@ -557,11 +653,11 @@ export function setModelContextCap(repoId: string, contextLength: number): void 
 }
 
 //closest sizes across the listed families
-export function similarModels(repoId: string, limit = 6): string[] {
+export function similarModels(repoId: string, limit = 6, families: ModelFamily[] = store.families): string[] {
   const target = estimatedBytes(store.entries[repoId]);
   if (target === null) return [];
   const distance = (bytes: number) => Math.abs(Math.log(bytes / target));
-  return store.families
+  return families
     .flatMap((f) => f.repoIds)
     .filter((id) => id !== repoId)
     .map((id) => ({ id, bytes: estimatedBytes(store.entries[id]) }))
@@ -572,11 +668,11 @@ export function similarModels(repoId: string, limit = 6): string[] {
 }
 
 //same brand catalog popularity order
-export function sameFamilyModels(repoId: string): string[] {
+export function sameFamilyModels(repoId: string, families: ModelFamily[] = store.families): string[] {
   const family = familyOf(repoId);
   //other mixes unrelated brands
   if (family === OTHER_FAMILY_ID) return [];
-  const listed = store.families.find((f) => f.id === family)?.repoIds ?? [];
+  const listed = families.find((f) => f.id === family)?.repoIds ?? [];
   return listed.filter((id) => id !== repoId);
 }
 
@@ -688,7 +784,7 @@ export async function fetchModelDescription(repoId: string): Promise<string | nu
   return description;
 }
 
-//hub search finds anything runnable
+//ram filtering is toggled in ui
 export async function searchModels(query: string, signal?: AbortSignal): Promise<CatalogEntry[]> {
   const q = query.trim();
   if (q.length < MIN_SEARCH_LENGTH) return [];
@@ -696,11 +792,18 @@ export async function searchModels(query: string, signal?: AbortSignal): Promise
   const models: HFModel[] = await getJson(url);
   if (signal?.aborted) return [];
 
-  //resolve only the popular survivors
-  const candidates = models.filter(usableRepo).slice(0, SEARCH_RESOLVE_MAX);
-  const resolved = await Promise.all(candidates.map((m) => resolveEntry(m.id)));
+  //ui filter pill controls ram visibility
+  const candidates = models.filter((m) => usableRepo(m, undefined, false)).slice(0, SEARCH_RESOLVE_MAX);
+  for (const m of candidates) {
+    recordListEntry(m, familyOf(m.id));
+  }
+  const resolved = await Promise.all(
+    candidates.map(async (m) => (await resolveEntry(m.id)) ?? store.entries[m.id] ?? null),
+  );
   if (signal?.aborted) return [];
 
   persist();
-  return resolved.filter((e): e is CatalogEntry => e !== null).sort(bySize);
+  return resolved
+    .filter((e): e is CatalogEntry => e !== null)
+    .sort((a, b) => (a.sizeBytes > 0 ? a.sizeBytes : Infinity) - (b.sizeBytes > 0 ? b.sizeBytes : Infinity));
 }

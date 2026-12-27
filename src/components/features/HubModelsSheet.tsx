@@ -1,53 +1,35 @@
-import { useCallback, useMemo } from "react";
-import { MODEL_CAPABILITY_KEYS } from "../../../constants/modelCapabilities";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fileStem,
   hubModelAvatar,
-  hubModelPublisher,
-  refreshHubCatalog,
   repoLabel,
   runHubModels,
   useHubModels,
 } from "../../hooks/useHubModels";
 import { useT } from "../../i18n";
 import {
+  type CatalogBrowse,
+  EMPTY_BROWSE,
+  familyPublisher,
+  fetchCatalogBrowse,
   fetchCatalogEntry,
   formatBytes,
+  getCachedHubBrowse,
+  getCatalogEntry,
   inferCatalogCapabilities,
+  inferModelFamily,
+  plausibleOnDevice,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import { getHubLabel } from "../../services/ai/providers/sources";
-import { CatalogModel } from "../../services/hub/SamplerHubService";
+import type { ModelDownload } from "../../services/hub/SamplerHubService";
 import ModelCatalogSheet, {
-  type CatalogCapability,
   type CatalogCardModel,
   type CatalogConfirmConfig,
   type CatalogDetailResult,
-  type CatalogFamily,
   type CatalogSearchModel,
   type PendingCatalogDownload,
   recommendedCatalogFile,
 } from "./ModelCatalogSheet";
-
-import brainIcon from "../../../assets/icons/brain2.svg";
-import micIcon from "../../../assets/icons/microphone2.svg";
-import tool2Icon from "../../../assets/icons/tool2.svg";
-import visionIcon from "../../../assets/icons/visibility2.svg";
-
-type HubCapabilityId = "tools" | "vision" | "audio" | "thinking";
-const CAPABILITY_IDS: readonly HubCapabilityId[] = [
-  "tools",
-  "vision",
-  "audio",
-  "thinking",
-];
-const CAPABILITY_ICONS: Record<HubCapabilityId, typeof tool2Icon> = {
-  tools: tool2Icon,
-  vision: visionIcon,
-  audio: micIcon,
-  thinking: brainIcon,
-};
-
-const OTHER_FAMILY = "other";
 
 type HubModelsSheetProps = {
   visible: boolean;
@@ -55,18 +37,6 @@ type HubModelsSheetProps = {
   isLargeScreen?: boolean;
   isDesktop?: boolean;
 };
-
-function toCardModel(model: CatalogModel): CatalogCardModel {
-  return {
-    id: model.file,
-    repo: model.repo,
-    name: model.name,
-    avatarUri: hubModelAvatar(model.name, model.repo),
-    publisher: hubModelPublisher(model.name)?.publisher,
-    file: model.file,
-    size: model.size,
-  };
-}
 
 //sampler hub adapter for the shared model catalog sheet
 export default function HubModelsSheet({
@@ -76,16 +46,72 @@ export default function HubModelsSheet({
   isDesktop = false,
 }: HubModelsSheetProps) {
   const t = useT();
-  const { api, status, catalog } = useHubModels(visible);
+  const { api, status } = useHubModels(visible);
+  const hubMemory = status?.totalMemory ?? null;
+
+  const [fetched, setFetched] = useState<{
+    memory: number | null;
+    browse: CatalogBrowse;
+  } | null>(null);
+  const [browserFailed, setBrowserFailed] = useState(false);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setBrowserFailed(false);
+  }
+
+  const cached = visible ? getCachedHubBrowse(hubMemory) : null;
+  const browse =
+    (fetched?.memory === hubMemory ? fetched.browse : null) ??
+    cached ??
+    EMPTY_BROWSE;
+  const browserLoading =
+    visible && browse.families.length === 0 && !browserFailed;
+
+  //cache paints then refreshes behind
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    fetchCatalogBrowse(hubMemory)
+      .then((next) => {
+        if (cancelled) return;
+        setFetched({ memory: hubMemory, browse: next });
+        setBrowserFailed(false);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        console.warn("Could not list the hugging face models:", e);
+        setBrowserFailed(!getCachedHubBrowse(hubMemory));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, hubMemory]);
 
   const installed = useMemo(
     () => new Set(status?.installed.map((m) => m.file)),
+    [status?.installed],
+  );
+  const installedRepos = useMemo(
+    () =>
+      new Set(
+        status?.installed
+          .map((m) => m.repo)
+          .filter((r): r is string => Boolean(r)),
+      ),
     [status?.installed],
   );
   const downloading = useMemo(
     () => new Set(status?.downloads.filter((d) => !d.error).map((d) => d.file)),
     [status?.downloads],
   );
+  const downloadingByRepo = useMemo(() => {
+    const map = new Map<string, ModelDownload>();
+    for (const d of status?.downloads ?? []) {
+      if (!d.error && !map.has(d.repo)) map.set(d.repo, d);
+    }
+    return map;
+  }, [status?.downloads]);
   const downloadOf = useCallback(
     (file: string) =>
       status?.downloads.find((d) => d.file === file && !d.error),
@@ -110,36 +136,24 @@ export default function HubModelsSheet({
 
   const cardMeta = useCallback(
     (model: CatalogCardModel) => {
-      if (model.file && (installed.has(model.file) || downloadOf(model.file))) {
-        return fileMeta(model.repo, model.file, model.size ?? 0);
+      if (installedRepos.has(model.repo)) return t("settings.llama.installed");
+      const running = downloadingByRepo.get(model.repo);
+      if (running) {
+        return t("settings.llama.downloadingPercent", {
+          percent: running.total
+            ? Math.floor((running.received / running.total) * 100)
+            : 0,
+        });
       }
-      return model.publisher ?? model.repo.split("/")[0];
+      return model.publisher ?? "";
     },
-    [downloadOf, fileMeta, installed],
+    [downloadingByRepo, installedRepos, t],
   );
 
-  const families = useMemo<CatalogFamily[]>(() => {
-    const grouped: { id: string; models: CatalogCardModel[] }[] = [];
-    for (const model of catalog) {
-      const id = hubModelPublisher(model.name)?.family ?? OTHER_FAMILY;
-      const card = toCardModel(model);
-      const family = grouped.find((f) => f.id === id);
-      if (family) family.models.push(card);
-      else grouped.push({ id, models: [card] });
-    }
-    return grouped.map((family) => ({
-      id: family.id,
-      title:
-        family.id === OTHER_FAMILY
-          ? t("settings.llama.familyOther")
-          : family.id,
-      models: family.models,
-    }));
-  }, [catalog, t]);
-
-  const handleOpen = useCallback(() => {
-    if (api) refreshHubCatalog().catch(() => {});
-  }, [api]);
+  const modelFitsDevice = useCallback(
+    (repo: string) => plausibleOnDevice(repo, hubMemory),
+    [hubMemory],
+  );
 
   const handleSearch = useCallback(
     async (query: string): Promise<CatalogSearchModel[]> => {
@@ -151,46 +165,40 @@ export default function HubModelsSheet({
           repo: repo.repo,
           name,
           avatarUri: hubModelAvatar(name, repo.repo),
-          meta: `${repo.repo.split("/")[0]} · ${t("hubModels.downloads", {
-            count: repo.downloads.toLocaleString(),
-          })}`,
+          meta: installedRepos.has(repo.repo)
+            ? t("settings.llama.installed")
+            : `${repo.repo.split("/")[0]} · ${t("hubModels.downloads", {
+                count: repo.downloads.toLocaleString(),
+              })}`,
         };
       });
     },
-    [api, t],
+    [api, installedRepos, t],
   );
 
   const handleLoadDetail = useCallback(
-    async (repo: string, preferredFile?: string): Promise<CatalogDetailResult> => {
+    async (
+      repo: string,
+      preferredFile?: string,
+    ): Promise<CatalogDetailResult> => {
       if (!api) return { files: [] };
       const [files, entry] = await Promise.all([
         api.files(repo),
         fetchCatalogEntry(repo).catch(() => null),
       ]);
-      const rawCaps =
-        entry?.capabilities ?? inferCatalogCapabilities(repo, false);
-      const capabilities: CatalogCapability[] = rawCaps
-        .filter((c): c is HubCapabilityId =>
-          CAPABILITY_IDS.includes(c as HubCapabilityId),
-        )
-        .map((c) => ({
-          id: c,
-          label: t(MODEL_CAPABILITY_KEYS[c]),
-          icon: CAPABILITY_ICONS[c],
-        }));
-      const others = catalog.filter((m) => m.repo !== repo).map(toCardModel);
+      const known = entry ?? getCatalogEntry(repo);
       return {
         files,
         file: preferredFile,
         recommendedFile: recommendedCatalogFile(files)?.file,
-        capabilities,
-        relatedSections:
-          others.length > 0
-            ? [{ title: t("settings.llama.otherModels"), models: others }]
-            : undefined,
+        publisher:
+          familyPublisher(known?.family ?? inferModelFamily(repo)) || undefined,
+        downloads: known?.downloads,
+        capabilities:
+          known?.capabilities ?? inferCatalogCapabilities(repo, false),
       };
     },
-    [api, catalog, t],
+    [api],
   );
 
   const getConfirmModal = useCallback(
@@ -227,9 +235,14 @@ export default function HubModelsSheet({
     [status, t],
   );
 
-  const handleDownload = useCallback(async (pending: PendingCatalogDownload) => {
-    await runHubModels((models) => models.download(pending.repo, pending.file));
-  }, []);
+  const handleDownload = useCallback(
+    async (pending: PendingCatalogDownload) => {
+      await runHubModels((models) =>
+        models.download(pending.repo, pending.file),
+      );
+    },
+    [],
+  );
 
   const installedFiles = useCallback(() => installed, [installed]);
   const downloadingFiles = useCallback(() => downloading, [downloading]);
@@ -241,12 +254,14 @@ export default function HubModelsSheet({
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
       browseTitle="Hugging Face"
-      searchPlaceholder={t("hubModels.searchPlaceholder")}
+      searchPlaceholder={t("settings.llama.addModelPlaceholder")}
       noResultsText={t("hubModels.noResults")}
       noFilesText={t("hubModels.noFiles")}
-      families={families}
-      familiesLoading={catalog.length === 0}
-      familiesFailed={false}
+      browse={browse}
+      modelFitsDevice={modelFitsDevice}
+      familiesLoading={browserLoading}
+      familiesFailed={browserFailed}
+      showSkeleton
       searchReady={!!api}
       search={handleSearch}
       loadDetail={handleLoadDetail}
@@ -256,7 +271,6 @@ export default function HubModelsSheet({
       cardMeta={cardMeta}
       getConfirmModal={getConfirmModal}
       onDownload={handleDownload}
-      onOpen={handleOpen}
     />
   );
 }

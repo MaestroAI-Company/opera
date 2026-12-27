@@ -151,6 +151,14 @@ export const DarkColors: ThemeColors = {
 //light stays the module default so non-react code keeps working
 export const Colors = LightColors;
 
+//pastel gradient stops per capability card
+export const CapabilityGradients = {
+  tools: ["#E6F0FF", "#C8DEFF"],
+  vision: ["#F0E8FF", "#D8C6FF"],
+  audio: ["#FFEAE6", "#FFC9BE"],
+  thinking: ["#E4F7EE", "#BCE8D2"],
+} as const;
+
 //one accent per maestro voice, same in both themes
 export const VoiceColors = {
   red: "#FF1A1A",

@@ -67,23 +67,22 @@ import {
   contextFloorTokens,
 } from "../../services/ai/generation/chatGeneration";
 import {
+  type CatalogBrowse,
   CatalogEntry,
+  EMPTY_BROWSE,
   familyPublisher,
+  fetchCatalogBrowse,
   fetchCatalogEntry,
-  fetchFamilies,
   fetchModelDescription,
   formatBytes,
-  getCachedFamilies,
+  getCachedBrowse,
   getCatalogEntry,
   hydrateLlamaCatalog,
   inferModelFamily,
   modelAvatarUrl,
-  ModelFamily,
-  OTHER_FAMILY_ID,
-  sameFamilyModels,
+  plausibleOnDevice,
   searchModels,
   selectCatalogFile,
-  similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import {
   configureLlamaDesktop,
@@ -265,7 +264,6 @@ import ModelCatalogSheet, {
   type CatalogCardModel,
   type CatalogConfirmConfig,
   type CatalogDetailResult,
-  type CatalogFamily,
   type CatalogSearchModel,
   type PendingCatalogDownload,
 } from "./ModelCatalogSheet";
@@ -1684,7 +1682,7 @@ export default function SettingsDrawer({
   const [llamaDownloadProgress, setLlamaDownloadProgress] =
     useState<LlamaDownloadSnapshot | null>(null);
   //families browse as carousels
-  const [llamaFamilies, setLlamaFamilies] = useState<ModelFamily[]>([]);
+  const [llamaBrowse, setLlamaBrowse] = useState<CatalogBrowse>(EMPTY_BROWSE);
   const [llamaDeviceInfo, setLlamaDeviceInfo] =
     useState<LlamaDeviceInfo | null>(null);
   const [externalHubPaired, setExternalHubPaired] = useState(false);
@@ -3499,40 +3497,33 @@ export default function SettingsDrawer({
     );
   };
 
-  const openAddModelSheet = async () => {
-    setLlamaInitialSearchQuery("");
-    setLlamaBrowseVisible(true);
-    //cache paints, hub refreshes behind
-    const cached = getCachedFamilies();
-    setLlamaFamilies(cached);
+  const loadLlamaBrowse = async () => {
+    //cache paints then refreshes behind
+    const cached = getCachedBrowse();
+    setLlamaBrowse(cached);
     setLlamaBrowserFailed(false);
-    setLlamaBrowserLoading(cached.length === 0);
+    setLlamaBrowserLoading(cached.families.length === 0);
     try {
-      setLlamaFamilies(await fetchFamilies());
+      setLlamaBrowse(await fetchCatalogBrowse());
     } catch (e) {
       console.warn("Could not list the hugging face models:", e);
-      setLlamaBrowserFailed(cached.length === 0);
+      setLlamaBrowserFailed(cached.families.length === 0);
     } finally {
       setLlamaBrowserLoading(false);
     }
+  };
+
+  const openAddModelSheet = async () => {
+    setLlamaInitialSearchQuery("");
+    setLlamaBrowseVisible(true);
+    await loadLlamaBrowse();
   };
 
   const openAddModelSearchWith = async (query: string) => {
     setLlamaInitialSearchQuery(query.trim());
     setLlamaBrowseVisible(true);
     setLlamaSheetVisible(true);
-    const cached = getCachedFamilies();
-    setLlamaFamilies(cached);
-    setLlamaBrowserFailed(false);
-    setLlamaBrowserLoading(cached.length === 0);
-    try {
-      setLlamaFamilies(await fetchFamilies());
-    } catch (e) {
-      console.warn("Could not list the hugging face models:", e);
-      setLlamaBrowserFailed(cached.length === 0);
-    } finally {
-      setLlamaBrowserLoading(false);
-    }
+    await loadLlamaBrowse();
   };
 
   const openInstalledLlama = (repoId: string) => {
@@ -3560,11 +3551,6 @@ export default function SettingsDrawer({
     Keyboard.dismiss();
     setLlamaDownloadVisible(true);
   };
-
-  const llamaFamilyName = (family: ModelFamily) =>
-    family.id === OTHER_FAMILY_ID
-      ? t("settings.llama.familyOther")
-      : family.label;
 
   const setProviderEnabled = (ids: string | string[], enabled: boolean) => {
     const list = typeof ids === "string" ? [ids] : ids;
@@ -7492,31 +7478,6 @@ export default function SettingsDrawer({
   );
 
   //local hugging face catalog adapter
-  const toLlamaCardModel = useCallback(
-    (repoId: string): CatalogCardModel => {
-      const entry = getCatalogEntry(repoId);
-      return {
-        id: repoId,
-        repo: repoId,
-        name: entry?.label ?? repoId.split("/").pop() ?? repoId,
-        avatarUri: modelAvatarUrl(entry, repoId),
-        publisher: familyPublisher(entry?.family ?? "") || undefined,
-      };
-    },
-    [],
-  );
-
-  const llamaCatalogFamilies = useMemo<CatalogFamily[]>(
-    () =>
-      llamaFamilies.map((family) => ({
-        id: family.id,
-        title: llamaFamilyName(family),
-        models: family.repoIds.map(toLlamaCardModel),
-      })),
-    //eslint-disable-next-line react-hooks/exhaustive-deps
-    [llamaFamilies, installedLlamaModels, toLlamaCardModel, t],
-  );
-
   const llamaCardMeta = useCallback(
     (model: CatalogCardModel) =>
       isLlamaModelDownloaded(model.repo)
@@ -7569,7 +7530,9 @@ export default function SettingsDrawer({
         avatarUri: modelAvatarUrl(entry, entry.repoId),
         meta: isLlamaModelDownloaded(entry.repoId)
           ? t("settings.llama.installed")
-          : formatBytes(entry.sizeBytes),
+          : entry.sizeBytes > 0
+            ? formatBytes(entry.sizeBytes)
+            : entry.repoId.split("/")[0],
       }));
     },
     //eslint-disable-next-line react-hooks/exhaustive-deps
@@ -7582,6 +7545,7 @@ export default function SettingsDrawer({
       if (!entry) {
         return {
           files: [],
+          downloads: getCatalogEntry(repoId)?.downloads,
           unavailableText: t("settings.llama.unavailable"),
         };
       }
@@ -7589,35 +7553,16 @@ export default function SettingsDrawer({
       const variants = entry.files?.length
         ? entry.files.map((v) => ({ file: v.file, size: v.size + mmprojSize }))
         : [{ file: entry.file, size: entry.sizeBytes }];
-      const capabilities = (entry.capabilities ?? [])
-        .filter((c): c is ModelCapabilityId =>
-          LLAMA_CAPABILITY_IDS.includes(c as ModelCapabilityId),
-        )
-        .map((c) => ({
-          id: c,
-          label: t(MODEL_CAPABILITY_KEYS[c]),
-          icon: MODEL_CAPABILITY_ICONS[c],
-        }));
-      const relatedSections = [
-        {
-          title: t("settings.llama.otherModels"),
-          models: similarModels(repoId).map(toLlamaCardModel),
-        },
-        {
-          title: t("settings.llama.sameFamily"),
-          models: sameFamilyModels(repoId).map(toLlamaCardModel),
-        },
-      ].filter((section) => section.models.length > 0);
       return {
         files: variants,
         file: entry.file,
         recommendedFile: variants[0]?.file,
         publisher: familyPublisher(entry.family) || undefined,
-        capabilities,
-        relatedSections,
+        downloads: entry.downloads,
+        capabilities: entry.capabilities,
       };
     },
-    [toLlamaCardModel, t],
+    [t],
   );
 
   const getLlamaConfirmModal = useCallback(
@@ -8051,11 +7996,12 @@ export default function SettingsDrawer({
       isLargeScreen={isLargeScreen}
       isDesktop={isDesktop}
       initialSearchQuery={llamaInitialSearchQuery}
-      browseTitle={t("settings.llama.addModel")}
+      browseTitle="Hugging Face"
       searchPlaceholder={t("settings.llama.addModelPlaceholder")}
       noResultsText={t("settings.llama.noResults")}
       noFilesText={t("settings.llama.unavailable")}
-      families={llamaCatalogFamilies}
+      browse={llamaBrowse}
+      modelFitsDevice={plausibleOnDevice}
       familiesLoading={llamaBrowserLoading}
       familiesFailed={llamaBrowserFailed}
       showSkeleton

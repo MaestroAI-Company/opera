@@ -1366,6 +1366,14 @@ export const en = {
   "settings.llama.ready": "llama.cpp ready ({backend}).",
   "settings.llama.externalHub":
     "Sampler Hub is running externally; pair with it or stop it to run standalone models.",
+  "settings.llama.featuredNew": "New",
+  "settings.llama.featuredMore": "See more",
+  "settings.llama.mostPopular": "Most popular",
+  "settings.llama.categories": "Categories",
+  "settings.llama.all": "All",
+  "settings.llama.trending": "Trending",
+  "settings.llama.mostLiked": "Most liked",
+  "settings.llama.fitsDevice": "Fits this device",
   "generation.error.contextLength":
     "This conversation is too long for the model. Start a new chat, or raise the context length in the settings.",
   "generation.error.memory":

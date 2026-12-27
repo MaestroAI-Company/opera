@@ -563,6 +563,8 @@ export type DrawerSheetProps = {
   //switch close button to back
   onBack?: () => void;
   backPulseKey?: string;
+  //keep header button static on scroll
+  disableButtonScroll?: boolean;
   //keep handle layout without header
   hideHeader?: boolean;
   children: ReactNode;
@@ -589,6 +591,7 @@ export default function DrawerSheet({
   title,
   onBack,
   backPulseKey,
+  disableButtonScroll = false,
   hideHeader = false,
   children,
   sheetStyle,
@@ -961,7 +964,10 @@ export default function DrawerSheet({
   if (scrollState.key !== scrollResetKey) {
     setScrollState({ key: scrollResetKey, value: false });
   }
-  const scrolled = scrollState.key === scrollResetKey && scrollState.value;
+  const scrolled =
+    !disableButtonScroll &&
+    scrollState.key === scrollResetKey &&
+    scrollState.value;
   const handleScrolledChange = useCallback(
     (value: boolean) => setScrollState({ key: scrollResetKey, value }),
     [scrollResetKey],
@@ -981,10 +987,10 @@ export default function DrawerSheet({
     () => ({
       showHeader,
       title: showHeader ? title : undefined,
-      onScrolledChange: handleScrolledChange,
+      onScrolledChange: disableButtonScroll ? undefined : handleScrolledChange,
       registerScroll,
     }),
-    [showHeader, title, handleScrolledChange, registerScroll],
+    [showHeader, title, disableButtonScroll, handleScrolledChange, registerScroll],
   );
 
   //pulse only after navigating into a subpage

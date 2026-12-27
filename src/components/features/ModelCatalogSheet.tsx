@@ -1,7 +1,9 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   Keyboard,
+  Platform,
   Pressable,
   PressableStateCallbackType,
   ScrollView,
@@ -11,27 +13,40 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MODEL_CAPABILITY_KEYS } from "../../../constants/modelCapabilities";
 import {
+  CapabilityGradients,
   Fonts,
   FontSizes,
+  LightColors,
   Radius,
   Spacing,
   ThemeColors,
 } from "../../../constants/theme";
-import { fileStem } from "../../hooks/useHubModels";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import {
+  type CatalogBrowse,
+  familyPublisher,
   fetchModelDescription,
+  getCatalogEntry,
+  inferModelFamily,
+  inferModelLabel,
   MIN_SEARCH_LENGTH,
+  modelAvatarUrl,
+  OTHER_FAMILY_ID,
+  sameFamilyModels,
+  similarModels,
 } from "../../services/ai/providers/huggingFaceCatalog";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
+import { buzzPress } from "../ui/buzzPress";
 import FloatingSearchBar, {
   FLOATING_SEARCH_SPACER_HEIGHT,
 } from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
 import NotificationModal from "../ui/NotificationModal";
+import { pressStyle } from "../ui/pressStyle";
 import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
@@ -40,9 +55,37 @@ import PageStack from "./PageStack";
 import VersionSelector, { type VersionFile } from "./VersionSelector";
 
 import arrowIcon from "../../../assets/icons/arrow2.svg";
+import brainIcon from "../../../assets/icons/brain2.svg";
+import heartIcon from "../../../assets/icons/heart2.svg";
+import homeIcon from "../../../assets/icons/home2.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
+import laptopIcon from "../../../assets/icons/laptop2.svg";
+import micIcon from "../../../assets/icons/microphone2.svg";
+import phoneIcon from "../../../assets/icons/phone2.svg";
+import quickIcon from "../../../assets/icons/quick2.svg";
+import tool2Icon from "../../../assets/icons/tool2.svg";
+import visionIcon from "../../../assets/icons/visibility2.svg";
 
-const DESKTOP_CARD_WIDTH = 840;
+type CatalogCapabilityId = "tools" | "vision" | "audio" | "thinking";
+const CAPABILITY_IDS: readonly CatalogCapabilityId[] = [
+  "tools",
+  "vision",
+  "audio",
+  "thinking",
+];
+const CAPABILITY_ICONS: Record<CatalogCapabilityId, typeof tool2Icon> = {
+  tools: tool2Icon,
+  vision: visionIcon,
+  audio: micIcon,
+  thinking: brainIcon,
+};
+
+const deviceIcon =
+  Platform.OS === "android" || Platform.OS === "ios" ? phoneIcon : laptopIcon;
+
+const DESKTOP_SIDEBAR_WIDTH = 220;
+const DESKTOP_CARD_WIDTH = 1080;
+const DESKTOP_DETAIL_WIDTH = 840;
 const DESKTOP_VERSIONS_WIDTH = 560;
 //leave peek of next column to hint horizontal scroll
 const CAROUSEL_PEEK = 28;
@@ -57,7 +100,7 @@ export type CatalogCardModel = {
   size?: number;
 };
 
-export type CatalogFamily = {
+type CatalogFamily = {
   id: string;
   title: string;
   models: CatalogCardModel[];
@@ -71,13 +114,13 @@ export type CatalogSearchModel = {
   preferredFile?: string;
 };
 
-export type CatalogCapability = {
+type CatalogCapability = {
   id: string;
   label: string;
   icon: any;
 };
 
-export type CatalogRelatedSection = {
+type CatalogRelatedSection = {
   title: string;
   models: CatalogCardModel[];
 };
@@ -87,8 +130,8 @@ export type CatalogDetailResult = {
   file?: string;
   recommendedFile?: string;
   publisher?: string;
-  capabilities?: CatalogCapability[];
-  relatedSections?: CatalogRelatedSection[];
+  downloads?: number;
+  capabilities?: string[];
   unavailableText?: string;
 };
 
@@ -106,6 +149,14 @@ export type CatalogConfirmConfig = {
   confirmDisabled?: boolean;
 };
 
+type CatalogCategory = {
+  id: string;
+  label: string;
+  icon: any;
+  colors: readonly [string, string];
+  models: CatalogCardModel[];
+};
+
 export type ModelCatalogSheetProps = {
   visible: boolean;
   onClose: () => void;
@@ -116,7 +167,8 @@ export type ModelCatalogSheetProps = {
   searchPlaceholder: string;
   noResultsText: string;
   noFilesText: string;
-  families: CatalogFamily[];
+  browse: CatalogBrowse;
+  modelFitsDevice?: (repo: string) => boolean;
   familiesLoading: boolean;
   familiesFailed: boolean;
   showSkeleton?: boolean;
@@ -132,13 +184,15 @@ export type ModelCatalogSheetProps = {
   onOpen?: () => void;
 };
 
-type Page = "browse" | "search";
+type TopTab = "browse" | "trending" | "liked";
+type Page = TopTab | "search" | "category";
 
 type DetailState = {
   repo: string;
   name: string;
   avatarUri: string;
   publisher?: string;
+  downloads?: number;
   file?: string;
   recommendedFile?: string;
   files: VersionFile[] | null;
@@ -147,6 +201,25 @@ type DetailState = {
   unavailableText?: string;
   description?: string | null;
 };
+
+function toCardModel(repoId: string): CatalogCardModel {
+  const entry = getCatalogEntry(repoId);
+  return {
+    id: repoId,
+    repo: repoId,
+    name: entry?.label ?? inferModelLabel(repoId),
+    avatarUri: modelAvatarUrl(entry, repoId),
+    publisher:
+      familyPublisher(entry?.family ?? inferModelFamily(repoId)) || undefined,
+  };
+}
+
+//compact download count for detail meta
+function formatCount(count: number): string {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(count);
+}
 
 //q4 keeps most quality at a quarter of the size
 export function recommendedCatalogFile(files: VersionFile[]): VersionFile | undefined {
@@ -168,7 +241,8 @@ export default function ModelCatalogSheet({
   searchPlaceholder,
   noResultsText,
   noFilesText,
-  families,
+  browse,
+  modelFitsDevice,
   familiesLoading,
   familiesFailed,
   showSkeleton = false,
@@ -189,7 +263,11 @@ export default function ModelCatalogSheet({
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
+  const [activeTab, setActiveTab] = useState<TopTab>("browse");
   const [page, setPage] = useState<Page>("browse");
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [fitsDeviceOnly, setFitsDeviceOnly] = useState(false);
+  const [activeFilterCaps, setActiveFilterCaps] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CatalogSearchModel[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -212,7 +290,11 @@ export default function ModelCatalogSheet({
     setPending(null);
     if (visible) {
       const initial = initialSearchQuery?.trim() ?? "";
+      setActiveTab("browse");
       setPage(initial ? "search" : "browse");
+      setActiveCategoryId(null);
+      setFitsDeviceOnly(false);
+      setActiveFilterCaps([]);
       setQuery(initial);
       setResults([]);
       setSearchFailed(false);
@@ -277,7 +359,57 @@ export default function ModelCatalogSheet({
     [],
   );
 
-  const parentOf = (p: Page): Page | null => (p === "search" ? "browse" : null);
+  const featuredModels = useMemo(
+    () => browse.featured.map(toCardModel),
+    [browse.featured],
+  );
+  const trendingModels = useMemo(
+    () => browse.trending.map(toCardModel),
+    [browse.trending],
+  );
+  const likedModels = useMemo(
+    () => browse.liked.map(toCardModel),
+    [browse.liked],
+  );
+  const popularModels = useMemo(
+    () => browse.popular.map(toCardModel),
+    [browse.popular],
+  );
+  const families = useMemo<CatalogFamily[]>(
+    () =>
+      browse.families.map((family) => ({
+        id: family.id,
+        title:
+          family.id === OTHER_FAMILY_ID
+            ? t("settings.llama.familyOther")
+            : family.label,
+        models: family.repoIds.map(toCardModel),
+      })),
+    [browse.families, t],
+  );
+  const categories = useMemo<CatalogCategory[]>(() => {
+    const allRepoIds = browse.families.flatMap((family) => family.repoIds);
+    if (allRepoIds.length === 0) return [];
+    return CAPABILITY_IDS.map((capId) => ({
+      id: capId,
+      label: t(MODEL_CAPABILITY_KEYS[capId]),
+      icon: CAPABILITY_ICONS[capId],
+      colors: CapabilityGradients[capId],
+      models: allRepoIds
+        .filter((repoId) =>
+          getCatalogEntry(repoId)?.capabilities?.includes(capId),
+        )
+        .map(toCardModel),
+    })).filter((category) => category.models.length > 0);
+  }, [browse.families, t]);
+
+  const activeCategory = useMemo(
+    () => categories.find((c) => c.id === activeCategoryId) ?? null,
+    [categories, activeCategoryId],
+  );
+
+  const parentOf = (p: Page): Page | null =>
+    p === "search" || p === "category" ? activeTab : null;
 
   //android back steps up pages before closing
   const handleBack = () => {
@@ -333,14 +465,35 @@ export default function ModelCatalogSheet({
         if (prev?.repo !== repo) return prev;
         const recommended =
           loaded.recommendedFile ?? recommendedCatalogFile(loaded.files)?.file;
+        const capabilities: CatalogCapability[] | undefined =
+          loaded.capabilities
+            ?.filter((c): c is CatalogCapabilityId =>
+              CAPABILITY_IDS.includes(c as CatalogCapabilityId),
+            )
+            .map((c) => ({
+              id: c,
+              label: t(MODEL_CAPABILITY_KEYS[c]),
+              icon: CAPABILITY_ICONS[c],
+            }));
+        const relatedSections: CatalogRelatedSection[] = [
+          {
+            title: t("settings.llama.otherModels"),
+            models: similarModels(repo, 6, browse.families).map(toCardModel),
+          },
+          {
+            title: t("settings.llama.sameFamily"),
+            models: sameFamilyModels(repo, browse.families).map(toCardModel),
+          },
+        ].filter((section) => section.models.length > 0);
         return {
           ...prev,
           files: loaded.files,
           file: loaded.file ?? prev.file ?? recommended,
           recommendedFile: recommended,
           publisher: loaded.publisher ?? prev.publisher,
-          capabilities: loaded.capabilities,
-          relatedSections: loaded.relatedSections,
+          downloads: loaded.downloads ?? prev.downloads,
+          capabilities,
+          relatedSections,
           unavailableText: loaded.unavailableText,
         };
       });
@@ -388,6 +541,18 @@ export default function ModelCatalogSheet({
         )
       : 280;
 
+  const renderHoverBg = (uri: string) => (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image
+        source={{ uri }}
+        blurRadius={100}
+        style={styles.cardBgImage}
+        resizeMode="cover"
+      />
+      <View style={styles.cardBgTint} />
+    </View>
+  );
+
   const renderCard = (model: CatalogCardModel) => {
     const uri = model.avatarUri;
     const meta = cardMeta(model);
@@ -402,39 +567,26 @@ export default function ModelCatalogSheet({
         {({
           pressed,
           hovered,
-        }: PressableStateCallbackType & { hovered?: boolean }) => {
-          const active = pressed || hovered;
-          return (
-            <>
-              {active && (
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <Image
-                    source={{ uri }}
-                    blurRadius={100}
-                    style={styles.cardBgImage}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.cardBgTint} />
-                </View>
-              )}
-              <View style={styles.cardLogoBox}>
-                <Image
-                  source={{ uri }}
-                  style={styles.cardLogo}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.cardInfo}>
-                <Text style={styles.cardName} numberOfLines={2}>
-                  {model.name}
-                </Text>
-                <Text style={styles.cardMeta} numberOfLines={1}>
-                  {meta}
-                </Text>
-              </View>
-            </>
-          );
-        }}
+        }: PressableStateCallbackType & { hovered?: boolean }) => (
+          <>
+            {(pressed || hovered) && renderHoverBg(uri)}
+            <View style={styles.cardLogoBox}>
+              <Image
+                source={{ uri }}
+                style={styles.cardLogo}
+                resizeMode="cover"
+              />
+            </View>
+            <View style={styles.cardInfo}>
+              <Text style={styles.cardName} numberOfLines={2}>
+                {model.name}
+              </Text>
+              <Text style={styles.cardMeta} numberOfLines={1}>
+                {meta}
+              </Text>
+            </View>
+          </>
+        )}
       </Pressable>
     );
   };
@@ -485,47 +637,132 @@ export default function ModelCatalogSheet({
         {({
           pressed,
           hovered,
-        }: PressableStateCallbackType & { hovered?: boolean }) => {
-          const active = pressed || hovered;
-          return (
-            <>
-              {active && (
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <Image
-                    source={{ uri }}
-                    blurRadius={100}
-                    style={styles.cardBgImage}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.cardBgTint} />
-                </View>
-              )}
-              <View style={styles.resultLogoBox}>
-                <Image
-                  source={{ uri }}
-                  style={styles.resultLogo}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.resultInfo}>
-                <Text style={styles.resultName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {item.meta}
-                </Text>
-              </View>
-              <AppIcon
-                source={arrowIcon}
-                style={styles.resultArrow}
-                tintColor={Colors.textMuted}
+        }: PressableStateCallbackType & { hovered?: boolean }) => (
+          <>
+            {(pressed || hovered) && renderHoverBg(uri)}
+            <View style={styles.resultLogoBox}>
+              <Image
+                source={{ uri }}
+                style={styles.resultLogo}
+                resizeMode="cover"
               />
-            </>
-          );
-        }}
+            </View>
+            <View style={styles.resultInfo}>
+              <Text style={styles.resultName} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={styles.rowMeta} numberOfLines={1}>
+                {item.meta}
+              </Text>
+            </View>
+            <AppIcon
+              source={arrowIcon}
+              style={styles.resultArrow}
+              tintColor={Colors.textMuted}
+            />
+          </>
+        )}
       </Pressable>
     );
   };
+
+  const renderCompactCard = (model: CatalogCardModel) => {
+    const uri = model.avatarUri;
+    const meta = cardMeta(model);
+    return (
+      <Pressable
+        key={model.id}
+        onPress={() =>
+          openModel(model.repo, model.name, uri, model.publisher, model.file)
+        }
+        style={styles.compactCard}
+      >
+        {({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => (
+          <>
+            {(pressed || hovered) && renderHoverBg(uri)}
+            <View style={styles.compactLogoBox}>
+              <Image
+                source={{ uri }}
+                style={styles.compactLogo}
+                resizeMode="cover"
+              />
+            </View>
+            <Text style={styles.compactName} numberOfLines={2}>
+              {model.name}
+            </Text>
+            <Text style={styles.compactMeta} numberOfLines={1}>
+              {meta}
+            </Text>
+          </>
+        )}
+      </Pressable>
+    );
+  };
+
+  const renderCompactRow = (models: CatalogCardModel[]) => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.carousel}
+    >
+      {models.map(renderCompactCard)}
+    </ScrollView>
+  );
+
+  const renderCategoriesRow = (items: CatalogCategory[]) => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.carousel}
+      snapToInterval={!isDesktop ? cardWidth + Spacing.lg2 : undefined}
+      snapToAlignment="start"
+      decelerationRate={!isDesktop ? "fast" : "normal"}
+    >
+      {items.map((category) => (
+        <Pressable
+          key={category.id}
+          onPress={() => {
+            setActiveCategoryId(category.id);
+            setPage("category");
+          }}
+        >
+          <LinearGradient
+            colors={category.colors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.categoryCard, { width: cardWidth }]}
+          >
+            <Text style={styles.categoryLabel} numberOfLines={1}>
+              {category.label}
+            </Text>
+            <AppIcon
+              source={category.icon}
+              style={styles.categoryIcon}
+              tintColor={LightColors.textPrimary}
+            />
+          </LinearGradient>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+
+  const primaryFamilies = families.slice(0, 2);
+  const middleFamilies = families.slice(2, 4);
+  const remainingFamilies = families.slice(4);
+
+  const renderFamily = (family: CatalogFamily) => (
+    <View key={family.id}>
+      <Text style={[styles.settingLabel, styles.familyTitle]}>
+        {family.title}
+      </Text>
+      {family.id === OTHER_FAMILY_ID
+        ? renderCompactRow(family.models)
+        : renderCarousel(family.models)}
+    </View>
+  );
 
   const browseList =
     familiesLoading && families.length === 0 ? (
@@ -562,16 +799,118 @@ export default function ModelCatalogSheet({
       <Text style={styles.helpText}>{t("settings.llama.loading")}</Text>
     ) : (
       <View style={styles.families}>
-        {families.map((family) => (
-          <View key={family.id}>
+        {primaryFamilies.map(renderFamily)}
+        {!!popularModels?.length && (
+          <View>
             <Text style={[styles.settingLabel, styles.familyTitle]}>
-              {family.title}
+              {t("settings.llama.mostPopular")}
             </Text>
-            {renderCarousel(family.models)}
+            {renderCompactRow(popularModels)}
           </View>
-        ))}
+        )}
+        {middleFamilies.map(renderFamily)}
+        {!!categories?.length && (
+          <View>
+            <Text style={[styles.settingLabel, styles.familyTitle]}>
+              {t("settings.llama.categories")}
+            </Text>
+            {renderCategoriesRow(categories)}
+          </View>
+        )}
+        {remainingFamilies.map(renderFamily)}
       </View>
     );
+
+  const capRepos = useMemo(
+    () =>
+      new Map(
+        (categories ?? []).map((c) => [
+          c.id,
+          new Set(c.models.map((m) => m.repo)),
+        ]),
+      ),
+    [categories],
+  );
+
+  const matchesFilters = useCallback(
+    (repo: string) => {
+      if (fitsDeviceOnly && modelFitsDevice && !modelFitsDevice(repo)) {
+        return false;
+      }
+      for (const capId of activeFilterCaps) {
+        if (!capRepos.get(capId)?.has(repo)) return false;
+      }
+      return true;
+    },
+    [fitsDeviceOnly, modelFitsDevice, activeFilterCaps, capRepos],
+  );
+
+  const toggleCap = (capId: string) =>
+    setActiveFilterCaps((prev) =>
+      prev.includes(capId)
+        ? prev.filter((id) => id !== capId)
+        : [...prev, capId],
+    );
+
+  const renderFilterPill = (
+    key: string,
+    icon: any,
+    label: string,
+    active: boolean,
+    onPress: () => void,
+  ) => (
+    <Pressable
+      key={key}
+      onPress={buzzPress(onPress)}
+      style={pressStyle(
+        [styles.filterPill, active && styles.filterPillActive],
+        active ? "primary" : "surface",
+      )}
+    >
+      <AppIcon
+        source={icon}
+        size={14}
+        tintColor={active ? Colors.textOnPrimary : Colors.textPrimary}
+      />
+      <Text
+        style={[
+          styles.filterPillText,
+          active && styles.filterPillTextActive,
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+
+  const renderFilterRow = () =>
+    modelFitsDevice || categories.length > 0 ? (
+      <View style={styles.filterRow}>
+        {modelFitsDevice &&
+          renderFilterPill(
+            "fits-device",
+            deviceIcon,
+            t("settings.llama.fitsDevice"),
+            fitsDeviceOnly,
+            () => setFitsDeviceOnly((v) => !v),
+          )}
+        {categories.length > 0 && (
+          <View style={styles.filterRow}>
+            {categories.map((category) =>
+              renderFilterPill(
+                category.id,
+                category.icon,
+                category.label,
+                activeFilterCaps.includes(category.id),
+                () => toggleCap(category.id),
+              ),
+            )}
+          </View>
+        )}
+      </View>
+    ) : null;
+
+  const filteredResults = results.filter((item) => matchesFilters(item.repo));
 
   //nothing until a query goes out
   const searchList = searchLoading ? (
@@ -590,7 +929,12 @@ export default function ModelCatalogSheet({
         </Text>
       </View>
       <View style={[styles.contentCard, styles.resultsCard]}>
-        {results.map(renderResult)}
+        {renderFilterRow()}
+        {filteredResults.length > 0 ? (
+          filteredResults.map(renderResult)
+        ) : (
+          <Text style={styles.helpText}>{noResultsText}</Text>
+        )}
       </View>
     </>
   ) : (
@@ -618,6 +962,7 @@ export default function ModelCatalogSheet({
       name,
       avatarUri,
       publisher,
+      downloads,
       files,
       capabilities,
       relatedSections,
@@ -653,8 +998,12 @@ export default function ModelCatalogSheet({
                     : unavailableText ?? noFilesText}
                 </Text>
               )}
-              {!!chosen && (
-                <Text style={styles.detailMeta}>{fileStem(chosen.file)}</Text>
+              {downloads !== undefined && (
+                <Text style={styles.detailMeta}>
+                  {t("hubModels.downloads", {
+                    count: formatCount(downloads),
+                  })}
+                </Text>
               )}
             </View>
           </View>
@@ -767,36 +1116,225 @@ export default function ModelCatalogSheet({
     </Group>
   );
 
+  const renderFeaturedSection = () => {
+    if (!featuredModels?.length) return null;
+    const single = featuredModels.length === 1;
+    const sectionWidth = Math.max(0, bodyWidth - Spacing.lg2 * 2);
+    const bannerWidth =
+      sectionWidth > 0
+        ? single
+          ? sectionWidth
+          : sectionWidth - CAROUSEL_PEEK
+        : 320;
+    const renderBanner = (model: CatalogCardModel) => {
+      const uri = model.avatarUri;
+      return (
+        <Pressable
+          key={`featured-${model.id}`}
+          onPress={() =>
+            openModel(model.repo, model.name, uri, model.publisher, model.file)
+          }
+          style={[
+            styles.featuredCard,
+            single ? styles.featuredCardFull : { width: bannerWidth },
+          ]}
+        >
+          {renderHoverBg(uri)}
+          <View style={styles.featuredRow}>
+            <View style={styles.featuredLogoWrap}>
+              {/* crisp offset shadow matching topbar */}
+              <View style={styles.featuredLogoShadow} />
+              <View style={styles.featuredLogoBox}>
+                <Image
+                  source={{ uri }}
+                  style={styles.featuredLogo}
+                  resizeMode="cover"
+                />
+              </View>
+            </View>
+            <View style={styles.featuredInfo}>
+              <Text style={styles.featuredEyebrow} numberOfLines={1}>
+                {t("settings.llama.featuredNew")}
+              </Text>
+              <Text style={styles.featuredName} numberOfLines={2}>
+                {model.name}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.featuredPill}>
+            <Text style={styles.featuredPillText}>
+              {t("settings.llama.featuredMore")}
+            </Text>
+            <AppIcon
+              source={arrowIcon}
+              style={styles.featuredPillArrow}
+              tintColor={Colors.textPrimary}
+            />
+          </View>
+        </Pressable>
+      );
+    };
+    if (single) return renderBanner(featuredModels[0]);
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.carousel}
+        snapToInterval={bannerWidth + Spacing.lg2}
+        snapToAlignment="start"
+        decelerationRate="fast"
+      >
+        {featuredModels.map(renderBanner)}
+      </ScrollView>
+    );
+  };
+
+  const isTopLevelTab = (p: Page) =>
+    p === "browse" || p === "trending" || p === "liked";
+
+  const renderTabList = (p: "trending" | "liked") => {
+    const sourceList =
+      p === "liked"
+        ? likedModels
+        : trendingModels.length
+          ? trendingModels
+          : featuredModels;
+    const visibleList = sourceList.filter((m) => matchesFilters(m.repo));
+    return (
+      <View style={[styles.contentCard, styles.categoryList]}>
+        {renderFilterRow()}
+        {visibleList.length ? (
+          visibleList.map(renderCard)
+        ) : (
+          <Text style={styles.helpText}>{noResultsText}</Text>
+        )}
+      </View>
+    );
+  };
+
+  const sidebarTabs: { id: TopTab; icon: typeof homeIcon; label: string }[] = [
+    { id: "browse", icon: homeIcon, label: t("settings.llama.all") },
+    { id: "trending", icon: quickIcon, label: t("settings.llama.trending") },
+    { id: "liked", icon: heartIcon, label: t("settings.llama.mostLiked") },
+  ];
+
+  const renderTabs = () =>
+    sidebarTabs.map((tab) => {
+      const active = page === tab.id;
+      return (
+        <Pressable
+          key={tab.id}
+          onPress={buzzPress(() => {
+            Keyboard.dismiss();
+            setHandoff(false);
+            setActiveCategoryId(null);
+            setActiveTab(tab.id);
+            setPage(tab.id);
+          })}
+          style={pressStyle(styles.tab, "subtle")}
+        >
+          <AppIcon
+            source={tab.icon}
+            size={18}
+            tintColor={active ? Colors.primary : Colors.textPrimary}
+          />
+          <Text
+            style={[styles.tabText, active && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            {tab.label}
+          </Text>
+        </Pressable>
+      );
+    });
+
   //catalog and search push like settings pages
   const renderPage = (p: Page) => (
-    <SheetScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      {p === "browse" ? (
-        <View style={styles.contentCard}>{browseList}</View>
-      ) : (
-        <>
-          <View style={styles.contentCard}>{renderSearchField()}</View>
-          {searchList}
-        </>
+    <View style={styles.body}>
+      <SheetScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        {!isDesktop && isTopLevelTab(p) && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.tabsScroll}
+            contentContainerStyle={styles.tabsRow}
+          >
+            {renderTabs()}
+          </ScrollView>
+        )}
+        {p === "browse" ? (
+          <>
+            {renderFeaturedSection()}
+            <View style={styles.contentCard}>{browseList}</View>
+          </>
+        ) : p === "trending" || p === "liked" ? (
+          renderTabList(p)
+        ) : p === "category" ? (
+          <View style={[styles.contentCard, styles.categoryList]}>
+            {activeCategory?.models.length ? (
+              activeCategory.models.map(renderCard)
+            ) : (
+              <Text style={styles.helpText}>{noResultsText}</Text>
+            )}
+          </View>
+        ) : (
+          <>
+            <View style={styles.contentCard}>{renderSearchField()}</View>
+            {searchList}
+          </>
+        )}
+        {isTopLevelTab(p) && <View style={styles.floatingSearchSpacer} />}
+      </SheetScrollView>
+      {isTopLevelTab(p) && (
+        <FloatingSearchBar
+          label={searchPlaceholder}
+          onPress={openSearch}
+          bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+        />
       )}
-      {p === "browse" && <View style={styles.floatingSearchSpacer} />}
-    </SheetScrollView>
+    </View>
   );
 
   const titleOf = (p: Page) =>
-    p === "search" ? t("settings.nav.search.title") : browseTitle;
+    p === "search"
+      ? t("settings.nav.search.title")
+      : p === "category"
+        ? (activeCategory?.label ?? browseTitle)
+        : browseTitle;
 
   const confirmModal = pending ? getConfirmModal(pending) : null;
+
+  const sheetBody = (
+    <SheetBody
+      style={styles.body}
+      onLayout={(e) => {
+        const width = e.nativeEvent.layout.width;
+        setBodyWidth((prev) => (prev !== width ? width : prev));
+      }}
+    >
+      <PageStack
+        key={activeTab}
+        page={page}
+        parentOf={parentOf}
+        onBack={handleBack}
+        titleOf={titleOf}
+        renderPage={renderPage}
+      />
+    </SheetBody>
+  );
 
   return (
     <>
       <DrawerSheet
         visible={visible}
         onClose={onClose}
-        onBack={page !== "browse" ? handleBack : undefined}
+        onBack={parentOf(page) !== null ? handleBack : undefined}
         backPulseKey={page}
+        disableButtonScroll={isDesktop}
         title={titleOf(page)}
         mode="overlay"
         isLargeScreen={isLargeScreen}
@@ -813,28 +1351,14 @@ export default function ModelCatalogSheet({
         //fills the settings window, stacked pages cannot size it
         desktopStyle={[styles.desktopCard, { height: "100%" }]}
       >
-        <SheetBody
-          style={styles.body}
-          onLayout={(e) => {
-            const width = e.nativeEvent.layout.width;
-            setBodyWidth((prev) => (prev !== width ? width : prev));
-          }}
-        >
-          <PageStack
-            page={page}
-            parentOf={parentOf}
-            onBack={handleBack}
-            titleOf={titleOf}
-            renderPage={renderPage}
-          />
-          {page === "browse" && (
-            <FloatingSearchBar
-              label={searchPlaceholder}
-              onPress={openSearch}
-              bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
-            />
-          )}
-        </SheetBody>
+        {isDesktop ? (
+          <View style={styles.desktopBody}>
+            <View style={styles.sidebar}>{renderTabs()}</View>
+            {sheetBody}
+          </View>
+        ) : (
+          sheetBody
+        )}
       </DrawerSheet>
 
       <DrawerSheet
@@ -854,7 +1378,7 @@ export default function ModelCatalogSheet({
             height: windowHeight - insets.top - Spacing.xl2,
           },
         ]}
-        desktopStyle={[styles.desktopCard, { height: "100%" }]}
+        desktopStyle={[styles.detailDesktopCard, { height: "100%" }]}
       >
         <SheetScrollView
           ref={detailScrollRef}
@@ -979,8 +1503,49 @@ const makeStyles = (Colors: ThemeColors) =>
     desktopCard: {
       width: DESKTOP_CARD_WIDTH,
     },
+    detailDesktopCard: {
+      width: DESKTOP_DETAIL_WIDTH,
+    },
     versionsDesktopCard: {
       width: DESKTOP_VERSIONS_WIDTH,
+    },
+    desktopBody: {
+      flex: 1,
+      flexDirection: "row",
+    },
+    sidebar: {
+      width: DESKTOP_SIDEBAR_WIDTH,
+      //clear floating close button
+      paddingTop: 40 + Spacing.md,
+      paddingLeft: Spacing.lg2,
+      gap: Spacing.xs,
+    },
+    tabsScroll: {
+      flexGrow: 0,
+    },
+    tabsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xxl,
+      paddingHorizontal: Spacing.xs,
+    },
+    tab: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      paddingHorizontal: Spacing.lg,
+      paddingVertical: Spacing.xs,
+      borderRadius: Radius.md,
+      flexShrink: 0,
+    },
+    tabText: {
+      fontSize: FontSizes.body,
+      color: Colors.textPrimary,
+      fontFamily: Fonts.mono,
+      flexShrink: 1,
+    },
+    tabTextActive: {
+      color: Colors.primary,
     },
     sheetHandleContainer: {
       //floats so top edge matches sides
@@ -1076,10 +1641,87 @@ const makeStyles = (Colors: ThemeColors) =>
       gap: Spacing.lg2,
       overflow: "hidden",
     },
-    cardBgImage: {
-      ...StyleSheet.absoluteFill,
+    featuredCard: {
+      minHeight: 152,
+      justifyContent: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.xxl + Spacing.md,
+      padding: Spacing.xxl,
+      overflow: "hidden",
+    },
+    featuredCardFull: {
+      width: "100%",
+    },
+    featuredRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xxl,
+    },
+    featuredLogoWrap: {
+      position: "relative",
+      width: 96,
+      height: 96,
+    },
+    featuredLogoShadow: {
+      position: "absolute",
+      top: 4,
+      left: -4,
+      right: 4,
+      bottom: -4,
+      backgroundColor: Colors.shadowInk,
+      borderRadius: Radius.huge2,
+    },
+    featuredLogoBox: {
+      width: 96,
+      height: 96,
+      borderRadius: Radius.huge2,
+      backgroundColor: Colors.logoTile,
+      overflow: "hidden",
+    },
+    featuredLogo: {
       width: "100%",
       height: "100%",
+    },
+    featuredInfo: {
+      flex: 1,
+      justifyContent: "center",
+      gap: Spacing.xs2,
+      paddingBottom: Spacing.xl2,
+    },
+    featuredEyebrow: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textPrimary,
+    },
+    featuredName: {
+      fontFamily: Fonts.display,
+      fontSize: FontSizes.displaySm,
+      lineHeight: 26,
+      color: Colors.textPrimary,
+    },
+    featuredPill: {
+      position: "absolute",
+      right: Spacing.lg2,
+      bottom: Spacing.lg2,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xs,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.pill,
+      paddingHorizontal: Spacing.xl,
+      paddingVertical: Spacing.sm,
+    },
+    featuredPillText: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textPrimary,
+    },
+    featuredPillArrow: {
+      width: 14,
+      height: 14,
+    },
+    cardBgImage: {
+      ...StyleSheet.absoluteFill,
     },
     cardBgTint: {
       ...StyleSheet.absoluteFill,
@@ -1113,6 +1755,97 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       color: Colors.textMuted,
+    },
+    compactCard: {
+      width: 140,
+      alignItems: "center",
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.huge,
+      padding: Spacing.lg2,
+      gap: Spacing.sm,
+      overflow: "hidden",
+    },
+    compactLogoBox: {
+      width: 84,
+      height: 84,
+      borderRadius: Radius.huge,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    compactLogo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: Radius.huge,
+    },
+    compactName: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.bodyMd,
+      lineHeight: 18,
+      color: Colors.textPrimary,
+      textAlign: "center",
+    },
+    compactMeta: {
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.caption,
+      color: Colors.textMuted,
+      textAlign: "center",
+    },
+    categoryCard: {
+      height: 88,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderRadius: Radius.huge,
+      paddingHorizontal: Spacing.xl2,
+      paddingVertical: Spacing.lg2,
+      overflow: "hidden",
+    },
+    categoryLabel: {
+      flex: 1,
+      alignSelf: "flex-end",
+      fontFamily: Fonts.body,
+      fontSize: FontSizes.displaySm,
+      color: LightColors.textPrimary,
+      opacity: 0.85,
+    },
+    categoryIcon: {
+      width: 48,
+      height: 48,
+      opacity: 0.35,
+    },
+    categoryList: {
+      gap: Spacing.md,
+    },
+    filterRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: Spacing.sm,
+    },
+    filterPill: {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xs,
+      backgroundColor: Colors.surface,
+      borderWidth: 2,
+      borderColor: Colors.border,
+      borderRadius: Radius.pill,
+      paddingHorizontal: Spacing.xl2,
+      paddingVertical: Spacing.sm,
+    },
+    filterPillActive: {
+      backgroundColor: Colors.primary,
+      borderColor: Colors.borderOnPrimary,
+    },
+    filterPillText: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.label,
+      color: Colors.textPrimary,
+    },
+    filterPillTextActive: {
+      color: Colors.textOnPrimary,
     },
     resultsCard: {
       gap: Spacing.md,

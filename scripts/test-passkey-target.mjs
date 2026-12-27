@@ -149,6 +149,9 @@ test('static wiring connects PasskeyService to Settings and passkeyTarget', () =
   assert.match(passkeyService, /import\s+\{\s*Settings\s*\}\s+from\s+['"]\.\.\/settings\/SettingsService['"]/);
   assert.match(passkeyService, /resolvePlatformPasskeyTarget/);
   assert.match(passkeyService, /Settings\.getCached\(\)\.operaInstanceUrl/);
+  assert.match(passkeyService, /window\.location\?\.hostname/);
+  assert.match(passkeyService, /window\.location\?\.origin/);
+  assert.doesNotMatch(passkeyService, /window\.location\.(hostname|origin)/);
 });
 
 test('beta.chat.maestroai.company shares rpId with chat.maestroai.company', () => {

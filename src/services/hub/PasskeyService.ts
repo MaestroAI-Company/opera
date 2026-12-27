@@ -25,9 +25,9 @@ function currentTarget() {
     platform: Platform.OS,
     isTauri,
     windowHostname:
-      typeof window !== "undefined" ? window.location.hostname : undefined,
+      typeof window !== "undefined" ? window.location?.hostname : undefined,
     windowOrigin:
-      typeof window !== "undefined" ? window.location.origin : undefined,
+      typeof window !== "undefined" ? window.location?.origin : undefined,
     configuredUrl: Settings.getCached().operaInstanceUrl,
     isBeta: isBetaBuild(),
   });

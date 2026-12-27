@@ -503,6 +503,11 @@ export const de: Translations = {
     "Wenn keine direkte Verbindung möglich ist, erreichen die Geräte {hub} über dieses iroh-Relay statt über das öffentliche.",
   "settings.hub.lanDiscovery": "Automatische Erkennung",
   "settings.hub.updateChecks": "Automatische Update-Suche",
+  "settings.hub.betaChannel": "Beta-Versionen",
+  "settings.hub.betaWarning.title": "Sampler-Beta-Versionen aktivieren?",
+  "settings.hub.betaWarning.message":
+    "Beta-Versionen sind weniger getestet als stabile. Sie können zu Inkompatibilitäten mit anderen Versionen von Opera oder Sampler führen, Fehler enthalten und sich ohne Vorankündigung ändern. Wenn du die Option später ausschaltest, geht es nicht zu einer stabilen Version zurück, Sampler bleibt bis zur nächsten stabilen Version auf der Beta.",
+  "settings.hub.betaWarning.confirm": "Ich verstehe die Risiken",
   "update.upToDate": "Opera ist auf dem neuesten Stand (Version {version}).",
   "update.checkFailed":
     "Die Suche nach Updates ist fehlgeschlagen. Prüfe deine Verbindung.",

@@ -131,6 +131,7 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
         settings.getInt("keepAlive").toUInt(),
         settings.getInt("parallel").toUInt(),
         settings.getBoolean("updateChecks"),
+        if (settings.hasKey("betaChannel") && !settings.isNull("betaChannel")) settings.getBoolean("betaChannel") else false,
         if (settings.hasKey("passkeyLogin") && !settings.isNull("passkeyLogin")) settings.getBoolean("passkeyLogin") else true,
       )
       settingsToMap(client(deviceKey).setHubSettings(hubFromMap(hub), wanted))
@@ -870,6 +871,7 @@ class SamplerHubModule(context: ReactApplicationContext) : ReactContextBaseJavaM
       putDouble("keepAlive", settings.keepAlive.toDouble())
       putDouble("parallel", settings.parallel.toDouble())
       putBoolean("updateChecks", settings.updateChecks)
+      putBoolean("betaChannel", settings.betaChannel)
       putBoolean("passkeyLogin", settings.passkeyLogin)
     }
 

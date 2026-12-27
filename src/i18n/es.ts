@@ -491,6 +491,11 @@ export const es: Translations = {
     "Cuando no es posible una conexión directa, los dispositivos llegan a {hub} a través de este relé iroh en lugar del público.",
   "settings.hub.lanDiscovery": "Detección automática",
   "settings.hub.updateChecks": "Búsqueda automática de actualizaciones",
+  "settings.hub.betaChannel": "Versiones beta",
+  "settings.hub.betaWarning.title": "¿Activar las versiones beta de Sampler?",
+  "settings.hub.betaWarning.message":
+    "Las versiones beta se prueban menos que las estables. Pueden crear incompatibilidades con otras versiones de Opera o de Sampler, contener errores y cambiar sin previo aviso. Desactivarlo después no vuelve a una versión estable: Sampler se queda en la beta hasta la próxima versión estable.",
+  "settings.hub.betaWarning.confirm": "Entiendo los riesgos",
   "update.upToDate": "Opera está actualizado (versión {version}).",
   "update.checkFailed":
     "La búsqueda de actualizaciones ha fallado. Comprueba tu conexión.",

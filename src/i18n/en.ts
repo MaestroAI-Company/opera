@@ -517,6 +517,11 @@ export const en = {
     "When a direct connection is not possible, devices reach {hub} through this iroh relay instead of the public one.",
   "settings.hub.lanDiscovery": "Auto discovery",
   "settings.hub.updateChecks": "Automatic update checks",
+  "settings.hub.betaChannel": "Beta versions",
+  "settings.hub.betaWarning.title": "Enable Sampler beta versions?",
+  "settings.hub.betaWarning.message":
+    "Beta versions are tested less than stable ones. They may cause incompatibilities with other versions of Opera or Sampler, contain bugs, and change without notice. Turning this off later does not go back to a stable version, Sampler stays on the beta until the next stable release.",
+  "settings.hub.betaWarning.confirm": "I understand the risks",
   "settings.hub.lanDiscoveryHelp":
     "Devices on the same network find {hub} and connect to it even without internet. They sign into an existing profile with its password, a new profile needs a code.",
   "settings.hub.shareProviders": "Share {hub}'s providers",

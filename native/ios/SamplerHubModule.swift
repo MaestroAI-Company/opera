@@ -76,6 +76,7 @@ class SamplerHubModule: NSObject {
         keepAlive: UInt32(settings["keepAlive"] as? Double ?? 0),
         parallel: UInt32(settings["parallel"] as? Double ?? 0),
         updateChecks: settings["updateChecks"] as? Bool ?? false,
+        betaChannel: settings["betaChannel"] as? Bool ?? false,
         passkeyLogin: settings["passkeyLogin"] as? Bool ?? true
       )
       return self.settingsToMap(try await self.client(deviceKey).setHubSettings(hub: self.hubFromMap(hub), settings: wanted))
@@ -725,6 +726,7 @@ class SamplerHubModule: NSObject {
       "keepAlive": Double(settings.keepAlive),
       "parallel": Double(settings.parallel),
       "updateChecks": settings.updateChecks,
+      "betaChannel": settings.betaChannel,
       "passkeyLogin": settings.passkeyLogin,
     ]
   }

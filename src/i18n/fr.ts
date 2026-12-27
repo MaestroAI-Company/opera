@@ -528,6 +528,11 @@ export const fr: Translations = {
     "Quand une connexion directe n'est pas possible, les appareils joignent {hub} par ce relais iroh au lieu du relais public.",
   "settings.hub.lanDiscovery": "Découverte automatique",
   "settings.hub.updateChecks": "Recherche automatique des mises à jour",
+  "settings.hub.betaChannel": "Versions bêta",
+  "settings.hub.betaWarning.title": "Activer les versions bêta de Sampler ?",
+  "settings.hub.betaWarning.message":
+    "Les versions bêta sont moins testées que les versions stables. Elles peuvent créer des incompatibilités avec les autres versions d'Opera ou de Sampler, contenir des bugs et changer sans prévenir. Désactiver l'option plus tard ne revient pas à une version stable, Sampler reste sur la bêta jusqu'à la prochaine version stable.",
+  "settings.hub.betaWarning.confirm": "Je comprends les risques",
   "settings.hub.lanDiscoveryHelp":
     "Les appareils du même réseau trouvent {hub} et s'y connectent même sans internet. Ils se connectent à un profil existant avec son mot de passe, un nouveau profil demande un code.",
   "settings.hub.shareProviders": "Partager les providers de {hub}",

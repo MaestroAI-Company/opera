@@ -83,6 +83,8 @@ export type HubSettings = {
   //hub and llama.cpp auto checks
   updateChecks: boolean;
   //optional on older hubs
+  betaChannel?: boolean;
+  //optional on older hubs
   passkeyLogin?: boolean;
 };
 export type HubPasskey = {

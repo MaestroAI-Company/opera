@@ -493,6 +493,11 @@ export const it: Translations = {
     "Quando non è possibile una connessione diretta, i dispositivi raggiungono {hub} tramite questo relay iroh invece di quello pubblico.",
   "settings.hub.lanDiscovery": "Rilevamento automatico",
   "settings.hub.updateChecks": "Controllo automatico degli aggiornamenti",
+  "settings.hub.betaChannel": "Versioni beta",
+  "settings.hub.betaWarning.title": "Attivare le versioni beta di Sampler?",
+  "settings.hub.betaWarning.message":
+    "Le versioni beta sono testate meno di quelle stabili. Possono creare incompatibilità con le altre versioni di Opera o di Sampler, contenere bug e cambiare senza preavviso. Disattivare l'opzione in seguito non riporta a una versione stabile: Sampler resta sulla beta fino alla prossima versione stabile.",
+  "settings.hub.betaWarning.confirm": "Ho capito i rischi",
   "update.upToDate": "Opera è aggiornato (versione {version}).",
   "update.checkFailed":
     "La ricerca degli aggiornamenti non è riuscita. Controlla la connessione.",

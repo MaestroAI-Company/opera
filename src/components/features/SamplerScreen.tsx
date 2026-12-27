@@ -1223,6 +1223,29 @@ export default function SamplerScreen({
   //stopped from preferences, started again from its page
   const hubStopped = hostsHub && !hostStatus?.running;
 
+  //betas can break other versions
+  const toggleBetaChannel = (value: boolean) => {
+    if (!value) {
+      changeSettings({ betaChannel: false });
+      return;
+    }
+    setModal({
+      title: t("settings.hub.betaWarning.title"),
+      message: t("settings.hub.betaWarning.message"),
+      buttons: [
+        { text: t("common.cancel"), style: "secondary", onPress: closeModal },
+        {
+          text: t("settings.hub.betaWarning.confirm"),
+          style: "danger",
+          onPress: () => {
+            closeModal();
+            changeSettings({ betaChannel: true });
+          },
+        },
+      ],
+    });
+  };
+
   const confirmStop = () =>
     setModal({
       title: t("sampler.stopTitle"),
@@ -2065,6 +2088,17 @@ export default function SamplerScreen({
                 <Toggle
                   checked={settings.updateChecks}
                   onToggle={(value) => changeSettings({ updateChecks: value })}
+                />
+              </View>
+            )}
+            {inPreferences && settings && !(hostsHub && hostStatus?.embedded) && (
+              <View style={[styles.toggleGroupRow, styles.hubToggleRow]}>
+                <Text style={styles.hubToggleLabel}>
+                  {t("settings.hub.betaChannel")}
+                </Text>
+                <Toggle
+                  checked={settings.betaChannel ?? false}
+                  onToggle={toggleBetaChannel}
                 />
               </View>
             )}

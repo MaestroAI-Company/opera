@@ -483,6 +483,11 @@ export const tr = {
   "settings.hub.customRelayHelp": "Doğrudan bağlantı mümkün olmadığında cihazlar {hub} sunucusuna herkese açık olan yerine bu iroh aktarıcısı üzerinden ulaşır.",
   "settings.hub.lanDiscovery": "Otomatik keşif",
   "settings.hub.updateChecks": "Otomatik güncelleme denetimleri",
+  "settings.hub.betaChannel": "Beta sürümleri",
+  "settings.hub.betaWarning.title": "Sampler beta sürümleri etkinleştirilsin mi?",
+  "settings.hub.betaWarning.message":
+    "Beta sürümleri kararlı sürümlere göre daha az test edilir. Diğer Opera veya Sampler sürümleriyle uyumsuzluklara yol açabilir, hata içerebilir ve bildirim olmadan değişebilir. Bunu sonradan kapatmak kararlı sürüme geri döndürmez, Sampler bir sonraki kararlı sürüm çıkana kadar betada kalır.",
+  "settings.hub.betaWarning.confirm": "Riskleri anlıyorum",
   "settings.hub.lanDiscoveryHelp": "Aynı ağdaki cihazlar internet olmadan bile {hub} hub'ını bulup bağlanır. Mevcut bir profile şifresiyle giriş yapılır, yeni profil için kod gerekir.",
   "settings.hub.shareProviders": "{hub} sağlayıcılarını paylaş",
   "settings.hub.shareProvidersHelp": "Eşleştirilmiş cihazlar {hub} üzerindeki Ollama ve LM Studio'yu kullanır.",

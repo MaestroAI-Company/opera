@@ -1,16 +1,9 @@
-![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.5/distribution/updatebanner.png)
+![](https://raw.githubusercontent.com/MaestroAI-Company/opera/v1.2.0-beta.7/distribution/updatebanner.png)
 
-Everything from the previous betas still applies, see [v1.2.0-beta.4](https://github.com/MaestroAI-Company/opera/releases/tag/v1.2.0-beta.4).
+Everything from the previous betas still applies, see [v1.2.0-beta.6](https://github.com/MaestroAI-Company/opera/releases/tag/v1.2.0-beta.6).
 
-## Third-party apps & scoped authorization
+## Model store & Sampler beta channel
 
-- **Browser `/authorize` consent screen**: authorize third-party CLI and web apps directly from Opera Web (supporting both localhost callbacks and popup `postMessage`), with admin-only checks, isolated `app_key` derivation for `app`-only clients, and toggleable scope checkboxes.
-- **`pair/2` scope approval in `HubQrSheet`**: review and narrow requested permissions right after a client pairs, with a 5-second grace window and safe handling when no scopes are selected.
-- **Validated inline app icons & anti-spoofing warnings**: third-party app icons (inline PNG/WebP up to 16 KiB) render in neutral frames across `/authorize`, `HubQrSheet`, `HubDeviceSheet`, and `HubOrbit`, with origin-mismatch and duplicate `app_id` warnings.
-
-## Beta web channel & self-hosting
-
-- **Opera Web beta channel (`beta.chat.maestroai.company`)**: added a beta toggle on official web hosts backed by a shared `.chat.maestroai.company` cookie and automatic redirects across all routes (including `/authorize` and `/passkey`).
-- **Shared passkeys & custom instance URL**: `chat.maestroai.company` and `beta.chat.maestroai.company` now share the same passkey `rpId`, beta builds default to the beta instance URL, and desktop/Android honor the configured Opera instance URL for passkeys and share links.
-- **Docker & runtime config**: added an `opera-web` Docker image, runtime `config.json` loading, and a unified `build-web.yml` workflow deploying stable and beta releases automatically.
-- **Hardware security key icon**: passkeys using physical security keys now display a USB icon.
+- **Unified model stores**: on-device and Sampler model catalogs now share a redesigned browse experience for discovering and managing models.
+- **Sampler beta versions toggle**: standalone Sampler preferences now include a **Beta versions** toggle with a compatibility warning before opting into prerelease hub updates.
+- **Sampler-Hub `v0.20.0-beta.2`**: Opera `1.2.0-beta.7` ships with Sampler-Hub `v0.20.0-beta.2` pinned across desktop, mobile, and web.

@@ -39,7 +39,7 @@ Plain text, no Markdown. The Play Console accepts up to 500 characters, a longer
 
 1. Merge the work into `main`. A release is always tagged on `main`, so the release matches the published code and the workflows are the ones `main` carries.
 2. On `main`, bump `version` in `app.json`. The `versionCode` is set by the workflow, see [versionCode](#versioncode).
-3. Write new `release-notes.md` and `whatsnew/whatsnew-en-US` texts covering everything since the last production release, see [release-notes.md](#release-notesmd), then commit and push `main`.
+3. Write new `release-notes.md` and `whatsnew/whatsnew-en-US` texts covering everything since the last production release, see [release-notes.md](#release-notesmd), then commit and push `main`. Ensure `sampler-hub-client.json` is pinned to a stable Sampler-Hub release before tagging (CI logs a warning if it still points to a beta).
 4. Tag the `main` commit and push the tag, it must match `app.json`:
 
    ```bash

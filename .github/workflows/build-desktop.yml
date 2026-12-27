@@ -57,6 +57,9 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match app.json version ${{ steps.versions.outputs.app }}" >&2
             exit 1
           fi
+          if [[ "$GITHUB_REF_NAME" != *-beta* && "${{ steps.versions.outputs.hub }}" == *-* ]]; then
+            echo "::warning::stable release $GITHUB_REF_NAME is pinned to beta Sampler-Hub ${{ steps.versions.outputs.hub }}"
+          fi
 
       - uses: actions/checkout@v4
         with:

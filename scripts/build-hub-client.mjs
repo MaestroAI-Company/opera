@@ -156,6 +156,9 @@ function buildWebFromSource() {
 
 async function downloadPinned(assets) {
   const pin = JSON.parse(readFileSync(join(root, 'sampler-hub-client.json'), 'utf8'));
+  if (pin.version.includes('-')) {
+    console.warn(`warning: using beta sampler hub client ${pin.version}`);
+  }
   //older pins predate the web client
   if (assets.some(([asset]) => !pin.sha256[asset])) {
     console.warn(`sampler hub client ${pin.version} has no ${target} build, skipping`);

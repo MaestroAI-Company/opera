@@ -51,6 +51,10 @@ jobs:
               echo "tag $GITHUB_REF_NAME does not match app.json version $app_version" >&2
               exit 1
             fi
+            hub_version=$(node -p "require('./sampler-hub-client.json').version")
+            if [[ "$GITHUB_REF_NAME" != *-beta* && "$hub_version" == *-* ]]; then
+              echo "::warning::stable release $GITHUB_REF_NAME is pinned to beta Sampler-Hub $hub_version"
+            fi
           fi
           echo "APP_VERSION=$app_version" >> "$GITHUB_ENV"
 

@@ -28,7 +28,7 @@ Opera depends on Sampler-Hub (`../Sampler-Hub`). Every platform ships the releas
 
 1. Make and commit the hub change in Sampler-Hub (client in `crates/sampler-hub-client`, bindings in `src/web.rs`, server and proto if needed).
 2. Release the hub: follow `Sampler-Hub/distribution/README.md` (bump the three crates, write `release-notes.md`, push `main`, tag `vX.Y.Z`) and wait for `release.yml` to publish.
-3. Pin it in Opera: `node scripts/pin-hub-client.mjs vX.Y.Z`, then commit `sampler-hub-client.json` with the Opera change.
+3. Pin it in Opera: `node scripts/pin-hub-client.mjs vX.Y.Z` (or `vX.Y.Z-beta.N` for an Opera beta; pinning a beta logs a warning and must be replaced by a stable release before tagging a stable Opera production release), then commit `sampler-hub-client.json` with the Opera change.
 4. Wire the new method in Opera: `src-tauri/src/hub.rs` and `lib.rs`, `native/android/src/SamplerHubModule.kt`, `src/services/hub/SamplerHubService.ts`.
 
 Without the pin, Android and the web keep the old client and the new method is missing at runtime.

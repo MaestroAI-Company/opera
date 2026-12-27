@@ -15,9 +15,12 @@ const ASSETS = [
 ];
 
 const version = process.argv[2];
-if (!/^v\d+\.\d+\.\d+$/.test(version ?? '')) {
-  console.error('usage: node scripts/pin-hub-client.mjs v0.2.0');
+if (!/^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version ?? '')) {
+  console.error('usage: node scripts/pin-hub-client.mjs v0.2.0 (or v0.2.0-beta.1)');
   process.exit(1);
+}
+if (version.includes('-')) {
+  console.warn(`warning: pinning beta sampler hub release ${version}, do not ship a stable opera release with it`);
 }
 
 const url = `https://github.com/MaestroAI-Company/Sampler-Hub/releases/download/${version}/SHA256SUMS`;

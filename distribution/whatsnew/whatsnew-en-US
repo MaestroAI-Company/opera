@@ -1,1 +1,1 @@
-Unified on-device and Sampler model stores with a redesigned browse experience. Also adds a Beta versions toggle in standalone Sampler preferences (with a compatibility warning) and ships with Sampler-Hub v0.20.0-beta.2.
+Fixed a crash when creating a passkey or signing in with a passkey on mobile.

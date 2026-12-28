@@ -40,7 +40,9 @@ import exportIcon from "../../../assets/icons/export2.svg";
 import homeIcon from "../../../assets/icons/home.svg";
 import downloadIcon from "../../../assets/icons/import2.svg";
 import infoIcon from "../../../assets/icons/info2.svg";
-import keyIcon from "../../../assets/icons/key2.svg";
+import deviceAddIcon from "../../../assets/icons/device_add2.svg";
+import passwordIcon from "../../../assets/icons/password2.svg";
+import passkeyIcon from "../../../assets/icons/passkey2.svg";
 import messageIcon from "../../../assets/icons/message2.svg";
 import operaIcon from "../../../assets/icons/operaicon.svg";
 import parallelIcon from "../../../assets/icons/parallel2.svg";
@@ -1477,7 +1479,7 @@ export default function SamplerScreen({
     const actions = isSelf ? (
       <Group>
         <ActionButton
-          icon={add2Icon}
+          icon={deviceAddIcon}
           label={t("settings.hub.addMyDevice")}
           onPress={() => {
             leaveSheet();
@@ -1485,13 +1487,13 @@ export default function SamplerScreen({
           }}
         />
         <ActionButton
-          icon={keyIcon}
+          icon={passwordIcon}
           label={t("hubProfile.changeMyPassword")}
           onPress={() => setPasswordSheetVisible(true)}
         />
         {PasskeyService.isSupported() && (
           <ActionButton
-            icon={keyIcon}
+            icon={passkeyIcon}
             label={t("hubPasskey.title")}
             onPress={() => setPasskeysSheetVisible(true)}
           />

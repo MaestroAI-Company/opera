@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   Fonts,
   FontSizes,
@@ -9,7 +9,10 @@ import {
 } from "../../constants/theme";
 import ActionButton from "../components/ui/ActionButton";
 import AppIcon from "../components/ui/AppIcon";
+import Checkbox from "../components/ui/Checkbox";
 import Group from "../components/ui/Group";
+import { pressStyle } from "../components/ui/pressStyle";
+import TextInputField from "../components/ui/TextInputField";
 import ThinkingIcon from "../components/ui/ThinkingIcon";
 import { useColors, useThemedStyles } from "../hooks/useTheme";
 import { useT } from "../i18n";
@@ -569,123 +572,130 @@ export default function AuthorizeScreen() {
 
       {phase === "connect" && (
         <View style={styles.card}>
-          <TextInput
-            style={styles.passwordInput}
-            placeholder={t("hubAuth.codePlaceholder")}
-            placeholderTextColor={Colors.textMuted}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            value={codeInput}
-            onChangeText={setCodeInput}
-            onSubmitEditing={connectWithCode}
-            {...webContextMenuProps}
-          />
-          {!!connectError && (
-            <Text style={[styles.help, styles.helpError]}>{connectError}</Text>
-          )}
-          <View style={styles.actions}>
-            <Group
-              style={[
-                styles.highlightGroup,
-                (connecting || !codeInput.trim()) &&
-                  styles.highlightGroupDisabled,
-              ]}
-            >
-              <ActionButton
-                icon={checkIcon}
-                label={t("hubAuth.connect")}
-                variant="highlight"
-                disabled={connecting || !codeInput.trim()}
-                onPress={connectWithCode}
+          <View style={styles.list}>
+            <Group>
+              <TextInputField
+                icon={keyIcon}
+                placeholder={t("hubAuth.codePlaceholder")}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                value={codeInput}
+                onChangeText={setCodeInput}
+                onSubmitEditing={connectWithCode}
+                {...webContextMenuProps}
               />
             </Group>
-            {passkeySupported && (
-              <Group style={styles.actionGroup}>
-                <ActionButton
-                  icon={usbIcon}
-                  label={t("hubAuth.connectPasskey")}
-                  disabled={connecting}
-                  onPress={connectWithPasskey}
-                />
-              </Group>
+            {!!connectError && (
+              <Text style={[styles.helpText, styles.helpError]}>
+                {connectError}
+              </Text>
             )}
-            <Group style={styles.actionGroup}>
-              <ActionButton
-                icon={cancelIcon}
-                label={t("hubQr.deny")}
-                disabled={connecting}
-                onPress={deny}
-              />
-            </Group>
           </View>
+
+          <Group
+            style={[
+              styles.highlightGroup,
+              styles.groupSpacingTight,
+              (connecting || !codeInput.trim()) &&
+                styles.highlightGroupDisabled,
+            ]}
+          >
+            <ActionButton
+              icon={checkIcon}
+              label={t("hubAuth.connect")}
+              variant="highlight"
+              disabled={connecting || !codeInput.trim()}
+              onPress={connectWithCode}
+            />
+          </Group>
+          <Group>
+            {passkeySupported && (
+              <ActionButton
+                icon={usbIcon}
+                label={t("hubAuth.connectPasskey")}
+                disabled={connecting}
+                onPress={connectWithPasskey}
+              />
+            )}
+            <ActionButton
+              icon={cancelIcon}
+              label={t("hubQr.deny")}
+              disabled={connecting}
+              onPress={deny}
+            />
+          </Group>
         </View>
       )}
 
       {phase === "unlock" && (
         <View style={styles.card}>
           {profiles.length > 1 && (
-            <View style={styles.scopeList}>
+            <View style={styles.settingRowVertical}>
               {profiles.map((p) => {
                 const selected = selectedProfileId === p.id;
                 return (
                   <Pressable
                     key={p.id}
                     onPress={() => setSelectedProfileId(p.id)}
-                    style={[styles.scopeRow, selected && styles.scopeRowChecked]}
+                    style={pressStyle(styles.listRow, styles.listRowPressed)}
                   >
-                    <View
-                      style={[
-                        styles.scopeCheck,
-                        selected && styles.scopeCheckActive,
-                      ]}
-                    />
-                    <View style={styles.scopeText}>
-                      <Text style={styles.scopeName}>{p.name}</Text>
-                      <Text style={styles.scopeDesc}>{p.role}</Text>
+                    <View style={styles.rowText}>
+                      <Text style={styles.rowName}>{p.name}</Text>
+                      <Text style={styles.rowDesc}>{p.role}</Text>
                     </View>
+                    <Checkbox
+                      checked={selected}
+                      onToggle={() => setSelectedProfileId(p.id)}
+                    />
                   </Pressable>
                 );
               })}
             </View>
           )}
-          <TextInput
-            style={styles.passwordInput}
-            placeholder={t("hubAuth.passwordPlaceholder")}
-            placeholderTextColor={Colors.textMuted}
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-            onSubmitEditing={unlock}
-            {...webContextMenuProps}
-          />
-          {!!unlockError && (
-            <Text style={[styles.help, styles.helpError]}>{unlockError}</Text>
-          )}
-          <View style={styles.actions}>
-            <Group style={styles.actionGroup}>
-              <ActionButton
-                icon={cancelIcon}
-                label={t("hubQr.deny")}
-                disabled={unlocking}
-                onPress={deny}
-              />
-            </Group>
-            <Group
-              style={[
-                styles.highlightGroup,
-                (unlocking || !password || !selectedProfileId) &&
-                  styles.highlightGroupDisabled,
-              ]}
-            >
-              <ActionButton
+
+          <View style={styles.list}>
+            <Group>
+              <TextInputField
                 icon={keyIcon}
-                label={t("hubAuth.unlock")}
-                variant="highlight"
-                disabled={unlocking || !password || !selectedProfileId}
-                onPress={unlock}
+                placeholder={t("hubAuth.passwordPlaceholder")}
+                variant="password"
+                value={password}
+                onChangeText={setPassword}
+                onSubmitEditing={unlock}
+                {...webContextMenuProps}
               />
             </Group>
+            {!!unlockError && (
+              <Text style={[styles.helpText, styles.helpError]}>
+                {unlockError}
+              </Text>
+            )}
           </View>
+
+          <Group
+            style={[
+              styles.highlightGroup,
+              styles.groupSpacingTight,
+              (unlocking || !password || !selectedProfileId) &&
+                styles.highlightGroupDisabled,
+            ]}
+          >
+            <ActionButton
+              icon={keyIcon}
+              label={t("hubAuth.unlock")}
+              variant="highlight"
+              disabled={unlocking || !password || !selectedProfileId}
+              onPress={unlock}
+            />
+          </Group>
+          <Group>
+            <ActionButton
+              icon={cancelIcon}
+              label={t("hubQr.deny")}
+              disabled={unlocking}
+              onPress={deny}
+            />
+          </Group>
         </View>
       )}
 
@@ -700,6 +710,7 @@ export default function AuthorizeScreen() {
           )}
           {originMismatch && (
             <View style={styles.warningCard}>
+              <AppIcon source={errorIcon} size={18} tintColor={Colors.error} />
               <Text style={styles.warningText}>
                 {t("hubAuth.originMismatch", {
                   origin: payload.origin!,
@@ -710,6 +721,7 @@ export default function AuthorizeScreen() {
           )}
           {duplicateDevice && (
             <View style={styles.warningCard}>
+              <AppIcon source={errorIcon} size={18} tintColor={Colors.error} />
               <Text style={styles.warningText}>
                 {t("hubAuth.duplicateAppId", {
                   device: duplicateDevice.name,
@@ -718,7 +730,8 @@ export default function AuthorizeScreen() {
               </Text>
             </View>
           )}
-          <View style={styles.scopeList}>
+
+          <View style={styles.list}>
             {payload.scopes.map((scope) => {
               const checked = selectedScopes.includes(scope);
               const sensitive = SENSITIVE_SCOPES.has(scope);
@@ -730,54 +743,55 @@ export default function AuthorizeScreen() {
                   key={scope}
                   disabled={phase === "busy"}
                   onPress={() => toggleScope(scope)}
-                  style={[
-                    styles.scopeRow,
-                    checked && styles.scopeRowChecked,
-                    sensitive && checked && styles.scopeRowSensitive,
-                  ]}
+                  style={pressStyle(styles.listRow, styles.listRowPressed)}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked }}
                 >
-                  <View
-                    style={[
-                      styles.scopeCheck,
-                      checked && styles.scopeCheckActive,
-                    ]}
-                  />
-                  <View style={styles.scopeText}>
-                    <Text style={styles.scopeName}>{scope}</Text>
-                    <Text style={styles.scopeDesc}>{label}</Text>
+                  <View style={styles.rowText}>
+                    <Text
+                      style={[
+                        styles.rowName,
+                        sensitive && checked && styles.rowNameSensitive,
+                      ]}
+                    >
+                      {scope}
+                    </Text>
+                    <Text style={styles.rowDesc}>{label}</Text>
                   </View>
+                  <Checkbox
+                    checked={checked}
+                    disabled={phase === "busy"}
+                    onToggle={() => toggleScope(scope)}
+                  />
                 </Pressable>
               );
             })}
           </View>
 
-          <View style={styles.actions}>
-            <Group style={styles.actionGroup}>
-              <ActionButton
-                icon={cancelIcon}
-                label={t("hubQr.deny")}
-                disabled={phase === "busy"}
-                onPress={deny}
-              />
-            </Group>
-            <Group
-              style={[
-                styles.highlightGroup,
-                (phase === "busy" || selectedScopes.length === 0) &&
-                  styles.highlightGroupDisabled,
-              ]}
-            >
-              <ActionButton
-                icon={checkIcon}
-                label={t("hubQr.confirm")}
-                variant="highlight"
-                disabled={phase === "busy" || selectedScopes.length === 0}
-                onPress={approve}
-              />
-            </Group>
-          </View>
+          <Group
+            style={[
+              styles.highlightGroup,
+              styles.groupSpacingTight,
+              (phase === "busy" || selectedScopes.length === 0) &&
+                styles.highlightGroupDisabled,
+            ]}
+          >
+            <ActionButton
+              icon={checkIcon}
+              label={t("hubQr.confirm")}
+              variant="highlight"
+              disabled={phase === "busy" || selectedScopes.length === 0}
+              onPress={approve}
+            />
+          </Group>
+          <Group>
+            <ActionButton
+              icon={cancelIcon}
+              label={t("hubQr.deny")}
+              disabled={phase === "busy"}
+              onPress={deny}
+            />
+          </Group>
         </View>
       )}
     </View>
@@ -817,8 +831,6 @@ const makeStyles = (Colors: ThemeColors) =>
     originPill: {
       alignSelf: "center",
       backgroundColor: Colors.surfaceSubtle,
-      borderWidth: 2,
-      borderColor: Colors.border,
       borderRadius: Radius.xxl,
       paddingHorizontal: Spacing.lg2,
       paddingVertical: Spacing.xs,
@@ -830,6 +842,9 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.textSecondary,
     },
     warningCard: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: Spacing.md,
       borderWidth: 2,
       borderColor: Colors.error,
       backgroundColor: Colors.surfaceSubtle,
@@ -838,6 +853,7 @@ const makeStyles = (Colors: ThemeColors) =>
       marginBottom: Spacing.md,
     },
     warningText: {
+      flex: 1,
       fontFamily: Fonts.body,
       fontSize: FontSizes.bodyMd,
       color: Colors.textPrimary,
@@ -858,6 +874,14 @@ const makeStyles = (Colors: ThemeColors) =>
       maxWidth: 440,
       marginTop: Spacing.md,
     },
+    helpText: {
+      fontSize: FontSizes.bodyMd,
+      fontFamily: Fonts.body,
+      color: Colors.textMuted,
+      lineHeight: 20,
+      paddingHorizontal: Spacing.md,
+      marginTop: Spacing.xs,
+    },
     helpError: {
       color: Colors.error,
     },
@@ -865,57 +889,46 @@ const makeStyles = (Colors: ThemeColors) =>
       width: "100%",
       maxWidth: 420,
       marginTop: Spacing.xxl2,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.xxl + Spacing.md,
+      padding: Spacing.md,
     },
-    scopeList: {
-      gap: Spacing.sm,
+    settingRowVertical: {
+      marginBottom: Spacing.xxl,
     },
-    scopeRow: {
+    groupSpacingTight: {
+      marginBottom: Spacing.lg2,
+    },
+    list: {
+      marginBottom: Spacing.md,
+    },
+    listRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: Spacing.md,
-      padding: Spacing.md,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
       borderRadius: Radius.xxl,
-      borderWidth: 2,
-      borderColor: Colors.border,
-      backgroundColor: Colors.surfaceSubtle,
     },
-    scopeRowChecked: {
-      borderColor: Colors.textPrimary,
-      backgroundColor: Colors.surface,
+    listRowPressed: {
+      backgroundColor: Colors.surfacePressed,
     },
-    scopeRowSensitive: {
-      borderColor: Colors.error,
-    },
-    scopeCheck: {
-      width: Spacing.xl2,
-      height: Spacing.xl2,
-      borderRadius: Radius.sm,
-      borderWidth: 2,
-      borderColor: Colors.textMuted,
-    },
-    scopeCheckActive: {
-      borderColor: Colors.primary,
-      backgroundColor: Colors.primary,
-    },
-    scopeText: {
+    rowText: {
       flex: 1,
     },
-    scopeName: {
+    rowName: {
       fontFamily: Fonts.mono,
       fontSize: FontSizes.bodyMd,
       color: Colors.textPrimary,
     },
-    scopeDesc: {
+    rowNameSensitive: {
+      color: Colors.error,
+    },
+    rowDesc: {
       fontFamily: Fonts.body,
       fontSize: FontSizes.caption,
       color: Colors.textMuted,
-    },
-    actions: {
-      marginTop: Spacing.xl2,
-      gap: Spacing.md,
-    },
-    actionGroup: {
-      borderWidth: 2,
+      lineHeight: 18,
     },
     highlightGroup: {
       backgroundColor: Colors.primary,
@@ -923,17 +936,5 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     highlightGroupDisabled: {
       opacity: 0.5,
-    },
-    passwordInput: {
-      fontFamily: Fonts.body,
-      fontSize: FontSizes.body,
-      color: Colors.textPrimary,
-      backgroundColor: Colors.surface,
-      borderWidth: 2,
-      borderColor: Colors.border,
-      borderRadius: Radius.xxl,
-      paddingHorizontal: Spacing.xl2,
-      paddingVertical: Spacing.lg2,
-      marginTop: Spacing.md,
     },
   });

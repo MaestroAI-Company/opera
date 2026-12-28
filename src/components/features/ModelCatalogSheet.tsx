@@ -2,15 +2,18 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
+  ImageStyle,
   Keyboard,
   Platform,
   Pressable,
   PressableStateCallbackType,
   ScrollView,
+  StyleProp,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
+  ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MODEL_CAPABILITY_KEYS } from "../../../constants/modelCapabilities";
@@ -50,11 +53,16 @@ import { pressStyle } from "../ui/pressStyle";
 import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
-import { ModelHeaderBackdrop, ModelHeaderLogo } from "./HubModelsSection";
+import {
+  ModelHeaderBackdrop,
+  ModelHeaderLogo,
+  useIsWhiteAvatar,
+} from "./HubModelsSection";
 import PageStack from "./PageStack";
 import VersionSelector, { type VersionFile } from "./VersionSelector";
 
 import arrowIcon from "../../../assets/icons/arrow2.svg";
+import bot2Icon from "../../../assets/icons/bot2.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import heartIcon from "../../../assets/icons/heart2.svg";
 import homeIcon from "../../../assets/icons/home2.svg";
@@ -84,8 +92,8 @@ const deviceIcon =
   Platform.OS === "android" || Platform.OS === "ios" ? phoneIcon : laptopIcon;
 
 const DESKTOP_SIDEBAR_WIDTH = 220;
-const DESKTOP_CARD_WIDTH = 1080;
-const DESKTOP_DETAIL_WIDTH = 840;
+const DESKTOP_CARD_WIDTH = 1280;
+const DESKTOP_DETAIL_WIDTH = 980;
 const DESKTOP_VERSIONS_WIDTH = 560;
 //leave peek of next column to hint horizontal scroll
 const CAROUSEL_PEEK = 28;
@@ -219,6 +227,51 @@ function formatCount(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (count >= 1_000) return `${(count / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return String(count);
+}
+
+function CatalogLogo({
+  uri,
+  boxStyle,
+  imageStyle,
+  radius,
+}: {
+  uri: string;
+  boxStyle: StyleProp<ViewStyle>;
+  imageStyle: StyleProp<ImageStyle>;
+  radius: number;
+}) {
+  const Colors = useColors();
+  const isWhite = useIsWhiteAvatar(uri);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const showFallback = !uri || failedUri === uri;
+
+  return (
+    <View style={boxStyle}>
+      {showFallback ? (
+        <AppIcon source={bot2Icon} size={28} tintColor={Colors.textMuted} />
+      ) : (
+        <Image
+          source={{ uri }}
+          style={imageStyle}
+          resizeMode="cover"
+          onError={() => setFailedUri(uri)}
+        />
+      )}
+      {(isWhite || showFallback) && (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderWidth: 2,
+              borderColor: Colors.border,
+              borderRadius: radius,
+            },
+          ]}
+        />
+      )}
+    </View>
+  );
 }
 
 //q4 keeps most quality at a quarter of the size
@@ -529,10 +582,12 @@ export default function ModelCatalogSheet({
   };
 
   const isMobile = !isLargeScreen && !isDesktop;
+  const sidePadding = isDesktop ? Spacing.lg2 : Spacing.md;
+  const contentStyle = [styles.content, { paddingHorizontal: sidePadding }];
   const columns = isMobile ? 1 : isDesktop ? 3 : 2;
   const gridInnerWidth = Math.max(
     0,
-    bodyWidth - Spacing.lg2 * 2 - Spacing.md * 2,
+    bodyWidth - sidePadding * 2 - Spacing.md * 2,
   );
   const cardWidth =
     gridInnerWidth > 0
@@ -570,13 +625,12 @@ export default function ModelCatalogSheet({
         }: PressableStateCallbackType & { hovered?: boolean }) => (
           <>
             {(pressed || hovered) && renderHoverBg(uri)}
-            <View style={styles.cardLogoBox}>
-              <Image
-                source={{ uri }}
-                style={styles.cardLogo}
-                resizeMode="cover"
-              />
-            </View>
+            <CatalogLogo
+              uri={uri}
+              boxStyle={styles.cardLogoBox}
+              imageStyle={styles.cardLogo}
+              radius={Radius.lg2}
+            />
             <View style={styles.cardInfo}>
               <Text style={styles.cardName} numberOfLines={2}>
                 {model.name}
@@ -640,13 +694,12 @@ export default function ModelCatalogSheet({
         }: PressableStateCallbackType & { hovered?: boolean }) => (
           <>
             {(pressed || hovered) && renderHoverBg(uri)}
-            <View style={styles.resultLogoBox}>
-              <Image
-                source={{ uri }}
-                style={styles.resultLogo}
-                resizeMode="cover"
-              />
-            </View>
+            <CatalogLogo
+              uri={uri}
+              boxStyle={styles.resultLogoBox}
+              imageStyle={styles.resultLogo}
+              radius={Radius.lg2}
+            />
             <View style={styles.resultInfo}>
               <Text style={styles.resultName} numberOfLines={1}>
                 {item.name}
@@ -683,13 +736,12 @@ export default function ModelCatalogSheet({
         }: PressableStateCallbackType & { hovered?: boolean }) => (
           <>
             {(pressed || hovered) && renderHoverBg(uri)}
-            <View style={styles.compactLogoBox}>
-              <Image
-                source={{ uri }}
-                style={styles.compactLogo}
-                resizeMode="cover"
-              />
-            </View>
+            <CatalogLogo
+              uri={uri}
+              boxStyle={styles.compactLogoBox}
+              imageStyle={styles.compactLogo}
+              radius={Radius.huge}
+            />
             <Text style={styles.compactName} numberOfLines={2}>
               {model.name}
             </Text>
@@ -1119,7 +1171,7 @@ export default function ModelCatalogSheet({
   const renderFeaturedSection = () => {
     if (!featuredModels?.length) return null;
     const single = featuredModels.length === 1;
-    const sectionWidth = Math.max(0, bodyWidth - Spacing.lg2 * 2);
+    const sectionWidth = Math.max(0, bodyWidth - sidePadding * 2);
     const bannerWidth =
       sectionWidth > 0
         ? single
@@ -1144,13 +1196,12 @@ export default function ModelCatalogSheet({
             <View style={styles.featuredLogoWrap}>
               {/* crisp offset shadow matching topbar */}
               <View style={styles.featuredLogoShadow} />
-              <View style={styles.featuredLogoBox}>
-                <Image
-                  source={{ uri }}
-                  style={styles.featuredLogo}
-                  resizeMode="cover"
-                />
-              </View>
+              <CatalogLogo
+                uri={uri}
+                boxStyle={styles.featuredLogoBox}
+                imageStyle={styles.featuredLogo}
+                radius={Radius.huge}
+              />
             </View>
             <View style={styles.featuredInfo}>
               <Text style={styles.featuredEyebrow} numberOfLines={1}>
@@ -1252,7 +1303,7 @@ export default function ModelCatalogSheet({
   const renderPage = (p: Page) => (
     <View style={styles.body}>
       <SheetScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={contentStyle}
         keyboardShouldPersistTaps="handled"
       >
         {!isDesktop && isTopLevelTab(p) && (
@@ -1382,7 +1433,7 @@ export default function ModelCatalogSheet({
       >
         <SheetScrollView
           ref={detailScrollRef}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={contentStyle}
           keyboardShouldPersistTaps="handled"
         >
           {renderDetail()}
@@ -1405,7 +1456,7 @@ export default function ModelCatalogSheet({
         ]}
         desktopStyle={styles.versionsDesktopCard}
       >
-        <SheetScrollView contentContainerStyle={styles.content}>
+        <SheetScrollView contentContainerStyle={contentStyle}>
           {!!detail && !!detailFiles?.length && (
             <>
               <View style={styles.contentCard}>
@@ -1669,13 +1720,15 @@ const makeStyles = (Colors: ThemeColors) =>
       right: 4,
       bottom: -4,
       backgroundColor: Colors.shadowInk,
-      borderRadius: Radius.huge2,
+      borderRadius: Radius.huge,
     },
     featuredLogoBox: {
       width: 96,
       height: 96,
-      borderRadius: Radius.huge2,
+      borderRadius: Radius.huge,
       backgroundColor: Colors.logoTile,
+      alignItems: "center",
+      justifyContent: "center",
       overflow: "hidden",
     },
     featuredLogo: {
@@ -1731,6 +1784,7 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 64,
       height: 64,
       borderRadius: Radius.lg2,
+      backgroundColor: Colors.logoTile,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
@@ -1769,6 +1823,7 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 84,
       height: 84,
       borderRadius: Radius.huge,
+      backgroundColor: Colors.logoTile,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
@@ -1863,6 +1918,9 @@ const makeStyles = (Colors: ThemeColors) =>
       width: 48,
       height: 48,
       borderRadius: Radius.lg2,
+      backgroundColor: Colors.logoTile,
+      alignItems: "center",
+      justifyContent: "center",
       overflow: "hidden",
     },
     resultLogo: {

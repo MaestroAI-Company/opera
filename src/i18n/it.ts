@@ -718,7 +718,7 @@ export const it: Translations = {
   "hubPasskey.noPrf": "Password necessaria su questo dispositivo",
   "hubPasskey.alreadyExists":
     "Su questo dispositivo è già salvata una passkey.",
-  "hubPasskey.name": "Nome",
+  "hubPasskey.domain": "Dominio",
   "hubPasskey.transportPhone": "Telefono",
   "hubPasskey.transportSecurityKey": "Chiave di sicurezza",
   "hubPasskey.ceremonyCreateHelp":

@@ -19,7 +19,7 @@ import {
   ThemeColors,
 } from "../../../constants/theme";
 import { useRetainedValue } from "../../hooks/useRetainedValue";
-import { useThemedStyles } from "../../hooks/useTheme";
+import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { getHubLabel } from "../../services/ai/providers/sources";
 import {
@@ -40,9 +40,11 @@ import {
 import { AppEvents } from "../../services/events";
 import { Settings } from "../../services/settings/SettingsService";
 import ActionButton from "../ui/ActionButton";
-import { type IconSource } from "../ui/AppIcon";
+import AppIcon, { type IconSource } from "../ui/AppIcon";
+import AutoWidthInput from "../ui/AutoWidthInput";
 import CardGrid, { GridCard } from "../ui/CardGrid";
 import Group from "../ui/Group";
+import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import Skeleton from "../ui/Skeleton";
@@ -56,6 +58,7 @@ import PageStack from "./PageStack";
 import ProfileCard from "./ProfileCard";
 
 import keyIcon from "../../../assets/icons/key2.svg";
+import passwordIcon from "../../../assets/icons/password2.svg";
 import checkIcon from "../../../assets/icons/check2.svg";
 import newIcon from "../../../assets/icons/add2.svg";
 import penIcon from "../../../assets/icons/edit2.svg";
@@ -162,14 +165,14 @@ function PasswordPairFields({
   return (
     <Group style={styles.groupSpacingTight}>
       <TextInputField
-        icon={keyIcon}
+        icon={passwordIcon}
         placeholder={t("hubProfile.passwordPlaceholder")}
         value={password}
         onChangeText={onPasswordChange}
         variant="password"
       />
       <TextInputField
-        icon={keyIcon}
+        icon={passwordIcon}
         placeholder={t("hubProfile.confirmPlaceholder")}
         value={confirm}
         onChangeText={onConfirmChange}
@@ -274,7 +277,7 @@ export function HubPasswordSheet({
               </Text>
               <Group>
                 <TextInputField
-                  icon={keyIcon}
+                  icon={passwordIcon}
                   placeholder={t("hubProfile.passwordPlaceholder")}
                   value={current}
                   onChangeText={setCurrent}
@@ -383,6 +386,7 @@ export function HubPasskeysSheet({
   isDesktop = false,
 }: HubPasskeysSheetProps) {
   const styles = useThemedStyles(makeStyles);
+  const Colors = useColors();
   const t = useT();
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -391,7 +395,12 @@ export function HubPasskeysSheet({
   const [error, setError] = useState<string | null>(null);
   const [pendingRemove, setPendingRemove] = useState<HubPasskey | null>(null);
   const [editing, setEditing] = useState<HubPasskey | null>(null);
+  const shownEditing = useRetainedValue(visible ? editing : null);
+  const [editingName, setEditingName] = useState(false);
   const [draftLabel, setDraftLabel] = useState("");
+  const [nameWidth, setNameWidth] = useState(0);
+  //blur saves before button press
+  const blurSavedAt = useRef(0);
   const [metaMap, setMetaMap] = useState<Record<string, PasskeyMeta>>(() =>
     parsePasskeyMeta(Settings.getCached().passkeyMeta),
   );
@@ -402,6 +411,7 @@ export function HubPasskeysSheet({
     setPrevVisible(visible);
     if (visible) {
       setEditing(null);
+      setEditingName(false);
       setDraftLabel("");
     }
   }
@@ -484,15 +494,20 @@ export function HubPasskeysSheet({
     }
   };
 
-  const renameDisabled =
-    !editing ||
-    busy ||
-    !draftLabel.trim() ||
-    draftLabel.trim() === labelOf(editing);
-
   const saveRename = async () => {
-    if (!editing || renameDisabled) return;
-    await saveMeta(editing.id, { label: draftLabel.trim() });
+    if (!editing) return;
+    const trimmed = draftLabel.trim();
+    if (!trimmed || trimmed === labelOf(editing)) {
+      setDraftLabel(labelOf(editing));
+      setEditingName(false);
+      return;
+    }
+    await saveMeta(editing.id, { label: trimmed });
+    setEditingName(false);
+  };
+
+  const closeDetail = () => {
+    setEditingName(false);
     setEditing(null);
   };
 
@@ -506,7 +521,7 @@ export function HubPasskeysSheet({
       await SamplerHub.removePasskey(hub, target.id);
       await dropMeta(target.id);
       await reload();
-      setEditing(null);
+      closeDetail();
     } catch (e) {
       setError(formatHubFailure(e, t));
     } finally {
@@ -514,22 +529,72 @@ export function HubPasskeysSheet({
     }
   };
 
+  const headerTitle = shownEditing ? (
+    <View style={styles.headerNameRow}>
+      <IconButton
+        icon={editingName ? checkIcon : penIcon}
+        label={t("hubDevice.rename")}
+        size={18}
+        containerSize={32}
+        tintColor={Colors.textPrimary}
+        disabled={busy}
+        onPress={() => {
+          if (Date.now() - blurSavedAt.current < 300) return;
+          if (editingName) {
+            saveRename();
+          } else {
+            setDraftLabel(labelOf(shownEditing));
+            setEditingName(true);
+          }
+        }}
+      />
+      <View style={styles.headerNameWrap}>
+        {editingName ? (
+          <AutoWidthInput
+            initialWidth={nameWidth}
+            style={[styles.headerName, styles.headerInput]}
+            value={draftLabel}
+            onChangeText={setDraftLabel}
+            onBlur={() => {
+              blurSavedAt.current = Date.now();
+              saveRename();
+            }}
+            onSubmitEditing={saveRename}
+            maxLength={64}
+            autoCorrect={false}
+            autoFocus
+          />
+        ) : (
+          <Text
+            style={styles.headerName}
+            numberOfLines={2}
+            onLayout={(e) => setNameWidth(e.nativeEvent.layout.width)}
+          >
+            {labelOf(shownEditing)}
+          </Text>
+        )}
+      </View>
+      {/*balances left button to center name*/}
+      <View style={styles.headerEditSpacer} />
+    </View>
+  ) : null;
+
+  const sheetStyle = [
+    styles.sheet,
+    { maxHeight: windowHeight - insets.top - Spacing.xl2 },
+  ];
+
   return (
     <>
       <DrawerSheet
         visible={visible}
         onClose={onClose}
-        onBack={editing ? () => setEditing(null) : undefined}
-        title={editing ? labelOf(editing) : t("hubPasskey.title")}
+        title={t("hubPasskey.title")}
         mode="overlay"
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
         handleContainerStyle={styles.sheetHandleContainer}
-        avoidKeyboard={editing !== null}
-        sheetStyle={[
-          styles.sheet,
-          { maxHeight: windowHeight - insets.top - Spacing.xl2 },
-        ]}
+        sheetStyle={sheetStyle}
         desktopStyle={styles.desktopCardNarrow}
       >
         <SheetScrollView
@@ -538,100 +603,111 @@ export function HubPasskeysSheet({
         >
           <View style={styles.contentCard}>
             <View style={[styles.settingRowVertical, { marginBottom: 0 }]}>
-              {!editing ? (
-                <>
-                  <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                    {t("hubPasskey.help")}
-                  </Text>
-                  {items && items.length > 0 ? (
-                    <Group style={styles.groupSpacingTight}>
-                      {items.map((pk) => (
-                        <ActionButton
-                          key={pk.id}
-                          icon={iconOf(pk)}
-                          label={labelOf(pk)}
-                          rightElement={
-                            <Text style={styles.passkeyMeta} numberOfLines={1}>
-                              {pk.rpId}
-                            </Text>
-                          }
-                          onPress={() => {
-                            setEditing(pk);
-                            setDraftLabel(labelOf(pk));
-                          }}
-                        />
-                      ))}
-                    </Group>
-                  ) : items ? (
-                    <Text
-                      style={[styles.helpText, { marginBottom: Spacing.md }]}
-                    >
-                      {t("hubPasskey.empty")}
-                    </Text>
-                  ) : null}
-                  <Group
-                    style={[
-                      styles.highlightGroup,
-                      busy && styles.highlightGroupDisabled,
-                    ]}
-                  >
-                    <ActionButton
-                      icon={newIcon}
-                      label={t("hubPasskey.add")}
-                      variant="highlight"
-                      disabled={busy}
-                      onPress={addPasskey}
-                    />
-                  </Group>
-                </>
-              ) : (
-                <>
-                  <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
-                    {editing.hasPrf
-                      ? editing.rpId
-                      : `${editing.rpId} · ${t("hubPasskey.noPrf")}`}
-                  </Text>
-                  <Text
-                    style={[styles.settingLabel, { marginBottom: Spacing.md }]}
-                  >
-                    {t("hubPasskey.name")}
-                  </Text>
-                  <Group style={styles.groupSpacingTight}>
-                    <TextInputField
-                      icon={penIcon}
-                      value={draftLabel}
-                      onChangeText={setDraftLabel}
-                      clearable
-                      onSubmitEditing={saveRename}
-                    />
-                  </Group>
-                  <Group
-                    style={[
-                      styles.highlightGroup,
-                      styles.groupSpacingTight,
-                      renameDisabled && styles.highlightGroupDisabled,
-                    ]}
-                  >
-                    <ActionButton
-                      icon={checkIcon}
-                      label={t("hubDevice.rename")}
-                      variant="highlight"
-                      disabled={renameDisabled}
-                      onPress={saveRename}
-                    />
-                  </Group>
-                  <Group>
-                    <ActionButton
-                      icon={binIcon}
-                      label={t("common.remove")}
-                      disabled={busy}
-                      onPress={() => setPendingRemove(editing)}
-                    />
-                  </Group>
-                </>
-              )}
+              <Text style={[styles.helpText, { marginBottom: Spacing.md }]}>
+                {t("hubPasskey.help")}
+              </Text>
+              <Group
+                style={[
+                  styles.highlightGroup,
+                  items && items.length > 0 && styles.groupSpacingTight,
+                  busy && styles.highlightGroupDisabled,
+                ]}
+              >
+                <ActionButton
+                  icon={newIcon}
+                  label={t("hubPasskey.add")}
+                  variant="highlight"
+                  disabled={busy}
+                  onPress={addPasskey}
+                />
+              </Group>
+              {items && items.length > 0 ? (
+                <CardGrid
+                  cards={items.map(
+                    (pk): GridCard => ({
+                      key: pk.id,
+                      title: labelOf(pk),
+                      icon: iconOf(pk),
+                      status: pk.rpId,
+                      onPress: () => {
+                        setEditingName(false);
+                        setEditing(pk);
+                        setDraftLabel(labelOf(pk));
+                      },
+                    }),
+                  )}
+                  minCardWidth={140}
+                />
+              ) : items ? (
+                <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
+                  {t("hubPasskey.empty")}
+                </Text>
+              ) : null}
             </View>
           </View>
+        </SheetScrollView>
+      </DrawerSheet>
+
+      <DrawerSheet
+        visible={visible && editing !== null}
+        onClose={closeDetail}
+        title={headerTitle}
+        mode="overlay"
+        isLargeScreen={isLargeScreen}
+        isDesktop={isDesktop}
+        handleContainerStyle={styles.sheetHandleContainer}
+        avoidKeyboard
+        sheetStyle={sheetStyle}
+        desktopStyle={styles.desktopCardNarrow}
+      >
+        <SheetScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {shownEditing && (
+            <>
+              <View style={styles.passkeyHeader}>
+                <AppIcon
+                  source={iconOf(shownEditing)}
+                  style={styles.passkeyHeaderIcon}
+                  tintColor={Colors.textPrimary}
+                />
+              </View>
+
+              <View style={styles.contentCard}>
+                <Group style={styles.infoGroup}>
+                  <ActionButton
+                    label={t("hubPasskey.domain")}
+                    rightElement={
+                      <Text style={styles.passkeyMeta} numberOfLines={1}>
+                        {shownEditing.rpId}
+                      </Text>
+                    }
+                  />
+                  {!shownEditing.hasPrf && (
+                    <ActionButton label={t("hubPasskey.noPrf")} />
+                  )}
+                </Group>
+              </View>
+
+              <View style={styles.contentCard}>
+                <Group
+                  style={[
+                    styles.highlightGroup,
+                    busy && styles.highlightGroupDisabled,
+                  ]}
+                >
+                  <ActionButton
+                    icon={binIcon}
+                    label={t("common.remove")}
+                    variant="highlight"
+                    disabled={busy}
+                    onPress={() => setPendingRemove(shownEditing)}
+                  />
+                </Group>
+              </View>
+            </>
+          )}
         </SheetScrollView>
       </DrawerSheet>
       <NotificationModal
@@ -1163,7 +1239,7 @@ export default function HubProfileSheet({
             <Group>
               {effectiveIsSelf && (
                 <ActionButton
-                  icon={keyIcon}
+                  icon={passwordIcon}
                   label={t("hubProfile.changeMyPassword")}
                   onPress={() => setPasswordVisible(true)}
                 />
@@ -1458,6 +1534,41 @@ const makeStyles = (Colors: ThemeColors) =>
       fontFamily: Fonts.body,
       fontSize: FontSizes.label,
       color: Colors.textMuted,
-      maxWidth: "50%",
+      maxWidth: "60%",
+    },
+    passkeyHeader: {
+      alignItems: "center",
+      paddingTop: Spacing.lg2,
+    },
+    passkeyHeaderIcon: {
+      width: 96,
+      height: 96,
+    },
+    headerNameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      alignSelf: "center",
+      maxWidth: "100%",
+      gap: Spacing.xs,
+    },
+    headerNameWrap: {
+      flexShrink: 1,
+      minWidth: 0,
+    },
+    headerInput: {
+      padding: 0,
+    },
+    headerEditSpacer: {
+      width: 32,
+    },
+    headerName: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.lg,
+      color: Colors.textPrimary,
+      textAlign: "center",
+    },
+    infoGroup: {
+      borderWidth: 0,
     },
   });

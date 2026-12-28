@@ -642,7 +642,7 @@ export const tr = {
     "Yeni cihazlar artık {label} ile oturum açamayacak.",
   "hubPasskey.noPrf": "Bu cihazda şifre gerekli",
   "hubPasskey.alreadyExists": "Bu cihazda zaten kayıtlı bir passkey var.",
-  "hubPasskey.name": "Ad",
+  "hubPasskey.domain": "Alan adı",
   "hubPasskey.transportPhone": "Telefon",
   "hubPasskey.transportSecurityKey": "Güvenlik anahtarı",
   "hubPasskey.ceremonyCreateHelp":

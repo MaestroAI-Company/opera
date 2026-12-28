@@ -704,7 +704,7 @@ export const en = {
     "New devices will no longer sign in with {label}.",
   "hubPasskey.noPrf": "Password needed on this device",
   "hubPasskey.alreadyExists": "A passkey is already saved on this device.",
-  "hubPasskey.name": "Name",
+  "hubPasskey.domain": "Domain",
   "hubPasskey.transportPhone": "Phone",
   "hubPasskey.transportSecurityKey": "Security key",
   "hubPasskey.ceremonyCreateHelp":

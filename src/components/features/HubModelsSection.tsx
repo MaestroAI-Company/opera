@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Image, ImageSourcePropType, StyleSheet, Text, View } from "react-native";
+import { Image, ImageSourcePropType, Platform, StyleSheet, Text, View } from "react-native";
 import {
     Fonts,
     FontSizes,
@@ -216,6 +216,92 @@ export function ModelHeaderBackdrop({
   );
 }
 
+type AvatarKind = "white" | "other";
+const avatarKindCache = new Map<string, AvatarKind>();
+const avatarKindPending = new Map<string, Promise<AvatarKind>>();
+
+//detect light or transparent avatar edges
+function detectAvatarKind(uri: string): Promise<AvatarKind> {
+  const cached = avatarKindCache.get(uri);
+  if (cached) return Promise.resolve(cached);
+  const existing = avatarKindPending.get(uri);
+  if (existing) return existing;
+  if (Platform.OS !== "web" || typeof document === "undefined") {
+    return Promise.resolve("other");
+  }
+  const task = new Promise<AvatarKind>((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const size = 16;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve("other");
+          return;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        let white = 0;
+        let total = 0;
+        for (let x = 0; x < size; x++) {
+          for (let y = 0; y < size; y++) {
+            if (x !== 0 && x !== size - 1 && y !== 0 && y !== size - 1) continue;
+            const i = (y * size + x) * 4;
+            const a = data[i + 3];
+            total++;
+            if (
+              a < 128 ||
+              (data[i] >= 235 && data[i + 1] >= 235 && data[i + 2] >= 235)
+            ) {
+              white++;
+            }
+          }
+        }
+        //skip rounded corners on colored logos
+        const kind: AvatarKind = total > 0 && white / total >= 0.92 ? "white" : "other";
+        avatarKindCache.set(uri, kind);
+        resolve(kind);
+      } catch {
+        avatarKindCache.set(uri, "other");
+        resolve("other");
+      } finally {
+        avatarKindPending.delete(uri);
+      }
+    };
+    img.onerror = () => {
+      avatarKindPending.delete(uri);
+      resolve("other");
+    };
+    img.src = uri;
+  });
+  avatarKindPending.set(uri, task);
+  return task;
+}
+
+export function useIsWhiteAvatar(uri?: string | null): boolean {
+  const [detected, setDetected] = useState<{ uri: string; white: boolean } | null>(null);
+  const cached = uri ? avatarKindCache.get(uri) : undefined;
+
+  useEffect(() => {
+    if (!uri || avatarKindCache.has(uri)) return;
+    let active = true;
+    detectAvatarKind(uri).then((kind) => {
+      if (active) setDetected({ uri, white: kind === "white" });
+    });
+    return () => {
+      active = false;
+    };
+  }, [uri]);
+
+  if (!uri) return false;
+  if (cached) return cached === "white";
+  return detected?.uri === uri ? detected.white : false;
+}
+
 //borderless rounded model logo without forced tile background
 export function ModelHeaderLogo({
   uri,
@@ -227,14 +313,20 @@ export function ModelHeaderLogo({
   fallbackIcon?: IconSource;
 }) {
   const Colors = useColors();
-  const imageSource = source ?? (uri ? { uri } : null);
+  const isWhite = useIsWhiteAvatar(source ? null : uri);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const failed = !!uri && failedUri === uri;
+
+  const imageSource = source ?? (uri && !failed ? { uri } : null);
+  const showBorder = isWhite || (!imageSource && !!uri);
   return (
-    <View style={headerStyles.logoBox}>
+    <View style={[headerStyles.logoBox, { backgroundColor: Colors.logoTile }]}>
       {imageSource ? (
         <Image
           source={imageSource}
           style={headerStyles.logoImage}
           resizeMode="cover"
+          onError={() => uri && setFailedUri(uri)}
         />
       ) : fallbackIcon ? (
         <AppIcon
@@ -243,6 +335,19 @@ export function ModelHeaderLogo({
           tintColor={Colors.textPrimary}
         />
       ) : null}
+      {showBorder && (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderWidth: 2,
+              borderColor: Colors.border,
+              borderRadius: Radius.xxl,
+            },
+          ]}
+        />
+      )}
     </View>
   );
 }

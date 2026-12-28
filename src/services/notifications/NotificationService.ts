@@ -62,6 +62,10 @@ class NotificationServiceImpl {
   private fgDenied = new Set<string>();
   //last progress update timestamp per download
   private lastDownloadNotifAt = new Map<string, number>();
+  //active generation notification ids
+  private genActive = new Set<string>();
+  //cancel counter to invalidate stale calls
+  private genCancelSeq = new Map<string, number>();
 
   private async ensureChannel(id: string, name: string, importance: AndroidImportance) {
     if (Platform.OS !== 'android') return null;
@@ -202,8 +206,11 @@ class NotificationServiceImpl {
 
   //silent ongoing while overlay closed
   async displayGenerationProgress(convId: string, prompt: string, step: string) {
-    const channelId = await this.ensureChannel('generation', 'Background generation', AndroidImportance.LOW);
     const id = progressId(convId);
+    this.genActive.add(id);
+    const seq = this.genCancelSeq.get(id) ?? 0;
+    const channelId = await this.ensureChannel('generation', 'Background generation', AndroidImportance.LOW);
+    if ((this.genCancelSeq.get(id) ?? 0) !== seq) return;
     const notification = {
       id,
       title: asTitle(prompt),
@@ -225,6 +232,10 @@ class NotificationServiceImpl {
       try {
         //keep the stream alive in background
         await notifee.displayNotification({ ...notification, android: { ...notification.android, asForegroundService: true } });
+        if ((this.genCancelSeq.get(id) ?? 0) !== seq && !this.genActive.has(id)) {
+          await this.releaseForegroundService(id);
+          await notifee.cancelNotification(id);
+        }
         return;
       } catch {
         //android refuses it once backgrounded
@@ -232,7 +243,11 @@ class NotificationServiceImpl {
         this.fgDenied.add(id);
       }
     }
+    if ((this.genCancelSeq.get(id) ?? 0) !== seq) return;
     await notifee.displayNotification(notification);
+    if ((this.genCancelSeq.get(id) ?? 0) !== seq && !this.genActive.has(id)) {
+      await notifee.cancelNotification(id);
+    }
   }
 
   async displayGenerationFinished(convId: string, prompt: string, failed = false) {
@@ -254,6 +269,8 @@ class NotificationServiceImpl {
 
   async cancelGenerationProgress(convId: string) {
     const id = progressId(convId);
+    this.genActive.delete(id);
+    this.genCancelSeq.set(id, (this.genCancelSeq.get(id) ?? 0) + 1);
     this.fgDenied.delete(id);
     await this.releaseForegroundService(id);
     await notifee.cancelNotification(id);

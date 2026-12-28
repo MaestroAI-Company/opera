@@ -25,6 +25,9 @@ class BackgroundGenerationImpl {
   begin(convId: string) {
     const run = GenerationService.get(convId);
     if (!run) return false;
+    if (this.convId && this.convId !== convId) {
+      NotificationService.cancelGenerationProgress(this.convId).catch(() => { });
+    }
     this.convId = convId;
     this.prompt = run.prompt;
     this.lastUpdate = Date.now();
@@ -70,8 +73,8 @@ class BackgroundGenerationImpl {
     }
     //alert before stopping the service
     NotificationService.displayGenerationFinished(convId, prompt, run.status === 'error')
-      .then(() => NotificationService.cancelGenerationProgress(convId))
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => NotificationService.cancelGenerationProgress(convId).catch(() => { }));
   }
 
   private push(body: string) {

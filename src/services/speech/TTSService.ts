@@ -400,7 +400,10 @@ class TextToSpeechService {
       }
       if (score > best.score) best = { lang, score };
     }
-    return best.score >= 3 ? best.lang : '';
+    if (best.score >= 3) return best.lang;
+    //turkish letters catch short replies
+    if (/[ğĞıİŞş]/.test(sample)) return 'tr';
+    return '';
   }
 
   private splitSentences(text: string): string[] {

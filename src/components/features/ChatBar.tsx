@@ -197,6 +197,7 @@ const getAudioVolume = () => currentAudioVolume;
 //vad tuning: native relies on the os's own speechstart/speechend events, web on raw pcm rms
 const VAD_SILENCE_MS = 1500;
 const VAD_GRACE_MS = 600;
+const VAD_NO_SPEECH_MS = 10000;
 const VAD_WEB_RMS_THRESHOLD = 0.01;
 
 //deletion inside a mention keeps @
@@ -353,12 +354,18 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   //draft loads into the composer
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- draft arrives from the message being edited
-    if (editDraft) setText(editDraft.text);
+    if (editDraft) {
+      dictatedRef.current = false;
+      setText(editDraft.text);
+    }
   }, [editDraft]);
   //leaving edit empties the composer
   const wasEditingRef = useRef(false);
   useEffect(() => {
-    if (wasEditingRef.current && !editing) setText("");
+    if (wasEditingRef.current && !editing) {
+      dictatedRef.current = false;
+      setText("");
+    }
     wasEditingRef.current = editing;
   }, [editing]);
   const lastCollapseRef = useRef<{ from: string; to: string } | null>(null);
@@ -446,6 +453,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       setIsRecording(false);
     },
     clear: () => {
+      dictatedRef.current = false;
       setText("");
       setSelectedFiles([]);
     },
@@ -499,9 +507,19 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const vadSpeechEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
+  const vadNoSpeechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  //preserve voice flag after vad stop
+  const dictatedRef = useRef(false);
 
   const stopSTTVolume = () => {
     currentAudioVolume = 0;
+  };
+
+  const clearNoSpeechTimer = () => {
+    clearTimeout(vadNoSpeechTimerRef.current);
+    vadNoSpeechTimerRef.current = null;
   };
 
   //reset vad state at the start of a new recording
@@ -513,6 +531,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     vadTriggeredRef.current = false;
     clearTimeout(vadSpeechEndTimerRef.current);
     vadSpeechEndTimerRef.current = null;
+    clearNoSpeechTimer();
   };
 
   //auto-stop recording after a sustained silence following detected speech (web rms)
@@ -521,6 +540,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     const now = Date.now();
     if (now - vadStartAtRef.current < VAD_GRACE_MS) return;
     if (volume > VAD_WEB_RMS_THRESHOLD) {
+      clearNoSpeechTimer();
       vadHasSpeechRef.current = true;
       vadLastSpeechAtRef.current = now;
       return;
@@ -551,6 +571,42 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     vadSpeechEndTimerRef.current = null;
   };
 
+  //cancel recording without sending anything
+  const abortRecording = () => {
+    stopSTTVolume();
+    cancelNativeVadStop();
+    clearNoSpeechTimer();
+    if (Platform.OS === "web") {
+      if (webAudioProcessorRef.current) {
+        webAudioProcessorRef.current.disconnect();
+        webAudioProcessorRef.current = null;
+      }
+      if (webAudioContextRef.current) {
+        webAudioContextRef.current.close();
+        webAudioContextRef.current = null;
+      }
+      if (webAudioStreamRef.current) {
+        webAudioStreamRef.current.getTracks().forEach((t) => t.stop());
+        webAudioStreamRef.current = null;
+      }
+    } else {
+      STT.abort();
+    }
+    liveTextRef.current = "";
+    pcmChunksRef.current = [];
+    setIsRecording(false);
+  };
+
+  //close idle mic if nobody speaks
+  const scheduleNoSpeechTimeout = () => {
+    clearNoSpeechTimer();
+    vadNoSpeechTimerRef.current = setTimeout(() => {
+      if (!isRecordingRef.current || vadTriggeredRef.current) return;
+      vadTriggeredRef.current = true;
+      abortRecording();
+    }, VAD_NO_SPEECH_MS);
+  };
+
   //generic entry points per platform, implementations are declared further down
   const startSTT = async () => {
     if (Platform.OS === "web") {
@@ -571,7 +627,10 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   //shared stop path for the mic button and the vad auto-stop
   const finishRecording = async () => {
     const transcribed = await stopSTT();
-    if (transcribed) setText(transcribed);
+    if (transcribed) {
+      dictatedRef.current = true;
+      setText(transcribed);
+    }
   };
 
   //try remote model on persisted audio
@@ -596,6 +655,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   //native continuous stt
   const startContinuousSTT = async () => {
     try {
+      dictatedRef.current = false;
       liveTextRef.current = "";
       nativeAudioUriRef.current = null;
       setText("");
@@ -630,6 +690,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         {
           onPartial: (t) => {
             if (t) {
+              clearNoSpeechTimer();
               liveTextRef.current = t;
               setText(t);
             }
@@ -640,13 +701,18 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
           onVolume: (v) => {
             currentAudioVolume = v > 0 ? v / 10 : 0;
           },
-          onSpeechStart: cancelNativeVadStop,
+          onSpeechStart: () => {
+            clearNoSpeechTimer();
+            cancelNativeVadStop();
+          },
           onSpeechEnd: scheduleNativeVadStop,
           onAudioFile: (uri) => {
             nativeAudioUriRef.current = uri;
           },
           onError: (msg) => {
             console.error("STT error:", msg);
+            clearNoSpeechTimer();
+            cancelNativeVadStop();
             stopSTTVolume();
             setIsRecording(false);
             setIsTranscribing(false);
@@ -655,6 +721,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
             onTranscribeError?.();
           },
           onDone: async () => {
+            clearNoSpeechTimer();
             const text = liveTextRef.current.trim() || null;
             liveTextRef.current = "";
             const resolver = stopResolverRef.current;
@@ -666,6 +733,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         },
         recordAudio,
       );
+      scheduleNoSpeechTimeout();
     } catch (e) {
       console.error("failed to start continuous STT:", e);
       stopSTTVolume();
@@ -679,6 +747,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const stopContinuousSTT = (): Promise<string | null> => {
     stopSTTVolume();
     cancelNativeVadStop();
+    clearNoSpeechTimer();
     setIsRecording(false);
     setIsTranscribing(true);
     STT.stop();
@@ -719,6 +788,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
         return true;
       }
       if (isRecording) {
+        clearNoSpeechTimer();
         if (Platform.OS === "web") {
           stopSTTVolume();
           if (webAudioProcessorRef.current)
@@ -751,6 +821,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
     return () => {
       clearTimeout(transcribeTimerRef.current);
       clearTimeout(vadSpeechEndTimerRef.current);
+      clearTimeout(vadNoSpeechTimerRef.current);
       if (Platform.OS !== "web") STT.abort();
     };
   }, []);
@@ -896,6 +967,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
 
   const startRecording = async () => {
     try {
+      dictatedRef.current = false;
       pcmChunksRef.current = [];
       setIsRecording(true);
       resetVad();
@@ -925,6 +997,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       source.connect(processor);
       processor.connect(context.destination);
       webAudioProcessorRef.current = processor;
+      scheduleNoSpeechTimeout();
     } catch (e) {
       console.error("failed to start audio stream:", e);
       setIsRecording(false);
@@ -934,6 +1007,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
   const stopBatchSTT = async (): Promise<string | null> => {
     try {
       stopSTTVolume();
+      clearNoSpeechTimer();
       if (webAudioProcessorRef.current) {
         webAudioProcessorRef.current.disconnect();
         webAudioProcessorRef.current = null;
@@ -1215,9 +1289,10 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       const sent = onSend(
         formatDocumentsForPrompt(documents) + finalText,
         [...images, ...documents.flatMap((d) => d.images)],
-        voiceText != null,
+        voiceText != null || dictatedRef.current,
       );
       if (sent === false) return false;
+      dictatedRef.current = false;
       setText("");
       if (Platform.OS === "web") setWebInputHeight(undefined);
       setSelectedFiles([]);
@@ -1295,6 +1370,7 @@ const ChatBar = forwardRef<ChatBarHandle, ChatInputBarProps>(function ChatBar(
       ? { from: textRef.current, to: collapsed }
       : null;
     textRef.current = collapsed ?? next;
+    if (!textRef.current.trim()) dictatedRef.current = false;
     setText(textRef.current);
   };
 

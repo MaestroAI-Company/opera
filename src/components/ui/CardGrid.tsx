@@ -1,7 +1,6 @@
 import { vibrate } from "@/services/haptics";
 import { useState } from "react";
 import {
-    Image,
     ImageSourcePropType,
     LayoutChangeEvent,
     Pressable,
@@ -21,6 +20,7 @@ import {
 import { useResponsive } from "../../hooks/useResponsive";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import AppIcon, { IconSource } from "./AppIcon";
+import ModelLogoImage from "./ModelLogoImage";
 import Skeleton, { ProgressFill } from "./Skeleton";
 import { pressStyle } from "./pressStyle";
 
@@ -170,21 +170,11 @@ export default function CardGrid({
               <ProgressFill progress={card.progress} />
             )}
             {card.avatar || card.avatarUri ? (
-              <View
-                style={[
-                  styles.avatarBox,
-                  iconSize !== undefined && {
-                    width: iconSize,
-                    height: iconSize,
-                  },
-                ]}
-              >
-                <Image
-                  source={card.avatar ?? { uri: card.avatarUri! }}
-                  style={styles.avatar}
-                  resizeMode="cover"
-                />
-              </View>
+              <ModelLogoImage
+                source={card.avatar ?? { uri: card.avatarUri! }}
+                size={iconSize ?? 40}
+                radius={Radius.xxl}
+              />
             ) : (
               card.icon && (
                 <AppIcon
@@ -285,17 +275,6 @@ const makeStyles = (Colors: ThemeColors) =>
     icon: {
       width: 32,
       height: 32,
-    },
-    avatarBox: {
-      width: 40,
-      height: 40,
-      borderRadius: Radius.xxl,
-      overflow: "hidden",
-    },
-    avatar: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.xxl,
     },
     textCol: {
       flex: 1,

@@ -2,18 +2,15 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
-  ImageStyle,
   Keyboard,
   Platform,
   Pressable,
   PressableStateCallbackType,
   ScrollView,
-  StyleProp,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
-  ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MODEL_CAPABILITY_KEYS } from "../../../constants/modelCapabilities";
@@ -53,16 +50,15 @@ import { pressStyle } from "../ui/pressStyle";
 import Skeleton, { DescriptionSkeleton } from "../ui/Skeleton";
 import TextInputField from "../ui/TextInputField";
 import DrawerSheet, { SheetBody, SheetScrollView } from "./DrawerSheet";
+import ModelLogoImage from "../ui/ModelLogoImage";
 import {
   ModelHeaderBackdrop,
   ModelHeaderLogo,
-  useIsWhiteAvatar,
 } from "./HubModelsSection";
 import PageStack from "./PageStack";
 import VersionSelector, { type VersionFile } from "./VersionSelector";
 
 import arrowIcon from "../../../assets/icons/arrow2.svg";
-import bot2Icon from "../../../assets/icons/bot2.svg";
 import brainIcon from "../../../assets/icons/brain2.svg";
 import heartIcon from "../../../assets/icons/heart2.svg";
 import homeIcon from "../../../assets/icons/home2.svg";
@@ -227,51 +223,6 @@ function formatCount(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (count >= 1_000) return `${(count / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return String(count);
-}
-
-function CatalogLogo({
-  uri,
-  boxStyle,
-  imageStyle,
-  radius,
-}: {
-  uri: string;
-  boxStyle: StyleProp<ViewStyle>;
-  imageStyle: StyleProp<ImageStyle>;
-  radius: number;
-}) {
-  const Colors = useColors();
-  const isWhite = useIsWhiteAvatar(uri);
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const showFallback = !uri || failedUri === uri;
-
-  return (
-    <View style={boxStyle}>
-      {showFallback ? (
-        <AppIcon source={bot2Icon} size={28} tintColor={Colors.textMuted} />
-      ) : (
-        <Image
-          source={{ uri }}
-          style={imageStyle}
-          resizeMode="cover"
-          onError={() => setFailedUri(uri)}
-        />
-      )}
-      {(isWhite || showFallback) && (
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              borderWidth: 2,
-              borderColor: Colors.border,
-              borderRadius: radius,
-            },
-          ]}
-        />
-      )}
-    </View>
-  );
 }
 
 //q4 keeps most quality at a quarter of the size
@@ -625,10 +576,9 @@ export default function ModelCatalogSheet({
         }: PressableStateCallbackType & { hovered?: boolean }) => (
           <>
             {(pressed || hovered) && renderHoverBg(uri)}
-            <CatalogLogo
-              uri={uri}
-              boxStyle={styles.cardLogoBox}
-              imageStyle={styles.cardLogo}
+            <ModelLogoImage
+              source={{ uri }}
+              size={64}
               radius={Radius.lg2}
             />
             <View style={styles.cardInfo}>
@@ -694,10 +644,9 @@ export default function ModelCatalogSheet({
         }: PressableStateCallbackType & { hovered?: boolean }) => (
           <>
             {(pressed || hovered) && renderHoverBg(uri)}
-            <CatalogLogo
-              uri={uri}
-              boxStyle={styles.resultLogoBox}
-              imageStyle={styles.resultLogo}
+            <ModelLogoImage
+              source={{ uri }}
+              size={48}
               radius={Radius.lg2}
             />
             <View style={styles.resultInfo}>
@@ -736,10 +685,9 @@ export default function ModelCatalogSheet({
         }: PressableStateCallbackType & { hovered?: boolean }) => (
           <>
             {(pressed || hovered) && renderHoverBg(uri)}
-            <CatalogLogo
-              uri={uri}
-              boxStyle={styles.compactLogoBox}
-              imageStyle={styles.compactLogo}
+            <ModelLogoImage
+              source={{ uri }}
+              size={84}
               radius={Radius.huge}
             />
             <Text style={styles.compactName} numberOfLines={2}>
@@ -1196,11 +1144,10 @@ export default function ModelCatalogSheet({
             <View style={styles.featuredLogoWrap}>
               {/* crisp offset shadow matching topbar */}
               <View style={styles.featuredLogoShadow} />
-              <CatalogLogo
-                uri={uri}
-                boxStyle={styles.featuredLogoBox}
-                imageStyle={styles.featuredLogo}
-                radius={Radius.huge}
+              <ModelLogoImage
+                source={{ uri }}
+                size={96}
+                radius={Radius.huge2}
               />
             </View>
             <View style={styles.featuredInfo}>
@@ -1720,20 +1667,7 @@ const makeStyles = (Colors: ThemeColors) =>
       right: 4,
       bottom: -4,
       backgroundColor: Colors.shadowInk,
-      borderRadius: Radius.huge,
-    },
-    featuredLogoBox: {
-      width: 96,
-      height: 96,
-      borderRadius: Radius.huge,
-      backgroundColor: Colors.logoTile,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-    },
-    featuredLogo: {
-      width: "100%",
-      height: "100%",
+      borderRadius: Radius.huge2,
     },
     featuredInfo: {
       flex: 1,
@@ -1780,20 +1714,6 @@ const makeStyles = (Colors: ThemeColors) =>
       ...StyleSheet.absoluteFill,
       backgroundColor: Colors.surfaceBlurTint,
     },
-    cardLogoBox: {
-      width: 64,
-      height: 64,
-      borderRadius: Radius.lg2,
-      backgroundColor: Colors.logoTile,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-    },
-    cardLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.lg2,
-    },
     cardInfo: {
       flex: 1,
       justifyContent: "center",
@@ -1818,20 +1738,6 @@ const makeStyles = (Colors: ThemeColors) =>
       padding: Spacing.lg2,
       gap: Spacing.sm,
       overflow: "hidden",
-    },
-    compactLogoBox: {
-      width: 84,
-      height: 84,
-      borderRadius: Radius.huge,
-      backgroundColor: Colors.logoTile,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-    },
-    compactLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.huge,
     },
     compactName: {
       fontFamily: Fonts.mono,
@@ -1913,20 +1819,6 @@ const makeStyles = (Colors: ThemeColors) =>
       padding: Spacing.lg2,
       gap: Spacing.lg2,
       overflow: "hidden",
-    },
-    resultLogoBox: {
-      width: 48,
-      height: 48,
-      borderRadius: Radius.lg2,
-      backgroundColor: Colors.logoTile,
-      alignItems: "center",
-      justifyContent: "center",
-      overflow: "hidden",
-    },
-    resultLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.lg2,
     },
     resultArrow: {
       width: 18,

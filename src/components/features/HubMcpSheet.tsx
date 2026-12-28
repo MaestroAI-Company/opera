@@ -51,6 +51,7 @@ import FloatingSearchBar, {
   FLOATING_SEARCH_SPACER_HEIGHT,
 } from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
+import ModelLogoImage from "../ui/ModelLogoImage";
 import NotificationCard from "../ui/NotificationCard";
 import NotificationModal from "../ui/NotificationModal";
 import Selector from "../ui/Selector";
@@ -397,21 +398,21 @@ export default function HubMcpSheet({
           return (
             <>
               {renderCardBackdrop(!!active, uri)}
-              <View style={styles.cardLogoBox}>
-                {uri ? (
-                  <Image
-                    source={{ uri }}
-                    style={styles.cardLogo}
-                    resizeMode="cover"
-                  />
-                ) : (
+              {uri ? (
+                <ModelLogoImage
+                  source={{ uri }}
+                  size={64}
+                  radius={Radius.lg2}
+                />
+              ) : (
+                <View style={styles.cardLogoBox}>
                   <AppIcon
                     source={tool2Icon}
                     size={32}
                     tintColor={Colors.textPrimary}
                   />
-                )}
-              </View>
+                </View>
+              )}
               <View style={styles.cardInfo}>
                 <Text style={styles.cardName} numberOfLines={2}>
                   {item.title}
@@ -470,21 +471,21 @@ export default function HubMcpSheet({
           return (
             <>
               {renderCardBackdrop(!!active, uri)}
-              <View style={styles.resultLogoBox}>
-                {uri ? (
-                  <Image
-                    source={{ uri }}
-                    style={styles.resultLogo}
-                    resizeMode="cover"
-                  />
-                ) : (
+              {uri ? (
+                <ModelLogoImage
+                  source={{ uri }}
+                  size={48}
+                  radius={Radius.lg2}
+                />
+              ) : (
+                <View style={styles.resultLogoBox}>
                   <AppIcon
                     source={tool2Icon}
                     size={24}
                     tintColor={Colors.textPrimary}
                   />
-                )}
-              </View>
+                </View>
+              )}
               <View style={styles.resultInfo}>
                 <Text style={styles.resultName} numberOfLines={1}>
                   {item.title}
@@ -1263,11 +1264,6 @@ const makeStyles = (Colors: ThemeColors) =>
       justifyContent: "center",
       overflow: "hidden",
     },
-    cardLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.lg2,
-    },
     cardInfo: {
       flex: 1,
       justifyContent: "center",
@@ -1303,11 +1299,6 @@ const makeStyles = (Colors: ThemeColors) =>
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
-    },
-    resultLogo: {
-      width: "100%",
-      height: "100%",
-      borderRadius: Radius.lg2,
     },
     resultArrow: {
       width: 18,

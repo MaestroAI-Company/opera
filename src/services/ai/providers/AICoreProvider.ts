@@ -271,6 +271,19 @@ export class AICoreProvider implements LocalBackend {
     }
   }
 
+  //thinking needs the thinking feature
+  private async thinkingFor(modelName: string): Promise<boolean> {
+    const cached = infoCache.get(modelName)?.thinking;
+    if (cached !== undefined) return cached;
+    try {
+      const supported = !!(await MODULE.isThinkingModeAvailable(modelName));
+      infoCache.set(modelName, { ...infoCache.get(modelName), thinking: supported });
+      return supported;
+    } catch {
+      return false;
+    }
+  }
+
   //transient aicore inference error
   //retry once on transient failure
   private isTransientAICoreError(e: any): boolean {
@@ -289,7 +302,7 @@ export class AICoreProvider implements LocalBackend {
   ): Promise<{ toolCalls?: ToolCall[], content?: string }> {
     if (!this.supported()) throw new Error('AICore not available on this device');
     //say why the model refuses instead of a native error
-    const status = await MODULE.checkStatus(modelName).catch(() => 3);
+    const status = await MODULE.checkStatus(modelName).catch(() => 0);
     if (STATUS[status] === 'unavailable') throw new Error(t('settings.local.aicoreUnavailable'));
     if (STATUS[status] === 'downloading') throw new Error(t('settings.local.aicoreDownloading'));
     try {
@@ -318,6 +331,7 @@ export class AICoreProvider implements LocalBackend {
     const tools = options?.tools ?? [];
     const hasTools = tools.length > 0;
     const nativeTools = hasTools && (await this.nativeToolsFor(modelName));
+    const think = !!options?.think && (await this.thinkingFor(modelName));
     const knownNames = tools.map((t) => t.function.name);
 
     //prompt tools when not native
@@ -333,7 +347,7 @@ export class AICoreProvider implements LocalBackend {
         tools: tools.length,
         nativeTools,
         turns: contents.length,
-        think: !!options?.think,
+        think,
       });
     }
 
@@ -407,7 +421,7 @@ export class AICoreProvider implements LocalBackend {
             effectiveSystemPrompt,
             JSON.stringify(contents),
             nativeTools ? JSON.stringify(tools) : null,
-            !!options?.think,
+            think,
             requestId,
           )
             .then((result: { text?: string; functionCalls?: string } | null) => {

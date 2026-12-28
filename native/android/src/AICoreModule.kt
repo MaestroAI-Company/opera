@@ -122,7 +122,13 @@ class AICoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJava
     scope.launch {
       val model = getModel(modelName)
       val info = Arguments.createMap()
-      runCatching { model.checkStatus() }.onSuccess { info.putInt("status", it) }
+      val status = runCatching { model.checkStatus() }.getOrNull()
+      if (status != null) info.putInt("status", status)
+      //skip extra queries when unavailable
+      if (status == null || status == FeatureStatus.UNAVAILABLE) {
+        promise.resolve(info)
+        return@launch
+      }
       runCatching { model.getBaseModelName() }.onSuccess { info.putString("baseModelName", it) }
       runCatching { model.getTokenLimit() }.onSuccess { info.putInt("tokenLimit", it) }
       runCatching { model.getAvailableFeatures() }.onSuccess { features ->

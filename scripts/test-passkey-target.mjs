@@ -230,3 +230,16 @@ test('resolveWebBetaRedirect switches between prod and beta keeping path query a
     null,
   );
 });
+
+test('ios associated domains use expo ios.associatedDomains so prebuild preserves them', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+
+  assert.deepEqual(appJson.expo.ios.associatedDomains, [
+    `webcredentials:${DEFAULT_PASSKEY_RP_ID}`,
+  ]);
+  assert.equal(
+    appJson.expo.ios.entitlements?.['com.apple.developer.associated-domains'],
+    undefined,
+  );
+});

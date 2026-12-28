@@ -21,11 +21,11 @@
         "NSBonjourServices": ["_sampler-hub._udp"],
         "CADisableMinimumFrameDurationOnPhone": true
       },
+      "associatedDomains": [
+        "webcredentials:chat.maestroai.company"
+      ],
       "entitlements": {
-        "com.apple.developer.kernel.extended-virtual-addressing": true,
-        "com.apple.developer.associated-domains": [
-          "webcredentials:chat.maestroai.company"
-        ]
+        "com.apple.developer.kernel.extended-virtual-addressing": true
       }
     },
     "android": {

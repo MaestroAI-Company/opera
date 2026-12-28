@@ -292,7 +292,12 @@ class PasskeyServiceImpl {
         `${profile.name} · ${hub.name}`,
         prep.prfSalt,
         excludeIds,
-      );
+      ).catch((error: unknown) => {
+        if (!isPasskeyCancelled(error) && !isPasskeyAlreadyRegistered(error)) {
+          console.warn("[Passkey] create failed:", error);
+        }
+        throw error;
+      });
     }
     const transport = classifyTransport(result.transports);
     const resolvedLabel =
@@ -336,7 +341,12 @@ class PasskeyServiceImpl {
         target.rpId,
         challenge,
         prep.prfSalt,
-      );
+      ).catch((error: unknown) => {
+        if (!isPasskeyCancelled(error)) {
+          console.warn("[Passkey] sign-in failed:", error);
+        }
+        throw error;
+      });
     };
 
     const first = await runGet(prep.challenge);

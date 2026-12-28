@@ -426,6 +426,7 @@ function AssistantOverlay() {
       closingRef.current = true;
       closeCountRef.current++;
       setClosed(true);
+      TTS.stop();
       handOffGeneration();
       playExit(() => {
         resetOverlay();
@@ -439,9 +440,10 @@ function AssistantOverlay() {
   //reply continues in a notification
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
-      //a dismiss already handed it off
-      if (state === 'background' && !closingRef.current) {
-        handOffGeneration();
+      if (state === 'background') {
+        TTS.stop();
+        //a dismiss already handed it off
+        if (!closingRef.current) handOffGeneration();
       } else if (state === 'active' && generatingConvIdRef.current) {
         BackgroundGeneration.cancel();
       }
@@ -481,6 +483,7 @@ function AssistantOverlay() {
     closingRef.current = true;
     closeCountRef.current++;
     setClosed(true);
+    TTS.stop();
     handOffGeneration();
     //reset only once hidden, so the content does not blank mid exit
     playExit(() => {
@@ -499,6 +502,7 @@ function AssistantOverlay() {
   const openConversationInApp = useCallback(async (convId: string) => {
     //cancelled pin keeps the overlay
     if (!(await ScreenCapture.requestUnlock())) return;
+    TTS.stop();
     //app launches while the overlay plays out
     Linking.openURL(`opera://?convId=${convId}`).catch(() => { });
     if (closingRef.current) return;

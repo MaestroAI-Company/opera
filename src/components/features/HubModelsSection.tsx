@@ -1,6 +1,13 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Image, ImageSourcePropType, StyleSheet, Text, View } from "react-native";
+import {
+    Image,
+    ImageSourcePropType,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+} from "react-native";
 import {
     Fonts,
     FontSizes,
@@ -228,16 +235,19 @@ export function ModelHeaderLogo({
   fallbackIcon?: IconSource;
 }) {
   const Colors = useColors();
+  const { width } = useWindowDimensions();
+  //match mobile <768 breakpoint from design system
+  const size = width < 768 ? 96 : 140;
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const failed = !!uri && failedUri === uri;
   const imageSource = source ?? (uri && !failed ? { uri } : null);
   const hasImage = Boolean(imageSource);
   return (
-    <View style={headerStyles.logoBox}>
+    <View style={[headerStyles.logoBox, { width: size, height: size }]}>
       {hasImage && imageSource ? (
         <ModelLogoImage
           source={imageSource}
-          size={120}
+          size={size}
           radius={Radius.xxl}
           onError={uri ? () => setFailedUri(uri) : undefined}
         />

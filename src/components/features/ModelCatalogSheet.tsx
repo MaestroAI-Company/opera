@@ -973,6 +973,47 @@ export default function ModelCatalogSheet({
     const allInstalled =
       !!files?.length && files.every((f) => installedSet.has(f.file));
 
+    const downloadButton = (
+      <Group
+        style={[
+          styles.highlightGroup,
+          isMobile && styles.detailDownloadMobile,
+          allBusy && styles.highlightGroupDisabled,
+        ]}
+      >
+        <ActionButton
+          icon={downloadIcon}
+          label={
+            allInstalled
+              ? t("settings.llama.installed")
+              : t("settings.llama.downloadAction")
+          }
+          labelStyle={!isMobile ? styles.detailDownloadLabel : undefined}
+          variant="highlight"
+          disabled={allBusy}
+          onPress={() => {
+            setError(null);
+            if (files?.length === 1 && chosen) {
+              setPending({
+                repo,
+                name,
+                file: chosen.file,
+                size: chosen.size,
+              });
+              return;
+            }
+            if (files && chosen && isFileBusy(chosen.file)) {
+              const next = recommendedCatalogFile(
+                files.filter((f) => !isFileBusy(f.file)),
+              );
+              if (next) selectDetailFile(next.file);
+            }
+            setVersionsVisible(true);
+          }}
+        />
+      </Group>
+    );
+
     return (
       <>
         <View style={styles.contentCard}>
@@ -980,76 +1021,46 @@ export default function ModelCatalogSheet({
           <View style={styles.detailHeader}>
             <ModelHeaderLogo uri={avatarUri} />
             <View style={styles.detailInfo}>
-              <Text style={styles.detailName}>{name}</Text>
-              {!!publisher && (
-                <Text style={styles.detailMeta}>{publisher}</Text>
-              )}
-              {!files ? (
-                <Skeleton
-                  width={72}
-                  height={14}
-                  borderRadius={Radius.sm}
-                  style={{ marginTop: Spacing.xs2 }}
-                />
-              ) : (
-                <Text style={styles.detailMeta}>
-                  {chosen
-                    ? fileMeta(repo, chosen.file, chosen.size)
-                    : unavailableText ?? noFilesText}
-                </Text>
-              )}
-              {downloads !== undefined && (
-                <Text style={styles.detailMeta}>
-                  {t("hubModels.downloads", {
-                    count: formatCount(downloads),
-                  })}
-                </Text>
+              <View>
+                <Text style={styles.detailName}>{name}</Text>
+                {!!publisher && (
+                  <Text style={styles.detailMeta}>{publisher}</Text>
+                )}
+              </View>
+              {!isMobile && (
+                <View style={styles.detailDownload}>{downloadButton}</View>
               )}
             </View>
           </View>
+          {isMobile && downloadButton}
 
-          <Group
-            style={[
-              styles.highlightGroup,
-              styles.detailDownload,
-              allBusy && styles.highlightGroupDisabled,
-            ]}
-          >
-            <ActionButton
-              icon={downloadIcon}
-              label={
-                allInstalled
-                  ? t("settings.llama.installed")
-                  : t("settings.llama.downloadAction")
-              }
-              variant="highlight"
-              disabled={allBusy}
-              onPress={() => {
-                setError(null);
-                if (files?.length === 1 && chosen) {
-                  setPending({
-                    repo,
-                    name,
-                    file: chosen.file,
-                    size: chosen.size,
-                  });
-                  return;
-                }
-                if (files && chosen && isFileBusy(chosen.file)) {
-                  const next = recommendedCatalogFile(
-                    files.filter((f) => !isFileBusy(f.file)),
-                  );
-                  if (next) selectDetailFile(next.file);
-                }
-                setVersionsVisible(true);
-              }}
-            />
-          </Group>
           {!!error && (
             <Text style={[styles.helpText, { marginTop: Spacing.md }]}>
               {error}
             </Text>
           )}
+
+          <Text style={[styles.settingLabel, styles.detailSection]}>
+            {t("settings.nav.info.title")}
+          </Text>
+          <View style={styles.capabilitiesRow}>
+            {!files ? (
+              <Skeleton width={72} height={14} borderRadius={Radius.sm} />
+            ) : (
+              <Text style={styles.detailMeta}>
+                {chosen
+                  ? fileMeta(repo, chosen.file, chosen.size)
+                  : unavailableText ?? noFilesText}
+              </Text>
+            )}
+            {downloads !== undefined && (
+              <Text style={styles.detailMeta}>
+                {t("hubModels.downloads", {
+                  count: formatCount(downloads),
+                })}
+              </Text>
+            )}
+          </View>
 
           {!!capabilities?.length && (
             <>
@@ -1840,10 +1851,11 @@ const makeStyles = (Colors: ThemeColors) =>
     },
     detailHeader: {
       flexDirection: "row",
-      gap: Spacing.lg2,
+      gap: Spacing.xxl,
     },
     detailInfo: {
       flex: 1,
+      justifyContent: "space-between",
     },
     detailName: {
       fontFamily: Fonts.mono,
@@ -1874,7 +1886,18 @@ const makeStyles = (Colors: ThemeColors) =>
       height: 14,
     },
     detailDownload: {
+      alignSelf: "flex-start",
+      maxWidth: "100%",
       marginTop: Spacing.lg2,
+    },
+    detailDownloadMobile: {
+      marginTop: Spacing.lg2,
+    },
+    detailDownloadLabel: {
+      flex: undefined,
+      flexGrow: 0,
+      flexShrink: 1,
+      flexBasis: "auto",
     },
     detailSection: {
       marginTop: Spacing.xxl,

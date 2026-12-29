@@ -6,6 +6,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { LightColors } from "../../../constants/theme";
 import { useColors } from "../../hooks/useTheme";
 
 const webMaskCache = new Map<string, ViewStyle>();
@@ -62,6 +63,13 @@ export default function ModelLogoImage({
           resizeMode="cover"
           onError={onError}
         />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.border,
+            { borderColor: LightColors.border, borderRadius: radius },
+          ]}
+        />
       </View>
     </View>
   );
@@ -73,6 +81,11 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
+  },
+  //subtle dark outline invisible on black
+  border: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: 2,
   },
   //bleed covers subpixel edge gaps
   bleed: {

@@ -173,7 +173,6 @@ export default function CardGrid({
               <ModelLogoImage
                 source={card.avatar ?? { uri: card.avatarUri! }}
                 size={iconSize ?? 40}
-                radius={Radius.xxl}
               />
             ) : (
               card.icon && (

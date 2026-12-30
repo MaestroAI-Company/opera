@@ -402,7 +402,6 @@ export default function HubMcpSheet({
                 <ModelLogoImage
                   source={{ uri }}
                   size={64}
-                  radius={Radius.lg2}
                 />
               ) : (
                 <View style={styles.cardLogoBox}>
@@ -475,7 +474,6 @@ export default function HubMcpSheet({
                 <ModelLogoImage
                   source={{ uri }}
                   size={48}
-                  radius={Radius.lg2}
                 />
               ) : (
                 <View style={styles.resultLogoBox}>
@@ -567,7 +565,12 @@ export default function HubMcpSheet({
           )}
         <View style={styles.contentCard}>
           <ModelHeaderBackdrop uri={avatarUri} />
-          <View style={styles.detailHeader}>
+          <View
+            style={[
+              styles.detailHeader,
+              isDesktop && styles.detailHeaderDesktop,
+            ]}
+          >
             <ModelHeaderLogo uri={avatarUri} fallbackIcon={tool2Icon} />
             <View style={styles.detailInfo}>
               <Text style={styles.detailName}>{listing.title}</Text>
@@ -1321,6 +1324,10 @@ const makeStyles = (Colors: ThemeColors) =>
     detailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
+    },
+    detailHeaderDesktop: {
+      paddingTop: Spacing.lg2,
+      paddingHorizontal: Spacing.lg2,
     },
     detailInfo: {
       flex: 1,

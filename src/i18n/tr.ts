@@ -132,6 +132,8 @@ export const tr = {
   "modelSelector.title": "Model Seçici",
   "modelSelector.loading": "Yükleniyor...",
   "modelSelector.noModels": "Model bulunamadı",
+  "modelSelector.noOnDeviceModels":
+    "Henüz modeliniz yok. Başlamak için Hugging Face'ten bir tane indirin.",
   "modelSelector.unreachable": "Modeller alınamadı / sunucuya ulaşılamıyor",
   "modelSelector.downloading": "İndiriliyor...",
   "modelSelector.download.title": "Gemma4 İndir",

@@ -1180,8 +1180,8 @@ const makeStyles = (Colors: ThemeColors) =>
       //content scrolls instead of leaving the screen
       maxWidth: "100%",
       maxHeight: "100%",
-      //the card leaves room under the scroll
-      paddingBottom: Spacing.lg,
+      //matches top and side sheet padding
+      paddingBottom: Spacing.lg2,
     },
     desktopCardWithHeader: {
       paddingTop: Spacing.lg2,

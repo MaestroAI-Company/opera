@@ -132,6 +132,8 @@ export const en = {
   "modelSelector.title": "Model Selector",
   "modelSelector.loading": "Loading...",
   "modelSelector.noModels": "No models found",
+  "modelSelector.noOnDeviceModels":
+    "You don't have any models yet. Download one from Hugging Face to get started.",
   "modelSelector.unreachable": "Unable to fetch models / server unreachable",
   "modelSelector.downloading": "Downloading...",
   "modelSelector.download.title": "Download Gemma4",

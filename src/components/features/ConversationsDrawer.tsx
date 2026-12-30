@@ -275,12 +275,12 @@ export default function ConversationsDrawer({
     return () => sub.remove();
   }, [editing, visible, isDesktop, deleteConfirmVisible, exitEditMode]);
 
-  //gpu transform avoids per frame layout
+  //always mounted transform avoids android stale offset
   const rowTranslateX = useMemo(
     () =>
       editProgress.interpolate({
         inputRange: [0, 1],
-        outputRange: [-CHECKBOX_GUTTER, 0],
+        outputRange: [0, CHECKBOX_GUTTER],
       }),
     [editProgress],
   );
@@ -434,24 +434,26 @@ export default function ConversationsDrawer({
     const isPinned = !!conv.pinned;
     const isChecked = !isPinned && validSelectedIds.has(conv.id);
     return (
-      <View key={conv.id} style={styles.discussionRowWrapper}>
+      <View
+        key={conv.id}
+        style={[
+          styles.discussionRow,
+          showActiveStyle && styles.discussionRowSelected,
+          editing && isChecked && styles.discussionRowChecked,
+        ]}
+      >
         {editLayout &&
           !isPinned &&
           renderEditCheckbox(isChecked, () => toggleChecked(conv.id))}
         <Animated.View
           style={[
-            styles.discussionRow,
-            showActiveStyle && styles.discussionRowSelected,
-            editing && isChecked && styles.discussionRowChecked,
-            editLayout &&
-              !isPinned && [
-                styles.discussionRowEditing,
-                { transform: [{ translateX: rowTranslateX }] },
-              ],
+            styles.discussionTextContainer,
+            !isPinned && { transform: [{ translateX: rowTranslateX }] },
+            editing && !isPinned && styles.discussionTextEditing,
           ]}
         >
           <Pressable
-            style={pressStyle(styles.discussionTextContainer, "fade")}
+            style={pressStyle(styles.discussionTextPressable, "fade")}
             onPress={() => {
               if (editing) return;
               onSelectConversation(conv);
@@ -478,52 +480,52 @@ export default function ConversationsDrawer({
               {conv.name}
             </Text>
           </Pressable>
+        </Animated.View>
 
-          <View
-            style={styles.rowActions}
-            pointerEvents={editing ? "none" : "auto"}
-          >
-            {showActiveStyle ? (
-              <>
-                {!!conv.pinned && (
-                  <IconButton
-                    icon={unpinIcon}
-                    label={t("common.unpin")}
-                    onPress={() => onTogglePinConversation?.(conv.id, false)}
-                    size={18}
-                    tintColor={Colors.textOnPrimary}
-                    containerSize={28}
-                    pressedColor={Colors.overlayHover}
-                  />
-                )}
+        <View
+          style={styles.rowActions}
+          pointerEvents={editing ? "none" : "auto"}
+        >
+          {showActiveStyle ? (
+            <>
+              {!!conv.pinned && (
                 <IconButton
-                  icon={optionsIcon}
-                  label={t("conversations.options.label")}
-                  onPress={() => onOpenOptions?.(conv)}
+                  icon={unpinIcon}
+                  label={t("common.unpin")}
+                  onPress={() => onTogglePinConversation?.(conv.id, false)}
                   size={18}
                   tintColor={Colors.textOnPrimary}
                   containerSize={28}
                   pressedColor={Colors.overlayHover}
                 />
-              </>
-            ) : conv.pinned ? (
-              <View style={styles.pinnedIndicator}>
-                <AppIcon
-                  source={pinIcon}
-                  style={styles.pinnedIcon}
-                  tintColor={Colors.textMuted}
-                />
-              </View>
-            ) : null}
-          </View>
+              )}
+              <IconButton
+                icon={optionsIcon}
+                label={t("conversations.options.label")}
+                onPress={() => onOpenOptions?.(conv)}
+                size={18}
+                tintColor={Colors.textOnPrimary}
+                containerSize={28}
+                pressedColor={Colors.overlayHover}
+              />
+            </>
+          ) : conv.pinned ? (
+            <View style={styles.pinnedIndicator}>
+              <AppIcon
+                source={pinIcon}
+                style={styles.pinnedIcon}
+                tintColor={Colors.textMuted}
+              />
+            </View>
+          ) : null}
+        </View>
 
-          {editing && !isPinned && (
-            <Pressable
-              style={pressStyle(styles.editRowHitbox, "subtle")}
-              onPress={buzzPress(() => toggleChecked(conv.id))}
-            />
-          )}
-        </Animated.View>
+        {editing && !isPinned && (
+          <Pressable
+            style={pressStyle(styles.editRowHitbox, "subtle")}
+            onPress={buzzPress(() => toggleChecked(conv.id))}
+          />
+        )}
       </View>
     );
   };
@@ -1145,19 +1147,16 @@ const makeStyles = (Colors: ThemeColors) =>
       textAlign: "center",
       marginTop: Spacing.xxl,
     },
-    discussionRowWrapper: {
-      position: "relative",
-      justifyContent: "center",
-    },
     editCheckbox: {
       position: "absolute",
-      left: Spacing.xs,
+      left: Spacing.md,
       top: 0,
       bottom: 0,
       justifyContent: "center",
       zIndex: 1,
     },
     discussionRow: {
+      position: "relative",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
@@ -1167,16 +1166,15 @@ const makeStyles = (Colors: ThemeColors) =>
       marginBottom: Spacing.xs2,
       borderWidth: 2,
       borderColor: "transparent",
+      overflow: "hidden",
     },
     discussionRowChecked: {
       backgroundColor: Colors.surfacePressed,
     },
-    discussionRowEditing: {
-      marginLeft: CHECKBOX_GUTTER,
-    },
     editRowHitbox: {
       ...StyleSheet.absoluteFill,
       borderRadius: Radius.xxl,
+      zIndex: 2,
     },
     editBarFloat: {
       zIndex: 100,
@@ -1190,6 +1188,12 @@ const makeStyles = (Colors: ThemeColors) =>
     discussionTextContainer: {
       flex: 1,
       marginRight: Spacing.md,
+    },
+    discussionTextEditing: {
+      paddingRight: CHECKBOX_GUTTER,
+    },
+    discussionTextPressable: {
+      flex: 1,
     },
     discussionText: {
       fontSize: FontSizes.body,

@@ -579,7 +579,6 @@ export default function ModelCatalogSheet({
             <ModelLogoImage
               source={{ uri }}
               size={64}
-              radius={Radius.lg2}
             />
             <View style={styles.cardInfo}>
               <Text style={styles.cardName} numberOfLines={2}>
@@ -647,7 +646,6 @@ export default function ModelCatalogSheet({
             <ModelLogoImage
               source={{ uri }}
               size={48}
-              radius={Radius.lg2}
             />
             <View style={styles.resultInfo}>
               <Text style={styles.resultName} numberOfLines={1}>
@@ -688,7 +686,6 @@ export default function ModelCatalogSheet({
             <ModelLogoImage
               source={{ uri }}
               size={84}
-              radius={Radius.huge}
             />
             <Text style={styles.compactName} numberOfLines={2}>
               {model.name}
@@ -973,7 +970,54 @@ export default function ModelCatalogSheet({
     const allInstalled =
       !!files?.length && files.every((f) => installedSet.has(f.file));
 
-    const downloadButton = (
+    const onDownloadPress = () => {
+      setError(null);
+      if (files?.length === 1 && chosen) {
+        setPending({
+          repo,
+          name,
+          file: chosen.file,
+          size: chosen.size,
+        });
+        return;
+      }
+      if (files && chosen && isFileBusy(chosen.file)) {
+        const next = recommendedCatalogFile(
+          files.filter((f) => !isFileBusy(f.file)),
+        );
+        if (next) selectDetailFile(next.file);
+      }
+      setVersionsVisible(true);
+    };
+
+    const downloadLabel = allInstalled
+      ? t("settings.llama.installed")
+      : t("settings.llama.downloadAction");
+
+    //pill button on desktop and tablet, standard action button on mobile
+    const downloadButton = !isMobile ? (
+      <Pressable
+        style={({
+          pressed,
+          hovered,
+        }: PressableStateCallbackType & { hovered?: boolean }) => [
+          styles.downloadPill,
+          (pressed || hovered) && !allBusy && styles.downloadPillPressed,
+          allBusy && styles.highlightGroupDisabled,
+        ]}
+        disabled={allBusy}
+        onPress={onDownloadPress}
+      >
+        <AppIcon
+          source={downloadIcon}
+          size={15}
+          tintColor={Colors.textOnPrimary}
+        />
+        <Text style={styles.downloadPillLabel} numberOfLines={1}>
+          {downloadLabel}
+        </Text>
+      </Pressable>
+    ) : (
       <Group
         style={[
           styles.highlightGroup,
@@ -983,33 +1027,11 @@ export default function ModelCatalogSheet({
       >
         <ActionButton
           icon={downloadIcon}
-          label={
-            allInstalled
-              ? t("settings.llama.installed")
-              : t("settings.llama.downloadAction")
-          }
+          label={downloadLabel}
           labelStyle={!isMobile ? styles.detailDownloadLabel : undefined}
           variant="highlight"
           disabled={allBusy}
-          onPress={() => {
-            setError(null);
-            if (files?.length === 1 && chosen) {
-              setPending({
-                repo,
-                name,
-                file: chosen.file,
-                size: chosen.size,
-              });
-              return;
-            }
-            if (files && chosen && isFileBusy(chosen.file)) {
-              const next = recommendedCatalogFile(
-                files.filter((f) => !isFileBusy(f.file)),
-              );
-              if (next) selectDetailFile(next.file);
-            }
-            setVersionsVisible(true);
-          }}
+          onPress={onDownloadPress}
         />
       </Group>
     );
@@ -1018,7 +1040,12 @@ export default function ModelCatalogSheet({
       <>
         <View style={styles.contentCard}>
           <ModelHeaderBackdrop uri={avatarUri} />
-          <View style={styles.detailHeader}>
+          <View
+            style={[
+              styles.detailHeader,
+              isDesktop && styles.detailHeaderDesktop,
+            ]}
+          >
             <ModelHeaderLogo uri={avatarUri} />
             <View style={styles.detailInfo}>
               <View>
@@ -1158,7 +1185,6 @@ export default function ModelCatalogSheet({
               <ModelLogoImage
                 source={{ uri }}
                 size={96}
-                radius={Radius.huge2}
               />
             </View>
             <View style={styles.featuredInfo}>
@@ -1853,6 +1879,10 @@ const makeStyles = (Colors: ThemeColors) =>
       flexDirection: "row",
       gap: Spacing.xxl,
     },
+    detailHeaderDesktop: {
+      paddingTop: Spacing.lg2,
+      paddingHorizontal: Spacing.lg2,
+    },
     detailInfo: {
       flex: 1,
       justifyContent: "space-between",
@@ -1889,6 +1919,25 @@ const makeStyles = (Colors: ThemeColors) =>
       alignSelf: "flex-start",
       maxWidth: "100%",
       marginTop: Spacing.lg2,
+    },
+    downloadPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.sm,
+      backgroundColor: Colors.primary,
+      borderWidth: 2,
+      borderColor: Colors.borderOnPrimary,
+      borderRadius: 999,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.lg2,
+    },
+    downloadPillPressed: {
+      backgroundColor: Colors.primaryBright,
+    },
+    downloadPillLabel: {
+      fontFamily: Fonts.mono,
+      fontSize: FontSizes.caption,
+      color: Colors.textOnPrimary,
     },
     detailDownloadMobile: {
       marginTop: Spacing.lg2,

@@ -1255,10 +1255,35 @@ export function ModelSelectorDrawer({
             ) : models.length === 0 ? (
               <View>
                 <Text style={styles.emptyText}>
-                  {isAvailable
-                    ? t("modelSelector.noModels")
-                    : t("modelSelector.unreachable")}
+                  {!isAvailable
+                    ? t("modelSelector.unreachable")
+                    : isDevice(browsedSource) ||
+                        browsedSource?.service === "llama"
+                      ? t("modelSelector.noOnDeviceModels")
+                      : t("modelSelector.noModels")}
                 </Text>
+                {isAvailable &&
+                  (isDevice(browsedSource) ||
+                    browsedSource?.service === "llama") && (
+                    <Pressable
+                      onPress={buzzPress(() => {
+                        DeviceEventEmitter.emit(
+                          AppEvents.openSettings,
+                          "service:llama:browse",
+                        );
+                      })}
+                      style={pressStyle(styles.emptyAction, "surface")}
+                    >
+                      <AppIcon
+                        source={downloadIcon}
+                        size={16}
+                        tintColor={Colors.textPrimary}
+                      />
+                      <Text style={styles.emptyActionText}>
+                        {t("common.download")}
+                      </Text>
+                    </Pressable>
+                  )}
                 {isAvailable && browsedSource?.service === "ollama" && (
                   <Pressable
                     disabled={isDownloading}
@@ -1757,6 +1782,23 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: FontSizes.label,
       color: Colors.textSecondary,
       paddingHorizontal: Spacing.xs,
+    },
+    emptyAction: {
+      alignSelf: "center",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.md,
+      backgroundColor: Colors.surfaceSubtle,
+      borderRadius: Radius.pill,
+      paddingHorizontal: Spacing.xl2,
+      paddingVertical: Spacing.md,
+      marginTop: Spacing.xs,
+      marginBottom: Spacing.sm,
+    },
+    emptyActionText: {
+      fontSize: FontSizes.bodyMd,
+      color: Colors.textPrimary,
+      fontFamily: Fonts.mono,
     },
     downloadOption: {
       flexDirection: "row",

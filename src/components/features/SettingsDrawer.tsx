@@ -539,10 +539,13 @@ export type SubPage =
   | "updates";
 
 //subpage with optional sheet target
-export type SettingsTarget = SubPage | "service:llama";
+export type SettingsTarget = SubPage | "service:llama" | "service:llama:browse";
+
+const isLlamaTarget = (target?: SettingsTarget) =>
+  target === "service:llama" || target === "service:llama:browse";
 
 const subPageOf = (target?: SettingsTarget): SubPage =>
-  target === "service:llama" ? "service" : (target ?? "main");
+  isLlamaTarget(target) ? "service" : (target ?? "main");
 
 type HelpTopic = "providers" | "cloud" | "syncchoices" | "tools" | "mcp";
 
@@ -912,10 +915,17 @@ const ModelToggleHeaderCard = memo(function ModelToggleHeaderCard({
   children?: ReactNode;
 }) {
   const styles = useThemedStyles(makeStyles);
+  const { width } = useWindowDimensions();
+  const isDesktopHeader = width >= 1024;
   return (
     <View style={styles.sheetCard}>
       {enabled && <ModelHeaderBackdrop uri={avatarUri} source={avatarSource} />}
-      <View style={styles.llamaDetailHeader}>
+      <View
+        style={[
+          styles.llamaDetailHeader,
+          isDesktopHeader && styles.llamaDetailHeaderDesktop,
+        ]}
+      >
         {showLogo && (
           <ModelHeaderLogo
             uri={avatarUri}
@@ -1306,7 +1316,7 @@ export default function SettingsDrawer({
     subPageOf(initialSubPage),
   );
   const [llamaSheetVisible, setLlamaSheetVisible] = useState(
-    visible && initialSubPage === "service:llama",
+    visible && isLlamaTarget(initialSubPage),
   );
 
   //entry page swaps in before paint, never while sliding out
@@ -1317,7 +1327,7 @@ export default function SettingsDrawer({
     setPrevInitialSubPage(initialSubPage);
     if (visible) {
       setActiveSubPage(subPageOf(initialSubPage));
-      if (initialSubPage === "service:llama") setLlamaSheetVisible(true);
+      if (isLlamaTarget(initialSubPage)) setLlamaSheetVisible(true);
     }
   }
 
@@ -1327,7 +1337,8 @@ export default function SettingsDrawer({
       AppEvents.openSettings,
       (target?: SettingsTarget) => {
         setActiveSubPage(subPageOf(target));
-        if (target === "service:llama") setLlamaSheetVisible(true);
+        if (isLlamaTarget(target)) setLlamaSheetVisible(true);
+        if (target === "service:llama:browse") openAddModelSheet();
       },
     );
     return () => sub.remove();
@@ -3518,6 +3529,14 @@ export default function SettingsDrawer({
     setLlamaBrowseVisible(true);
     await loadLlamaBrowse();
   };
+
+  useEffect(() => {
+    if (visible && initialSubPage === "service:llama:browse") {
+      setLlamaSheetVisible(true);
+      openAddModelSheet();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open catalog when targeting browse
+  }, [visible, initialSubPage]);
 
   const openAddModelSearchWith = async (query: string) => {
     setLlamaInitialSearchQuery(query.trim());
@@ -7821,7 +7840,12 @@ export default function SettingsDrawer({
         {entry && (
           <View style={styles.sheetCard}>
             <ModelHeaderBackdrop uri={modelAvatarUrl(entry, entry.repoId)} />
-            <View style={styles.llamaDetailHeader}>
+            <View
+              style={[
+                styles.llamaDetailHeader,
+                isDesktop && styles.llamaDetailHeaderDesktop,
+              ]}
+            >
               <ModelHeaderLogo uri={modelAvatarUrl(entry, entry.repoId)} />
               <View style={styles.llamaDetailInfo}>
                 <Text style={styles.llamaDetailName}>{entry.label}</Text>
@@ -7928,7 +7952,7 @@ export default function SettingsDrawer({
           maxHeight: sheetMaxHeight,
         },
       ]}
-      desktopStyle={styles.searchSheetDesktop}
+      desktopStyle={styles.serverSheetDesktop}
     >
       <SheetScrollView
         contentContainerStyle={styles.addModelSheetContent}
@@ -10764,6 +10788,10 @@ const makeStyles = (Colors: ThemeColors) =>
     llamaDetailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
+    },
+    llamaDetailHeaderDesktop: {
+      paddingTop: Spacing.lg2,
+      paddingHorizontal: Spacing.lg2,
     },
     llamaDetailInfo: {
       flex: 1,

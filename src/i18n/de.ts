@@ -135,6 +135,8 @@ export const de: Translations = {
   "modelSelector.title": "Modellauswahl",
   "modelSelector.loading": "Lädt...",
   "modelSelector.noModels": "Keine Modelle gefunden",
+  "modelSelector.noOnDeviceModels":
+    "Du hast noch keine Modelle. Lade eines von Hugging Face herunter, um loszulegen.",
   "modelSelector.unreachable":
     "Modelle konnten nicht abgerufen werden / Server nicht erreichbar",
   "modelSelector.downloading": "Lädt herunter...",

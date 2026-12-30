@@ -36,10 +36,11 @@ export default function ModelLogoImage({
 }: {
   source: ImageSourcePropType;
   size: number;
-  radius: number;
+  radius?: number;
   onError?: () => void;
 }) {
   const Colors = useColors();
+  const resolvedRadius = radius ?? Math.round(size * 0.22);
   return (
     <View
       style={[
@@ -47,9 +48,9 @@ export default function ModelLogoImage({
         {
           width: size,
           height: size,
-          borderRadius: Platform.OS === "web" ? 0 : radius,
+          borderRadius: Platform.OS === "web" ? 0 : resolvedRadius,
         },
-        webRoundedMask(size, radius),
+        webRoundedMask(size, resolvedRadius),
       ]}
     >
       <View
@@ -67,7 +68,7 @@ export default function ModelLogoImage({
           pointerEvents="none"
           style={[
             styles.border,
-            { borderColor: LightColors.border, borderRadius: radius },
+            { borderColor: LightColors.border, borderRadius: resolvedRadius },
           ]}
         />
       </View>

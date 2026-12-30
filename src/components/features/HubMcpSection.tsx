@@ -215,11 +215,18 @@ function McpDetailHeader({
   footer,
 }: McpDetailHeaderProps) {
   const styles = useThemedStyles(makeStyles);
+  const { width } = useWindowDimensions();
+  const isDesktopHeader = width >= 1024;
   const avatar = mcpAvatar({ repository });
   return (
     <View style={styles.sheetCard}>
       <ModelHeaderBackdrop uri={avatar} />
-      <View style={styles.detailHeader}>
+      <View
+        style={[
+          styles.detailHeader,
+          isDesktopHeader && styles.detailHeaderDesktop,
+        ]}
+      >
         <ModelHeaderLogo uri={avatar} fallbackIcon={tool2Icon} />
         <View style={styles.detailInfo}>
           <View style={styles.detailHeaderTop}>
@@ -805,6 +812,10 @@ const makeStyles = (Colors: ThemeColors) =>
     detailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
+    },
+    detailHeaderDesktop: {
+      paddingTop: Spacing.lg2,
+      paddingHorizontal: Spacing.lg2,
     },
     toolList: {
       paddingHorizontal: Spacing.md,

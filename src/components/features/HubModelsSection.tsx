@@ -236,8 +236,8 @@ export function ModelHeaderLogo({
 }) {
   const Colors = useColors();
   const { width } = useWindowDimensions();
-  //match mobile <768 breakpoint from design system
-  const size = width < 768 ? 96 : 140;
+  //match mobile <768 and desktop >=1024 breakpoints
+  const size = width < 768 ? 96 : width >= 1024 ? 116 : 140;
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const failed = !!uri && failedUri === uri;
   const imageSource = source ?? (uri && !failed ? { uri } : null);
@@ -248,7 +248,6 @@ export function ModelHeaderLogo({
         <ModelLogoImage
           source={imageSource}
           size={size}
-          radius={Radius.xxl}
           onError={uri ? () => setFailedUri(uri) : undefined}
         />
       ) : fallbackIcon ? (
@@ -329,6 +328,8 @@ function HubProviderModelPage({
 }) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
+  const { width } = useWindowDimensions();
+  const isDesktopHeader = width >= 1024;
   const publisher = hubModelPublisher(model);
   const uri = publisher ? hubModelAvatar(model) : null;
 
@@ -336,7 +337,12 @@ function HubProviderModelPage({
     <>
       <View style={styles.sheetCard}>
         <ModelHeaderBackdrop uri={uri} />
-        <View style={styles.detailHeader}>
+        <View
+          style={[
+            styles.detailHeader,
+            isDesktopHeader && styles.detailHeaderDesktop,
+          ]}
+        >
           <ModelHeaderLogo
             uri={uri}
             fallbackIcon={providerKind === "openai" ? cloudIcon : ollamaIcon}
@@ -415,12 +421,19 @@ function HubDownloadPage({
   const runtime = status?.backend
     ? `llama.cpp · ${status.backend}`
     : "llama.cpp";
+  const { width } = useWindowDimensions();
+  const isDesktopHeader = width >= 1024;
   return (
     <>
       {/* model header section */}
       <View style={styles.sheetCard}>
         <ModelHeaderBackdrop uri={avatarUri} />
-        <View style={styles.detailHeader}>
+        <View
+          style={[
+            styles.detailHeader,
+            isDesktopHeader && styles.detailHeaderDesktop,
+          ]}
+        >
           <ModelHeaderLogo uri={avatarUri} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
@@ -575,11 +588,18 @@ function HubInstalledPage({
   const runtime = status?.backend
     ? `llama.cpp · ${status.backend}`
     : "llama.cpp";
+  const { width } = useWindowDimensions();
+  const isDesktopHeader = width >= 1024;
   return (
     <>
       <View style={styles.sheetCard}>
         <ModelHeaderBackdrop uri={avatarUri} />
-        <View style={styles.detailHeader}>
+        <View
+          style={[
+            styles.detailHeader,
+            isDesktopHeader && styles.detailHeaderDesktop,
+          ]}
+        >
           <ModelHeaderLogo uri={avatarUri} />
           <View style={styles.detailInfo}>
             <Text style={styles.detailName}>{name}</Text>
@@ -716,6 +736,10 @@ const makeStyles = (Colors: ThemeColors) =>
     detailHeader: {
       flexDirection: "row",
       gap: Spacing.lg2,
+    },
+    detailHeaderDesktop: {
+      paddingTop: Spacing.lg2,
+      paddingHorizontal: Spacing.lg2,
     },
     detailInfo: {
       flex: 1,

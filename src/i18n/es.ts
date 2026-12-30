@@ -134,6 +134,8 @@ export const es: Translations = {
   "modelSelector.title": "Selector de modelo",
   "modelSelector.loading": "Cargando...",
   "modelSelector.noModels": "No se encontraron modelos",
+  "modelSelector.noOnDeviceModels":
+    "Aún no tienes modelos. Descarga uno desde Hugging Face para empezar.",
   "modelSelector.unreachable":
     "No se pueden obtener los modelos / servidor inaccesible",
   "modelSelector.downloading": "Descargando...",

@@ -22,6 +22,7 @@ import activateIcon from "../../../assets/icons/check2.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import editIcon from "../../../assets/icons/edit2.svg";
 import pinIcon from "../../../assets/icons/pin2.svg";
+import selectIcon from "../../../assets/icons/select_all2.svg";
 import shareIcon from "../../../assets/icons/share2.svg";
 import unpinIcon from "../../../assets/icons/unpin2.svg";
 
@@ -34,6 +35,7 @@ type ConversationOptionsSheetProps = {
   onDeleteConversation?: (id: string) => void;
   onTogglePinConversation?: (id: string, pinned: boolean) => void;
   onShareConversation?: (conv: Conversation) => void;
+  onSelectConversation?: (conv: Conversation) => void;
   isLargeScreen?: boolean;
   isDesktop?: boolean;
 };
@@ -46,6 +48,7 @@ export default function ConversationOptionsSheet({
   onDeleteConversation,
   onTogglePinConversation,
   onShareConversation,
+  onSelectConversation,
   isLargeScreen = false,
   isDesktop = false,
 }: ConversationOptionsSheetProps) {
@@ -203,6 +206,16 @@ export default function ConversationOptionsSheet({
                     handleClose();
                   }}
                 />
+                {onSelectConversation && (
+                  <ActionButton
+                    icon={selectIcon}
+                    label={t("common.select")}
+                    onPress={() => {
+                      handleClose();
+                      onSelectConversation(shown);
+                    }}
+                  />
+                )}
               </Group>
             </View>
 

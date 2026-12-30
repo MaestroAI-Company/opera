@@ -12,6 +12,7 @@ export const fr: Translations = {
   "common.share": "Partager",
   "common.pin": "Épingler",
   "common.unpin": "Désépingler",
+  "common.select": "Sélectionner",
   "common.copy": "Copier",
   "common.download": "Télécharger",
   "common.expand": "Agrandir",
@@ -107,6 +108,9 @@ export const fr: Translations = {
   "conversations.delete.title": "Supprimer la conversation",
   "conversations.delete.message":
     "Veux-tu vraiment supprimer cette conversation ? Cette action est irréversible.",
+  "conversations.deleteMany.title": "Supprimer {count} conversations",
+  "conversations.deleteMany.message":
+    "Veux-tu vraiment supprimer ces {count} conversations ? Cette action est irréversible.",
   "conversations.options.label": "Options",
 
   "cloudSync.setupIncomplete": "Configuration non terminée",
@@ -1692,6 +1696,7 @@ export const fr: Translations = {
   "notifications.replyReady": "Maestro a fini de répondre",
   "notifications.replyFailed": "La réponse a échoué",
   "notifications.conversationDeleted": "Conversation supprimée",
+  "notifications.conversationsDeleted": "{count} conversations supprimées",
   "notifications.providerAdded": "Fournisseur IA ajouté",
   "notifications.mcpAdded": "Serveur MCP ajouté",
 };

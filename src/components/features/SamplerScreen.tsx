@@ -60,6 +60,7 @@ import timeIcon from "../../../assets/icons/time2.svg";
 import toolIcon from "../../../assets/icons/tool.svg";
 import tool2Icon from "../../../assets/icons/tool2.svg";
 import disconnectIcon from "../../../assets/icons/unlink2.svg";
+import validIcon from "../../../assets/icons/valid.svg";
 import visibilityIcon from "../../../assets/icons/visibility2.svg";
 import {
   FontSizes,
@@ -178,6 +179,7 @@ import HubSheet from "./HubSheet";
 import LogsSheet from "./LogsSheet";
 import PageStack from "./PageStack";
 import ProfileCard from "./ProfileCard";
+import { BarButton, FloatingPill } from "./TopBar";
 import {
   dragDrawer,
   drawerWidthFor,
@@ -2242,6 +2244,9 @@ export default function SamplerScreen({
   const hiddenHome = HOME_SECTIONS.filter(
     (id) => !liveHome.includes(id) && homeCatalog[id].available,
   );
+  //keep add button steady while leaving
+  const shownHasHidden =
+    useRetainedValue(homeEditing ? hiddenHome.length > 0 : null) ?? false;
   const homeItem = (id: HomeSection) => ({
     id,
     icon: homeCatalog[id].icon,
@@ -2375,33 +2380,27 @@ export default function SamplerScreen({
     );
   };
 
-  const renderHomeEditButton = () => (
-    <View style={styles.homeHeaderButtons}>
-      {homeEditing && hiddenHome.length > 0 && (
-        <IconButton
-          icon={add2Icon}
-          label={t("sampler.home.add")}
-          containerSize={40}
-          tintColor={Colors.textPrimary}
-          onPress={() => setHomeSheetVisible(true)}
-        />
-      )}
+  const finishHomeEdit = () => {
+    //done is the only way to save the draft
+    if (homeDraft) {
+      changeHomeSections(homeDraft);
+      setHomeDraft(null);
+    }
+    setHomeEditing(false);
+  };
+
+  const renderHomeEditButton = () => {
+    if (homeEditing) return null;
+    return (
       <IconButton
-        icon={homeEditing ? activateIcon : editIcon}
-        label={homeEditing ? t("common.done") : t("sampler.home.edit")}
+        icon={editIcon}
+        label={t("sampler.home.edit")}
         containerSize={40}
         tintColor={Colors.textPrimary}
-        onPress={() => {
-          //done is the only way to save the draft
-          if (homeEditing && homeDraft) {
-            changeHomeSections(homeDraft);
-            setHomeDraft(null);
-          }
-          setHomeEditing(!homeEditing);
-        }}
+        onPress={() => setHomeEditing(true)}
       />
-    </View>
-  );
+    );
+  };
 
   //only admins invite a new profile
   const renderInviteButton = () => (
@@ -2903,7 +2902,9 @@ export default function SamplerScreen({
           styles.scroll,
           {
             paddingTop: contentTop,
-            paddingBottom: 40 + (isDesktop ? 0 : insets.bottom),
+            paddingBottom:
+              (shown === "home" && homeEditing ? 96 : 40) +
+              (isDesktop ? 0 : insets.bottom),
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -2934,6 +2935,21 @@ export default function SamplerScreen({
           {renderPageContent(shown)}
         </View>
       </KeyboardAwareScrollView>
+      {shown === "home" && (
+        <FloatingPill
+          visible={homeEditing}
+          bottom={Spacing.xl2 + (isDesktop ? 0 : insets.bottom)}
+          style={styles.homeEditBarFloat}
+        >
+          {shownHasHidden && (
+            <BarButton
+              icon={addIcon}
+              onPress={() => setHomeSheetVisible(true)}
+            />
+          )}
+          <BarButton icon={validIcon} onPress={finishHomeEdit} />
+        </FloatingPill>
+      )}
       {((shown === "models" && modelsOn) ||
         (shown === "mcp" && canManageMcp && mcpOn)) && (
         <View
@@ -3967,13 +3983,9 @@ const makeStyles = (Colors: ThemeColors) =>
       alignItems: "flex-end",
       justifyContent: "center",
     },
-    //wider than the spacer, it grows to the left
-    homeHeaderButtons: {
-      position: "absolute",
-      right: 0,
-      width: 80,
-      flexDirection: "row",
-      justifyContent: "flex-end",
+    homeEditBarFloat: {
+      zIndex: 100,
+      elevation: 10,
     },
     headerSpacer: {
       width: 40,

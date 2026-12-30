@@ -405,12 +405,27 @@ class DatabaseService {
 
   //delete a conversation and its messages
   async deleteConversation(id: string, opts?: { recordTombstone?: boolean }): Promise<void> {
+    await this.deleteConversations([id], opts);
+  }
+
+  //delete multiple conversations and their messages
+  async deleteConversations(ids: string[], opts?: { recordTombstone?: boolean }): Promise<void> {
+    if (ids.length === 0) return;
     const db = this.getDb();
     if (opts?.recordTombstone !== false) {
-      await this.recordTombstones([{ kind: 'conversation', id, deletedAt: Date.now() }]);
+      const deletedAt = Date.now();
+      await this.recordTombstones(ids.map((id) => ({ kind: 'conversation', id, deletedAt })));
     }
-    await db.runAsync('DELETE FROM messages WHERE conversationId = ?', [id]);
-    await db.runAsync('DELETE FROM conversations WHERE id = ?', [id]);
+    await this.transaction(async () => {
+      //stay well under sqlite parameter limit
+      const chunkSize = 400;
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const placeholders = chunk.map(() => '?').join(',');
+        await db.runAsync(`DELETE FROM messages WHERE conversationId IN (${placeholders})`, chunk);
+        await db.runAsync(`DELETE FROM conversations WHERE id IN (${placeholders})`, chunk);
+      }
+    });
     this.notifyDataChanged();
   }
 

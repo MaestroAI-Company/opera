@@ -313,13 +313,21 @@ class DatabaseService {
       .slice(0, 50);
   }
 
-  // delete conversation and messages
+  //delete conversation and messages
   async deleteConversation(id: string, opts?: { recordTombstone?: boolean }): Promise<void> {
+    await this.deleteConversations([id], opts);
+  }
+
+  //delete multiple conversations and messages
+  async deleteConversations(ids: string[], opts?: { recordTombstone?: boolean }): Promise<void> {
+    if (ids.length === 0) return;
     if (opts?.recordTombstone !== false) {
-      await this.recordTombstones([{ kind: 'conversation', id, deletedAt: Date.now() }]);
+      const deletedAt = Date.now();
+      await this.recordTombstones(ids.map((id) => ({ kind: 'conversation', id, deletedAt })));
     }
-    this.conversations = this.conversations.filter(c => c.id !== id);
-    this.messages = this.messages.filter(m => m.conversationId !== id);
+    const idSet = new Set(ids);
+    this.conversations = this.conversations.filter(c => !idSet.has(c.id));
+    this.messages = this.messages.filter(m => !idSet.has(m.conversationId));
     this.saveConversations();
     this.saveMessages();
     this.notifyDataChanged();

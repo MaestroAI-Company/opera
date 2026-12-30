@@ -12,6 +12,7 @@ export const de: Translations = {
   "common.share": "Teilen",
   "common.pin": "Anheften",
   "common.unpin": "Lösen",
+  "common.select": "Auswählen",
   "common.copy": "Kopieren",
   "common.download": "Herunterladen",
   "common.expand": "Vergrößern",
@@ -107,6 +108,9 @@ export const de: Translations = {
   "conversations.search.empty": "Keine Ergebnisse gefunden",
   "conversations.search.showMore": "Mehr anzeigen ({count})",
   "conversations.delete.title": "Unterhaltung löschen",
+  "conversations.deleteMany.title": "{count} Unterhaltungen löschen",
+  "conversations.deleteMany.message":
+    "Möchtest du diese {count} Unterhaltungen wirklich löschen? Das kann nicht rückgängig gemacht werden.",
   "conversations.delete.message":
     "Möchtest du diese Unterhaltung wirklich löschen? Das kann nicht rückgängig gemacht werden.",
   "conversations.options.label": "Optionen",
@@ -1705,6 +1709,7 @@ export const de: Translations = {
   "notifications.replyReady": "Maestro hat geantwortet",
   "notifications.replyFailed": "Antwort fehlgeschlagen",
   "notifications.conversationDeleted": "Unterhaltung gelöscht",
+  "notifications.conversationsDeleted": "{count} Unterhaltungen gelöscht",
   "notifications.providerAdded": "KI-Anbieter hinzugefügt",
   "notifications.mcpAdded": "MCP-Server hinzugefügt",
 };

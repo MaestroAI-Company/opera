@@ -1,6 +1,7 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   Animated,
+  Easing,
   ImageStyle,
   Platform,
   Pressable,
@@ -17,6 +18,7 @@ import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import AppIcon, { type IconSource } from "../ui/AppIcon";
 import { pressStyle } from "../ui/pressStyle";
+import { DRAWER_NATIVE_DRIVER } from "./drawerAnimation";
 import moreIcon from "../../../assets/icons/more.svg";
 import addIcon from "../../../assets/icons/add.svg";
 import sidebarIcon from "../../../assets/icons/sidebar.svg";
@@ -166,6 +168,78 @@ export function Pill({
   );
 }
 
+//bottom pill with spring entrance
+export function FloatingPill({
+  visible,
+  bottom,
+  style,
+  children,
+}: {
+  visible: boolean;
+  bottom: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const shadowShift = useShadowShift();
+  const progress = useAnimatedValue(0);
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+
+  useEffect(() => {
+    const animation = visible
+      ? Animated.spring(progress, {
+          toValue: 1,
+          damping: 16,
+          stiffness: 260,
+          mass: 0.8,
+          useNativeDriver: DRAWER_NATIVE_DRIVER,
+        })
+      : Animated.timing(progress, {
+          toValue: 0,
+          duration: 140,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: DRAWER_NATIVE_DRIVER,
+        });
+    animation.start(({ finished }) => {
+      if (finished && !visible) setMounted(false);
+    });
+    return () => animation.stop();
+  }, [visible, progress]);
+
+  const animatedStyle = useMemo(
+    () => ({
+      opacity: progress,
+      transform: [
+        {
+          translateY: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [Spacing.md, 0],
+          }),
+        },
+        {
+          scale: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.85, 1],
+          }),
+        },
+      ],
+    }),
+    [progress],
+  );
+
+  if (!mounted) return null;
+
+  return (
+    <Animated.View
+      pointerEvents={visible ? "box-none" : "none"}
+      style={[styles.floatingPill, style, { bottom }, animatedStyle]}
+    >
+      <Pill shift={shadowShift}>{children}</Pill>
+    </Animated.View>
+  );
+}
+
 export function BarButton({
   icon,
   iconStyle,
@@ -255,6 +329,13 @@ const makeStyles = (Colors: ThemeColors) =>
       position: "relative",
       zIndex: 1,
       overflow: "hidden",
+    },
+    floatingPill: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      alignItems: "center",
+      transformOrigin: "center bottom",
     },
     button: {
       height: 44,

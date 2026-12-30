@@ -12,6 +12,7 @@ export const tr = {
   "common.share": "Paylaş",
   "common.pin": "Sabitle",
   "common.unpin": "Sabitlemeyi kaldır",
+  "common.select": "Seç",
   "common.copy": "Kopyala",
   "common.download": "İndir",
   "common.expand": "Genişlet",
@@ -105,6 +106,9 @@ export const tr = {
   "conversations.search.empty": "Sonuç bulunamadı",
   "conversations.search.showMore": "Daha fazla göster ({count})",
   "conversations.delete.title": "Sohbeti Sil",
+  "conversations.deleteMany.title": "{count} Sohbeti Sil",
+  "conversations.deleteMany.message":
+    "Bu {count} sohbeti silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
   "conversations.delete.message":
     "Bu sohbeti silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
   "conversations.options.label": "Seçenekler",
@@ -1484,6 +1488,7 @@ export const tr = {
   "notifications.replyReady": "Maestro yanıtlamayı bitirdi",
   "notifications.replyFailed": "Yanıt başarısız oldu",
   "notifications.conversationDeleted": "Sohbet silindi",
+  "notifications.conversationsDeleted": "{count} sohbet silindi",
   "notifications.providerAdded": "Yapay zekâ sağlayıcısı eklendi",
   "notifications.mcpAdded": "MCP sunucusu eklendi",
 } as const satisfies Translations;

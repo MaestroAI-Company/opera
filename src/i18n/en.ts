@@ -11,6 +11,7 @@ export const en = {
   "common.share": "Share",
   "common.pin": "Pin",
   "common.unpin": "Unpin",
+  "common.select": "Select",
   "common.copy": "Copy",
   "common.download": "Download",
   "common.expand": "Expand",
@@ -106,6 +107,9 @@ export const en = {
   "conversations.delete.title": "Delete Conversation",
   "conversations.delete.message":
     "Are you sure you want to delete this conversation? This action cannot be undone.",
+  "conversations.deleteMany.title": "Delete {count} Conversations",
+  "conversations.deleteMany.message":
+    "Are you sure you want to delete these {count} conversations? This action cannot be undone.",
   "conversations.options.label": "Options",
 
   "cloudSync.setupIncomplete": "Setup not finished",
@@ -1641,6 +1645,7 @@ export const en = {
   "notifications.replyReady": "Maestro finished answering",
   "notifications.replyFailed": "Reply failed",
   "notifications.conversationDeleted": "Conversation deleted",
+  "notifications.conversationsDeleted": "{count} conversations deleted",
   "notifications.providerAdded": "AI provider added",
   "notifications.mcpAdded": "MCP server added",
 };

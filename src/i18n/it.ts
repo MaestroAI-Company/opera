@@ -12,6 +12,7 @@ export const it: Translations = {
   "common.share": "Condividi",
   "common.pin": "Fissa",
   "common.unpin": "Rimuovi dai fissati",
+  "common.select": "Seleziona",
   "common.copy": "Copia",
   "common.download": "Scarica",
   "common.expand": "Espandi",
@@ -105,6 +106,9 @@ export const it: Translations = {
   "conversations.search.empty": "Nessun risultato",
   "conversations.search.showMore": "Mostra altro ({count})",
   "conversations.delete.title": "Elimina conversazione",
+  "conversations.deleteMany.title": "Elimina {count} conversazioni",
+  "conversations.deleteMany.message":
+    "Vuoi davvero eliminare queste {count} conversazioni? L'azione non può essere annullata.",
   "conversations.delete.message":
     "Vuoi davvero eliminare questa conversazione? L'azione non può essere annullata.",
   "conversations.options.label": "Opzioni",
@@ -1689,6 +1693,7 @@ export const it: Translations = {
   "notifications.replyReady": "Maestro ha finito di rispondere",
   "notifications.replyFailed": "Risposta non riuscita",
   "notifications.conversationDeleted": "Conversazione eliminata",
+  "notifications.conversationsDeleted": "{count} conversazioni eliminate",
   "notifications.providerAdded": "Provider IA aggiunto",
   "notifications.mcpAdded": "Server MCP aggiunto",
 };

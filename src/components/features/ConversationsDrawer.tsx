@@ -2,10 +2,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Animated,
+  BackHandler,
   Keyboard,
   NativeScrollEvent,
   NativeSyntheticEvent,
   PanResponder,
+  Platform,
   Pressable,
   SectionList,
   StyleSheet,
@@ -21,22 +23,27 @@ import {
   Spacing,
   ThemeColors,
 } from "../../../constants/theme";
+import { useAnimatedValue } from "../../hooks/useAnimatedValue";
 import { useResponsive } from "../../hooks/useResponsive";
+import { useRetainedValue } from "../../hooks/useRetainedValue";
 import { useColors, useThemedStyles } from "../../hooks/useTheme";
 import { useT, type TranslationFn } from "../../i18n";
 import { CloudSync } from "../../services/CloudSyncService";
 import { Conversation, DB } from "../../services/db/DatabaseService";
 import ActionButton from "../ui/ActionButton";
 import AppIcon from "../ui/AppIcon";
+import Checkbox from "../ui/Checkbox";
 import FloatingSearchBar from "../ui/FloatingSearchBar";
 import Group from "../ui/Group";
 import IconButton from "../ui/IconButton";
 import NotificationModal from "../ui/NotificationModal";
 import { pressStyle } from "../ui/pressStyle";
 import TextInputField from "../ui/TextInputField";
+import { BarButton, FloatingPill } from "./TopBar";
 import {
   conversationsProgress,
   dragDrawer,
+  DRAWER_NATIVE_DRIVER,
   drawerWidthFor,
   gestureVelocity,
   releaseOpens,
@@ -48,9 +55,12 @@ import DrawerSheet, { SheetScrollView } from "./DrawerSheet";
 
 import newIcon from "../../../assets/icons/add.svg";
 import arrowIcon from "../../../assets/icons/arrow2.svg";
+import cancelIcon from "../../../assets/icons/cancel.svg";
+import deleteBarIcon from "../../../assets/icons/delete.svg";
 import deleteIcon from "../../../assets/icons/delete2.svg";
 import optionsIcon from "../../../assets/icons/options2.svg";
 import pinIcon from "../../../assets/icons/pin2.svg";
+import selectAllIcon from "../../../assets/icons/select_all.svg";
 import shareIcon from "../../../assets/icons/share2.svg";
 import unpinIcon from "../../../assets/icons/unpin2.svg";
 import { buzzPress } from "../ui/buzzPress";
@@ -59,6 +69,8 @@ const DRAWER_SYNC_DELAY_MS = 1500;
 const DESKTOP_SEARCH_WIDTH = 720;
 const DESKTOP_SEARCH_HEIGHT = 560;
 const SEARCH_PAGE_SIZE = 10;
+const CHECKBOX_SIZE = 24;
+const CHECKBOX_GUTTER = Spacing.xs + CHECKBOX_SIZE + Spacing.sm;
 
 type ConversationsDrawerProps = {
   visible: boolean;
@@ -67,6 +79,8 @@ type ConversationsDrawerProps = {
   selectedConversationId: string | null;
   onSelectConversation: (conv: Conversation, highlightTerm?: string) => void;
   onNewConversation: () => void;
+  onDeleteConversations?: (ids: string[]) => void | Promise<void>;
+  multiSelectRequest?: { convId?: string; nonce: number } | null;
   onTogglePinConversation?: (id: string, pinned: boolean) => void;
   onOpenOptions?: (conv: Conversation) => void;
   onOpenSearch?: () => void;
@@ -113,6 +127,8 @@ export default function ConversationsDrawer({
   selectedConversationId,
   onSelectConversation,
   onNewConversation,
+  onDeleteConversations,
+  multiSelectRequest,
   onTogglePinConversation,
   onOpenOptions,
   onOpenSearch,
@@ -130,7 +146,152 @@ export default function ConversationsDrawer({
 
   //one value drives slide and scrim
   const progress = conversationsProgress;
+  const editProgress = useAnimatedValue(0);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editLayout, setEditLayout] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+
+  const selectableConversations = useMemo(
+    () => conversations.filter((c) => !c.pinned),
+    [conversations],
+  );
+
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (!visible && !isDesktop && editing) {
+      setEditing(false);
+      setEditLayout(false);
+      setSelectedIds(new Set());
+      setDeleteConfirmVisible(false);
+    }
+  }
+  if (editing && selectableConversations.length === 0) {
+    setEditing(false);
+    setSelectedIds(new Set());
+    setDeleteConfirmVisible(false);
+  }
+  if (editing && !editLayout) setEditLayout(true);
+
+  const validSelectedIds = useMemo(() => {
+    if (!editing || selectedIds.size === 0) return selectedIds;
+    const existing = new Set(selectableConversations.map((c) => c.id));
+    const filtered = new Set<string>();
+    selectedIds.forEach((id) => {
+      if (existing.has(id)) filtered.add(id);
+    });
+    return filtered;
+  }, [editing, selectedIds, selectableConversations]);
+
+  //last selection state stays while the pill leaves
+  const shownCount =
+    useRetainedValue(editing ? validSelectedIds.size : null) ?? 0;
+
+  useEffect(() => {
+    const animation = Animated.spring(editProgress, {
+      toValue: editing ? 1 : 0,
+      stiffness: 420,
+      damping: 34,
+      useNativeDriver: DRAWER_NATIVE_DRIVER,
+    });
+    animation.start(({ finished }) => {
+      if (finished && !editing) setEditLayout(false);
+    });
+    return () => animation.stop();
+  }, [editing, editProgress]);
+
+  const enterEditMode = useCallback((convId: string) => {
+    setEditing(true);
+    setSelectedIds(new Set([convId]));
+    setDeleteConfirmVisible(false);
+  }, []);
+
+  //trigger selection from conversation options
+  const [prevRequestNonce, setPrevRequestNonce] = useState<number | null>(
+    multiSelectRequest?.nonce ?? null,
+  );
+  if (multiSelectRequest && multiSelectRequest.nonce !== prevRequestNonce) {
+    setPrevRequestNonce(multiSelectRequest.nonce);
+    if (selectableConversations.length > 0) {
+      setEditing(true);
+      setEditLayout(true);
+      setSelectedIds(
+        multiSelectRequest.convId
+          ? new Set([multiSelectRequest.convId])
+          : new Set(),
+      );
+      setDeleteConfirmVisible(false);
+    }
+  }
+
+  const exitEditMode = useCallback(() => {
+    setEditing(false);
+    setSelectedIds(new Set());
+    setDeleteConfirmVisible(false);
+  }, []);
+
+  const toggleChecked = useCallback((convId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(convId)) next.delete(convId);
+      else next.add(convId);
+      return next;
+    });
+  }, []);
+
+  const toggleAll = useCallback(() => {
+    if (selectableConversations.length === 0) return;
+    setSelectedIds((prev) => {
+      const allSelected = selectableConversations.every((c) => prev.has(c.id));
+      return allSelected
+        ? new Set()
+        : new Set(selectableConversations.map((c) => c.id));
+    });
+  }, [selectableConversations]);
+
+  //escape exits edit mode on desktop
+  useEffect(() => {
+    if (!editing || !visible || deleteConfirmVisible || Platform.OS !== "web") {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        exitEditMode();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing, visible, deleteConfirmVisible, exitEditMode]);
+
+  //android back exits edit mode first
+  useEffect(() => {
+    if (!editing || !visible || isDesktop || deleteConfirmVisible) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      exitEditMode();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing, visible, isDesktop, deleteConfirmVisible, exitEditMode]);
+
+  //gpu transform avoids per frame layout
+  const rowTranslateX = useMemo(
+    () =>
+      editProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-CHECKBOX_GUTTER, 0],
+      }),
+    [editProgress],
+  );
+  const checkboxScale = useMemo(
+    () =>
+      editProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.6, 1],
+      }),
+    [editProgress],
+  );
 
   useEffect(() => {
     //a morph while sliding out would show
@@ -213,71 +374,156 @@ export default function ConversationsDrawer({
     return { pinnedConversations: pinned, groups: grouped };
   }, [conversations, t]);
 
+  const selectedCount = validSelectedIds.size;
+
+  const confirmDelete = useCallback(async () => {
+    const ids = Array.from(validSelectedIds);
+    exitEditMode();
+    if (ids.length > 0) {
+      await onDeleteConversations?.(ids);
+    }
+  }, [validSelectedIds, exitEditMode, onDeleteConversations]);
+
+  const deleteModal = (
+    <NotificationModal
+      visible={deleteConfirmVisible}
+      title={
+        selectedCount === 1
+          ? t("conversations.delete.title")
+          : t("conversations.deleteMany.title", { count: selectedCount })
+      }
+      message={
+        selectedCount === 1
+          ? t("conversations.delete.message")
+          : t("conversations.deleteMany.message", { count: selectedCount })
+      }
+      onClose={() => setDeleteConfirmVisible(false)}
+      buttons={[
+        {
+          text: t("common.delete"),
+          style: "danger",
+          onPress: confirmDelete,
+        },
+        {
+          text: t("common.cancel"),
+          style: "secondary",
+          onPress: () => setDeleteConfirmVisible(false),
+        },
+      ]}
+    />
+  );
+
+  const renderEditCheckbox = (checked: boolean, onToggle: () => void) => (
+    <Animated.View
+      style={[
+        styles.editCheckbox,
+        {
+          opacity: editProgress,
+          transform: [{ scale: checkboxScale }],
+        },
+      ]}
+      pointerEvents={editing ? "auto" : "none"}
+    >
+      <Checkbox checked={checked} onToggle={onToggle} />
+    </Animated.View>
+  );
+
   const renderConversationRow = (conv: Conversation) => {
     const isSelected = conv.id === selectedConversationId;
+    const showActiveStyle = isSelected && !editing;
+    const isPinned = !!conv.pinned;
+    const isChecked = !isPinned && validSelectedIds.has(conv.id);
     return (
-      <View
-        key={conv.id}
-        style={[
-          styles.discussionRow,
-          isSelected && styles.discussionRowSelected,
-        ]}
-      >
-        <Pressable
-          style={pressStyle(styles.discussionTextContainer, "fade")}
-          onPress={() => {
-            onSelectConversation(conv);
-            if (!isDesktop) onClose();
-          }}
-          onLongPress={buzzPress(
-            onOpenOptions && (() => onOpenOptions(conv)),
-          )}
+      <View key={conv.id} style={styles.discussionRowWrapper}>
+        {editLayout &&
+          !isPinned &&
+          renderEditCheckbox(isChecked, () => toggleChecked(conv.id))}
+        <Animated.View
+          style={[
+            styles.discussionRow,
+            showActiveStyle && styles.discussionRowSelected,
+            editing && isChecked && styles.discussionRowChecked,
+            editLayout &&
+              !isPinned && [
+                styles.discussionRowEditing,
+                { transform: [{ translateX: rowTranslateX }] },
+              ],
+          ]}
         >
-          <Text
-            style={[
-              styles.discussionText,
-              isSelected && styles.discussionTextSelected,
-            ]}
-            numberOfLines={1}
+          <Pressable
+            style={pressStyle(styles.discussionTextContainer, "fade")}
+            onPress={() => {
+              if (editing) return;
+              onSelectConversation(conv);
+              if (!isDesktop) onClose();
+            }}
+            onLongPress={
+              !editing
+                ? isPinned
+                  ? buzzPress(onOpenOptions && (() => onOpenOptions(conv)))
+                  : onDeleteConversations
+                    ? buzzPress(() => enterEditMode(conv.id))
+                    : undefined
+                : undefined
+            }
           >
-            {conv.name}
-          </Text>
-        </Pressable>
+            <Text
+              style={[
+                styles.discussionText,
+                showActiveStyle && styles.discussionTextSelected,
+              ]}
+              numberOfLines={1}
+              selectable={false}
+            >
+              {conv.name}
+            </Text>
+          </Pressable>
 
-        <View style={styles.rowActions}>
-          {isSelected ? (
-            <>
-              {!!conv.pinned && (
+          <View
+            style={styles.rowActions}
+            pointerEvents={editing ? "none" : "auto"}
+          >
+            {showActiveStyle ? (
+              <>
+                {!!conv.pinned && (
+                  <IconButton
+                    icon={unpinIcon}
+                    label={t("common.unpin")}
+                    onPress={() => onTogglePinConversation?.(conv.id, false)}
+                    size={18}
+                    tintColor={Colors.textOnPrimary}
+                    containerSize={28}
+                    pressedColor={Colors.overlayHover}
+                  />
+                )}
                 <IconButton
-                  icon={unpinIcon}
-                  label={t("common.unpin")}
-                  onPress={() => onTogglePinConversation?.(conv.id, false)}
+                  icon={optionsIcon}
+                  label={t("conversations.options.label")}
+                  onPress={() => onOpenOptions?.(conv)}
                   size={18}
                   tintColor={Colors.textOnPrimary}
                   containerSize={28}
                   pressedColor={Colors.overlayHover}
                 />
-              )}
-              <IconButton
-                icon={optionsIcon}
-                label={t("conversations.options.label")}
-                onPress={() => onOpenOptions?.(conv)}
-                size={18}
-                tintColor={Colors.textOnPrimary}
-                containerSize={28}
-                pressedColor={Colors.overlayHover}
-              />
-            </>
-          ) : conv.pinned ? (
-            <View style={styles.pinnedIndicator}>
-              <AppIcon
-                source={pinIcon}
-                style={styles.pinnedIcon}
-                tintColor={Colors.textMuted}
-              />
-            </View>
-          ) : null}
-        </View>
+              </>
+            ) : conv.pinned ? (
+              <View style={styles.pinnedIndicator}>
+                <AppIcon
+                  source={pinIcon}
+                  style={styles.pinnedIcon}
+                  tintColor={Colors.textMuted}
+                />
+              </View>
+            ) : null}
+          </View>
+
+          {editing && !isPinned && (
+            <Pressable
+              style={pressStyle(styles.editRowHitbox, "subtle")}
+              onPress={buzzPress(() => toggleChecked(conv.id))}
+            />
+          )}
+        </Animated.View>
       </View>
     );
   };
@@ -306,6 +552,7 @@ export default function ConversationsDrawer({
           ...groups,
         ]}
         keyExtractor={(item) => item.id}
+        extraData={{ editing, editLayout, validSelectedIds, selectedConversationId }}
         renderItem={({ item }) => renderConversationRow(item)}
         renderSectionHeader={({ section }) => (
           <Text style={styles.sectionTitle}>{section.title}</Text>
@@ -333,6 +580,7 @@ export default function ConversationsDrawer({
                   label={t("conversations.new")}
                   style={isDesktop && styles.desktopButton}
                   onPress={() => {
+                    if (editing) exitEditMode();
                     onNewConversation();
                     if (!isDesktop) onClose();
                   }}
@@ -382,11 +630,27 @@ export default function ConversationsDrawer({
       )}
       {onOpenSearch && (
         <FloatingSearchBar
+          visible={!editing}
           label={t("conversations.search.action")}
           onPress={onOpenSearch}
           bottom={Spacing.xl2 + insets.bottom}
         />
       )}
+      <FloatingPill
+        visible={editing}
+        bottom={Spacing.xl2 + insets.bottom}
+        style={styles.editBarFloat}
+      >
+        <BarButton icon={selectAllIcon} onPress={toggleAll} />
+        {shownCount > 0 && (
+          <BarButton
+            icon={deleteBarIcon}
+            label={String(shownCount)}
+            onPress={() => setDeleteConfirmVisible(true)}
+          />
+        )}
+        <BarButton icon={cancelIcon} onPress={exitEditMode} />
+      </FloatingPill>
     </View>
   );
 
@@ -414,40 +678,43 @@ export default function ConversationsDrawer({
 
   if (isDesktop) {
     return (
-      //own view, width runs on the js driver
-      <Animated.View
-        style={[
-          styles.collapseClip,
-          collapseProgress && {
-            width: collapseProgress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, dockedWidth],
-            }),
-          },
-        ]}
-      >
+      <>
+        {/*own view, width runs on the js driver*/}
         <Animated.View
           style={[
-            styles.largeScreenContainer,
-            {
-              width: dockedWidth,
-              opacity: desktopOpacity,
-              transform: [{ translateX: desktopTranslateX }],
+            styles.collapseClip,
+            collapseProgress && {
+              width: collapseProgress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, dockedWidth],
+              }),
             },
           ]}
         >
-          <View style={[styles.dockedPanel, { width: dockedWidth }]}>
-            <View style={[styles.dockedContent, { marginTop: insets.top }]}>
-              {innerContent}
+          <Animated.View
+            style={[
+              styles.largeScreenContainer,
+              {
+                width: dockedWidth,
+                opacity: desktopOpacity,
+                transform: [{ translateX: desktopTranslateX }],
+              },
+            ]}
+          >
+            <View style={[styles.dockedPanel, { width: dockedWidth }]}>
+              <View style={[styles.dockedContent, { marginTop: insets.top }]}>
+                {innerContent}
+              </View>
             </View>
-          </View>
-          <View
-            //rn types only know pointer, the web takes any css cursor
-            style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
-            {...resizeResponder.panHandlers}
-          />
+            <View
+              //rn types only know pointer, the web takes any css cursor
+              style={[styles.resizeHandle, { cursor: "col-resize" } as any]}
+              {...resizeResponder.panHandlers}
+            />
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+        {deleteModal}
+      </>
     );
   }
 
@@ -478,6 +745,7 @@ export default function ConversationsDrawer({
       >
         {innerContent}
       </Animated.View>
+      {deleteModal}
     </View>
   );
 
@@ -877,6 +1145,18 @@ const makeStyles = (Colors: ThemeColors) =>
       textAlign: "center",
       marginTop: Spacing.xxl,
     },
+    discussionRowWrapper: {
+      position: "relative",
+      justifyContent: "center",
+    },
+    editCheckbox: {
+      position: "absolute",
+      left: Spacing.xs,
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+      zIndex: 1,
+    },
     discussionRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -887,6 +1167,20 @@ const makeStyles = (Colors: ThemeColors) =>
       marginBottom: Spacing.xs2,
       borderWidth: 2,
       borderColor: "transparent",
+    },
+    discussionRowChecked: {
+      backgroundColor: Colors.surfacePressed,
+    },
+    discussionRowEditing: {
+      marginLeft: CHECKBOX_GUTTER,
+    },
+    editRowHitbox: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: Radius.xxl,
+    },
+    editBarFloat: {
+      zIndex: 100,
+      elevation: 10,
     },
     discussionRowSelected: {
       backgroundColor: Colors.primary,

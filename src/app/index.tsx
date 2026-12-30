@@ -444,6 +444,10 @@ export default function Index() {
     useState(false);
   const [optionsConversation, setOptionsConversation] =
     useState<Conversation | null>(null);
+  const [multiSelectRequest, setMultiSelectRequest] = useState<{
+    convId?: string;
+    nonce: number;
+  } | null>(null);
   const [settingsDrawerVisible, setSettingsDrawerVisible] = useState(false);
   const [modelSelectorVisible, setModelSelectorVisible] = useState(false);
   //sampler holds the hub settings for everyone
@@ -2236,6 +2240,67 @@ export default function Index() {
     [activeConversation, conversations, startNewConversation, t],
   );
 
+  //batch delete with undo window
+  const deleteConversations = useCallback(
+    async (convIds: string[]) => {
+      const uniqueIds = Array.from(new Set(convIds)).filter(
+        (id) => !pendingDeletesRef.current.has(id),
+      );
+      if (uniqueIds.length === 0) return;
+      if (uniqueIds.length === 1) {
+        await deleteConversation(uniqueIds[0]);
+        return;
+      }
+      const idSet = new Set(uniqueIds);
+      const targets = conversations.filter((c) => idSet.has(c.id));
+      const activeTarget =
+        activeConversation && idSet.has(activeConversation.id)
+          ? (targets.find((c) => c.id === activeConversation.id) ?? null)
+          : null;
+      const batchKey = `batch:${Date.now()}:${uniqueIds[0]}`;
+      setConversations((prev) => prev.filter((c) => !idSet.has(c.id)));
+      if (activeTarget) startNewConversation();
+      const commit = async () => {
+        await DB.deleteConversations(uniqueIds);
+      };
+      pendingDeletesRef.current.set(batchKey, commit);
+      showInAppNotification({
+        icon: deleteIcon,
+        title: t("notifications.conversationsDeleted", {
+          count: uniqueIds.length,
+        }),
+        actionIcon: returnIcon,
+        onPress: () => {
+          if (!pendingDeletesRef.current.delete(batchKey)) return;
+          setConversations((prev) => {
+            const existing = new Set(prev.map((c) => c.id));
+            const restored = targets.filter((c) => !existing.has(c.id));
+            if (restored.length === 0) return prev;
+            return [...prev, ...restored].sort(
+              (a, b) =>
+                Number(!!b.pinned) - Number(!!a.pinned) ||
+                b.updatedAt - a.updatedAt,
+            );
+          });
+          if (activeTarget) selectConversationRef.current?.(activeTarget);
+        },
+        onDismiss: () => {
+          if (!pendingDeletesRef.current.delete(batchKey)) return;
+          commit().catch((e) =>
+            console.warn("Failed to delete conversations", e),
+          );
+        },
+      });
+    },
+    [
+      activeConversation,
+      conversations,
+      deleteConversation,
+      startNewConversation,
+      t,
+    ],
+  );
+
   //generate title from first message
   const generateTitle = useCallback(
     async (convId: string, userMessage: string, images?: string[]) => {
@@ -3064,6 +3129,8 @@ export default function Index() {
       selectedConversationId={activeConversation?.id ?? null}
       onSelectConversation={selectConversation}
       onNewConversation={startNewConversation}
+      onDeleteConversations={deleteConversations}
+      multiSelectRequest={multiSelectRequest}
       onTogglePinConversation={togglePinConversation}
       onOpenOptions={setOptionsConversation}
       onOpenSearch={() => setConversationSearchVisible(true)}
@@ -3630,6 +3697,15 @@ export default function Index() {
         onDeleteConversation={deleteConversation}
         onTogglePinConversation={togglePinConversation}
         onShareConversation={askToShareConversation}
+        onSelectConversation={
+          conversations.some((c) => !c.pinned)
+            ? (conv) =>
+                setMultiSelectRequest({
+                  convId: conv.pinned ? undefined : conv.id,
+                  nonce: Date.now(),
+                })
+            : undefined
+        }
         isLargeScreen={isLargeScreen}
         isDesktop={isDesktop}
       />
